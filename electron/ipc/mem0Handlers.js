@@ -120,9 +120,15 @@ const registerMem0Handlers = (services) => {
     },
     {
       channel: 'mem0:download-model',
-      handler: async (_event, { modelId }) => {
+      handler: async (_event, { modelId, importLocal }) => {
         try {
-          const result = await services.mem0Service.downloadModel(modelId);
+          let sourceDir;
+          if (importLocal === true) {
+            const selected = await require('electron').dialog.showOpenDialog({ title: '选择多语言模型文件夹（含 onnx 子目录）', properties: ['openDirectory'] });
+            if (selected.canceled) return { cancelled: true };
+            sourceDir = selected.filePaths[0];
+          }
+          const result = await services.mem0Service.downloadModel(modelId, sourceDir);
           if (!result.success) return result;
           // 下载完直接切换，后台重算已有记忆的向量
           await services.mem0Service.setActiveModel(modelId);

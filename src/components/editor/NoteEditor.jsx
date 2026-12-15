@@ -1,3 +1,6 @@
+import VaultDialog from './VaultDialog'
+import LockIcon from '@mui/icons-material/LockOutlined'
+import { vaultPrefix } from '../../utils/noteVault.mjs'
 import { imageUploadName } from '../../utils/editorImageSource'
 import { saveWhiteboardFiles } from '../../utils/whiteboardAI'
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react'
@@ -1950,7 +1953,32 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     }
   })
   // 顶部工具栏右侧操作项（数据驱动，便于窗口变窄时溢出收纳）
+  const [vaultId, setVaultId] = useState(null)
+  const encrypted = currentNote?.content?.startsWith(vaultPrefix)
+  const closeVault = () => setVaultId(null)
+  useEffect(closeVault, [selectedNoteId])
+  const vaultDialog = currentNote && vaultId === selectedNoteId && (
+    <VaultDialog key={selectedNoteId} note={currentNote} close={closeVault} save={async (patch, move) => {
+      const live = useStore.getState().notes.find(item => item.id === selectedNoteId)
+      if (hasUnsavedChangesRef.current || selectedNoteIdRef.current !== selectedNoteId ||
+          live?.content !== currentNote.content || live?.updated_at !== currentNote.updated_at) throw Error()
+      ensureUpdateSucceeded(await updateNote(selectedNoteId, { ...patch, expectedVaultContent: currentNote.content }))
+      if (selectedNoteIdRef.current === selectedNoteId) applyFreshNoteSnapshot({ ...currentNote, ...patch })
+      if (move) {
+        const store = useStore.getState()
+        if (store.notes.find(n => n.id === selectedNoteId)?.content !== patch.content) throw Error()
+        ensureUpdateSucceeded(await store.deleteNote(selectedNoteId))
+      }
+    }} />
+  )
   const toolbarActions = [
+    !isStandaloneMode && noteType === 'markdown' && {
+      key: 'vault', label: '移入密码箱', icon: <LockIcon sx={{ fontSize: 18 }} />,
+      onClick: () => {
+        if (hasUnsavedChangesRef.current || isAutoSaving || isOpenInStandaloneWindow) return showError('请先保存笔记并关闭独立窗口')
+        setVaultId(selectedNoteId)
+      }
+    },
     !isStandaloneMode && {
       key: 'standalone',
       label: t('notes.openInNewWindow'),
@@ -2080,6 +2108,11 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   const [historyOpen, setHistoryOpen] = useState(false)
   const overflowActions = toolbarActions.slice(actionVisibleCount)
 
+  if (encrypted) return <Box sx={{ height: '100%', display: 'grid', placeItems: 'center' }}>
+    <Button startIcon={<LockIcon />} onClick={() => isStandaloneMode ? showError('请在主窗口解锁') : setVaultId(selectedNoteId)}>已上锁 · 解锁查看</Button>
+    {vaultDialog}
+  </Box>
+
   if (!selectedNoteId) {
     return (
       <Box
@@ -2130,6 +2163,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         }
       }}
     >
+      {vaultDialog}
       {noteType !== 'whiteboard' && (
         <Menu
           anchorEl={exportMenuAnchor}

@@ -254,7 +254,7 @@ const LayerBar = ({ byLayer, total, value, onChange }) => (
 );
 
 /* ── 模型卡片 ── */
-const ModelTile = ({ model, download, busy, onDownload, onCancel, onSwitch }) => {
+const ModelTile = ({ model, download, busy, onDownload, onImport, onCancel, onSwitch }) => {
   const progress = download ? Math.min(99, (download.loaded / download.total) * 100) : 0;
   return (
     <Box sx={(theme) => ({
@@ -281,6 +281,7 @@ const ModelTile = ({ model, download, busy, onDownload, onCancel, onSwitch }) =>
         <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
           {download ? `${formatMB(download.loaded)} / ${formatMB(download.total)}` : model.active ? '使用中' : model.installed ? '已下载' : ''}
         </Typography>
+        {!model.installed && !download && <Button size="small" disabled={busy} onClick={onImport}>导入</Button>}
         {download ? (
           <Button size="small" onClick={onCancel}>取消</Button>
         ) : !model.active && (
@@ -376,9 +377,9 @@ const Mem0Settings = () => {
     loadStatus();
   };
 
-  const handleDownload = async (modelId) => {
+  const handleDownload = async (modelId, importLocal = false) => {
     setMessage(null);
-    const result = await api.downloadModel({ modelId });
+    const result = await api.downloadModel({ modelId, importLocal });
     if (result?.success) setMessage({ type: 'success', text: '已切换到新模型' });
     else if (!result?.cancelled) setMessage({ type: 'error', text: result?.error || '下载失败' });
     loadStatus();
@@ -574,6 +575,7 @@ const Mem0Settings = () => {
               download={status?.download?.modelId === model.id ? status.download : null}
               busy={!!status?.download || !!status?.reindex}
               onDownload={() => handleDownload(model.id)}
+              onImport={() => handleDownload(model.id, true)}
               onCancel={() => api.cancelDownload()}
               onSwitch={() => handleSetModel(model.id)}
             />

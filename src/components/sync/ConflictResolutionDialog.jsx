@@ -149,7 +149,7 @@ const ConflictResolutionDialog = ({ open, conflict, onResolve, onCancel }) => {
         <Alert severity="warning" sx={{ mb: 2 }}>
           <Typography variant="body2">
             <strong>{getFileTypeLabel(fileType)}</strong> "{fileName || fileId}"
-            在本地和云端都有修改。请选择要保留的版本。
+            在本机和云端都有修改。两份内容已存入本机历史版本。
           </Typography>
         </Alert>
 
@@ -207,11 +207,12 @@ const ConflictResolutionDialog = ({ open, conflict, onResolve, onCancel }) => {
         )}
       </DialogContent>
 
-      <DialogActions sx={{ px: 3, py: 2 }}>
+      <DialogActions sx={{ px: 3, py: 2, flexWrap: 'wrap', gap: 1 }}>
         <Button onClick={onCancel} color="inherit">
           取消同步
         </Button>
         <Box sx={{ flex: 1 }} />
+        <Button onClick={() => onResolve('both')} variant="outlined">保留两份，云端另存</Button>
         <Button
           onClick={() => onResolve('local')}
           variant="outlined"

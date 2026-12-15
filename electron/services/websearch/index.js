@@ -85,6 +85,8 @@ class WebSearchService {
 
   _resolveEndpoint(cfg) {
     const provider = cfg.webSearchProvider || DEFAULT_PROVIDER;
+    if (provider === 'deepseek') return PROVIDER_ENDPOINTS.deepseek;
+    if (provider === 'feedcoop') return PROVIDER_ENDPOINTS.feedcoop;
     return cleanText((cfg.webSearchApiUrl && cfg.webSearchApiUrl.trim())
       || PROVIDER_ENDPOINTS[provider]
       || PROVIDER_ENDPOINTS[DEFAULT_PROVIDER]);
@@ -126,7 +128,10 @@ class WebSearchService {
 
     const endpoint = this._resolveEndpoint(cfg);
     const count = Math.min(Math.max(Number(opts.count) || Number(cfg.webSearchCount) || 5, 1), 20);
-    const body = this._buildRequestBody(q, count);
+    const deepseek = endpoint === PROVIDER_ENDPOINTS.deepseek;
+    const body = deepseek
+      ? { query: Array.from(q).slice(0, 128).join(''), count: Math.floor(count) }
+      : this._buildRequestBody(q, count);
 
     try {
       const response = await fetch(endpoint, {
@@ -136,7 +141,7 @@ class WebSearchService {
           Authorization: `Bearer ${cfg.webSearchApiKey}`
         },
         body: JSON.stringify(body),
-        signal: opts.abortSignal
+        signal: opts.abortSignal ? AbortSignal.any([opts.abortSignal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000)
       });
 
       const text = await response.text();

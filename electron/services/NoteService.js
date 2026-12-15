@@ -136,6 +136,16 @@ class NoteService extends EventEmitter {
     }
 
     try {
+      // A stale editor must never overwrite a lock applied from another window.
+      if (normalizedData.expectedVaultContent !== undefined || normalizedData.content !== undefined) {
+        const current = this.noteDAO.findById(id);
+        const expected = normalizedData.expectedVaultContent;
+        delete normalizedData.expectedVaultContent;
+        if ((expected !== undefined && current?.content !== expected) ||
+            (current?.content?.startsWith('FLOTA-LOCK-1:') && current.content !== normalizedData.content && expected !== current.content)) {
+          return { success: false, error: '笔记已上锁或已更新，请重新打开' };
+        }
+      }
       // 清除自动保存定时器
       this.clearAutoSaveTimer(id);
       

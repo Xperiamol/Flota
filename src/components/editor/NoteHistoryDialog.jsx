@@ -56,7 +56,7 @@ export default function NoteHistoryDialog({ noteId, onClose, onRestored }) {
         <Box sx={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', flexDirection: { xs: 'column', sm: 'row' }, borderTop: 1, borderColor: 'divider', mt: 1 }}>
           <List sx={{ ...editorScrollbarSx, width: { xs: '100%', sm: 210 }, minHeight: 0, flexShrink: 0, overflow: 'auto', maxHeight: { xs: 140, sm: 'none' }, borderRight: { sm: 1 }, borderColor: 'divider', p: 1 }}>
             {versions.map(item => <ListItemButton key={item.id} selected={item.id === selected} onClick={() => setSelected(item.id)} disabled={restoring} sx={{ borderRadius: 2, mb: .5 }}>
-              <ListItemText primary={new Date(item.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} secondary={`${item.length || 0} 字符 · ${item.title || '未命名笔记'}`} primaryTypographyProps={{ fontSize: 13, fontWeight: 600 }} secondaryTypographyProps={{ noWrap: true, fontSize: 12 }} />
+              <ListItemText primary={new Date(item.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} secondary={`${item.source ? item.source + " · " : ""}${item.length || 0} 字符 · ${item.title || '未命名笔记'}`} primaryTypographyProps={{ fontSize: 13, fontWeight: 600 }} secondaryTypographyProps={{ noWrap: true, fontSize: 12 }} />
             </ListItemButton>)}
           </List>
           <Box sx={{ ...editorScrollbarSx, flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', p: { xs: 2, sm: 3 } }}>

@@ -336,6 +336,16 @@ class FolderDav {
       case 'failUpload':
         engine.client.failUpload = op.path
         break
+      case 'conflictChoice':
+        engine.syncIPCHandler = { requestConflictResolution: async () => {
+          if (op.choice === 'cancel') throw new Error('用户取消同步')
+          return op.choice
+        } }
+        break
+      case 'versions':
+        outputs.push(db.prepare('SELECT snapshot FROM note_versions WHERE note_id = ?').all(byTitle(op.title).id)
+          .map(row => JSON.parse(row.snapshot).content))
+        break
       case 'trySync':
         try { outputs.push({ op: 'trySync', result: await engine.performSync() }) }
         catch (error) { outputs.push({ op: 'trySync', error: error.message }) }

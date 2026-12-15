@@ -49,7 +49,7 @@ const useAIAutoAnnotate = ({ selectedNoteId, notes, onSuggestTitle, onSuggestTag
       if (!wantTitle && !wantTags) return
 
       const content = String(note.content || '')
-      if (content.trim().length < 30) return
+      if (content.startsWith('FLOTA-LOCK-1:') || content.trim().length < 30) return
 
       const contentHash = `${content.length}:${content.slice(0, 64)}:${content.slice(-64)}`
       const last = lastAnnotateRef.current.get(key)

@@ -113,13 +113,14 @@ const ObsidianImportExport = () => {
     setImporting(false);
   };
 
+  const [gitSnapshot, setGitSnapshot] = useState(false);
   const handleExport = async () => {
     setExporting(true);
     setExportResult(null);
     setExportProgress(null);
 
     const result = await exportToObsidian({
-      // 可以添加过滤条件
+      gitSnapshot,
       filters: {}
     });
 
@@ -322,6 +323,8 @@ const ObsidianImportExport = () => {
           {exporting ? '导出中...' : '选择文件夹导出'}
         </Button>
 
+        <FormControlLabel control={<Checkbox checked={gitSnapshot} onChange={e => setGitSnapshot(e.target.checked)} />}
+          label="在新子目录创建本地 Git 快照（单次提交，不上传）" />
         {exportProgress && (
           <Box sx={{ mt: 2 }}>
             {exportProgress.phase === 'started' && (

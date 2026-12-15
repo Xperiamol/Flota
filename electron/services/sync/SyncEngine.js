@@ -1241,54 +1241,31 @@ class SyncEngine extends EventEmitter {
     // ── global_settings 及双端都改了的笔记：冲突处理 / 时间戳仲裁 ──
     const isGlobalData = fileId === 'global_settings';
 
-    // 首次同步（无 cachedEntry）一律按 LWW 自动仲裁，不弹冲突 dialog —— 否则 N 个文件会狂弹 N 次
-    const isFirstSyncForFile = !cachedEntry;
-
-    if (!isGlobalData && localChanged && remoteChanged && !isFirstSyncForFile && this.syncIPCHandler && this.config.conflictStrategy === 'ask') {
-      // 检测到真正的冲突，需要用户决策（仅对笔记启用）
-      this.log(`[Conflict] 检测到冲突: ${fileId}`);
-
-      try {
-        // 下载远程内容用于对比
-        const remoteContent = await this.downloadForConflict(remotePath, fileId);
-
-        const conflictData = {
-          fileId,
-          fileName: this.getFileName(fileId, localData),
-          fileType: this.getFileType(fileId),
-          localVersion: this.getLocalData(fileId, localData),
-          remoteVersion: remoteContent,
-          localTime: localEntry.t,
-          remoteTime: remoteEntry.t,
-        };
-
-        // 请求用户解决冲突
-        const resolution = await this.syncIPCHandler.requestConflictResolution(conflictData);
-
-        if (resolution === 'local') {
-          // 用户选择保留本地版本
-          this.log(`[Conflict] 用户选择本地版本: ${fileId}`);
-          return {
-            operation: 'upload',
-            fileId,
-            remotePath,
-            localEntry,
-            data: this.getLocalData(fileId, localData),
-          };
-        } else if (resolution === 'remote') {
-          // 用户选择保留远程版本
-          this.log(`[Conflict] 用户选择远程版本: ${fileId}`);
-          return {
-            operation: 'download',
-            fileId,
-            remotePath,
-            remoteEntry,
-          };
-        }
-      } catch (error) {
-        this.logError(`冲突解决失败: ${fileId}`, error);
-        // 如果冲突解决失败（超时、取消等），回退到时间戳策略
-        this.log(`[Conflict] 回退到时间戳策略: ${fileId}`);
+    if (!isGlobalData && localChanged && remoteChanged) {
+      const local = this.getLocalData(fileId, localData);
+      const content = await this.client.downloadText(remotePath);
+      if (!this.matchesNoteHash(content, remoteEntry)) throw new Error('云端冲突版本校验失败，请重新同步');
+      const meta = remoteEntry.meta || {};
+      const remote = { title: meta.title || '', tags: meta.tags || '', category: meta.category || 'default',
+        note_type: meta.note_type || (remoteEntry.ext === '.wb' ? 'whiteboard' : 'markdown'),
+        meta: meta.extra || null, content };
+      // The two local snapshots are independent of the optional periodic history setting.
+      this.storage.noteDAO.protectConflict(fileId, local, remote);
+      if (this.syncIPCHandler && this.config.conflictStrategy === 'ask') {
+        const preview = note => note.content.startsWith('FLOTA-LOCK-1:') ? '已上锁' :
+          [note.title, note.content].filter(Boolean).join('\n\n');
+        const resolution = await this.syncIPCHandler.requestConflictResolution({
+          fileId, fileName: this.getFileName(fileId, localData), fileType: this.getFileType(fileId),
+          localVersion: preview(local), remoteVersion: preview(remote), localTime: localEntry.t, remoteTime: remoteEntry.t,
+        });
+        if (resolution === 'remote') return { operation: 'download', fileId, remotePath, remoteEntry };
+        if (resolution !== 'local' && resolution !== 'both') throw new Error('已取消冲突处理');
+        const copyId = resolution === 'both'
+          ? 'conflict-' + crypto.createHash('sha256').update(JSON.stringify([fileId, remoteEntry.h, remoteEntry.t])).digest('hex')
+          : null;
+        if (copyId) await this.downloadNoteAssets(remote);
+        this.storage.noteDAO.protectConflict(fileId, local, remote, copyId);
+        return { operation: 'upload', fileId, remotePath, localEntry, data: local };
       }
     }
 

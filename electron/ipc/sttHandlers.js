@@ -11,10 +11,16 @@ const registerSttHandlers = (services) => {
     { channel: 'stt:get-config', handler: tryCatch('getConfig', '获取STT配置失败') },
     { channel: 'stt:save-config', handler: tryCatch('saveConfig', '保存STT配置失败') },
     { channel: 'stt:test-connection', handler: tryCatch('testConnection', '测试STT连接失败') },
-    { channel: 'stt:prepare-offline', handler: async event => {
+    { channel: 'stt:prepare-offline', handler: async (event, options) => {
       try {
+        let sourceDir
+        if (options?.importLocal === true) {
+          const selected = await require('electron').dialog.showOpenDialog({ title: '选择 Xenova/whisper-tiny 文件夹（含 onnx 子目录）', properties: ['openDirectory'] })
+          if (selected.canceled) return { cancelled: true }
+          sourceDir = selected.filePaths[0]
+        }
         return { success: true, data: await services.sttService.offline.run('prepare', null, null,
-          progress => { if (!event.sender.isDestroyed()) event.sender.send('stt:model-progress', progress) }) };
+          progress => { if (!event.sender.isDestroyed()) event.sender.send('stt:model-progress', progress) }, sourceDir) };
       } catch (error) { return { success: false, error: error.message }; }
     } },
     {

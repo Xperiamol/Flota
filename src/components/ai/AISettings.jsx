@@ -149,6 +149,11 @@ const AISettings = ({ showSnackbar }) => {
       ...config,
       [field]: value
     };
+    if (field === 'webSearchProvider' && value !== config.webSearchProvider) {
+      // Never forward the previous provider's key to a different service.
+      newConfig.webSearchApiKey = '';
+      dirtySecretsRef.current.add('webSearchApiKey');
+    }
     setConfig(newConfig);
 
     // 自动保存逻辑：除了文本输入框外，其他修改立即保存
@@ -415,7 +420,8 @@ const AISettings = ({ showSnackbar }) => {
                 label="搜索服务商"
                 onChange={(e) => handleConfigChange('webSearchProvider', e.target.value)}
               >
-                <MenuItem value="feedcoop">官方联网搜索</MenuItem>
+                <MenuItem value="feedcoop">FeedCoop</MenuItem>
+                <MenuItem value="deepseek">DeepSeek 搜索</MenuItem>
                 <MenuItem value="custom">自定义端点</MenuItem>
               </Select>
             </FormControl>
@@ -425,6 +431,7 @@ const AISettings = ({ showSnackbar }) => {
               fullWidth
               size="small"
               label="搜索 API 密钥"
+              helperText={config.webSearchProvider === 'deepseek' ? '填写 DeepSeek 官方 API Key，切换服务商后需重新填写。' : '切换服务商后需重新填写密钥。'}
               type="password"
               value={config.webSearchApiKey || ''}
               onChange={(e) => handleConfigChange('webSearchApiKey', e.target.value)}

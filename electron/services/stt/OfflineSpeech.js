@@ -9,13 +9,13 @@ class OfflineSpeech {
     this.worker = null;
   }
   status() {
-    return { ready: fs.existsSync(path.join(this.cacheDir, 'ready.json')), busy: Boolean(this.worker) };
+    return { ready: fs.existsSync(path.join(this.cacheDir, 'ready.json')) && require('../modelDownload').installed(this.cacheDir, 'Xenova/whisper-tiny'), busy: Boolean(this.worker) };
   }
-  run(mode, audio, language, onProgress = () => {}) {
+  run(mode, audio, language, onProgress = () => {}, sourceDir = null) {
     if (this.worker) return Promise.reject(new Error('语音模型正在处理，请稍后再试'));
     if (mode === 'transcribe' && !this.status().ready) return Promise.reject(new Error('请先到语音转文字设置下载离线模型'));
     return new Promise((resolve, reject) => {
-      const worker = new Worker(path.join(__dirname, 'offlineWorker.js'), { workerData: { mode, cacheDir: this.cacheDir, audio, language } });
+      const worker = new Worker(path.join(__dirname, 'offlineWorker.js'), { workerData: { mode, cacheDir: this.cacheDir, audio, language, sourceDir } });
       this.worker = worker;
       const finish = (error, data) => {
         this.worker = null;

@@ -194,7 +194,7 @@ class SyncIPCHandler {
       }
 
       // 解析用户选择
-      if (resolution === 'local' || resolution === 'remote') {
+      if (['local', 'remote', 'both'].includes(resolution)) {
         conflict.resolve(resolution);
         this.pendingConflicts.delete(conflictId);
         return { success: true };

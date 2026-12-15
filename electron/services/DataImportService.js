@@ -916,7 +916,7 @@ class DataImportService extends EventEmitter {
   }
 
   async exportToObsidian(options = {}) {
-    const { exportPath = null, ...exportOptions } = options;
+    const { exportPath = null, gitSnapshot = false, ...exportOptions } = options;
 
     let outputPath = exportPath;
     if (!outputPath) {
@@ -935,7 +935,21 @@ class DataImportService extends EventEmitter {
     const exporter = this.exporters.obsidian;
     this.forwardEvents(exporter, 'obsidian-export');
 
-    return exporter.export({ exportPath: outputPath, ...exportOptions });
+    if (!gitSnapshot) return exporter.export({ exportPath: outputPath, ...exportOptions });
+    const files = require('node:fs/promises');
+    const execute = require('node:util').promisify(require('node:child_process').execFile);
+    const directory = await files.mkdtemp(require('node:path').join(outputPath, 'Flota-'));
+    const git = (...args) => execute('git', ['-c', 'core.hooksPath=' + path.join(directory, '.git', 'no-hooks'), ...args], {
+      cwd: directory, timeout: 120000,
+      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null' }
+    });
+    await git('init', '--quiet', '--template=');
+    const result = await exporter.export({ exportPath: directory, ...exportOptions });
+    if (!result.success) return result;
+    if (result.data?.errorCount) return { success: false, error: '部分笔记导出失败，未提交 Git 快照' };
+    await git('add', '--all', '--', '.');
+    await git('-c', 'user.name=Flota', '-c', 'user.email=backup@localhost', 'commit', '-m', 'Flota Markdown snapshot');
+    return result;
   }
 
   /**

@@ -37,12 +37,17 @@ async function run() {
   env.cacheDir = workerData.cacheDir;
   env.allowLocalModels = true;
   env.localModelPath = workerData.cacheDir + path.sep;
-  env.allowRemoteModels = workerData.mode === 'prepare';
+  env.allowRemoteModels = false;
   env.backends.onnx.wasm.numThreads = 1;
   env.backends.onnx.logLevel = 'error';
-  const pipe = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
-    quantized: true, local_files_only: workerData.mode !== 'prepare',
-    progress_callback: progress => parentPort.postMessage({ type: 'progress', data: { status: progress.status, progress: progress.progress } }),
+  const model = 'Xenova/whisper-tiny';
+  if (workerData.mode === 'prepare') {
+    await require('../modelDownload').prepareModel(workerData.cacheDir, model, (loaded, total) => {
+      parentPort.postMessage({ type: 'progress', data: { status: 'progress', progress: loaded * 100 / total } });
+    }, null, workerData.sourceDir);
+  }
+  const pipe = await pipeline('automatic-speech-recognition', model, {
+    quantized: true, local_files_only: true
   });
   try {
     if (workerData.mode === 'prepare') {

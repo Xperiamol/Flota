@@ -40,7 +40,7 @@ export const stripMarkdownInline = (text = '') => String(text || '')
   .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '$1')
   .replace(/\$(?=\S)([^$\n]+?\S)\$/g, '$1')
 
-export const stripMarkdownToPreviewText = (content = '') => stripMarkdownInline(
+export const stripMarkdownToPreviewText = (content = '') => String(content).startsWith('FLOTA-LOCK-1:') ? '已加密' : stripMarkdownInline(
   stripMarkdownBlocks(content)
     .replace(AUDIO_MARKDOWN_PATTERN, '【语音】')
     .replace(/!\[[^\]]*\]\([^)]+\)/g, '【图片】')

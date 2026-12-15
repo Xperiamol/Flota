@@ -30,11 +30,32 @@ class NoteDAO {
     return this.dbManager.getDatabase();
   }
 
+  protectConflict(syncId, local, remote, copyId) {
+    const db = this.getDB();
+    db.transaction(() => {
+      const current = db.prepare('SELECT * FROM notes WHERE sync_id = ?').get(syncId);
+      if (!current || current.is_deleted || historyRevision(current) !== historyRevision(local)) {
+        throw new Error('冲突处理期间笔记发生变化，请重新同步');
+      }
+      const insert = db.prepare('INSERT INTO note_versions(note_id, snapshot, created_at) VALUES(?, ?, ?)');
+      const recent = db.prepare('SELECT snapshot FROM note_versions WHERE note_id = ? ORDER BY id DESC LIMIT 2')
+        .all(current.id).map(row => row.snapshot);
+      for (const [note, source] of [[current, '本机冲突副本'], [remote, '云端冲突副本']]) {
+        const snapshot = JSON.stringify({ ...historySnapshot(note), source });
+        if (!recent.includes(snapshot)) insert.run(current.id, snapshot, Date.now());
+      }
+      if (copyId && !db.prepare('SELECT id FROM notes WHERE sync_id = ?').get(copyId)) {
+        this.createInTransaction({ ...historySnapshot(remote), sync_id: copyId, title: (remote.title || '未命名笔记') + ' · 云端副本' });
+      }
+    })();
+  }
+
   listVersions(noteId) {
     const note = this.findById(noteId);
     if (!note) throw new Error('笔记不存在');
     const versions = this.getDB().prepare(`SELECT id, created_at,
       json_extract(snapshot, '$.title') AS title,
+      json_extract(snapshot, '$.source') AS source,
       length(json_extract(snapshot, '$.content')) AS length
       FROM note_versions WHERE note_id = ? ORDER BY id DESC`).all(noteId);
     const settings = new SettingDAO();

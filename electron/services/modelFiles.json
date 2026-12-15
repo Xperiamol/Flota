@@ -1,0 +1,56 @@
+{
+  "Xenova/whisper-tiny": {
+    "revision": "5332fcc35e32a33b86612b9a57a89be7906102b1",
+    "files": {
+      "config.json": [
+        2248,
+        "dea913aa8ec7d53db029e97c97a766d534c8da04"
+      ],
+      "generation_config.json": [
+        3716,
+        "72e54ad7340e05287aa731f9d8556b5368be3fe0"
+      ],
+      "onnx/decoder_model_merged_quantized.onnx": [
+        30727765,
+        "6c0c125986b007d2e3734bec84c18bda0152071b90b87fadac6d7764499927a0"
+      ],
+      "onnx/encoder_model_quantized.onnx": [
+        10124910,
+        "fd9d995b9dcb0520f0dbf6cf68651af639fc385f594d9d876e69ca2802dc438e"
+      ],
+      "preprocessor_config.json": [
+        339,
+        "91876762a536a746d268353c5cba57286e76b058"
+      ],
+      "tokenizer.json": [
+        2480466,
+        "1e95340ff836fad1b5932e800fb7b8c5e6d78a74"
+      ],
+      "tokenizer_config.json": [
+        282683,
+        "d13b786c04765fb1a06492b53587752cd67665ea"
+      ]
+    }
+  },
+  "Xenova/paraphrase-multilingual-MiniLM-L12-v2": {
+    "revision": "2c4055b12046f11709e9df2c122e59ffbdc2f900",
+    "files": {
+      "config.json": [
+        673,
+        "ce7fe159b2eee53ef2b9704a72a4efa6c22248b4"
+      ],
+      "onnx/model_quantized.onnx": [
+        118308126,
+        "66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc"
+      ],
+      "tokenizer.json": [
+        17082913,
+        "b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441"
+      ],
+      "tokenizer_config.json": [
+        496,
+        "9f3bfd538ec86d360dc988dac25e3cfb0c4c14d5"
+      ]
+    }
+  }
+}

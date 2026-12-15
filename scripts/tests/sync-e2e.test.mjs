@@ -580,3 +580,23 @@ test('AI 从笔记创建任务并嵌入清单是一个事务，保存失败不�
     assert.ok(success.descriptions.every(text => text.includes('app://note/')))
   } finally { cloud.cleanup() }
 })
+
+test('取消冲突不会覆盖任一端，重试保留两份，历史不重复', () => {
+  const cloud = createCloud()
+  try {
+    const title = '冲突选择'
+    startWithSharedNote(cloud, title, '起点')
+    cloud.run('A', [{ op: 'edit', title, content: '本机' }])
+    cloud.run('B', [{ op: 'edit', title, content: '云端' }, { op: 'sync' }])
+    cloud.run('A', [{ op: 'conflictChoice', choice: 'cancel' }, { op: 'trySync' }])
+    assert.equal(cloud.note('A', title).content, '本机')
+    assert.equal(cloud.run('A', [{ op: 'versions', title }])[0].length, 2)
+    cloud.run('A', [{ op: 'conflictChoice', choice: 'both' }, { op: 'sync' }])
+    assert.equal(cloud.note('A', title + ' · 云端副本').content, '云端')
+    assert.deepEqual(cloud.run('A', [{ op: 'versions', title }])[0].sort(), ['本机', '云端'].sort())
+    cloud.sync('A')
+    cloud.sync('B')
+    assert.equal(cloud.note('B', title).content, '本机')
+    assert.equal(cloud.note('B', title + ' · 云端副本').content, '云端')
+  } finally { cloud.cleanup() }
+})

@@ -104,8 +104,7 @@ const EMBEDDING_MODELS = {
     files: ['config.json', 'tokenizer_config.json', 'tokenizer.json', 'onnx/model_quantized.onnx'],
   },
 };
-const MODEL_HOSTS = ['https://huggingface.co', 'https://hf-mirror.com'];
-const DOWNLOAD_HEADER_TIMEOUT_MS = 15000;
+const modelDownload = require('./modelDownload');
 
 const REINDEX_BATCH = 16;
 
@@ -417,6 +416,10 @@ class Mem0Service extends EventEmitter {
   /** 模型文件齐全的根目录；没装返回 null @private */
   _findModelRoot(modelId) {
     for (const root of [this._bundledModelsPath(), this._userModelsPath()]) {
+      if (!EMBEDDING_MODELS[modelId]?.bundled && EMBEDDING_MODELS[modelId]) {
+        if (modelDownload.installed(root, modelId)) return root;
+        continue;
+      }
       const dir = path.join(root, modelId);
       if (fs.existsSync(path.join(dir, 'config.json'))
         && fs.existsSync(path.join(dir, 'onnx', 'model_quantized.onnx'))) {
@@ -515,75 +518,32 @@ class Mem0Service extends EventEmitter {
   /**
    * 下载模型到用户目录。先试官方源，连不上再走镜像；文件先写 .part，全部完成后再改名。
    */
-  async downloadModel(modelId) {
+  async downloadModel(modelId, sourceDir = null) {
     const cfg = EMBEDDING_MODELS[modelId];
     if (!cfg || cfg.bundled) throw new Error('该模型无需下载');
     if (this._findModelRoot(modelId)) return { success: true, alreadyInstalled: true };
     if (this._download) throw new Error('已有模型正在下载');
 
-    const targetDir = path.join(this._userModelsPath(), modelId);
     const controller = new AbortController();
     this._download = { modelId, loaded: 0, total: cfg.sizeMB * 1024 * 1024, abort: controller };
     this._emitStatus();
 
-    const { Readable } = require('stream');
-    const { pipeline: streamPipeline } = require('stream/promises');
-    const written = [];
     try {
-      for (const file of cfg.files) {
-        const dest = path.join(targetDir, file);
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        const res = await this._fetchModelFile(modelId, file, controller.signal);
-        const partPath = `${dest}.part`;
-        let lastEmit = 0;
-        const counter = new (require('stream').Transform)({
-          transform: (chunk, _enc, cb) => {
-            this._download.loaded += chunk.length;
-            const now = Date.now();
-            if (now - lastEmit > 300) { lastEmit = now; this._emitStatus(); }
-            cb(null, chunk);
-          },
-        });
-        await streamPipeline(Readable.fromWeb(res.body), counter, fs.createWriteStream(partPath), { signal: controller.signal });
-        written.push([partPath, dest]);
-      }
-      for (const [partPath, dest] of written) fs.renameSync(partPath, dest);
+      let lastEmit = 0;
+      await modelDownload.prepareModel(this._userModelsPath(), modelId, (loaded, total) => {
+        this._download.loaded = loaded;
+        this._download.total = total;
+        if (Date.now() - lastEmit > 300) { lastEmit = Date.now(); this._emitStatus(); }
+      }, controller.signal, sourceDir);
       console.log('[Mem0] Model downloaded:', modelId);
       return { success: true };
     } catch (error) {
-      for (const [partPath] of written) { try { fs.unlinkSync(partPath); } catch (_) {} }
       if (controller.signal.aborted) return { success: false, cancelled: true };
       throw new Error(`下载失败：${error.message}`);
     } finally {
       this._download = null;
       this._emitStatus();
     }
-  }
-
-  /** @private */
-  async _fetchModelFile(modelId, file, signal) {
-    let lastError;
-    for (const host of MODEL_HOSTS) {
-      const url = `${host}/${modelId}/resolve/main/${file}`;
-      const headerTimeout = new AbortController();
-      const timer = setTimeout(() => headerTimeout.abort(), DOWNLOAD_HEADER_TIMEOUT_MS);
-      const onAbort = () => headerTimeout.abort();
-      signal.addEventListener('abort', onAbort);
-      try {
-        const res = await fetch(url, { redirect: 'follow', signal: headerTimeout.signal });
-        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-        clearTimeout(timer);
-        return res;
-      } catch (error) {
-        lastError = error;
-        if (signal.aborted) throw error;
-        console.warn(`[Mem0] Download ${file} from ${host} failed:`, error.message);
-      } finally {
-        clearTimeout(timer);
-        signal.removeEventListener('abort', onAbort);
-      }
-    }
-    throw lastError || new Error('无法连接模型下载源');
   }
 
   cancelDownload() {

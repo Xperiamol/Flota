@@ -47,11 +47,12 @@ const STTSettings = ({ showSnackbar }) => {
   const [modelStatus, setModelStatus] = useState('');
   const [modelError, setModelError] = useState(false);
   const fileInput = useRef(null);
-  useEffect(() => window.electronAPI?.stt?.onModelProgress?.(() => setModelStatus('正在下载并加载模型，请保持网络连接…')), []);
-  const prepareOffline = async () => {
+  useEffect(() => window.electronAPI?.stt?.onModelProgress?.(data => setModelStatus(data.progress ? '正在准备模型 · ' + Math.round(data.progress) + '%' : '正在加载模型…')), []);
+  const prepareOffline = async (importLocal = false) => {
     setPreparing(true); setModelError(false); setModelStatus('正在准备离线模型…');
     try {
-      const result = await window.electronAPI.stt.prepareOffline();
+      const result = await window.electronAPI.stt.prepareOffline({ importLocal });
+      if (result.cancelled) { setModelStatus(''); return; }
       if (!result.success) throw new Error(result.error);
       await loadConfig(); setModelStatus('模型已就绪，现在可以断网转写。');
     } catch (e) { setModelError(true); setModelStatus(e.message); }
@@ -201,7 +202,7 @@ const STTSettings = ({ showSnackbar }) => {
           <Box><Typography sx={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.025em' }}>Whisper</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>轻量离线语音模型</Typography></Box>
           <Chip size="small" icon={ready ? <CheckCircleRounded /> : <DownloadRounded />} label={preparing ? '正在准备' : ready ? '模型已就绪' : '等待下载'} color={ready ? 'success' : 'default'} sx={{ borderRadius: '8px', fontSize: 11, height: 26 }} />
         </Box>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, lineHeight: 1.8 }}>支持中文、英文等语言。首次从 Hugging Face 下载模型，之后即可断网识别。</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, lineHeight: 1.8 }}>支持中文、英文等语言。支持断点续传，主站不可用时尝试镜像。也可导入 Xenova/whisper-tiny 文件夹，校验后离线识别。</Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 1, color: 'text.secondary' }}><ShieldOutlined sx={{ fontSize: 15 }} /><Typography variant="caption">录音不上传，也不会自动切换到云端。</Typography></Box>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', my: 2.5, py: 2, borderTop: 1, borderBottom: 1, borderColor: 'divider' }}>
           <Box><Typography sx={{ fontSize: 13, fontWeight: 650 }}>识别语言</Typography><Typography variant="caption" color="text.secondary">选择录音中使用的语言</Typography></Box>
@@ -214,7 +215,8 @@ const STTSettings = ({ showSnackbar }) => {
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
           <Typography variant="caption" color="text.secondary">{!config.enabled ? '开启上方开关后即可转写' : ready ? '一切就绪，选一段录音试试' : '下载完成后即可离线使用'}</Typography>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            <Button variant={ready ? 'text' : 'contained'} disableElevation startIcon={preparing ? <CircularProgress size={15} color="inherit" /> : !ready ? <DownloadRounded /> : undefined} onClick={prepareOffline} disabled={preparing}>{preparing ? '准备中…' : ready ? '检查模型' : '下载离线模型'}</Button>
+            <Button variant={ready ? 'text' : 'contained'} disableElevation startIcon={preparing ? <CircularProgress size={15} color="inherit" /> : !ready ? <DownloadRounded /> : undefined} onClick={() => prepareOffline()} disabled={preparing}>{preparing ? '准备中…' : ready ? '检查模型' : '下载离线模型'}</Button>
+            <Button onClick={() => prepareOffline(true)} disabled={preparing}>从文件夹导入</Button>
             {ready && <Button variant="contained" disableElevation startIcon={testingTranscribe ? <CircularProgress size={15} color="inherit" /> : <AudioFileOutlined />} onClick={handleTestTranscribe} disabled={!config.enabled || preparing || testingTranscribe}>{testingTranscribe ? '识别中…' : '选择音频试一试'}</Button>}
           </Box>
         </Box>
