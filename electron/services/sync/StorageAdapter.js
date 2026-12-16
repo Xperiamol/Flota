@@ -260,7 +260,9 @@ class StorageAdapter {
           is_favorite: noteData.is_favorite || 0,
           is_deleted: noteData.is_deleted || 0,
           deleted_at: noteData.deleted_at,
-          updated_at: this.toSQLiteDateTime(noteData.updated_at),
+          updated_at: existing.content === noteData.content && existing.title === noteData.title &&
+            existing.note_type === noteData.note_type && !existing.is_deleted && !noteData.is_deleted
+            ? undefined : this.toSQLiteDateTime(noteData.updated_at),
           ...(noteData.meta !== undefined ? { meta: noteData.meta } : {}),
         },
         { skipChangeLog }

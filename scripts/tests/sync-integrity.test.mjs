@@ -417,3 +417,26 @@ test('释放同步锁临时失败后保留 owner 凭据，下一次可重试', (
     e.releaseSyncLock(); assert.equal(fs.existsSync(e.lockFilePath), false)
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('置顶、改标签和重复保存保留笔记时间，正文修改才更新', () => {
+  const { DatabaseSync } = require('node:sqlite')
+  const db = new DatabaseSync(':memory:')
+  try {
+    db.exec(`CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT, content TEXT, tags TEXT,
+      is_pinned INTEGER, is_deleted INTEGER, created_at TEXT, updated_at TEXT);
+      INSERT INTO notes VALUES (1, '日记', '原文', '', 0, 0, '2020-01-01', '2021-02-03')`)
+    const dao = Object.assign(Object.create(daoContext.module.exports.prototype), {
+      getDB: () => ({ prepare: sql => db.prepare(sql), transaction: fn => fn }),
+      changeLog: { logChange() {} }, syncTagUsage() {},
+    })
+    dao.togglePin(1)
+    dao.update(1, { is_pinned: 0, tags: '收件箱' })
+    dao.update(1, { title: '日记', content: '原文' })
+    assert.equal(dao.findById(1).updated_at, '2021-02-03')
+    dao.update(1, { content: '今天写的内容' })
+    assert.notEqual(dao.findById(1).updated_at, '2021-02-03')
+    assert.equal(dao.findById(1).created_at, '2020-01-01')
+  } finally {
+    db.close()
+  }
+})

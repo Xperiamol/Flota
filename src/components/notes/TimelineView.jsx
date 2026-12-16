@@ -398,7 +398,9 @@ const getTodoTime = (todo) =>
   Date.now()
 
 const buildNoteItemUncached = (note) => {
-  const time = toTime(note.updated_at || note.updatedAt || note.created_at || note.createdAt) || Date.now()
+  // Keep each note on its original day through sync, pinning and subsequent edits.
+  const edited = toTime(note.updated_at || note.updatedAt)
+  const time = toTime(note.created_at || note.createdAt) || edited || 0
   const isWhiteboard = note.note_type === 'whiteboard'
   const whiteboardSummary = isWhiteboard ? summarizeWhiteboard(note.content) : null
   const audios = extractAudios(note.content)
@@ -431,7 +433,7 @@ const buildNoteItemUncached = (note) => {
     audios: isWhiteboard ? whiteboardSummary.audios : audios,
     files,
     references,
-    whiteboardPreviewUrl: isWhiteboard ? getWhiteboardPreviewUrl(note, time) : '',
+    whiteboardPreviewUrl: isWhiteboard ? getWhiteboardPreviewUrl(note, edited || time) : '',
     time,
     tags: parseTags(note.tags),
     pinned: Boolean(note.is_pinned),

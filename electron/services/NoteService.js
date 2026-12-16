@@ -825,10 +825,8 @@ class NoteService extends EventEmitter {
           const finalTagsString = TagService.formatTags(finalTags);
 
           // 更新笔记标签
-          const result = this.noteDAO.update(noteId, {
-            tags: finalTagsString,
-            updated_at: new Date().toISOString()
-          });
+          if (finalTagsString === (existingNote.tags || '')) continue;
+          const result = this.noteDAO.update(noteId, { tags: finalTagsString });
 
           // 标签使用次数由 NoteDAO.update 按实际笔记重算
           if (result) updatedCount++;
