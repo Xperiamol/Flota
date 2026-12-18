@@ -46,7 +46,7 @@ export default function PrivateSpace({ close }) {
     setBusy(true)
     try { await action() }
     catch (e) {
-      setError(e.name === 'QuotaExceededError' ? '本机存储空间不足，原数据已保留' : '请检查密码和文件，或重新打开隐私空间')
+      setError(e.name === 'QuotaExceededError' ? '本机存储空间不足，原数据已保留' : '请检查密码和文件，或重新打开密码箱')
     } finally { setBusy(false) }
   }
   function commit(encrypted) {
@@ -102,7 +102,7 @@ export default function PrivateSpace({ close }) {
     setNotice('密码已重设，请用新密码解锁。')
   }
   return <Dialog open fullWidth maxWidth="sm" onClose={busy ? undefined : close} PaperProps={{sx:{borderRadius:5}}}>
-    <DialogTitle>{draft ? '私密笔记' : '隐私空间'}</DialogTitle>
+    <DialogTitle>{draft ? '私密笔记' : '密码箱'}</DialogTitle>
     <DialogContent>
       <Stack spacing={2} sx={{pt:1}}>
         {notice && <Typography variant="body2">{notice}</Typography>}
@@ -111,10 +111,10 @@ export default function PrivateSpace({ close }) {
           <TextField disabled={busy} type="password" label="新密码（至少 10 位）" value={key} onChange={e => setKey(e.target.value)} />
           <TextField disabled={busy} type="password" label="确认新密码" value={confirmation} onChange={e => setConfirmation(e.target.value)} />
         </> : recoveryCode && notes ? <>
-          <Typography>请把恢复码保存在安全处。它能重设本机隐私空间密码，不会上传，保存后无法再次查看。</Typography>
+          <Typography>请把恢复码保存在安全处。它能重设本机密码箱密码，不会上传，保存后无法再次查看。</Typography>
           <Typography component="code" sx={{ overflowWrap: 'anywhere', userSelect: 'text' }}>{recoveryCode}</Typography>
         </> : !notes ? <>
-          <Typography variant="body2" color="text.secondary">{sealed ? '输入本机密码，或选择手机导出的加密文件一并导入。' : '创建本机隐私空间。创建后可选择启用恢复码。'}</Typography>
+          <Typography variant="body2" color="text.secondary">{sealed ? '输入本机密码，或选择手机导出的加密文件一并导入。' : '创建本机密码箱。创建后可选择启用恢复码。'}</Typography>
           <TextField autoFocus disabled={busy} type="password" label="本机密码" value={key} onChange={e => setKey(e.target.value)} />
           {!sealed && <TextField disabled={busy} type="password" label="确认密码（至少 10 位）" value={confirmation} onChange={e => setConfirmation(e.target.value)} />}
           <Button component="label" disabled={busy}>{incoming?.name || '选择加密文件（可选）'}
@@ -125,7 +125,7 @@ export default function PrivateSpace({ close }) {
           <TextField label="标题" disabled={busy} value={draft.title} onChange={e => setDraft({...draft,title:e.target.value})} />
           <TextField label="正文" disabled={busy} multiline minRows={6} maxRows={14} value={draft.content} onChange={e => setDraft({...draft,content:e.target.value})}/>
         </> : <>
-          <Typography variant="body2" color="text.secondary">仅保存在本机。导出后在安卓「设置 → 隐私空间」使用本机密码导入。离开窗口会锁定。</Typography>
+          <Typography variant="body2" color="text.secondary">仅保存在本机。导出后在安卓「设置 → 密码箱」使用本机密码导入。离开窗口会锁定。</Typography>
           {notes.map(n => <ListItemButton key={n.id} onClick={() => setDraft(n)} sx={{borderRadius:2}}>
             <Typography noWrap>{n.title || n.content || '无标题'}</Typography>
           </ListItemButton>)}

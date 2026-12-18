@@ -300,12 +300,17 @@ class NoteDAO {
     // - 显式传入有效值 → 使用该值
     // - 同步场景 (skipChangeLog=true) 但未传/传了无效值 → 不修改 updated_at，保持原值
     //   （避免同步路径下因字段缺失而把 updated_at 误覆盖为 CURRENT_TIMESTAMP）
-    // - 普通场景未传 → 使用 CURRENT_TIMESTAMP（用户编辑自动刷新时间）
+    // - 自动保存相同内容、置顶、收藏和标签变动不刷新正文编辑时间。
     if (updated_at !== undefined && updated_at !== null) {
       updates.push('updated_at = ?');
       values.push(updated_at);
     } else if (!skipChangeLog) {
-      updates.push('updated_at = CURRENT_TIMESTAMP');
+      const fields = Object.entries({ title, content, note_type }).filter(([, value]) => value !== undefined);
+      if (fields.length) {
+        const changed = fields.map(([key]) => key + ' IS NOT ?').join(' OR ');
+        updates.push('updated_at = CASE WHEN ' + changed + ' THEN CURRENT_TIMESTAMP ELSE updated_at END');
+        values.push(...fields.map(([, value]) => value));
+      }
     }
     values.push(id);
 
@@ -668,7 +673,7 @@ class NoteDAO {
     const newPinnedState = note.is_pinned ? 0 : 1;
     const stmt = db.prepare(`
       UPDATE notes 
-      SET is_pinned = ?, updated_at = CURRENT_TIMESTAMP
+      SET is_pinned = ?
       WHERE id = ?
     `);
     

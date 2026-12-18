@@ -30,7 +30,7 @@ export default function VaultDialog({ note, save, close }) {
         const content = await sealNote(data, password)
         if (JSON.stringify(await openNote(content, password)) !== JSON.stringify(data)) throw Error()
         const original = localStorage.getItem(spaceKey)
-        if (!original) throw Error("请先在隐私空间设置密码")
+        if (!original) throw Error("请先在密码箱设置密码")
         const { notes: entries, dataKey } = await openLocalSpace(original, password)
         const now = Date.now()
         const entry = { ...data, tags: data.tags.split(',').filter(Boolean), id: crypto.randomUUID(), createdAt: now, updatedAt: now }
@@ -40,14 +40,14 @@ export default function VaultDialog({ note, save, close }) {
         if (live.current) await save({ title: '已上锁', content, tags: '' }, true)
       }
       close()
-    } catch { setError(!locked ? '移入未完成，请确认已设置隐私空间密码，并核对两处笔记' : !plain ? '密码错误或密文不完整' : '未能保存，请检查笔记是否已变化') }
+    } catch { setError(!locked ? '移入未完成，请确认已设置密码箱密码，并核对两处笔记' : !plain ? '密码错误或密文不完整' : '未能保存，请检查笔记是否已变化') }
     finally { setBusy(false) }
   }
   return <Dialog open onClose={busy ? undefined : close} fullWidth maxWidth="sm">
     <DialogTitle>{plain ? plain.title || '临时查看' : locked ? '解锁查看' : '移入密码箱'}</DialogTitle>
     <DialogContent>
       {plain ? <Typography sx={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{plain.content}</Typography> : <>
-        <Typography variant="body2">{locked ? '临时查看将在离开窗口或两分钟后关闭。' : '请输入已设置的隐私空间密码。原笔记加密后进入回收站，删除状态会同步。附件和已存在的备份仍在原处。'}</Typography>
+        <Typography variant="body2">{locked ? '临时查看将在离开窗口或两分钟后关闭。' : '请输入已设置的密码箱密码。原笔记加密后进入回收站，删除状态会同步。附件和已存在的备份仍在原处。'}</Typography>
         <TextField disabled={busy} autoFocus type="password" label="密码" value={password} onChange={e=>setPassword(e.target.value)} fullWidth margin="normal" />
       </>}
       {error && <Typography color="error">{error}</Typography>}

@@ -623,7 +623,7 @@ const Sidebar = () => {
             opacity: 0.5,
           }}
         />
-        <NavItem tooltip="隐私空间" active={privateOpen} onClick={() => setPrivateOpen(true)}>
+        <NavItem tooltip="密码箱" active={privateOpen} onClick={() => setPrivateOpen(true)}>
           <LockIcon sx={{ fontSize: '20px' }} />
         </NavItem>
         {privateOpen && <PrivateSpace close={() => setPrivateOpen(false)} />}

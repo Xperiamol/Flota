@@ -13,7 +13,7 @@ export const hasSpaceRecovery = value => value.startsWith(SPACE_PREFIX)
 const parseSpace = value => JSON.parse(value.slice(SPACE_PREFIX.length))
 const packSpace = envelope => SPACE_PREFIX + JSON.stringify(envelope)
 function requireDataKey(value) {
-  if (typeof value !== 'string' || !/^[0-9A-F]{64}$/.test(value)) throw Error('隐私空间密钥不正确')
+  if (typeof value !== 'string' || !/^[0-9A-F]{64}$/.test(value)) throw Error('密码箱密钥不正确')
   return value
 }
 export async function openLocalSpace(value, password) {
@@ -75,7 +75,7 @@ export async function openVaultFile(content, password) {
       typeof n.title !== 'string' || typeof n.content !== 'string' ||
       !Array.isArray(n.tags) || !n.tags.every(t => typeof t === 'string') ||
       !Number.isSafeInteger(n.createdAt) || !Number.isSafeInteger(n.updatedAt)) ||
-      new Set(notes.map(n => n.id)).size !== notes.length) throw Error('隐私空间文件格式不正确')
+      new Set(notes.map(n => n.id)).size !== notes.length) throw Error('密码箱文件格式不正确')
   return notes
 }
 export async function openNote(content, password) {
