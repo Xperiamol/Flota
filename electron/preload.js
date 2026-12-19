@@ -314,6 +314,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 图片相关API
   images: {
     saveFromBuffer: inv('image:save-from-buffer'),
+    offlineOcr: process.platform === 'darwin' ? inv('image:offline-ocr') : undefined,
     saveFromPath: inv('image:save-from-path'),
     selectFile: inv('image:select-file'),
     getPath: inv('image:get-path'),
@@ -448,6 +449,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 音频相关 API
   audio: {
     saveFromBuffer: inv('audio:save-from-buffer'),
+    getTranscript: inv('audio:transcript'),
+    saveTranscript: inv('audio:save-transcript'),
     resolveSource: inv('audio:resolve-source')
   },
 

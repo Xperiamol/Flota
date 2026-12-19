@@ -1,10 +1,12 @@
+import { useTheme } from '@mui/material/styles'
+import { createRoot } from 'react-dom/client'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Box, Typography } from '@mui/material'
 import { getImageResolver } from '../../utils/ImageProtocolResolver'
 import { notifyError } from '../../utils/notify'
 import { createMarkdownRenderer, prepareMarkdownForDisplay } from '../../markdown/index.js'
 import { sanitizeMarkdownHtml } from '../../markdown/sanitizeHtml.js'
-import { urlToWav } from '../../utils/audioCodec'
+import AudioPlayerWidget from './RecordingPlayer'
 import { useError } from '../common/ErrorProvider'
 import ImagePreviewModal, { canvasToPngBlob } from '../common/ImagePreviewModal'
 import { useStore } from '../../store/useStore'
@@ -31,6 +33,7 @@ const MarkdownPreview = ({
 }) => {
   const { showSuccess, showError } = useError()
   const [renderedHTML, setRenderedHTML] = useState('')
+  const previewTheme = useTheme()
   const previewRef = useRef(null)
   useFloatingTableScrollbar(previewRef, { selector: 'table' })
   const [previewImage, setPreviewImage] = useState(null)
@@ -303,6 +306,8 @@ const MarkdownPreview = ({
     const previewElement = previewRef.current
     if (!previewElement) return undefined
 
+    const players = []
+    let disposed = false
     const loadImages = async () => {
       const images = previewElement.querySelectorAll('img')
       const resolver = getImageResolver()
@@ -375,127 +380,11 @@ const MarkdownPreview = ({
               appSrc = `app://${originalSrc.replace(/^\/+/, '')}`
             }
 
-            // 创建播放器容器（去掉图标和标签）
+            if (disposed) return
             const wrapper = document.createElement('div')
-            wrapper.style.cssText = 'margin:8px 0;padding:6px 12px;background:var(--md-audio-bg,rgba(0,0,0,.04));border-radius:10px;'
-
-            // 注入进度条样式（仅首次）：与主题滑块（MuiSlider）同一套材质，颜色跟随主题色变量 --flota-primary
-            if (!document.getElementById('_md-audio-style')) {
-              const _s = document.createElement('style')
-              _s.id = '_md-audio-style'
-              _s.textContent = [
-                '.md-ap-range{-webkit-appearance:none;appearance:none;flex:1;height:4px;border-radius:999px;cursor:pointer;border:none;outline:none;overflow:visible;padding:0;margin:0;box-shadow:inset 0 1px 1px rgba(22,22,24,.08)}',
-                '.md-ap-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 1px 2px rgba(22,22,24,.16),0 3px 8px rgba(22,22,24,.14);transition:transform 160ms ease}',
-                '.md-ap-range:active::-webkit-slider-thumb{transform:scale(1.08)}',
-                '.md-ap-range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color-mix(in srgb,var(--flota-primary,#1976d2) 28%,transparent)}',
-              ].join('')
-              document.head.appendChild(_s)
-            }
-            const RAIL = 'rgba(120,120,128,.24)'
-
-            const audio = document.createElement('audio')
-            audio.preload = 'metadata'
-            audio.src = appSrc
-
-            const playerRow = document.createElement('div')
-            playerRow.style.cssText = 'display:flex;align-items:center;gap:8px;'
-
-            const playBtn = document.createElement('button')
-            playBtn.textContent = '▶'
-            playBtn.style.cssText = 'border:none;background:none;cursor:pointer;padding:0 2px;font-size:14px;color:inherit;line-height:1;flex-shrink:0;opacity:.75;'
-
-            const progressEl = document.createElement('input')
-            progressEl.type = 'range'
-            progressEl.min = 0; progressEl.max = 1; progressEl.step = '0.01'; progressEl.value = 0
-            progressEl.className = 'md-ap-range'
-            progressEl.style.background = RAIL
-
-            const timeEl = document.createElement('span')
-            timeEl.textContent = '0:00 / –:--'
-            timeEl.style.cssText = 'font-size:11px;opacity:.55;min-width:70px;text-align:right;white-space:nowrap;'
-
-            const _fmt = s => (isFinite(s) && s >= 0)
-              ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–:--'
-            const _applyProg = () => {
-              const dur = isFinite(audio.duration) ? audio.duration : 0
-              const pct = dur > 0 ? (audio.currentTime / dur) * 100 : 0
-              progressEl.max = dur || 1
-              progressEl.value = audio.currentTime
-              progressEl.style.background = `linear-gradient(to right,var(--flota-primary,#1976d2) ${pct}%,${RAIL} ${pct}%)`
-              timeEl.textContent = `${_fmt(audio.currentTime)} / ${_fmt(audio.duration)}`
-            }
-            let _pl = false
-            audio.addEventListener('timeupdate', _applyProg)
-            audio.addEventListener('loadedmetadata', () => {
-              if (isFinite(audio.duration) && audio.duration > 0) {
-                _applyProg()
-              } else {
-                audio.currentTime = 1e10
-                audio.addEventListener('seeked', function fix() {
-                  audio.removeEventListener('seeked', fix)
-                  _applyProg()
-                  audio.currentTime = 0
-                }, { once: true })
-              }
-            })
-            audio.addEventListener('durationchange', _applyProg)
-            audio.addEventListener('ended', () => { _pl = false; playBtn.textContent = '▶'; _applyProg() })
-            playBtn.onclick = () => {
-              if (_pl) { audio.pause(); _pl = false; playBtn.textContent = '▶' }
-              else { audio.play().then(() => { _pl = true; playBtn.textContent = '⏸' }).catch(() => {}) }
-            }
-            progressEl.oninput = () => { audio.currentTime = Number(progressEl.value); _applyProg() }
-
-            playerRow.appendChild(playBtn)
-            playerRow.appendChild(progressEl)
-            playerRow.appendChild(timeEl)
-            wrapper.appendChild(audio)
-            wrapper.appendChild(playerRow)
-
-            if (showAudioTranscription) {
-              // 转文字按钮
-              const sttRow = document.createElement('div')
-              sttRow.style.cssText = 'margin-top:8px;display:flex;align-items:center;gap:8px;'
-
-              const sttBtn = document.createElement('button')
-              sttBtn.textContent = '🗣 转文字'
-              sttBtn.style.cssText = 'border:1px solid var(--md-audio-btn-border, rgba(0,0,0,.15));background:var(--md-audio-btn-bg,rgba(0,0,0,.04));border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;color:inherit;transition:background .2s;'
-              sttBtn.onmouseenter = () => { sttBtn.style.background = 'var(--md-audio-btn-hover,rgba(0,0,0,.08))' }
-              sttBtn.onmouseleave = () => { sttBtn.style.background = 'var(--md-audio-btn-bg,rgba(0,0,0,.04))' }
-
-              const sttResult = document.createElement('div')
-              sttResult.style.cssText = 'font-size:13px;line-height:1.6;color:inherit;opacity:.85;display:none;margin-top:6px;white-space:pre-wrap;'
-
-              sttBtn.onclick = async () => {
-                sttBtn.disabled = true
-                sttBtn.textContent = '⏳ 转文字中…'
-                try {
-                  const sttSrc = originalSrc.replace(/^app:\/\//, '')
-                  const config = await window.electronAPI.stt.getConfig()
-                  const sttArg = /\.webm$/i.test(sttSrc) || config?.data?.provider === 'offline' ? await urlToWav(appSrc) : sttSrc
-                  const result = await window.electronAPI.stt.transcribe(sttArg)
-                  if (result?.success && result?.data?.text) {
-                    sttResult.textContent = result.data.text
-                    sttResult.style.display = 'block'
-                    sttBtn.textContent = '🗣 重新转文字'
-                  } else {
-                    sttBtn.textContent = '❌ 转文字失败'
-                    setTimeout(() => { sttBtn.textContent = '🗣 转文字' }, 2000)
-                  }
-                } catch (err) {
-                  console.error('转文字失败:', err)
-                  sttBtn.textContent = '❌ 转文字失败'
-                  setTimeout(() => { sttBtn.textContent = '🗣 转文字' }, 2000)
-                } finally {
-                  sttBtn.disabled = false
-                }
-              }
-
-              sttRow.appendChild(sttBtn)
-              wrapper.appendChild(sttRow)
-              wrapper.appendChild(sttResult)
-            }
-
+            const player = createRoot(wrapper)
+            players.push([player, wrapper, img])
+            player.render(<AudioPlayerWidget previewTheme={previewTheme} src={appSrc} originalSrc={originalSrc} showAudioTranscription={showAudioTranscription}/>)
             if (img.parentNode) {
               img.parentNode.replaceChild(wrapper, img)
             }
@@ -538,8 +427,14 @@ const MarkdownPreview = ({
     if (renderedHTML) {
       loadImages()
     }
-    return undefined
-  }, [renderedHTML, showAudioTranscription])
+    return () => {
+      disposed = true
+      for (const [player, wrapper, img] of players) {
+        wrapper.replaceWith(img)
+        queueMicrotask(() => player.unmount())
+      }
+    }
+  }, [renderedHTML, showAudioTranscription, previewTheme])
 
   // 处理图片右键复制
   useEffect(() => {

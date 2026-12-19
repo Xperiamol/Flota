@@ -1,0 +1,23 @@
+.fl-recording {
+  --accent: var(--flota-primary,#537ac9);
+  display:grid;grid-template-columns:44px minmax(0,1fr) 48px;align-items:center;
+  gap:2px 8px;padding:10px 10px 6px;margin:8px 0;border-radius:14px;
+  font-size:13px;line-height:1.55;font-variant-numeric:tabular-nums;
+}
+.fl-recording[data-selected=true]{outline:1px solid var(--accent)}
+.fl-recording button{border:none;background:none;cursor:pointer;color:inherit;font:inherit;display:inline-flex;align-items:center;justify-content:center;min-height:32px;border-radius:9px;transition:background .16s}
+.fl-recording button:hover{background:rgba(128,128,135,.12)}
+.fl-recording button.fl-play{justify-self:center;border-radius:50%;background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent);width:38px;height:38px}
+.fl-recording .fl-track{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:11px}
+.fl-recording .fl-track input{margin:0;width:100%;cursor:pointer;accent-color:var(--accent)}
+.fl-recording .fl-transcribe{grid-column:1/3;justify-self:start;gap:20px;padding-left:12px}
+.fl-recording .fl-cues,.fl-recording [role=status]{grid-column:1/-1;border-top:1px solid #8883;padding:8px;max-height:320px;overflow:auto;white-space:pre-wrap}
+.fl-recording .fl-cues button[aria-current]{display:flex;width:100%;text-align:left;justify-content:start;align-items:baseline;padding:6px}
+.fl-recording .fl-cues span{color:var(--accent);min-width:56px}
+.fl-recording .fl-cues [aria-pressed=true],.fl-recording .fl-cues [aria-current=true]{color:var(--accent)}
+.fl-recording .fl-more{position:relative;justify-self:center}
+.fl-recording .fl-options{display:grid;position:absolute;right:0;top:100%;width:max-content;padding:4px;z-index:5}
+.fl-recording .fl-options button{padding:4px 12px;justify-content:flex-start}
+.fl-recording .fl-track input{appearance:none;height:18px;background:transparent}
+.fl-recording .fl-track input::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,var(--accent) var(--progress),#8885 var(--progress));border-radius:4px}
+.fl-recording .fl-track input::-webkit-slider-thumb{appearance:none;background:var(--accent);border-radius:50%;height:12px;width:12px;margin-top:-4.5px}

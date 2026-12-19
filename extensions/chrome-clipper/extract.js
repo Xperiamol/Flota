@@ -16,8 +16,7 @@
   const prepare = (root, pageUrl) => {
     root.querySelectorAll('img').forEach((img) => {
       const lazy = img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('data-actualsrc') || img.getAttribute('data-lazy-src')
-      const src = img.getAttribute('src') || ''
-      if (lazy && (!src || src.startsWith('data:'))) img.setAttribute('src', lazy)
+      if (lazy) img.setAttribute('src', lazy)
       try { if (img.getAttribute('src')) img.setAttribute('src', new URL(img.getAttribute('src'), pageUrl).href) } catch {}
     })
     root.querySelectorAll('a[href]').forEach((a) => {
@@ -57,13 +56,25 @@
     const rule = SITE_RULES.find((item) => item.host.test(location.hostname))
     if (rule) {
       const node = document.querySelector(rule.content)
-      if (node && node.innerText.trim().length > 30) {
+      if (node && (node.innerText.trim() || node.querySelector('img'))) {
+        const article = node.cloneNode(true)
+        if (location.hostname.endsWith('xiaohongshu.com')) {
+          const images = new Set()
+          document.querySelectorAll('.note-slider-img, .note-slide img, meta[property="og:image"]').forEach(el => {
+            const url = el.currentSrc || el.src || el.content
+            if (!url || images.has(url)) return
+            images.add(url)
+            const img = document.createElement('img')
+            img.src = url
+            article.append(img)
+          })
+        }
         return {
           ...base,
           kind: 'article',
           title: (rule.title && document.querySelector(rule.title)?.innerText?.trim()) || base.title,
           byline: (rule.byline && document.querySelector(rule.byline)?.innerText?.trim()) || base.byline,
-          markdown: toMarkdown(prepare(node.cloneNode(true), url).innerHTML),
+          markdown: toMarkdown(prepare(article, url).innerHTML),
         }
       }
     }

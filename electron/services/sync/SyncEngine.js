@@ -185,6 +185,7 @@ class SyncEngine extends EventEmitter {
           errors: 0,
           errorDetails: [],
         };
+        await this.syncRecordings(result);
         await this.syncWidgets(result);
         result.success = result.errors === 0;
         result.duration = Date.now() - startTime;
@@ -218,6 +219,7 @@ class SyncEngine extends EventEmitter {
         this.log('本地与云端一致，跳过远端提交');
       }
 
+      await this.syncRecordings(result);
       await this.syncWidgets(result);
       if (result.errors > 0) {
         this.logError(`同步完成但有 ${result.errors} 个非致命错误`);
@@ -254,7 +256,19 @@ class SyncEngine extends EventEmitter {
     }
   }
 
-  // 组件单独同步（独立 manifest，旧版本与 Android 端不受影响）；失败不影响主同步结果
+  async syncRecordings(result) {
+    if (!['notes', 'attachments'].every(c => this.config.syncCategories.includes(c))) return;
+    try {
+      const notes = Object.values(await this.storage.getAllNotes(false));
+      const stats = await require('../recordings').store().sync(this.client, this.config.rootPath, notes.map(n => n.content));
+      result.uploaded += stats.uploaded;
+      result.downloaded += stats.downloaded;
+    } catch (error) {
+      result.errors = (result.errors || 0) + 1;
+      result.errorDetails = [...(result.errorDetails || []), '录音转写同步失败：' + error.message];
+    }
+  }
+
   async syncWidgets(result) {
     if (!(this.config.syncCategories || []).includes('widgets')) return;
     try {

@@ -142,6 +142,33 @@ const MAX_IMAGE_BYTES = 6 * 1024 * 1024 // 6MB
 
 // ─── 聊天消息组件 ───
 
+function SpeechSources({calls}) {
+  const player = useRef(null)
+  const [current, select] = useState('')
+  const sources = new Map()
+  for (const call of calls || []) for (const cue of call.audioSources || []) {
+    if (/^audio\/[\w.-]+$/.test(cue.audio)) sources.set(cue.audio + ':' + cue.startMs, cue)
+  }
+  if (!sources.size) return null
+  return <Box sx={{display:'grid',gap:0.5,mt:1}}>
+    <audio ref={player} onEnded={() => select('')}/>
+    {[...sources].slice(0,4).map(([key,cue]) =>
+      <Box component="button" key={key} sx={{border:0,bgcolor:'action.hover',borderRadius:2,color:'text.secondary',cursor:'pointer',
+        fontSize:12,textAlign:'left',p:1,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}
+        onClick={() => {
+          const a = player.current
+          a.pause()
+          if (key === current) return select('')
+          a.src = 'app://' + cue.audio
+          a.currentTime = cue.startMs/1000
+          select(key)
+          a.play().catch(() => select(''))
+        }}>
+        {key === current ? '暂停' : '原声'} {String(Math.floor(cue.startMs/60000)).padStart(2,'0')}:{String(Math.floor(cue.startMs/1000)%60).padStart(2,'0')}　{cue.text}
+      </Box>)}
+  </Box>
+}
+
 const ChatMessage = React.memo(({ msg, theme, userAvatar, onExecuteAction, onDismissAction, onRestoreAction, onReviseAction, executingActionIds, onSaveAsNote, onAskFollowUp, onOpenSource, onUndoMemory }) => {
   const isUser = msg.role === 'user'
   // 兼容多模态 content：array 时拆出 text + image_url
@@ -254,6 +281,7 @@ const ChatMessage = React.memo(({ msg, theme, userAvatar, onExecuteAction, onDis
               <Chip size="small" label="继续追问" onClick={() => onAskFollowUp?.(textContent)} variant="outlined" sx={{ height: 24 }} />
             </Box>
           )}
+          {!isUser && <SpeechSources calls={msg.toolCalls}/>}
           {!isUser && msg.contextSources?.length > 0 && (
             <Box sx={{ display: 'flex', gap: 0.5, mt: 0.75, flexWrap: 'wrap' }}>
               {msg.contextSources.map(source => (

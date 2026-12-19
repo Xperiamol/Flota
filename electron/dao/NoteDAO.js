@@ -16,6 +16,17 @@ const serializeMeta = (meta) => {
   return serialized;
 };
 
+const registered = new WeakSet();
+function enableSpeechSearch(db) {
+  if (registered.has(db)) return;
+  db.function('speech_match', (content, query) => {
+    if (!content?.includes('audio/')) return 0;
+    return Number(require('../services/recordings').store().forNote(content)
+      .some(doc => doc.text.toLowerCase().includes(query.toLowerCase())));
+  });
+  registered.add(db);
+}
+
 class NoteDAO {
   constructor() {
     this.dbManager = getInstance();
@@ -497,8 +508,9 @@ class NoteDAO {
     
     // 搜索
     if (search) {
-      whereConditions.push('(title LIKE ? OR content LIKE ?)');
-      params.push(`%${search}%`, `%${search}%`);
+      enableSpeechSearch(db);
+      whereConditions.push('(title LIKE ? OR content LIKE ? OR speech_match(content, ?))');
+      params.push(`%${search}%`, `%${search}%`, String(search));
     }
     
     const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
@@ -630,6 +642,7 @@ class NoteDAO {
     const { limit = 50, category = null } = options;
     
     const db = this.getDB();
+    enableSpeechSearch(db);
     let sql = `
       SELECT *, 
         (CASE 
@@ -640,12 +653,12 @@ class NoteDAO {
         END) as relevance
       FROM notes 
       WHERE is_deleted = 0 
-        AND (title LIKE ? OR content LIKE ? OR tags LIKE ?)
+        AND (title LIKE ? OR content LIKE ? OR tags LIKE ? OR speech_match(content, ?))
     `;
     
     const params = [
       `%${query}%`, `%${query}%`, `%${query}%`,
-      `%${query}%`, `%${query}%`, `%${query}%`
+      `%${query}%`, `%${query}%`, `%${query}%`, String(query)
     ];
     
     if (category) {

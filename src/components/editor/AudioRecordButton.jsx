@@ -61,6 +61,10 @@ const AudioRecordButton = ({ onAudioInsert, onTranscription, disabled = false, s
               const sttArg = ext === 'webm' || config.data.provider === 'offline' ? await blobToWav(blob) : audioPath
               const sttResult = await window.electronAPI.stt.transcribe(sttArg)
               if (sttResult?.success && sttResult?.data?.text) {
+                try {
+                  const detail = await window.electronAPI.audio.saveTranscript(audioPath, sttResult.data)
+                  window.dispatchEvent(new CustomEvent('flota-transcript', { detail }))
+                } catch { notifyError('时间点保存失败，已保留转写正文') }
                 onTranscription(sttResult.data.text, audioPath)
               } else if (!sttResult?.success) notifyError(sttResult?.error || '转文字失败，录音已保留，可稍后重试')
             } catch (e) {

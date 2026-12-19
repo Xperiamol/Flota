@@ -189,6 +189,10 @@ const applyChunk = (draft, chunk) => {
         return {
           ...call,
           done: true,
+          ...(['search_notes', 'read_note'].includes(chunk.name) && parsed ? {
+            audioSources: (Array.isArray(parsed) ? parsed : [parsed]).flatMap(n => n?.recordings || [])
+              .filter(s => Number.isInteger(s.startMs)).slice(0, 4)
+          } : {}),
           action: parsed?.requiresConfirmation && parsed.actionId ? toPendingAction(parsed, chunk.name) : undefined,
           summary: parsed?.summary || parsed?.message || parsed?.error,
           error: parsed?.error,

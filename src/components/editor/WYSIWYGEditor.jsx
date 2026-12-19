@@ -1,3 +1,4 @@
+import { NotesRounded as OfflineOcrIcon } from '@mui/icons-material'
 import { editorImageSource, imageUploadName } from '../../utils/editorImageSource'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useEditor, EditorContent, NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer } from '@tiptap/react'
@@ -53,7 +54,7 @@ import { Link as LinkIcon } from '../common/AppIcons'
 import { DeleteOutline as DeleteOutlineIcon } from '../common/AppIcons'
 import { ExpandMore as ExpandMoreIcon } from '../common/AppIcons'
 import { BookmarkBorder as BookmarkIcon } from '../common/AppIcons'
-import { urlToWav } from '../../utils/audioCodec'
+import AudioPlayerWidget from './RecordingPlayer'
 import { imageAPI } from '../../api/imageAPI'
 import { replaceDataImagesInHtml } from '../../utils/dataUrlImage'
 import { normalizeHtmlTablesInMarkdown } from '../../utils/clipboardConversion'
@@ -556,132 +557,6 @@ function isImageSrc(src) {
 }
 
 // ─── 音频播放器组件 ──────────────────────────────────────────────────────────
-const AudioPlayerWidget = ({ src, selected, originalSrc, editor, getPos, nodeSize, onContextMenu }) => {
-  const audioRef = useRef(null)
-  const [playing, setPlaying] = useState(false)
-  const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
-  const [sttStatus, setSttStatus] = useState('idle') // idle | loading | done | error
-
-  const handleTranscribe = async () => {
-    if (!window.electronAPI?.stt?.transcribe) return
-    setSttStatus('loading')
-    try {
-      const sttSrc = (originalSrc || '').replace(/^app:\/\//, '')
-      // WebM 格式火山引擎不支持，用 Web Audio API 在渲染进程解码为 WAV
-      const config = await window.electronAPI.stt.getConfig()
-      const needDecode = /\.webm$/i.test(sttSrc) || config?.data?.provider === 'offline'
-      const sttArg = needDecode ? await urlToWav(src) : sttSrc
-      const result = await window.electronAPI.stt.transcribe(sttArg)
-      if (result?.success && result?.data?.text) {
-        const text = result.data.text
-        setSttStatus('done')
-        // 插入转写文本到音频节点后方
-        if (editor && getPos) {
-          const pos = getPos() + nodeSize
-          editor.chain().focus().insertContentAt(pos, {
-            type: 'paragraph',
-            content: [{ type: 'text', text }],
-          }).run()
-        }
-      } else {
-        setSttStatus('error')
-        setTimeout(() => setSttStatus('idle'), 2000)
-      }
-    } catch {
-      setSttStatus('error')
-      setTimeout(() => setSttStatus('idle'), 2000)
-    }
-  }
-
-  useEffect(() => {
-    const a = audioRef.current
-    if (!a) return
-    const onTime = () => {
-      setCurrentTime(a.currentTime)
-      // WebM duration 可能延迟可用，timeupdate 时再检查
-      if (isFinite(a.duration) && a.duration > 0) setDuration(a.duration)
-    }
-    const onMeta = () => {
-      if (isFinite(a.duration) && a.duration > 0) {
-        setDuration(a.duration)
-      } else {
-        // WebM MediaRecorder 录制的文件无 duration header，
-        // 用 seek-to-end 技巧让 Chromium 计算真实时长
-        a.currentTime = 1e10
-        a.addEventListener('seeked', function fix() {
-          a.removeEventListener('seeked', fix)
-          if (isFinite(a.duration) && a.duration > 0) setDuration(a.duration)
-          a.currentTime = 0
-        }, { once: true })
-      }
-    }
-    const onEnd  = () => setPlaying(false)
-    a.addEventListener('timeupdate', onTime)
-    a.addEventListener('loadedmetadata', onMeta)
-    a.addEventListener('durationchange', () => {
-      if (isFinite(a.duration) && a.duration > 0) setDuration(a.duration)
-    })
-    a.addEventListener('ended', onEnd)
-    return () => {
-      a.removeEventListener('timeupdate', onTime)
-      a.removeEventListener('loadedmetadata', onMeta)
-      a.removeEventListener('ended', onEnd)
-    }
-  }, [src])
-
-  const fmt = s => (isFinite(s) && s >= 0)
-    ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-    : '–:--'
-
-  const toggle = () => {
-    const a = audioRef.current
-    if (!a) return
-    if (playing) { a.pause(); setPlaying(false) }
-    else { a.play().then(() => setPlaying(true)).catch(() => {}) }
-  }
-
-  const seek = (_event, value) => {
-    const a = audioRef.current
-    if (!a) return
-    a.currentTime = Number(value)
-    setCurrentTime(a.currentTime)
-  }
-
-  return (
-    <Box onContextMenu={onContextMenu} sx={{
-      my: 1, borderRadius: '10px', backgroundColor: 'action.hover',
-      p: '4px 10px', display: 'flex', alignItems: 'center', gap: 1,
-      outline: selected ? '2px solid' : 'none',
-      outlineColor: 'primary.main',
-    }}>
-      <audio ref={audioRef} preload="metadata" src={src} />
-      <IconButton size="small" onClick={toggle} sx={{ p: '2px', flexShrink: 0 }} aria-label="播放暂停">
-        {playing ? <PauseIcon sx={{ fontSize: 20 }} /> : <PlayArrowIcon sx={{ fontSize: 20 }} />}
-      </IconButton>
-      {/* 与设置页滑块同一套主题样式 */}
-      <Slider
-        size="small" min={0} max={duration || 1} step={0.01} value={currentTime}
-        onChange={seek}
-        aria-label="播放进度"
-        sx={{ flex: 1, mx: 0.5, py: 1 }}
-      />
-      <span style={{ fontSize: 11, minWidth: 70, textAlign: 'right', whiteSpace: 'nowrap', opacity: 0.55 }}>
-        {fmt(currentTime)} / {fmt(duration)}
-      </span>
-      <IconButton
-        size="small"
-        onClick={handleTranscribe}
-        disabled={sttStatus === 'loading'}
-        sx={{ p: '2px', flexShrink: 0, ml: 0.5 }}
-        title={sttStatus === 'done' ? '重新转文字' : '转文字'}
-      >
-        <RecordVoiceOverIcon sx={{ fontSize: 18, color: sttStatus === 'done' ? 'success.main' : sttStatus === 'loading' ? 'text.disabled' : 'text.secondary' }} />
-      </IconButton>
-    </Box>
-  )
-}
-
 // ─── 附件卡片（PDF/文档等非图片非音频） ───────────────────────────────────────
 const AttachmentCard = ({ src, alt, selected, onContextMenu }) => {
   const filename = (alt || '').trim() || (String(src).split('/').pop() || '附件').replace(/^[a-f0-9]{40}\.?/, '')
@@ -732,6 +607,7 @@ const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
   // ✅ 初始值 null，避免 <img src=""> 触发浏览器下载当前页面的报错
   const [displaySrc, setDisplaySrc] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
+  const [reading, setReading] = useState(false)
   const [assetMenu, setAssetMenu] = useState(null)
   const { showSuccess, showError } = useError()
   const addBookmark = useBookmarks((state) => state.addBookmark)
@@ -806,6 +682,21 @@ const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
     if (!isAttachment) { if (!isAudio) setModalOpen(true); return }
     try { await window.electronAPI?.attachments?.open?.(src) } catch (error) { showError(error, '打开附件失败') }
   }
+  const recognizeImage = async () => {
+    closeAssetMenu()
+    setReading(true)
+    try {
+      const text = await window.electronAPI.images.offlineOcr(src)
+      if (!text) throw Error('未识别到文字')
+      const pos = getPos()
+      if (editor.isDestroyed || typeof pos !== 'number' || editor.state.doc.nodeAt(pos)?.attrs.src !== src) return
+      const paragraphs = text.split(/\r?\n/).filter(Boolean).map(line =>
+        ({type:'paragraph', content:[{type:'text',text:line}]}))
+      editor.chain().focus().insertContentAt(pos + node.nodeSize, paragraphs).run()
+      showSuccess('已将识别文字插入图片下方')
+    } catch (e) { showError(e, '图片识别失败') }
+    finally { setReading(false) }
+  }
   const copyAssetLink = async () => {
     closeAssetMenu()
     try { await navigator.clipboard.writeText(src) } catch (error) { showError(error, '复制链接失败') }
@@ -828,7 +719,7 @@ const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
       )}
       {/* 音频文件：渲染为自定义播放器 */}
       {!isAttachment && isAudio && displaySrc && (
-        <AudioPlayerWidget src={displaySrc} selected={selected} originalSrc={src} editor={editor} getPos={getPos} nodeSize={node.nodeSize} onContextMenu={handleContextMenu} />
+        <AudioPlayerWidget key={src} src={displaySrc} selected={selected} originalSrc={src} editor={editor} getPos={getPos} nodeSize={node.nodeSize} onContextMenu={handleContextMenu} />
       )}
       {/* 普通图片 */}
       {!isAttachment && !isAudio && displaySrc && (
@@ -869,6 +760,9 @@ const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
       <Menu open={Boolean(assetMenu)} onClose={closeAssetMenu} anchorReference="anchorPosition"
         anchorPosition={assetMenu ? { top: assetMenu.y, left: assetMenu.x } : undefined}>
         {!isAudio && <MenuItem onClick={openAsset}><ListItemIcon><OpenInNewIcon fontSize="small" /></ListItemIcon><ListItemText>{isAttachment ? '打开文件' : '查看原图'}</ListItemText></MenuItem>}
+        {window.electronAPI?.images?.offlineOcr && /^(?:app:\/\/)?images\/[\w.-]+\.(?:png|jpe?g|webp|heic|tiff?)$/i.test(src) &&
+          <MenuItem onClick={recognizeImage} disabled={reading}><ListItemIcon><OfflineOcrIcon fontSize="small" /></ListItemIcon>
+            <ListItemText>{reading ? '识别中…' : '离线识字并插入正文'}</ListItemText></MenuItem>}
         {isAudio || isAttachment ? <MenuItem onClick={copyAssetLink}><ListItemIcon><LinkIcon fontSize="small" /></ListItemIcon><ListItemText>复制链接</ListItemText></MenuItem>
           : <MenuItem onClick={copyImage} disabled={!displaySrc}><ListItemIcon><ContentCopyIcon fontSize="small" /></ListItemIcon><ListItemText>复制图片</ListItemText></MenuItem>}
         <MenuItem onClick={bookmarkAsset} disabled={!noteId}><ListItemIcon><BookmarkIcon fontSize="small" /></ListItemIcon><ListItemText>添加书签</ListItemText></MenuItem>

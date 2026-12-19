@@ -31,6 +31,9 @@ const registerMediaHandlers = (services) => {
     { channel: 'image:save-from-path', handler: imageHandler('saveImageFromPath', '从路径保存图片失败') }
   ])
 
+  if (process.platform === 'darwin') ipcMain.handle('image:offline-ocr', (_, src) =>
+    require('../services/offlineOcr')(app.getPath('userData'), src))
+
   ipcMain.handle('image:select-file', async () => {
     try {
       const result = await dialog.showOpenDialog({
@@ -76,6 +79,10 @@ const registerMediaHandlers = (services) => {
     { channel: 'image:get-base64', handler: imageHandler('getBase64', '获取图片base64失败') },
     { channel: 'image:delete', handler: imageHandler('deleteImage', '删除图片失败') }
   ])
+
+  const recordings = require('../services/recordings')
+  ipcMain.handle('audio:transcript', (_, src) => recordings.store().read(recordings.nameOf(src)))
+  ipcMain.handle('audio:save-transcript', (_, src, data) => recordings.store().save(src, data))
 
   ipcMain.handle('audio:save-from-buffer', async (event, buffer, fileName) => {
     try {

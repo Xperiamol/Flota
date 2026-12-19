@@ -13,6 +13,18 @@ const path = require('path');
 const fs = require('fs');
 const { app } = require('electron');
 
+function speechSources(content, query = '') {
+  if (!content?.includes('audio/')) return {}
+  const keyword = String(query).trim().toLowerCase()
+  const recordings = require('../../../recordings').store().forNote(content).flatMap(doc => {
+    const cues = doc.segments.filter(s => s.text.toLowerCase().includes(keyword)).slice(0, 3)
+    if (cues.length) return cues.map(s => ({audio: doc.audio, startMs:s.startMs, text:s.text.slice(0,300)}))
+    const index = doc.text.toLowerCase().indexOf(keyword)
+    return index < 0 ? [] : [{audio:doc.audio, text:doc.text.slice(Math.max(0,index-60),index+240)}]
+  }).slice(0, 4)
+  return recordings.length ? { recordings } : {}
+}
+
 const search_notes = async (args, _runtime, { noteDAO }) => {
   const results = noteDAO.findAll({
     search: args.query,
@@ -22,6 +34,7 @@ const search_notes = async (args, _runtime, { noteDAO }) => {
   const notes = (results.notes || results || []).map((n) => ({
     id: n.id,
     title: n.title,
+    ...speechSources(n.content, args.query),
     content: n.content?.substring(0, 500),
     total_chars: String(n.content || '').length,
     has_more: String(n.content || '').length > 500,
@@ -45,6 +58,7 @@ const read_note = async (args, _runtime, { noteDAO }) => {
   // 不在 UTF-16 代理对中间切开中文之外的 emoji 等字符。
   if (end < text.length && end > offset && /[\uD800-\uDBFF]/.test(text[end - 1])) end++;
   return JSON.stringify({ id: note.id, title: note.title, note_type: note.note_type || 'markdown',
+    ...speechSources(text),
     content: text.slice(offset, end), offset, next_offset: end < text.length ? end : null,
     total_chars: text.length, has_more: end < text.length });
 };

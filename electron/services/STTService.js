@@ -294,7 +294,7 @@ class STTService extends EventEmitter {
         app:     { appid: config.volcAppId, token: config.volcToken, cluster },
         user:    { uid: config.volcAppId },
         audio:   { format: fmt, rate: sampleRate, bits: 16, channel: 1 },
-        request: { reqid: this._uuid(), sequence: 1, nbest: 1,
+        request: { reqid: this._uuid(), sequence: 1, nbest: 1, show_utterances: true,
                    workflow: 'audio_in,resample,partition,vad,fe,decode,itn,nlu_punctuate' }
       };
 
@@ -306,6 +306,7 @@ class STTService extends EventEmitter {
           headers: { Authorization: `Bearer;${config.volcToken}` }
         });
         let result = null;
+        let segments = [];
         let settled = false;
         const timer = setTimeout(() => { ws.terminate(); if (!settled) { settled = true; reject(new Error('识别超时（120s）')); } }, 120_000);
 
@@ -314,7 +315,7 @@ class STTService extends EventEmitter {
           if (settled) return;
           settled = true;
           if (err) { ws.close(); reject(err); }
-          else { ws.close(); resolve({ success: true, data: { text: result || '' } }); }
+          else { ws.close(); resolve({ success: true, data: { text: result || '', segments } }); }
         };
 
         ws.on('open', () => { ws.send(metaFrame); ws.send(audioFrame); });
@@ -327,7 +328,12 @@ class STTService extends EventEmitter {
             console.log(`[STT] resp code=${code} seq=${seq}`);
             if (code !== 1000) { done(new Error(`识别失败(${code}): ${json.message || ''}`)); return; }
             const arr = json.result;
-            if (arr?.length > 0 && arr[0].text) result = arr[0].text;
+            if (arr?.length > 0 && arr[0].text) {
+              result = arr[0].text;
+              segments = (arr[0].utterances || []).map(u => ({
+                startMs: u.start_time, endMs: u.end_time, text: u.text
+              })).filter(s => s.text?.trim() && Number.isInteger(s.startMs) && Number.isInteger(s.endMs) && s.startMs >= 0 && s.endMs > s.startMs);
+            }
             if (seq < 0) done(null);
           } catch (e) { done(e); }
         });
