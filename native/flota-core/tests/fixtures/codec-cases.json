@@ -1,0 +1,13 @@
+[
+  { "hex": "efbbbfff", "error": "Bom" },
+  { "hex": "ff7b", "error": "InvalidUtf8" },
+  { "json": "{", "error": "InvalidJson" },
+  { "json": "{\"x\":1,\"x\":2} trailing", "error": "InvalidJson" },
+  { "json": "\"\\ud800\"", "error": "InvalidJson" },
+  { "json": "\"\\udc00\"", "error": "InvalidJson" },
+  { "json": "{\"x\":[{\"a\":1,\"\\u0061\":2}]}", "error": "DuplicateKey" },
+  { "json": "{\"version\":2}", "error": "UnsupportedVersion" },
+  { "json": "{}", "error": "InvalidField", "field": "version" },
+  { "json": "{\"version\":1.0}", "error": "InvalidField", "field": "version" },
+  { "json": "{\"version\":1e400}", "error": "InvalidField", "field": "version" }
+]

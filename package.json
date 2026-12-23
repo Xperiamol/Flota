@@ -21,6 +21,7 @@
     "sqlite:electron": "node scripts/manage-sqlite.js electron",
     "sqlite:node": "node scripts/manage-sqlite.js node",
     "test": "node scripts/tests/run-unit-tests.cjs",
+    "test:core": "cargo test --manifest-path native/flota-core/Cargo.toml",
     "test:ai-actions": "node --test scripts/tests/pending-actions.test.mjs",
     "test:whiteboard": "node --test scripts/tests/whiteboard-ai.test.mjs scripts/tests/whiteboard-generator.test.mjs scripts/tests/generation-task.test.mjs scripts/tests/composer-layout.test.mjs scripts/tests/composer-primitives.test.mjs",
     "test:widgets": "node --test scripts/tests/widget-runtime.test.mjs",
