@@ -69,13 +69,6 @@ class NoteService extends EventEmitter {
     } catch (error) {
       console.error('创建笔记失败:', error);
 
-      if (this.dbManager?.isNotesFtsSchemaError?.(error)) {
-        return {
-          success: false,
-          error: '全文搜索索引结构异常，请重启应用触发启动修复或运行数据库修复'
-        };
-      }
-
       return {
         success: false,
         error: error.message
@@ -171,13 +164,6 @@ class NoteService extends EventEmitter {
       };
     } catch (error) {
       console.error('更新笔记失败:', error);
-
-      if (this.dbManager?.isNotesFtsSchemaError?.(error)) {
-        return {
-          success: false,
-          error: '全文搜索索引结构异常，请重启应用触发启动修复或运行数据库修复'
-        };
-      }
 
       // 命中数据库损坏错误时，自动修复一次并重试，减少用户手动介入
       if (this.dbManager?.isCorruptionError?.(error)) {

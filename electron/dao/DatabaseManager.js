@@ -454,140 +454,30 @@ class DatabaseManager {
   }
 
   /**
-   * 判断错误是否来自 notes_fts 旧结构，常见于修复脚本把 FTS 表重建成仅 content 列后。
+   * 清除旧版全文表 notes_fts：没有查询在用，却保存着锁定密文和回收站正文。
+   * secure_delete + VACUUM 让这些内容不残留在空闲页里；只有旧表存在时才会执行。
    */
-  isNotesFtsSchemaError(error) {
-    const message = String(error?.message || error || '').toLowerCase();
-    return message.includes('notes_fts') &&
-      (message.includes('title') || message.includes('column'));
-  }
+  dropLegacyNotesFts() {
+    const found = this.db.prepare(
+      "SELECT count(*) AS n FROM sqlite_master WHERE name IN ('notes_fts', 'notes_fts_insert', 'notes_fts_update', 'notes_fts_delete')"
+    ).get().n;
+    if (!found) return false;
 
-  getNotesFtsState() {
-    const ftsTable = this.db.prepare(
-      "SELECT name, sql FROM sqlite_master WHERE type='table' AND name='notes_fts'"
-    ).get();
-
-    if (!ftsTable) {
-      return {
-        exists: false,
-        columns: [],
-        triggers: [],
-        isValid: false
-      };
-    }
-
-    let columns = [];
-    let triggers = [];
-    let tableSql = '';
-
+    const secureDelete = this.db.pragma('secure_delete', { simple: true });
+    this.db.pragma('secure_delete = ON');
     try {
-      tableSql = String(ftsTable.sql || '').toLowerCase();
-      columns = this.db.prepare('PRAGMA table_info(notes_fts)').all().map(col => col.name);
-      triggers = this.db.prepare(`
-        SELECT name, sql
-        FROM sqlite_master
-        WHERE type='trigger' AND name IN ('notes_fts_insert', 'notes_fts_update', 'notes_fts_delete')
-      `).all();
-    } catch (error) {
-      return {
-        exists: true,
-        columns,
-        triggers,
-        error: error.message,
-        isValid: false
-      };
-    }
-
-    const triggerSql = triggers.map(trigger => trigger.sql || '').join('\n').toLowerCase();
-    const hasRequiredColumns = columns.includes('title') && columns.includes('content');
-    const hasRequiredTriggers = triggers.length === 3 &&
-      triggerSql.includes('insert into notes_fts(rowid, title, content)') &&
-      !triggerSql.includes('update notes_fts set');
-    const usesExternalContent = tableSql.includes("content='notes'") || tableSql.includes('content="notes"');
-
-    return {
-      exists: true,
-      columns,
-      triggers,
-      tableSql,
-      usesExternalContent,
-      isValid: hasRequiredColumns && hasRequiredTriggers && !usesExternalContent
-    };
-  }
-
-  rebuildNotesFts(reason = 'schema-check') {
-    if (!this.db) {
-      throw new Error('数据库未初始化');
-    }
-
-    dbLog('重建 notes_fts 全文搜索索引:', reason);
-
-    const rebuild = this.db.transaction(() => {
-      this.db.exec('DROP TRIGGER IF EXISTS notes_fts_insert');
-      this.db.exec('DROP TRIGGER IF EXISTS notes_fts_update');
-      this.db.exec('DROP TRIGGER IF EXISTS notes_fts_delete');
-      this.db.exec('DROP TABLE IF EXISTS notes_fts');
-
-      this.db.exec(`
-        CREATE VIRTUAL TABLE notes_fts USING fts5(
-          title,
-          content,
-          tokenize='unicode61 remove_diacritics 1'
-        )
-      `);
-
-      const existingNotes = this.db.prepare('SELECT id, title, content FROM notes').all();
-      const insertStmt = this.db.prepare(
-        'INSERT INTO notes_fts(rowid, title, content) VALUES (?, ?, ?)'
-      );
-
-      for (const note of existingNotes) {
-        insertStmt.run(note.id, note.title || '', note.content || '');
+      // 触发器先删：即使虚拟表损坏删不掉，笔记写入也不能被它拖垮
+      for (const event of ['insert', 'update', 'delete']) {
+        this.db.exec(`DROP TRIGGER IF EXISTS notes_fts_${event}`);
       }
-
-      this.db.exec(`
-        CREATE TRIGGER notes_fts_insert AFTER INSERT ON notes BEGIN
-          INSERT INTO notes_fts(rowid, title, content)
-          VALUES (new.id, new.title, new.content);
-        END
-      `);
-
-      this.db.exec(`
-        CREATE TRIGGER notes_fts_update AFTER UPDATE ON notes BEGIN
-          DELETE FROM notes_fts WHERE rowid = old.id;
-          INSERT INTO notes_fts(rowid, title, content) VALUES (new.id, new.title, new.content);
-        END
-      `);
-
-      this.db.exec(`
-        CREATE TRIGGER notes_fts_delete AFTER DELETE ON notes BEGIN
-          DELETE FROM notes_fts WHERE rowid = old.id;
-        END
-      `);
-
-      return existingNotes.length;
-    });
-
-    const syncedNotes = rebuild();
-    this.db.prepare('SELECT COUNT(*) AS c FROM notes_fts').get();
-    dbLog(`notes_fts 重建完成，已同步 ${syncedNotes} 条笔记`);
-    return { success: true, syncedNotes };
-  }
-
-  ensureNotesFtsSchema(reason = 'migration') {
-    const state = this.getNotesFtsState();
-
-    if (state.isValid) {
-      dbLog('notes_fts 结构正常，跳过重建');
-      return { rebuilt: false, state };
+      this.db.exec('DROP TABLE IF EXISTS notes_fts');
+      this.db.exec('VACUUM');
+      this.db.pragma('wal_checkpoint(TRUNCATE)');
+    } finally {
+      this.db.pragma(`secure_delete = ${secureDelete}`);
     }
-
-    const rebuildReason = state.exists
-      ? `${reason}: invalid columns=${state.columns.join(',') || '(empty)'}, triggers=${state.triggers.length}`
-      : `${reason}: missing notes_fts`;
-
-    const result = this.rebuildNotesFts(rebuildReason);
-    return { rebuilt: true, state, result };
+    dbLog('已清除旧版全文索引 notes_fts');
+    return true;
   }
 
   /**
@@ -711,6 +601,12 @@ class DatabaseManager {
 
   async runMigrations() {
     try {
+      this.dropLegacyNotesFts();
+    } catch (error) {
+      console.warn('清除旧版全文索引失败（不影响应用启动）:', error.message);
+    }
+
+    try {
       // 迁移1：检查todos表是否有tags字段，如果没有则添加
       const tableInfo = this.db.prepare("PRAGMA table_info(todos)").all();
       const hasTagsColumn = tableInfo.some(column => column.name === 'tags');
@@ -815,11 +711,9 @@ class DatabaseManager {
       console.log('检查notes表字段:', notesColumnNames);
       
       // 检查并添加title字段（兼容旧版本数据库）
-      let titleAdded = false;
       if (!notesColumnNames.includes('title')) {
         console.log('添加title字段到notes表 (兼容旧版本)...');
         this.db.exec("ALTER TABLE notes ADD COLUMN title TEXT NOT NULL DEFAULT ''");
-        titleAdded = true;
         console.log('✅ title字段添加完成');
       }
       
@@ -832,10 +726,6 @@ class DatabaseManager {
         console.log('✅ is_favorite字段添加完成');
       }
       
-      if (titleAdded) {
-        this.rebuildNotesFts('notes title column added');
-      }
-
       // ===== 笔记元数据（剪藏来源等，JSON）(2026-09) =====
       if (!notesColumnNames.includes('meta')) {
         this.db.exec("ALTER TABLE notes ADD COLUMN meta TEXT DEFAULT NULL");
@@ -910,18 +800,6 @@ class DatabaseManager {
       // 添加 sync_id 字段用于跨设备同步识别，避免整数 ID 冲突
       await this._migrateSyncId();
       
-      // 6. FTS5 全文搜索
-      try {
-        const ftsResult = this.ensureNotesFtsSchema('startup migration');
-        if (ftsResult.rebuilt) {
-          console.log('✅ FTS5 全文搜索引擎已重建');
-        } else {
-          console.log('FTS5 全文搜索引擎已是最新版本');
-        }
-      } catch (ftsError) {
-        console.warn('FTS5 检查/修复失败（不影响应用启动）:', ftsError.message);
-      }
-
       // 分析表优化查询计划
       this.db.exec('ANALYZE notes');
       console.log('✅ 数据库性能优化完成');
@@ -1067,8 +945,6 @@ class DatabaseManager {
       const results = {
         beforeCheck,
         walCheckpoint: false,
-        ftsRebuild: false,
-        ftsUsable: null,
         vacuum: false,
         analyze: false,
         afterCheck: null
@@ -1084,16 +960,11 @@ class DatabaseManager {
         console.error('  ⚠️  WAL checkpoint 失败:', error.message);
       }
 
-      // 2. 重建 FTS5 虚拟表
+      // 2. 清除旧版全文索引（损坏时常见的故障点）
       try {
-        console.log('  🔨 重建 FTS5 虚拟表...');
-        this.rebuildNotesFts('repairDatabase');
-        results.ftsRebuild = true;
-        results.ftsUsable = true;
-        console.log('  ✅ FTS5 表重建完成');
+        this.dropLegacyNotesFts();
       } catch (error) {
-        console.error('  ⚠️  FTS5 重建失败:', error.message);
-        results.ftsUsable = false;
+        console.error('  ⚠️  清除旧版全文索引失败:', error.message);
       }
 
       // 3. 优化数据库

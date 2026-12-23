@@ -65,62 +65,16 @@ try {
     console.error('❌ 完整性检查失败:', error.message);
   }
 
-  // 5. 重建 FTS5 表，确保列和触发器与应用写入逻辑一致
-  console.log('\n🔨 重建 FTS5 虚拟表...');
+  // 5. 清除旧版全文索引（应用已不再使用）
+  console.log('\n🔨 清除旧版全文索引...');
   try {
-    const notesExists = db.prepare(`
-      SELECT name FROM sqlite_master 
-      WHERE type='table' AND name='notes'
-    `).get();
-
-    if (!notesExists) {
-      throw new Error('notes 表不存在，无法重建 notes_fts');
-    }
-
-    console.log('  - 删除旧的 FTS5 触发器和表...');
     db.exec('DROP TRIGGER IF EXISTS notes_fts_insert');
     db.exec('DROP TRIGGER IF EXISTS notes_fts_update');
     db.exec('DROP TRIGGER IF EXISTS notes_fts_delete');
     db.exec('DROP TABLE IF EXISTS notes_fts');
-
-    console.log('  - 重新创建 FTS5 表...');
-    db.exec(`
-      CREATE VIRTUAL TABLE notes_fts USING fts5(
-        title,
-        content,
-        content='notes',
-        content_rowid='id',
-        tokenize='unicode61 remove_diacritics 1'
-      )
-    `);
-
-    console.log('  - 同步现有笔记...');
-    const existingNotes = db.prepare('SELECT id, title, content FROM notes').all();
-    const insertStmt = db.prepare('INSERT INTO notes_fts(rowid, title, content) VALUES (?, ?, ?)');
-    for (const note of existingNotes) {
-      insertStmt.run(note.id, note.title || '', note.content || '');
-    }
-
-    console.log('  - 创建同步触发器...');
-    db.exec(`
-      CREATE TRIGGER notes_fts_insert AFTER INSERT ON notes BEGIN
-        INSERT INTO notes_fts(rowid, title, content)
-        VALUES (new.id, new.title, new.content);
-      END;
-
-      CREATE TRIGGER notes_fts_update AFTER UPDATE ON notes BEGIN
-        DELETE FROM notes_fts WHERE rowid = old.id;
-        INSERT INTO notes_fts(rowid, title, content) VALUES (new.id, new.title, new.content);
-      END;
-
-      CREATE TRIGGER notes_fts_delete AFTER DELETE ON notes BEGIN
-        DELETE FROM notes_fts WHERE rowid = old.id;
-      END;
-    `);
-
-    console.log(`✅ FTS5 表重建完成（已同步 ${existingNotes.length} 条笔记）`);
+    console.log('✅ 已清除');
   } catch (error) {
-    console.error('⚠️  FTS5 重建失败:', error.message);
+    console.error('⚠️  清除失败:', error.message);
   }
 
   // 6. 优化数据库

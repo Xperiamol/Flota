@@ -29,6 +29,7 @@
     "test:editor": "node scripts/tests/editor-regression.cjs",
     "test:sync": "node --test scripts/tests/sync-e2e.test.mjs && node scripts/tests/run-electron-node.cjs scripts/tests/sync-lock.cjs",
     "test:webdav": "node --test scripts/tests/webdav-concurrency.test.mjs",
+    "test:db": "node scripts/tests/run-electron-node.cjs scripts/tests/legacy-fts.cjs",
     "test:backup": "node scripts/tests/run-electron-node.cjs scripts/tests/backup-roundtrip.cjs",
     "check:startup": "node scripts/check-startup-budget.cjs",
     "test:attachments": "node --test scripts/tests/ai-attachments.test.mjs",
