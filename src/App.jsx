@@ -415,7 +415,7 @@ function App() {
 
   useEffect(() => {
     const unsubscribe = window.electronAPI?.notes?.onNoteDeleted?.(async ({ id, source }) => {
-      if (source !== 'ai-undo') return
+      if (source !== 'ai-undo' && source !== 'discard-blank') return
       await useStore.getState().loadNotes({ ifChanged: true })
       const state = useStore.getState()
       if (state.selectedNoteId === id) state.setSelectedNoteId(null)

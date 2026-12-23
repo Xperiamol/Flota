@@ -148,7 +148,7 @@ const Toolbar = ({
       })
       if (result?.success && result.data) {
         // 立即在独立窗口打开
-        await window.electronAPI.createNoteWindow(result.data.id)
+        await window.electronAPI.createNoteWindow(result.data.id, { discardIfBlank: true })
       }
     } catch (error) {
       console.error('快速输入失败:', error)

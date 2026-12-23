@@ -1,4 +1,5 @@
 const NoteDAO = require('../dao/NoteDAO');
+const { isBlankNote } = require('../utils/blankNote');
 const TagService = require('./TagService');
 const { EventEmitter } = require('events');
 const { toStoredTime } = require('../utils/fileTimes');
@@ -290,6 +291,16 @@ class NoteService extends EventEmitter {
         error: error.message
       };
     }
+  }
+
+  /**
+   * 「快速输入」的窗口关掉时，一个字没写的笔记直接清掉，不进回收站
+   */
+  async discardIfBlank(id) {
+    if (!isBlankNote(this.noteDAO.findById(id))) return false;
+    const result = await this.permanentDeleteNote(id);
+    if (result.success) this.emit('note-deleted', { id, source: 'discard-blank' });
+    return result.success;
   }
 
   /**

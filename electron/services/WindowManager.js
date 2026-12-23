@@ -1087,6 +1087,7 @@ class WindowManager extends EventEmitter {
         if (this.mainWindow && !this.mainWindow.isDestroyed()) {
           this.mainWindow.webContents.send('window:closed', { noteId, windowId });
         }
+        if (options.discardIfBlank) this.emit('quick-note-closed', noteId);
       });
 
       // 添加页面加载失败的错误处理

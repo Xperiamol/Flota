@@ -634,7 +634,7 @@ function createTray() {
 
             if (result.success && result.data) {
               // 在独立窗口打开
-              await windowManager.createNoteWindow(result.data.id);
+              await windowManager.createNoteWindow(result.data.id, { discardIfBlank: true });
             }
           } catch (error) {
             console.error('快速输入失败:', error);
@@ -1095,6 +1095,10 @@ async function initializeServices() {
       })
       services.noteService.on('note-deleted', (payload) => {
         broadcastToAll('note:deleted', payload)
+      })
+      windowManager.on('quick-note-closed', (noteId) => {
+        services.noteService.discardIfBlank(noteId)
+          .catch((error) => console.error('清理空白快速笔记失败:', error))
       })
     }
 

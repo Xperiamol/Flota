@@ -520,7 +520,7 @@ class ShortcutService {
       
       if (result.success && result.data) {
         // 在独立窗口打开
-        await this.windowManager.createNoteWindow(result.data.id);
+        await this.windowManager.createNoteWindow(result.data.id, { discardIfBlank: true });
         console.log('快速输入：创建笔记并在独立窗口打开成功');
       }
     } catch (error) {
