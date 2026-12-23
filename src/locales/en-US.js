@@ -142,6 +142,8 @@ const enUS = {
     languageDesc: 'Select interface language',
     autoLaunch: 'Auto Launch',
     autoLaunchDesc: 'Launch app on system startup',
+    retrievalIndexTitle: 'Note Retrieval Index',
+    retrievalIndexDesc: 'Let AI find content in the latter parts of long notes, audio transcripts, and canvases. The index is stored only on this device and uses about 120 MB per 10,000 notes. Turning it off deletes the index; AI can still search by keyword.',
     theme: 'Theme Mode',
     themeDesc: 'Select app appearance theme',
     themeLight: 'Light',

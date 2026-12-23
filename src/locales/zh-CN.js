@@ -142,6 +142,8 @@ const zhCN = {
     languageDesc: '选择界面语言',
     autoLaunch: '开机自启',
     autoLaunchDesc: '系统启动时自动启动应用',
+    retrievalIndexTitle: '笔记检索索引',
+    retrievalIndexDesc: '让 AI 能找到长笔记后半段、录音转写和画布里的内容。索引只存在本机，约占 1 万篇笔记 120 MB；关闭后删除索引，AI 仍可用关键词搜索。',
     theme: '主题模式',
     themeDesc: '选择应用外观主题',
     themeLight: '浅色',

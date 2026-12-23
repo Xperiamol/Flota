@@ -528,6 +528,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onAutoUpdated: listen('mem0:auto-updated'),
   },
 
+  retrieval: {
+    getEnabled: inv('retrieval:get-enabled'),
+    setEnabled: inv('retrieval:set-enabled'),
+  },
+
   // 网络状态
   network: {
     isOnline: inv('network:is-online'),

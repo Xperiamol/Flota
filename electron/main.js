@@ -1541,6 +1541,7 @@ const { validateRelativePath } = require('./utils/ipcValidator')
 const { registerAIHandlers } = require('./ipc/aiHandlers')
 const ConversationSessions = require('./services/aichat/sessions/ConversationSessions')
 const { registerMem0Handlers } = require('./ipc/mem0Handlers')
+const { registerRetrievalHandlers } = require('./ipc/retrievalHandlers')
 const { registerPluginStoreHandlers } = require('./ipc/pluginStoreHandlers')
 const { registerSystemMiscHandlers } = require('./ipc/systemMiscHandlers')
 const { registerSystemHandlers } = require('./ipc/systemHandlers')
@@ -1651,6 +1652,7 @@ ipcMain.handle('sync:phone-download-qr', async () => {
 
 // Mem0 记忆管理相关 IPC 处理
 registerMem0Handlers(services)
+registerRetrievalHandlers(services)
 
 // 窗口管理 / 开发者工具 / 网络状态 已迁至 windowHandlers + systemMiscHandlers
 // 注意：registerWindowHandlers 在 app.whenReady 中 windowManager 创建后调用

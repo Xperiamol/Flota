@@ -646,6 +646,8 @@ const Settings = () => {
     const [localUsage, setLocalUsage] = useState(null);
     const [localUsageLoading, setLocalUsageLoading] = useState(false);
     const [localUsageError, setLocalUsageError] = useState('');
+    const [retrievalIndexEnabled, setRetrievalIndexEnabled] = useState(true);
+    const [retrievalIndexBusy, setRetrievalIndexBusy] = useState(true);
 
     useEffect(() => {
         // 加载设置
@@ -654,7 +656,41 @@ const Settings = () => {
         const platformRequest = window.electronAPI?.system?.getPlatform?.();
         platformRequest?.then?.(p => setAppPlatform(p || 'unknown'))?.catch?.(() => {});
         loadLocalUsage();
+        loadRetrievalIndexEnabled();
     }, []);
+
+    const loadRetrievalIndexEnabled = async () => {
+        try {
+            const enabled = await window.electronAPI?.retrieval?.getEnabled?.();
+            if (typeof enabled !== 'boolean') throw new Error('Invalid retrieval index setting response');
+            setRetrievalIndexEnabled(enabled);
+        } catch (error) {
+            console.error('Failed to load retrieval index setting:', error);
+            showSnackbar(error?.message || t('settings.saveSettingsFailed'), 'error');
+        } finally {
+            setRetrievalIndexBusy(false);
+        }
+    };
+
+    const handleRetrievalIndexChange = async (enabled) => {
+        const previousEnabled = retrievalIndexEnabled;
+        setRetrievalIndexEnabled(enabled);
+        setRetrievalIndexBusy(true);
+        try {
+            const result = await window.electronAPI?.retrieval?.setEnabled?.(enabled);
+            if (!result?.success || typeof result.enabled !== 'boolean') {
+                throw new Error(result?.error || t('settings.saveSettingsFailed'));
+            }
+            setRetrievalIndexEnabled(result.enabled);
+            showSnackbar(t('settings.settingsSaved'), 'success');
+        } catch (error) {
+            console.error('Failed to update retrieval index setting:', error);
+            setRetrievalIndexEnabled(previousEnabled);
+            showSnackbar(error?.message || t('settings.saveSettingsFailed'), 'error');
+        } finally {
+            setRetrievalIndexBusy(false);
+        }
+    };
 
     const handleCheckForUpdates = async () => { await checkForUpdates({ silent: false }); };
 
@@ -1787,6 +1823,22 @@ const Settings = () => {
 
                 {/* 知识记忆管理 */}
                 <TabPanel value={settingsTabValue} index={5}>
+                    <Paper elevation={0} sx={{ ...settingsSurfaceSx, mb: 2 }}>
+                        <List disablePadding>
+                            <SettingRow
+                                primary={t('settings.retrievalIndexTitle')}
+                                secondary={t('settings.retrievalIndexDesc')}
+                                action={(
+                                    <Switch
+                                        checked={retrievalIndexEnabled}
+                                        disabled={retrievalIndexBusy}
+                                        onChange={(event) => handleRetrievalIndexChange(event.target.checked)}
+                                        inputProps={{ 'aria-label': t('settings.retrievalIndexTitle') }}
+                                    />
+                                )}
+                            />
+                        </List>
+                    </Paper>
                     <Mem0Settings />
                 </TabPanel>
 
