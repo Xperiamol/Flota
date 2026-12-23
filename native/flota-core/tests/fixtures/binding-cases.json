@@ -1,0 +1,18 @@
+{
+  "locals": [
+    {"local_id":9,"uuid":"00000000-0000-0000-0000-000000000019","category":"knowledge","layer":"user","content":"same","created_at":0,"updated_at":4},
+    {"local_id":8,"uuid":"00000000-0000-0000-0000-000000000008","category":"knowledge","layer":"user","content":"same","created_at":9,"updated_at":4},
+    {"local_id":7,"uuid":"00000000-0000-0000-0000-000000000017","category":"knowledge","layer":"user","content":"same","created_at":9,"updated_at":4},
+    {"local_id":6,"uuid":"00000000-0000-0000-0000-000000000016","category":"knowledge","layer":"user","content":"same","created_at":1,"updated_at":3},
+    {"local_id":5,"uuid":"00000000-0000-0000-0000-000000000005","category":"knowledge","layer":"user","content":"same","created_at":3,"updated_at":10},
+    {"local_id":4,"uuid":"00000000-0000-0000-0000-000000000014","category":"knowledge","layer":"user","content":"台湾 café\n🚀 é","created_at":3,"updated_at":1},
+    {"local_id":3,"uuid":"00000000-0000-0000-0000-000000000013","category":"knowledge","layer":"user","content":"\t台湾 café\r🚀 e\u0301 \r\n","created_at":3,"updated_at":2},
+    {"local_id":2,"uuid":"00000000-0000-0000-0000-000000000012","category":"knowledge","layer":"user","content":"　same　","created_at":3,"updated_at":2}
+  ],
+  "bindings": [
+    {"uuid":"00000000-0000-0000-0000-000000000012","keep_local_id":2,"merged_local_ids":[],"adopt_remote":false},
+    {"uuid":"00000000-0000-0000-0000-000000000003","keep_local_id":3,"merged_local_ids":[4],"adopt_remote":true},
+    {"uuid":"00000000-0000-0000-0000-000000000005","keep_local_id":5,"merged_local_ids":[],"adopt_remote":true},
+    {"uuid":"00000000-0000-0000-0000-000000000008","keep_local_id":8,"merged_local_ids":[6,7,9],"adopt_remote":false}
+  ]
+}

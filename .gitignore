@@ -96,3 +96,5 @@ build/THIRD_PARTY_NOTICES.txt
 !docs/DEVELOPMENT.md
 !docs/images/README.md
 !docs/history/README.md
+
+native/flota-core/target/
