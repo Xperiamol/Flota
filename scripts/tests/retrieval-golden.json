@@ -1,0 +1,622 @@
+{
+  "ruleVersion": 1,
+  "unicodeVersion": "13.0.0",
+  "normalization": [
+    {
+      "input": "ＡＢＣ－４２ Straße Σςσ",
+      "expected": "abc-42 strasse σσσ"
+    },
+    {
+      "input": "Café\r\nK\rÅ",
+      "expected": "café\nk\nå"
+    },
+    {
+      "input": "𠮷神 ㍿ ﾊﾟﾝ",
+      "expected": "𠮷神 株式会社 パン"
+    },
+    {
+      "input": "각 각",
+      "expected": "각 각"
+    },
+    {
+      "input": "İͅ 𞀰",
+      "expected": "i̇ι 𞀰"
+    }
+  ],
+  "fields": [
+    {
+      "input": "上海大学",
+      "expected": "te4b88ae6b5b7 te6b5b7e5a4a7 te5a4a7e5ada6"
+    },
+    {
+      "input": "𠮷野家。東京\n大学 KB-42",
+      "expected": "tf0a0aeb7e9878e te9878ee5aeb6 z te69db1e4baac z te5a4a7e5ada6 t6b622d3432"
+    },
+    {
+      "input": "Café\r\nKB-42_x.7",
+      "expected": "t636166c3a9 z t6b622d34325f782e37"
+    },
+    {
+      "input": "ひらカナ ⼭",
+      "expected": "te381b2e38289 te38289e382ab te382abe3838a te5b1b1"
+    }
+  ],
+  "queries": [
+    {
+      "input": "请问上海大学怎么走？",
+      "expected": {
+        "literal": "请问上海大学怎么走?",
+        "match": "\"te997aee4b88a\" OR \"te4b88ae6b5b7\" OR \"te6b5b7e5a4a7\" OR \"te5a4a7e5ada6\" OR \"te5ada6e6808e\" OR \"te4b988e8b5b0\"",
+        "terms": [
+          "问上",
+          "上海",
+          "海大",
+          "大学",
+          "学怎",
+          "么走"
+        ],
+        "phrases": [],
+        "looseTerms": [
+          "te997aee4b88a",
+          "te4b88ae6b5b7",
+          "te6b5b7e5a4a7",
+          "te5a4a7e5ada6",
+          "te5ada6e6808e",
+          "te4b988e8b5b0"
+        ],
+        "exact": [],
+        "fallback": []
+      }
+    },
+    {
+      "input": "“上海大” ＫＢ－４２",
+      "expected": {
+        "literal": "“上海大” kb-42",
+        "match": "\"te4b88ae6b5b7 te6b5b7e5a4a7\" OR \"t6b622d3432\"",
+        "terms": [
+          "上海",
+          "海大",
+          "kb-42"
+        ],
+        "phrases": [
+          "上海大"
+        ],
+        "looseTerms": [
+          "t6b622d3432"
+        ],
+        "exact": [
+          "上海大",
+          "kb-42"
+        ],
+        "fallback": []
+      }
+    },
+    {
+      "input": "大",
+      "expected": {
+        "literal": "大",
+        "match": "\"te5a4a7\"",
+        "terms": [
+          "大"
+        ],
+        "phrases": [],
+        "looseTerms": [
+          "te5a4a7"
+        ],
+        "exact": [
+          "大"
+        ],
+        "fallback": [
+          "大"
+        ]
+      }
+    },
+    {
+      "input": "%",
+      "expected": {
+        "literal": "%",
+        "match": "",
+        "terms": [],
+        "phrases": [],
+        "looseTerms": [],
+        "exact": [
+          "%"
+        ],
+        "fallback": [
+          "%"
+        ]
+      }
+    },
+    {
+      "input": "x_1.y",
+      "expected": {
+        "literal": "x_1.y",
+        "match": "\"t785f312e79\"",
+        "terms": [
+          "x_1.y"
+        ],
+        "phrases": [],
+        "looseTerms": [
+          "t785f312e79"
+        ],
+        "exact": [
+          "x_1.y"
+        ],
+        "fallback": []
+      }
+    },
+    {
+      "input": "𠮷野家。東京\n大学 KB-42",
+      "expected": {
+        "literal": "𠮷野家。東京\n大学 kb-42",
+        "match": "\"tf0a0aeb7e9878e\" OR \"te9878ee5aeb6\" OR \"te69db1e4baac\" OR \"te5a4a7e5ada6\" OR \"t6b622d3432\"",
+        "terms": [
+          "𠮷野",
+          "野家",
+          "東京",
+          "大学",
+          "kb-42"
+        ],
+        "phrases": [],
+        "looseTerms": [
+          "tf0a0aeb7e9878e",
+          "te9878ee5aeb6",
+          "te69db1e4baac",
+          "te5a4a7e5ada6",
+          "t6b622d3432"
+        ],
+        "exact": [
+          "kb-42"
+        ],
+        "fallback": []
+      }
+    },
+    {
+      "input": "\"大学 KB-42\"",
+      "expected": {
+        "literal": "\"大学 kb-42\"",
+        "match": "\"te5a4a7e5ada6 t6b622d3432\"",
+        "terms": [
+          "大学",
+          "kb-42"
+        ],
+        "phrases": [
+          "大学 kb-42"
+        ],
+        "looseTerms": [],
+        "exact": [
+          "大学 kb-42"
+        ],
+        "fallback": []
+      }
+    }
+  ],
+  "notes": [
+    {
+      "input": {
+        "syncId": "gold-1",
+        "localNoteId": "9007199254740993",
+        "title": "Ａ册 & 𠮷",
+        "content": "😀序。\r\n\r\n## 节\r\n> 正文 [查阅](https://example.invalid/a)\r\n\r\n## 节\n| 项 | 值 |\n| --- | --- |\n| 甲 | 乙 |\n\n~~~js\n# not a heading\nconst ID = \"KB-42\";\n~~~\n"
+      },
+      "expected": {
+        "ruleVersion": 1,
+        "sourceFingerprint": "333f237a17c752d671c64a31252cbd15a20c98b53632903ccdb12c75293f3335",
+        "chunks": [
+          {
+            "chunkId": "769fa3ca4d9c9c841a6d9222c8c5374ff9528c6c3c4c03031268773496aa593c",
+            "kind": "title",
+            "headingPath": [],
+            "startByte": 0,
+            "endByte": 0,
+            "startLine": 1,
+            "endLine": 1,
+            "titleText": "Ａ册 & 𠮷",
+            "bodyText": ""
+          },
+          {
+            "chunkId": "22a56419d456bcd355937081c8d6405afda85c7dbf12761c6bf8e0c27bec8665",
+            "kind": "body",
+            "headingPath": [],
+            "startByte": 0,
+            "endByte": 12,
+            "startLine": 1,
+            "endLine": 1,
+            "titleText": "Ａ册 & 𠮷",
+            "bodyText": "😀序。"
+          },
+          {
+            "chunkId": "9d126961fdfebc5eaf9ebfa119ca6706be1dc80bbc3b3dfa010a91758b36c0a6",
+            "kind": "body",
+            "headingPath": [
+              {
+                "text": "节",
+                "level": 2,
+                "ordinal": 1
+              }
+            ],
+            "startByte": 22,
+            "endByte": 68,
+            "startLine": 4,
+            "endLine": 4,
+            "titleText": "Ａ册 & 𠮷\n节",
+            "bodyText": "正文 查阅"
+          },
+          {
+            "chunkId": "6bc5cc78a089c0df5f400b4f785bfb56ce3aee0ff8a69c8407e7ae9190129e15",
+            "kind": "body",
+            "headingPath": [
+              {
+                "text": "节",
+                "level": 2,
+                "ordinal": 2
+              }
+            ],
+            "startByte": 77,
+            "endByte": 166,
+            "startLine": 7,
+            "endLine": 14,
+            "titleText": "Ａ册 & 𠮷\n节",
+            "bodyText": "| 项 | 值 |\n\n\n| 甲 | 乙 |\n\n# not a heading\nconst ID = \"KB-42\";"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "title": "空",
+        "content": "",
+        "localNoteId": "11"
+      },
+      "expected": {
+        "ruleVersion": 1,
+        "sourceFingerprint": "f3a84dd14707f2c05904c0f3bfb97d5138441f93530088ee10e4126bfa3aea36",
+        "chunks": [
+          {
+            "chunkId": "d7ad1b6671a006851c780c7436e13622adb8dd8c0e23f73c7a7254c2e88cecce",
+            "kind": "title",
+            "headingPath": [],
+            "startByte": 0,
+            "endByte": 0,
+            "startLine": 1,
+            "endLine": 1,
+            "titleText": "空",
+            "bodyText": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "title": "隐私",
+        "content": "FLOTA-LOCK-1:sample",
+        "localNoteId": "12"
+      },
+      "expected": {
+        "ruleVersion": 1,
+        "sourceFingerprint": null,
+        "chunks": []
+      }
+    },
+    {
+      "input": {
+        "title": "回收",
+        "content": "hidden",
+        "localNoteId": "13",
+        "isDeleted": 1
+      },
+      "expected": {
+        "ruleVersion": 1,
+        "sourceFingerprint": null,
+        "chunks": []
+      }
+    },
+    {
+      "input": {
+        "title": "关闭",
+        "content": "hidden",
+        "localNoteId": "14",
+        "indexEnabled": false
+      },
+      "expected": {
+        "ruleVersion": 1,
+        "sourceFingerprint": null,
+        "chunks": []
+      }
+    }
+  ],
+  "coordinates": [
+    {
+      "text": "😀甲\r\n𠮷乙",
+      "input": {
+        "startByte": 9,
+        "endByte": 13
+      },
+      "expected": {
+        "start": 5,
+        "end": 7
+      }
+    },
+    {
+      "text": "😀甲\r\n𠮷乙",
+      "input": {
+        "startByte": 1,
+        "endByte": 7
+      },
+      "expected": null
+    },
+    {
+      "text": "😀甲\r\n𠮷乙",
+      "input": {
+        "startByte": 13,
+        "endByte": 9
+      },
+      "expected": null
+    }
+  ],
+  "fusion": [
+    {
+      "input": {
+        "lexical": [
+          {
+            "syncId": "α",
+            "localNoteId": "9007199254740993",
+            "exact": true,
+            "chunks": [
+              {
+                "chunkId": "a",
+                "kind": "body",
+                "sourceKey": "original",
+                "startByte": 0,
+                "endByte": 20
+              }
+            ]
+          },
+          {
+            "syncId": "z",
+            "localNoteId": "9"
+          },
+          {
+            "syncId": "z"
+          },
+          {
+            "syncId": "b",
+            "localNoteId": "2",
+            "titleExact": true
+          }
+        ],
+        "vector": [
+          {
+            "syncId": "b",
+            "localNoteId": "2",
+            "titleExact": true
+          },
+          {
+            "syncId": "α",
+            "localNoteId": "9007199254740993",
+            "chunks": [
+              {
+                "chunkId": "overlap",
+                "kind": "body",
+                "sourceKey": "original",
+                "startByte": 10,
+                "endByte": 30
+              },
+              {
+                "chunkId": "separate",
+                "kind": "body",
+                "sourceKey": "original",
+                "startByte": 20,
+                "endByte": 30
+              }
+            ]
+          },
+          {
+            "syncId": "vector-only",
+            "localNoteId": "3"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "syncId": "α",
+          "localNoteId": "9007199254740993",
+          "titleExact": false,
+          "exact": true,
+          "score": 0.029296668429402435,
+          "lexicalRank": 1,
+          "vectorRank": 2,
+          "chunks": [
+            {
+              "chunkId": "a",
+              "kind": "body",
+              "sourceKey": "original",
+              "startByte": 0,
+              "endByte": 20
+            },
+            {
+              "chunkId": "separate",
+              "kind": "body",
+              "sourceKey": "original",
+              "startByte": 20,
+              "endByte": 30
+            }
+          ]
+        },
+        {
+          "syncId": "b",
+          "localNoteId": "2",
+          "titleExact": true,
+          "exact": true,
+          "score": 0.028987769971376528,
+          "lexicalRank": 3,
+          "vectorRank": 1,
+          "chunks": []
+        },
+        {
+          "syncId": "z",
+          "localNoteId": "9",
+          "titleExact": false,
+          "exact": false,
+          "score": 0.016129032258064516,
+          "lexicalRank": 2,
+          "vectorRank": null,
+          "chunks": []
+        },
+        {
+          "syncId": "vector-only",
+          "localNoteId": "3",
+          "titleExact": false,
+          "exact": false,
+          "score": 0.012698412698412698,
+          "lexicalRank": null,
+          "vectorRank": 3,
+          "chunks": []
+        }
+      ]
+    },
+    {
+      "input": {
+        "lexical": [
+          {
+            "syncId": "α",
+            "localNoteId": "9007199254740993",
+            "exact": true,
+            "chunks": [
+              {
+                "chunkId": "a",
+                "kind": "body",
+                "sourceKey": "original",
+                "startByte": 0,
+                "endByte": 20
+              }
+            ]
+          },
+          {
+            "syncId": "z",
+            "localNoteId": "9"
+          },
+          {
+            "syncId": "z"
+          },
+          {
+            "syncId": "b",
+            "localNoteId": "2",
+            "titleExact": true
+          }
+        ],
+        "vector": [
+          {
+            "syncId": "b",
+            "localNoteId": "2",
+            "titleExact": true
+          },
+          {
+            "syncId": "α",
+            "localNoteId": "9007199254740993",
+            "chunks": [
+              {
+                "chunkId": "overlap",
+                "kind": "body",
+                "sourceKey": "original",
+                "startByte": 10,
+                "endByte": 30
+              },
+              {
+                "chunkId": "separate",
+                "kind": "body",
+                "sourceKey": "original",
+                "startByte": 20,
+                "endByte": 30
+              }
+            ]
+          },
+          {
+            "syncId": "vector-only",
+            "localNoteId": "3"
+          }
+        ],
+        "lexicalFirst": true
+      },
+      "expected": [
+        {
+          "syncId": "α",
+          "localNoteId": "9007199254740993",
+          "titleExact": false,
+          "exact": true,
+          "score": 0.029296668429402435,
+          "lexicalRank": 1,
+          "vectorRank": 2,
+          "chunks": [
+            {
+              "chunkId": "a",
+              "kind": "body",
+              "sourceKey": "original",
+              "startByte": 0,
+              "endByte": 20
+            },
+            {
+              "chunkId": "separate",
+              "kind": "body",
+              "sourceKey": "original",
+              "startByte": 20,
+              "endByte": 30
+            }
+          ]
+        },
+        {
+          "syncId": "b",
+          "localNoteId": "2",
+          "titleExact": true,
+          "exact": true,
+          "score": 0.028987769971376528,
+          "lexicalRank": 3,
+          "vectorRank": 1,
+          "chunks": []
+        },
+        {
+          "syncId": "z",
+          "localNoteId": "9",
+          "titleExact": false,
+          "exact": false,
+          "score": 0.016129032258064516,
+          "lexicalRank": 2,
+          "vectorRank": null,
+          "chunks": []
+        },
+        {
+          "syncId": "vector-only",
+          "localNoteId": "3",
+          "titleExact": false,
+          "exact": false,
+          "score": 0.012698412698412698,
+          "lexicalRank": null,
+          "vectorRank": 3,
+          "chunks": []
+        }
+      ]
+    },
+    {
+      "input": {
+        "lexical": [
+          {
+            "localNoteId": "2"
+          }
+        ],
+        "vector": []
+      },
+      "expected": [
+        {
+          "syncId": "",
+          "localNoteId": "2",
+          "titleExact": false,
+          "exact": false,
+          "score": 0.01639344262295082,
+          "lexicalRank": 1,
+          "vectorRank": null,
+          "chunks": []
+        }
+      ]
+    }
+  ]
+}
