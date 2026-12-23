@@ -6,6 +6,7 @@ const AdmZip = require('adm-zip');
 const Database = require('better-sqlite3');
 const { dialog, app } = require('electron');
 const DatabaseManager = require('../dao/DatabaseManager');
+const { createRetrievalStore } = require('./retrieval/store');
 
 const getUserDataPath = () => app.getPath('userData');
 
@@ -52,19 +53,24 @@ class BackupService {
       snapshotDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'flota-backup-'));
       const snapshotPath = path.join(snapshotDir, 'flota.db');
       await dbManager.backup(snapshotPath);
-      if (portable) {
-        const { isSyncableSetting } = require('./sync/StorageAdapter');
-        const snapshot = new Database(snapshotPath);
-        try {
-          snapshot.pragma('journal_mode = DELETE');
+      const snapshot = new Database(snapshotPath);
+      try {
+        snapshot.pragma('journal_mode = DELETE');
+        const hadRetrievalIndex = snapshot.prepare(
+          "SELECT 1 FROM sqlite_master WHERE name GLOB 'retrieval_*' LIMIT 1"
+        ).get();
+        createRetrievalStore(snapshot).remove();
+        if (hadRetrievalIndex) snapshot.exec('VACUUM');
+        if (portable) {
+          const { isSyncableSetting } = require('./sync/StorageAdapter');
           const remove = snapshot.prepare('DELETE FROM settings WHERE key = ?');
           snapshot.transaction(() => {
             for (const row of snapshot.prepare('SELECT key, value FROM settings').all()) {
               if (!isSyncableSetting(row.key, row.value)) remove.run(row.key);
             }
           })();
-        } finally { snapshot.close(); }
-      }
+        }
+      } finally { snapshot.close(); }
 
       const zip = new AdmZip();
       zip.addLocalFile(snapshotPath, '', 'flota.db');
