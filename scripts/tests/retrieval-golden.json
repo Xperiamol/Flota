@@ -323,6 +323,144 @@
         "sourceFingerprint": null,
         "chunks": []
       }
+    },
+    {
+      "input": {
+        "localNoteId": "transcript-golden",
+        "title": "音频",
+        "content": "![一](audio/one.mp3)\n![二](app://audio/two.webm)",
+        "transcripts": [
+          {
+            "audio": "audio/two.webm",
+            "revision": "r2",
+            "text": "备用录音文字",
+            "segments": []
+          },
+          {
+            "audio": "audio/unused.mp3",
+            "revision": "r3",
+            "text": "未引用内容",
+            "segments": []
+          },
+          {
+            "audio": "audio/one.mp3",
+            "revision": "r1",
+            "text": "不应使用",
+            "segments": [
+              { "startMs": 1000, "endMs": 1200, "text": "早间交班" },
+              { "startMs": 1300, "endMs": 1500, "text": "柜门已锁" },
+              { "startMs": 1700, "endMs": 2200, "text": "巡视结束" }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "ruleVersion": 1,
+        "sourceFingerprint": "b490fc60f8d8015f9f84579ffa990f9f5ea3cc2f36bf195317ed46e7a779c70f",
+        "chunks": [
+          {
+            "chunkId": "2c050dbf1029e2f731e3fee8dafa8146ad4e9ea812c3c431484595e1f805f82e",
+            "kind": "title", "headingPath": [], "startByte": 0, "endByte": 0,
+            "startLine": 1, "endLine": 1, "titleText": "音频", "bodyText": ""
+          },
+          {
+            "chunkId": "4eba81d66b0ee62258c632fefcd86c22033525a5201524e986bc9a4888b72bca",
+            "kind": "body", "headingPath": [], "startByte": 0, "endByte": 50,
+            "startLine": 1, "endLine": 2, "titleText": "音频", "bodyText": "一\n二"
+          },
+          {
+            "chunkId": "f02fb33bdb6dcbca818dc16c37b5c9c48280f4ea5b89f5451560f80e9840df6c",
+            "kind": "transcript", "headingPath": [], "startByte": 0, "endByte": 21,
+            "startLine": 1, "endLine": 1, "titleText": "音频",
+            "bodyText": "早间交班\n柜门已锁\n巡视结束",
+            "audio": "audio/one.mp3", "transcriptRevision": "r1", "startMs": 1000, "endMs": 2200
+          },
+          {
+            "chunkId": "dfd77c06f273c919154cd6040eda1db32e64303e2dfc4c4a0d89391b557ce881",
+            "kind": "transcript", "headingPath": [], "startByte": 22, "endByte": 50,
+            "startLine": 2, "endLine": 2, "titleText": "音频", "bodyText": "备用录音文字",
+            "audio": "audio/two.webm", "transcriptRevision": "r2"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "localNoteId": "locked-transcript",
+        "title": "锁定",
+        "content": "FLOTA-LOCK-1: ![录音](audio/locked.ogg)",
+        "transcripts": [
+          { "audio": "audio/locked.ogg", "revision": "r4", "text": "不应索引", "segments": [] }
+        ]
+      },
+      "expected": { "ruleVersion": 1, "sourceFingerprint": null, "chunks": [] }
+    },
+    {
+      "input": {
+        "localNoteId": "board-golden",
+        "title": "白板",
+        "noteType": "whiteboard",
+        "content": "{\"elements\":[{\"id\":\"deleted\",\"type\":\"text\",\"text\":\"已删文本\",\"isDeleted\":true},{\"id\":\"shape\",\"type\":\"rectangle\",\"text\":\"非文字\"},{\"id\":\"text-1\",\"type\":\"text\",\"text\":\"白板正文一\"},{\"id\":\"text-2\",\"type\":\"text\",\"text\":\"白板正文二\"}]}"
+      },
+      "expected": {
+        "ruleVersion": 1,
+        "sourceFingerprint": "6adea101e1bf2297d191f9a59391584bfbe31db73c207e5b52b80a7b852903f7",
+        "chunks": [
+          {
+            "chunkId": "b8d5447c927098bb5fbcac6f4923b6a9838633f61be977c5885fdd4500ab9c29",
+            "kind": "title", "headingPath": [], "startByte": 0, "endByte": 0,
+            "startLine": 1, "endLine": 1, "titleText": "白板", "bodyText": ""
+          },
+          {
+            "chunkId": "be6a8cbd844cea1b691b3e21c8a3ec819ab0448602c62e5a7120efa56bb1047c",
+            "kind": "whiteboard", "headingPath": [], "startByte": 0, "endByte": 0,
+            "startLine": 1, "endLine": 1, "titleText": "白板", "bodyText": "白板正文一", "elementId": "text-1"
+          },
+          {
+            "chunkId": "57e33a8c332c81cc431c0b532741a6201ba7cd716f1b80c0acb482068a6f15c0",
+            "kind": "whiteboard", "headingPath": [], "startByte": 0, "endByte": 0,
+            "startLine": 1, "endLine": 1, "titleText": "白板", "bodyText": "白板正文二", "elementId": "text-2"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "localNoteId": "board-bad-json",
+        "title": "坏白板",
+        "noteType": "whiteboard",
+        "content": "{bad"
+      },
+      "expected": {
+        "ruleVersion": 1,
+        "sourceFingerprint": "b1295fbacc374972e757b8680cdd2209296e837c9d6a5bbdad9ff691d32034ef",
+        "chunks": [
+          {
+            "chunkId": "4256bf09c51140c5ce9bb3ce263dcd2d77022c88b5d2ead685697f97bcb598ed",
+            "kind": "title", "headingPath": [], "startByte": 0, "endByte": 0,
+            "startLine": 1, "endLine": 1, "titleText": "坏白板", "bodyText": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "localNoteId": "board-bad-shape",
+        "title": "结构错误",
+        "noteType": "whiteboard",
+        "content": "[]"
+      },
+      "expected": {
+        "ruleVersion": 1,
+        "sourceFingerprint": "83edf6842f40ff7d10d01ad8520865bebe82a28f443297a2f9c0ba813c01116c",
+        "chunks": [
+          {
+            "chunkId": "7d43a22ad6733ee07fd39cbac601c763bbde88272a820aa4074d13f185973523",
+            "kind": "title", "headingPath": [], "startByte": 0, "endByte": 0,
+            "startLine": 1, "endLine": 1, "titleText": "结构错误", "bodyText": ""
+          }
+        ]
+      }
     }
   ],
   "coordinates": [
@@ -615,6 +753,68 @@
           "lexicalRank": 1,
           "vectorRank": null,
           "chunks": []
+        }
+      ]
+    },
+    {
+      "input": {
+        "lexical": [
+          {
+            "syncId": "transcript-fuse",
+            "chunks": [
+              {
+                "chunkId": "t1", "kind": "transcript", "sourceKey": "same",
+                "audio": "audio/a.mp3", "startMs": 1000, "endMs": 2000,
+                "startByte": 0, "endByte": 30
+              },
+              {
+                "chunkId": "t2", "kind": "transcript", "sourceKey": "same",
+                "audio": "audio/a.mp3", "startMs": 3000, "endMs": 4000,
+                "startByte": 0, "endByte": 30
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "syncId": "transcript-fuse", "localNoteId": "", "titleExact": false, "exact": false,
+          "score": 0.01639344262295082, "lexicalRank": 1, "vectorRank": null,
+          "chunks": [
+            {
+              "chunkId": "t1", "kind": "transcript", "sourceKey": "same",
+              "audio": "audio/a.mp3", "startMs": 1000, "endMs": 2000,
+              "startByte": 0, "endByte": 30
+            },
+            {
+              "chunkId": "t2", "kind": "transcript", "sourceKey": "same",
+              "audio": "audio/a.mp3", "startMs": 3000, "endMs": 4000,
+              "startByte": 0, "endByte": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "input": {
+        "lexical": [
+          {
+            "syncId": "whiteboard-fuse",
+            "chunks": [
+              { "chunkId": "w1", "kind": "whiteboard", "sourceKey": "same", "startByte": 0, "endByte": 0 },
+              { "chunkId": "w2", "kind": "whiteboard", "sourceKey": "same", "startByte": 0, "endByte": 0 }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "syncId": "whiteboard-fuse", "localNoteId": "", "titleExact": false, "exact": false,
+          "score": 0.01639344262295082, "lexicalRank": 1, "vectorRank": null,
+          "chunks": [
+            { "chunkId": "w1", "kind": "whiteboard", "sourceKey": "same", "startByte": 0, "endByte": 0 },
+            { "chunkId": "w2", "kind": "whiteboard", "sourceKey": "same", "startByte": 0, "endByte": 0 }
+          ]
         }
       ]
     }

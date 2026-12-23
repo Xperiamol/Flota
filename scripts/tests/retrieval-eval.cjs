@@ -42,7 +42,9 @@ function fts(db, notes) {
   const byNote = new Map()
   db.transaction(() => {
     notes.forEach((note, i) => {
-      const indexed = chunkNote({ ...note, syncId: note.id, localNoteId: String(i + 1) }).chunks
+      const indexed = chunkNote({
+        ...note, transcripts: note.transcripts, syncId: note.id, localNoteId: String(i + 1)
+      }).chunks
       if (!indexed.length) return
       byNote.set(note.id, indexed)
       for (const chunk of indexed) {

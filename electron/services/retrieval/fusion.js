@@ -13,6 +13,12 @@ function compareLocalIds(a, b) {
 
 function overlaps(a, b) {
   if (a.chunkId === b.chunkId) return true
+  if (a.kind === 'whiteboard' && b.kind === 'whiteboard') return false
+  if (a.kind === 'transcript' && b.kind === 'transcript') {
+    if (a.audio !== b.audio || a.startMs == null || a.endMs == null ||
+        b.startMs == null || b.endMs == null) return false
+    return a.startMs < b.endMs && b.startMs < a.endMs
+  }
   return a.sourceKey === b.sourceKey && a.kind === b.kind &&
     a.startByte < b.endByte && b.startByte < a.endByte
 }

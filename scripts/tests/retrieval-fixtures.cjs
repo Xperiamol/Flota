@@ -65,7 +65,13 @@ function fixtureSet() {
   notes.push(
     { id: 'deleted-lure', title: '回声泊位', content: '回声泊位的入口在一号门。', isDeleted: 1 },
     { id: 'locked-lure', title: '锁影货箱', content: 'FLOTA-LOCK-1:锁影货箱' },
-    { id: 'audio-only', title: '雨天交接', content: '![录音](audio/synthetic-cue.mp3)' },
+    { id: 'audio-only', title: '雨天交接', content: '![录音](audio/synthetic-cue.mp3)',
+      transcripts: [{
+        audio: 'audio/synthetic-cue.mp3',
+        revision: '1735689600000-00000000-0000-4000-8000-000000000001',
+        text: '银匙柜的备用卡贴在柜门。',
+        segments: [{ startMs: 2300, endMs: 4100, text: '银匙柜的备用卡贴在柜门。' }]
+      }] },
     { id: 'whiteboard-only', title: '黄纸示意图', noteType: 'whiteboard',
       content: JSON.stringify({ elements: [{ id: 'fictitious-el', type: 'text', text: '松蜥通道' }] }) }
   )

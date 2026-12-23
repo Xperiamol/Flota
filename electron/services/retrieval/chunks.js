@@ -13,6 +13,8 @@ const QUOTE = /^ {0,3}>[ \t]?/
 const TABLE_DELIMITER = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*$/
 const EMPTY = /^[ \t]*$/
 const SENTENCE_END = /[。！？.!?；;]/u
+const AUDIO = /^(?:app:\/\/)?audio\/([A-Za-z0-9][A-Za-z0-9._-]{0,159}\.(?:mp3|m4a|wav|aac|ogg|opus|flac|webm))$/i
+const AUDIO_REFERENCE = /!\[[^\]\n]*\]\(([^)\n]+)\)/g
 
 function fingerprint(...parts) {
   const hash = createHash('sha256')
@@ -165,11 +167,23 @@ function eligible(note) {
 function chunkNote(note) {
   const { syncId = '', localNoteId = '', title, content, noteType = 'markdown' } = note
   if (!eligible(note)) return { ruleVersion: RULE_VERSION, sourceFingerprint: null, chunks: [] }
+  const transcripts = Array.isArray(note.transcripts) ? note.transcripts : []
+  const transcriptFingerprint = transcripts.length
+    ? transcripts.slice().sort((a, b) => compareText(a?.audio, b?.audio))
+      .flatMap(item => [item?.audio, item?.revision])
+    : []
   const sourceFingerprint = fingerprint('flota-retrieval/source', RULE_VERSION, syncId || localNoteId,
-    syncId ? 'sync' : 'local', noteType, title, content)
+    syncId ? 'sync' : 'local', noteType, title, content, ...transcriptFingerprint)
   const positions = coordinates(content)
   const { bytes, utf16, lines } = positions
   const chunks = []
+  const titleText = cleanInline(title)
+  function appendSpecial(kind, chunkId, bodyText, extra = {}) {
+    chunks.push({
+      chunkId, kind, headingPath: [], startByte: 0, endByte: 0, startLine: 1, endLine: 1,
+      titleText, bodyText, ...extra
+    })
+  }
   function append(kind, headingPath, parts) {
     const start = parts[0]?.start ?? 0
     const end = parts.at(-1)?.end ?? 0
@@ -191,7 +205,7 @@ function chunkNote(note) {
       chunkId: fingerprint('flota-retrieval/chunk', RULE_VERSION, sourceFingerprint, kind, startByte, endByte),
       kind, headingPath, startByte, endByte,
       startLine: lines[start], endLine: lines[end - 1] ?? lines[start],
-      titleText: [cleanInline(title), ...headingPath.map(heading => heading.text)].join('\n'),
+      titleText: [titleText, ...headingPath.map(heading => heading.text)].join('\n'),
       bodyText: body
     })
   }
@@ -218,8 +232,121 @@ function chunkNote(note) {
       }
       flush()
     }
+  } else if (noteType === 'whiteboard') {
+    let elements
+    try {
+      const board = JSON.parse(content)
+      if (board && !Array.isArray(board) && Array.isArray(board.elements)) elements = board.elements
+    } catch {}
+    if (elements) {
+      let ordinal = 0
+      for (const element of elements) {
+        if (!element || element.isDeleted || element.type !== 'text' ||
+            typeof element.text !== 'string' || !element.text.trim()) continue
+        const chars = Array.from(element.text.toWellFormed())
+        for (let start = 0; start < chars.length; start += MAX) {
+          const bodyText = chars.slice(start, start + MAX).join('')
+          ordinal++
+          appendSpecial('whiteboard',
+            fingerprint('flota-retrieval/chunk', RULE_VERSION, sourceFingerprint, 'whiteboard',
+              element.id, ordinal), bodyText, { elementId: element.id })
+        }
+      }
+    }
+  }
+  if (transcripts.length) {
+    const referenced = new Map()
+    for (const match of content.matchAll(AUDIO_REFERENCE)) {
+      const name = AUDIO.exec(match[1])?.[1]
+      if (!name) continue
+      const audio = 'audio/' + name
+      if (referenced.has(audio)) continue
+      const doc = transcripts.find(item => item?.audio === audio)
+      if (!doc) continue
+      const start = scalarOffset(utf16, match.index)
+      const end = scalarOffset(utf16, match.index + match[0].length)
+      referenced.set(audio, {
+        doc, startByte: bytes[start], endByte: bytes[end],
+        startLine: lines[start], endLine: lines[Math.max(start, end - 1)]
+      })
+    }
+    let ordinal = 0
+    for (const [audio, reference] of referenced) {
+      const { doc } = reference
+      const common = {
+        audio, transcriptRevision: doc.revision,
+        startByte: reference.startByte, endByte: reference.endByte,
+        startLine: reference.startLine, endLine: reference.endLine
+      }
+      const emit = (bodyText, startMs, endMs) => {
+        ordinal++
+        const timeKey = startMs === undefined ? '' : startMs
+        appendSpecial('transcript',
+          fingerprint('flota-retrieval/chunk', RULE_VERSION, sourceFingerprint, 'transcript',
+            audio, doc.revision, timeKey, ordinal), bodyText, {
+            ...common,
+            ...(startMs === undefined ? {} : { startMs, endMs })
+          })
+      }
+      if (!Array.isArray(doc.segments) || doc.segments.length === 0) {
+        const chars = Array.from(typeof doc.text === 'string' ? doc.text.toWellFormed() : '')
+        for (let start = 0; start < chars.length; start += MAX) {
+          emit(chars.slice(start, start + MAX).join(''))
+        }
+        continue
+      }
+      let group = []
+      let groupLength = 0
+      function flush() {
+        if (!group.length) return
+        emit(group.map(segment => segment.text).join('\n'), group[0].startMs,
+          Math.max(...group.map(segment => segment.endMs)))
+        group = []
+        groupLength = 0
+      }
+      for (const segment of doc.segments) {
+        if (!segment || typeof segment.text !== 'string') continue
+        const chars = Array.from(segment.text.toWellFormed())
+        const pieces = []
+        for (let start = 0; start < chars.length; start += MAX) {
+          const text = chars.slice(start, start + MAX).join('')
+          pieces.push({
+            text, length: Math.min(MAX, chars.length - start),
+            startMs: segment.startMs, endMs: segment.endMs
+          })
+        }
+        for (const piece of pieces) {
+          const nextLength = groupLength + Number(group.length > 0) + piece.length
+          if (group.length && (nextLength > TARGET || piece.length > TARGET)) flush()
+          if (piece.length > TARGET) {
+            group = [piece]
+            groupLength = piece.length
+            flush()
+          } else {
+            group.push(piece)
+            groupLength += Number(group.length > 1) + piece.length
+          }
+        }
+      }
+      flush()
+    }
   }
   return { ruleVersion: RULE_VERSION, sourceFingerprint, chunks }
+}
+
+function compareText(a, b) {
+  return Buffer.compare(Buffer.from(String(a ?? ''), 'utf8'), Buffer.from(String(b ?? ''), 'utf8'))
+}
+
+function scalarOffset(utf16, offset) {
+  let low = 0
+  let high = utf16.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if (utf16[middle] < offset) low = middle + 1
+    else high = middle
+  }
+  return low
 }
 
 module.exports = { RULE_VERSION, chunkNote, eligible, toUtf16Range }

@@ -31,6 +31,35 @@ test('hard chunk limit and overlap count Unicode scalars and retain source coord
     [{ start: 0, end: 1200 }, { start: 1080, end: 1301 }])
 })
 
+test('transcript and whiteboard chunks split on Unicode scalar boundaries', () => {
+  const content = '前😀![录音](app://audio/long.mp3)'
+  const { chunks } = chunkNote({
+    localNoteId: 'long-transcript', title: '录音', content,
+    transcripts: [{
+      audio: 'audio/long.mp3', revision: 'r1', text: '不使用',
+      segments: [
+        { startMs: 1000, endMs: 1500, text: '🧭'.repeat(601) },
+        { startMs: 2500, endMs: 3000, text: '尾' }
+      ]
+    }]
+  })
+  const [first, last] = chunks.filter(chunk => chunk.kind === 'transcript')
+  const citationStart = Buffer.byteLength('前😀')
+  const citationEnd = citationStart + Buffer.byteLength('![录音](app://audio/long.mp3)')
+  assert.deepEqual([first.startByte, first.endByte, first.startLine, first.endLine],
+    [citationStart, citationEnd, 1, 1])
+  assert.deepEqual([Array.from(first.bodyText).length, Array.from(last.bodyText).length], [600, 3])
+  assert.deepEqual([first.startMs, first.endMs, last.startMs, last.endMs], [1000, 1500, 1000, 3000])
+  assert.notEqual(first.chunkId, last.chunkId)
+
+  const board = chunkNote({
+    localNoteId: 'long-board', title: '白板', noteType: 'whiteboard',
+    content: JSON.stringify({ elements: [{ id: 'large-text', type: 'text', text: '🧭'.repeat(601) }] })
+  }).chunks.filter(chunk => chunk.kind === 'whiteboard')
+  assert.deepEqual(board.map(chunk => Array.from(chunk.bodyText).length), [600, 1])
+  assert.deepEqual(board.map(chunk => chunk.elementId), ['large-text', 'large-text'])
+})
+
 test('long fenced code prefers complete lines while headings and table rows retain original locations', () => {
   const content = 'Inventory\n=========\n~~~text\n' + ('#' + 'x'.repeat(99) + '\n').repeat(9) +
     '~~~\n\n| A | B |\n|---|---|\n| ' + 'a'.repeat(615) + ' | b |\n'
