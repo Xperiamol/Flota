@@ -41,6 +41,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
 
+      - name: Build native retrieval tokenizer
+        run: npm run build:native
+
       # Linux 打包 AppImage 需要额外工具
       - name: Install Linux build deps
         if: matrix.os == 'ubuntu-latest'
