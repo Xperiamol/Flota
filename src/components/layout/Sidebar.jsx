@@ -37,7 +37,8 @@ import { createInstanceInteractive } from '../../utils/widgets/widgetActions';
 import { usePluginIcons } from '../../plugins/pluginIcons';
 
 const DynamicIcon = ({ name, ...props }) => {
-  const icons = usePluginIcons(Boolean(name));
+  // Hub 是内置兜底图标，也是默认插件用的那个，不为它加载整个图标库
+  const icons = usePluginIcons(Boolean(name) && name !== 'Hub');
   const Icon = (name && icons?.[name]) || Hub;
   return <Icon {...props} />;
 };
