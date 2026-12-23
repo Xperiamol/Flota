@@ -32,6 +32,7 @@ const { runChat } = require('./agent/runChat');
 const { toAgentMessages } = require('../llm/messages');
 const { compactTranscript } = require('./sessions/transcript');
 const PendingActionStore = require('./PendingActionStore');
+const { createActionJournal } = require('./actionJournal');
 const { MemoryExtractor } = require('./memoryExtractor');
 const { isLockedNote, isLockedContent } = require('../../utils/notePrivacy.mjs');
 const { filterNoteContext, hasLockedNoteHistory } = require('./noteContext');
@@ -264,6 +265,22 @@ class AIChatService {
     this._notesChangedListener = typeof fn === 'function' ? fn : null;
   }
 
+  setActionJournalNoteService(noteService) {
+    this._actionJournal = createActionJournal({
+      getDb: () => this.noteDAO.getDB(),
+      noteService,
+      todoDAO: this.todoDAO,
+    });
+  }
+
+  undoAction(actionId) {
+    if (!this._actionJournal) return { success: false, error: '撤销服务尚未就绪' };
+    return this._actionJournal.undo(actionId, (notes, todosChanged) => {
+      if (todosChanged) this._todosChangedListener?.();
+      if (notes.length) this._notesChangedListener?.(notes, 'undo_action');
+    });
+  }
+
   setTodosChangedListener(fn) { this._todosChangedListener = typeof fn === 'function' ? fn : null; }
 
   _notifyNotesChanged(name, args, rawResult) {
@@ -470,6 +487,13 @@ class AIChatService {
         : action.args;
     const finalAction = finalArgs === action.args ? action : { ...action, args: finalArgs };
 
+    let journalContext;
+    try {
+      journalContext = this._actionJournal?.begin(action.name, finalArgs);
+    } catch {
+      this.logger?.warn?.('AIChatService', '撤销记录初始化失败', { name: action.name });
+    }
+
     try {
       const result = await this._executeTool(action.name, finalArgs, {
         requireConfirmation: false,
@@ -478,6 +502,13 @@ class AIChatService {
       });
       const parsed = safeJsonParse(result);
       const success = !(parsed?.error || parsed?.success === false);
+      try {
+        if (success && journalContext && this._actionJournal.commit(actionId, journalContext, parsed)) {
+          Object.assign(parsed, { undoable: true, actionId });
+        }
+      } catch {
+        this.logger?.warn?.('AIChatService', '撤销记录写入失败', { name: action.name });
+      }
       return {
         success,
         error: success ? undefined : parsed.error || '操作执行失败',

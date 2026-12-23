@@ -62,7 +62,12 @@ export const StandaloneProvider = ({ children, windowType, windowData }) => {
       for (const note of notes || []) { store.applyIncomingNoteUpdate?.(note); useStore.getState().updateNoteInList(note) }
       notifyAINoteIdsUpdated((notes || []).map(note => note.id))
     })
+    const offDeleted = window.electronAPI.notes.onNoteDeleted?.(({ id, source }) => {
+      if (source !== 'ai-undo' || useStandaloneStore.getState().selectedNoteId !== id) return
+      useStandaloneStore.setState({ selectedNoteId: null, notes: [] })
+    })
     return () => {
+      offDeleted?.()
       offAI?.()
       try {
         if (typeof unsubscribe === 'function') unsubscribe()

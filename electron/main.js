@@ -881,6 +881,7 @@ async function initializeServices() {
         services.aiService, services.noteDAO, services.todoDAO, services.mem0Service,
         services.webSearchService, services.retrieval
       )
+      services.aiChatService.setActionJournalNoteService(services.noteService)
       services.aiChatService.setWidgetService(services.widgetService)
       // AI 会话由主进程持有：发送、流式进度、结果保存都在这里完成，再广播给所有窗口
       services.conversationSessions = new ConversationSessions({
