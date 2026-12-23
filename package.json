@@ -24,7 +24,7 @@
     "test:ai-actions": "node --test scripts/tests/pending-actions.test.mjs",
     "test:whiteboard": "node --test scripts/tests/whiteboard-ai.test.mjs scripts/tests/whiteboard-generator.test.mjs scripts/tests/generation-task.test.mjs scripts/tests/composer-layout.test.mjs scripts/tests/composer-primitives.test.mjs",
     "test:widgets": "node --test scripts/tests/widget-runtime.test.mjs",
-    "test:notes": "node --test scripts/tests/note-reuse.test.mjs",
+    "test:notes": "node --test scripts/tests/note-reuse.test.mjs scripts/tests/agent-search.test.mjs",
     "test:editor": "node scripts/tests/editor-regression.cjs",
     "test:sync": "node --test scripts/tests/sync-e2e.test.mjs && node scripts/tests/run-electron-node.cjs scripts/tests/sync-lock.cjs",
     "test:webdav": "node --test scripts/tests/webdav-concurrency.test.mjs",

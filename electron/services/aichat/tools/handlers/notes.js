@@ -9,35 +9,95 @@ const {
   validateNoteContentUpdate
 } = require('../../noteSummary');
 const { applyNoteEdits, contentHash } = require('../../noteEdits');
+const { searchKeywords } = require('../searchKeywords');
+const NoteDAO = require('../../../../dao/NoteDAO');
 const path = require('path');
 const fs = require('fs');
 const { app } = require('electron');
 
-function speechSources(content, query = '') {
+const PREVIEW_LENGTH = 500;
+
+function originalIndex(text, lower, index) {
+  if (text.length === lower.length) return index;
+  // Some lowercase mappings expand, so a match offset must be mapped back to the original.
+  let offset = 0;
+  for (const char of text) {
+    index -= char.toLowerCase().length;
+    if (index < 0) break;
+    offset += char.length;
+  }
+  return offset;
+}
+
+function speechSources(content, keywords = []) {
   if (!content?.includes('audio/')) return {}
-  const keyword = String(query).trim().toLowerCase()
-  const recordings = require('../../../recordings').store().forNote(content).flatMap(doc => {
-    const cues = doc.segments.filter(s => s.text.toLowerCase().includes(keyword)).slice(0, 3)
-    if (cues.length) return cues.map(s => ({audio: doc.audio, startMs:s.startMs, text:s.text.slice(0,300)}))
-    const index = doc.text.toLowerCase().indexOf(keyword)
-    return index < 0 ? [] : [{audio:doc.audio, text:doc.text.slice(Math.max(0,index-60),index+240)}]
-  }).slice(0, 4)
+  const docs = require('../../../recordings').store().forNote(content)
+  const terms = keywords.length ? keywords : ['']
+  const candidates = new Map()
+  const firstMatches = new Set()
+  for (const word of terms) {
+    let firstMatch
+    for (const doc of docs) {
+      const cues = doc.segments.filter(cue => cue.text.toLowerCase().includes(word)).slice(0, 3)
+      const matches = cues.length ? cues : [doc]
+      for (const match of matches) {
+        const lower = match.text.toLowerCase()
+        const index = lower.indexOf(word)
+        if (index < 0) continue
+        const offset = originalIndex(match.text, lower, index)
+        const start = Math.max(0, offset - 60)
+        const end = match === doc ? offset + 240 : start + 300
+        // A segment may match several terms. Keep one candidate per segment.
+        const key = match === doc ? doc.audio + ':' + offset : match
+        if (!candidates.has(key)) candidates.set(key, {
+          audio: doc.audio, startMs: match.startMs, text: match.text.slice(start, Math.max(end, offset + word.length))
+        })
+        firstMatch ??= key
+      }
+    }
+    if (firstMatch !== undefined) firstMatches.add(firstMatch)
+  }
+  const recordings = [...new Set([...firstMatches, ...candidates.keys()])].slice(0, 4)
+    .map(key => candidates.get(key))
   return recordings.length ? { recordings } : {}
 }
 
+function lateSnippet(content, keywords) {
+  if (!content || content.length <= PREVIEW_LENGTH) return undefined
+  const lower = content.toLowerCase()
+  let start = Infinity
+  let end = 0
+  for (const word of keywords) {
+    const index = lower.indexOf(word)
+    if (index < 0) continue
+    const offset = originalIndex(content, lower, index)
+    const matchEnd = originalIndex(content, lower, index + word.length - 1) + 1
+    if (matchEnd <= PREVIEW_LENGTH || offset >= start) continue
+    start = offset
+    end = matchEnd
+  }
+  if (!Number.isFinite(start)) return undefined
+  return content.slice(Math.max(0, start - 60), Math.max(start + 240, end))
+}
+
 const search_notes = async (args, _runtime, { noteDAO }) => {
-  const results = noteDAO.findAll({
-    search: args.query,
+  const phrase = String(args.query ?? '').trim().toLowerCase()
+  const keywords = searchKeywords(phrase)
+  const requestedPage = Number(args.page)
+  const results = noteDAO.searchForAgent({
+    keywords,
+    phrase,
     limit: Math.min(20, Math.max(1, Math.floor(Number(args.limit) || 5))),
-    page: Math.max(1, Math.floor(Number(args.page) || 1))
+    page: Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1
   });
-  const notes = (results.notes || results || []).map((n) => ({
+  const notes = results.map((n) => ({
     id: n.id,
     title: n.title,
-    ...speechSources(n.content, args.query),
-    content: n.content?.substring(0, 500),
+    ...speechSources(n.content, keywords),
+    content: n.content?.substring(0, PREVIEW_LENGTH),
+    snippet: lateSnippet(n.content, keywords),
     total_chars: String(n.content || '').length,
-    has_more: String(n.content || '').length > 500,
+    has_more: String(n.content || '').length > PREVIEW_LENGTH,
     note_type: n.note_type || 'markdown',
     tags: n.tags,
     category: n.category,
@@ -50,6 +110,7 @@ const search_notes = async (args, _runtime, { noteDAO }) => {
 const read_note = async (args, _runtime, { noteDAO }) => {
   const note = noteDAO.findById(args.id);
   if (!note || note.is_deleted) return JSON.stringify({ success: false, error: '笔记不存在或已删除' });
+  if (NoteDAO.isLocked(note)) return JSON.stringify({ success: false, error: '笔记已上锁' });
   const text = String(note.content || '');
   const offset = Math.max(0, Math.floor(Number(args.offset) || 0));
   const limit = Math.min(24000, Math.max(1, Math.floor(Number(args.limit) || 12000)));

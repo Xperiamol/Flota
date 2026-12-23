@@ -6,7 +6,7 @@ const { read_note, search_notes } = createRequire(import.meta.url)('../../electr
 test('search labels its truncated previews; ID-based pagination reconstructs a long single-line note exactly', async () => {
   const content = '中文段落🙂'.repeat(12000)
   const note = { id: 7, title: '长文', content }
-  const services = { noteDAO: { findById: id => id === 7 ? note : null, findAll: () => ({ notes: [note] }) } }
+  const services = { noteDAO: { findById: id => id === 7 ? note : null, searchForAgent: () => [note] } }
   const [found] = JSON.parse(await search_notes({ query: '长文' }, {}, services))
   assert.equal(found.has_more, true)
   assert.equal(found.total_chars, content.length)

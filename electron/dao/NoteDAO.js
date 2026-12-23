@@ -3,6 +3,7 @@ const SettingDAO = require('./SettingDAO');
 const TagService = require('../services/TagService');
 const ChangeLogDAO = require('./ChangeLogDAO');
 const crypto = require('crypto');
+const LOCKED_NOTE_PREFIX = 'FLOTA-LOCK-1:';
 const HISTORY_FIELDS = ['title', 'content', 'tags', 'category', 'note_type', 'meta'];
 const historySnapshot = note => Object.fromEntries(HISTORY_FIELDS.map(key => [key, note[key] ?? null]));
 const historyRevision = note => crypto.createHash('sha256').update(JSON.stringify(historySnapshot(note))).digest('hex');
@@ -27,7 +28,34 @@ function enableSpeechSearch(db) {
   registered.add(db);
 }
 
+const agentSearchRegistered = new WeakSet();
+function enableAgentSearch(db) {
+  if (agentSearchRegistered.has(db)) return;
+  db.function('agent_note_score', (title, content, phrase, encodedKeywords) => {
+    const keywords = JSON.parse(encodedKeywords);
+    const heading = title.toLowerCase();
+    const body = content.toLowerCase();
+    const transcripts = content.includes('audio/')
+      ? require('../services/recordings').store().forNote(content).map(doc => doc.text.toLowerCase())
+      : [];
+    const inContent = word => body.includes(word) || transcripts.some(text => text.includes(word));
+    let score = 0;
+    for (const word of keywords) {
+      const titleHit = heading.includes(word);
+      const contentHit = inContent(word);
+      if (titleHit || contentHit) score += 10 + 3 * titleHit + Number(contentHit);
+    }
+    if (score && phrase.length > 1 && (heading.includes(phrase) || inContent(phrase))) score += 5;
+    return score;
+  });
+  agentSearchRegistered.add(db);
+}
+
 class NoteDAO {
+  static isLocked(note) {
+    return note.content?.startsWith(LOCKED_NOTE_PREFIX);
+  }
+
   constructor() {
     this.dbManager = getInstance();
     this.tagService = new TagService();
@@ -458,6 +486,27 @@ class NoteDAO {
   /** 回收站里所有笔记的 id */
   findDeletedIds() {
     return this.getDB().prepare('SELECT id FROM notes WHERE is_deleted = 1').all().map((row) => row.id);
+  }
+
+  searchForAgent({ keywords, phrase, limit, page }) {
+    const offset = (page - 1) * limit;
+    if (!keywords.length || !Number.isSafeInteger(offset)) return [];
+    const db = this.getDB();
+    enableAgentSearch(db);
+    // Keep only IDs and sort keys in the scored set, then fetch bodies for this page.
+    return db.prepare(`
+      WITH scored AS MATERIALIZED (
+        SELECT id, updated_at, agent_note_score(title, content, ?, ?) AS score
+        FROM notes
+        WHERE is_deleted = 0 AND substr(content, 1, length(?)) <> ?
+      ), page AS (
+        SELECT id, score FROM scored WHERE score > 0
+        ORDER BY score DESC, updated_at DESC, id DESC
+        LIMIT ? OFFSET ?
+      )
+      SELECT notes.* FROM page JOIN notes ON notes.id = page.id
+      ORDER BY page.score DESC, notes.updated_at DESC, notes.id DESC
+    `).all(phrase, JSON.stringify(keywords), LOCKED_NOTE_PREFIX, LOCKED_NOTE_PREFIX, limit, offset);
   }
 
   /**

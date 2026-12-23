@@ -123,7 +123,7 @@ test('repeated discovery is bounded and disabled business tools remain unavailab
 test('search then read a note by ID across more than four pages without a current note', async () => {
   const chat = service()
   const content = '一行长文🙂'.repeat(6000)
-  chat.noteDAO = { findAll: () => ({ notes: [{ id: 7, title: '长文', content }] }), findById: () => ({ id: 7, title: '长文', content }) }
+  chat.noteDAO = { searchForAgent: () => [{ id: 7, title: '长文', content }], findById: () => ({ id: 7, title: '长文', content }) }
   const replies = [tool('read_skill', { skill: 'notes' }), tool('search_notes', { query: '长文' }), ...Array.from({ length: 6 }, (_, i) => tool('read_note', { id: 7, offset: i * 6000, limit: 6000 })), '已读取指定内容。']
   await mocked(replies, async requests => {
     const result = await chat.chatStream([{ role: 'user', content: '读取那篇长文' }], () => {}, { contextPackage: {} })

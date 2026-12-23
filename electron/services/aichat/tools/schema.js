@@ -15,7 +15,7 @@ const TOOLS = [
       parameters: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: '搜索关键词' },
+          query: { type: 'string', description: '多个关键词用空格分隔，命中任意一个即可返回' },
           limit: { type: 'number', description: '最多返回条数，默认5，最大20' },
           page: { type: 'integer', minimum: 1, description: '搜索结果页码，默认1' }
         },
@@ -315,7 +315,7 @@ const TOOLS = [
       parameters: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: '搜索关键词（可选）' },
+          query: { type: 'string', description: '可选，多个关键词用空格分隔，命中任意一个即可返回' },
           status: { type: 'string', enum: ['all', 'completed', 'pending'], description: '筛选状态，默认all' },
           limit: { type: 'number', description: '最多返回条数，默认10' }
         }

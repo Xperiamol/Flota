@@ -3,6 +3,7 @@
  */
 
 const { getLocalDateKey, getTodoTemporalStatus } = require('../../utils');
+const { searchKeywords } = require('../searchKeywords');
 
 const REPEAT_TYPES = new Set(['none', 'daily', 'weekly', 'monthly', 'yearly']);
 
@@ -89,12 +90,15 @@ const serializeTodo = (todo, todoDAO) => {
 };
 
 const search_todos = async (args, _runtime, { todoDAO }) => {
-  const opts = { limit: args.limit || 10, page: 1 };
-  if (args.status === 'completed') opts.status = 'completed';
-  else if (args.status === 'pending') opts.status = 'pending';
-  if (args.query) opts.search = args.query;
-  const results = todoDAO.findAll(opts);
-  const todos = (results.todos || results || []).map((t) => serializeTodo(t, todoDAO));
+  const keywords = searchKeywords(args.query);
+  const limit = Math.min(30, Math.max(1, Math.floor(Number(args.limit) || 10)));
+  const results = todoDAO.findAll({ includeCompleted: args.status !== 'pending' });
+  const todos = results.filter(todo => {
+    if (args.status === 'completed' && !todo.is_completed) return false;
+    if (!keywords.length) return true;
+    const text = [todo.content, todo.description, todo.tags].join('\n').toLowerCase();
+    return keywords.some(word => text.includes(word));
+  }).slice(0, limit).map(todo => serializeTodo(todo, todoDAO));
   return JSON.stringify(todos);
 };
 
