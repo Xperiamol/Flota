@@ -9,6 +9,7 @@
     "dev": "vite",
     "prebuild": "node scripts/generate-third-party-licenses.cjs",
     "build": "vite build",
+    "build:native": "node scripts/build-native.cjs",
     "preview": "vite preview",
     "electron": "electron .",
     "electron-dev": "node scripts/manage-sqlite.js electron && concurrently \"npm run dev\" \"wait-on http://localhost:5174 && cross-env NODE_ENV=development electron .\"",
@@ -382,6 +383,7 @@
       "!node_modules/koffi/doc/**"
     ],
     "asarUnpack": [
+      "electron/native/**/*",
       "node_modules/better-sqlite3/**/*",
       "node_modules/koffi/**/*",
       "node_modules/electron-liquid-glass/prebuilds/**/*",

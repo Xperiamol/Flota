@@ -1,5 +1,6 @@
 const { chunkNote, RULE_VERSION } = require('./chunks')
-const { buildQuery, indexField, normalize } = require('./lexical')
+const { indexField } = require('./native')
+const { buildQuery, normalize } = require('./lexical')
 const { fuseRanks } = require('./fusion')
 
 const eligible = alias => `${alias}.is_deleted = 0 AND

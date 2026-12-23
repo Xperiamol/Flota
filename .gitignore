@@ -98,3 +98,5 @@ build/THIRD_PARTY_NOTICES.txt
 !docs/history/README.md
 
 native/flota-core/target/
+native/flota-core-node/target/
+electron/native/
