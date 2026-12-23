@@ -100,8 +100,6 @@ const TOOL_LABELS = {
   create_note: { running: '创建笔记中', done: '创建笔记' },
   edit_note: { running: '编辑笔记中', done: '编辑笔记' },
   edit_notes: { running: '批量编辑笔记中', done: '批量编辑笔记' },
-  create_whiteboard: { running: '创建画布中', done: '创建画布' },
-  update_whiteboard: { running: '修改画布中', done: '修改画布' },
   list_widgets: { running: '查看组件中', done: '查看组件' },
   get_widget: { running: '读取组件中', done: '读取组件' },
   create_widget: { running: '准备生成组件', done: '生成组件' },

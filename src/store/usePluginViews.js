@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { useEffect, useMemo } from 'react'
 import React from 'react'
 import { fetchInstalledPlugins, subscribePluginEvents } from '../api/pluginAPI'
+import { loadPluginIcons } from '../plugins/pluginIcons'
 
 const RELEVANT_EVENTS = new Set([
   'installed', 'uninstalled', 'enabled', 'disabled', 'ready', 'stopped', 'error', 'restarted'
@@ -10,6 +11,7 @@ const RELEVANT_EVENTS = new Set([
 const buildLazyComponent = (pluginId, viewModule) => {
   const url = `app://plugin/${pluginId}/${viewModule}`
   return React.lazy(async () => {
+    await loadPluginIcons()
     const mod = await import(/* @vite-ignore */ url)
     const Component = mod?.default || mod
     if (typeof Component !== 'function' && typeof Component !== 'object') {

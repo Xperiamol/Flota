@@ -30,6 +30,7 @@
     "test:sync": "node --test scripts/tests/sync-e2e.test.mjs && node scripts/tests/run-electron-node.cjs scripts/tests/sync-lock.cjs",
     "test:webdav": "node --test scripts/tests/webdav-concurrency.test.mjs",
     "test:backup": "node scripts/tests/run-electron-node.cjs scripts/tests/backup-roundtrip.cjs",
+    "check:startup": "node scripts/check-startup-budget.cjs",
     "test:attachments": "node --test scripts/tests/ai-attachments.test.mjs",
     "test:images": "node --test scripts/tests/image-references.test.mjs",
     "build:clipper": "node scripts/build-clipper-extension.js",

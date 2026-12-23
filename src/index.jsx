@@ -3,8 +3,8 @@ import * as ReactNamespace from 'react'
 import ReactDOM from 'react-dom/client'
 import * as ReactDOMNamespace from 'react-dom'
 import * as MaterialUI from '@mui/material'
-import * as MaterialIcons from './components/common/AppIcons'
 import * as MuiStyles from '@mui/material/styles'
+import { getPluginIcons } from './plugins/pluginIcons'
 import { CacheProvider } from '@emotion/react'
 import createCache from '@emotion/cache'
 import { useStore } from './store/useStore'
@@ -26,7 +26,7 @@ window.__flotaHost__ = Object.freeze({
   React: ReactNamespace,
   ReactDOM: ReactDOMNamespace,
   MaterialUI,
-  MaterialIcons,
+  get MaterialIcons() { return getPluginIcons() },
   MuiStyles,
   store: { useStore },
   utils: { stripMarkdownToPreviewText, floatingGlassSx, glassSx },

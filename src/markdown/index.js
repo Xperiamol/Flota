@@ -5,7 +5,7 @@
 
 import MarkdownIt from 'markdown-it'
 import markdownItMark from 'markdown-it-mark'
-import hljs from 'highlight.js'
+import hljs from 'highlight.js/lib/common'
 
 // 导入自定义插件
 import highlightPlugin from './plugins/highlight.js'
