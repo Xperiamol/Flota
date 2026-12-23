@@ -1097,8 +1097,14 @@ async function initializeServices() {
         broadcastToAll('note:deleted', payload)
       })
       windowManager.on('quick-note-closed', (noteId) => {
+        // 全局快捷键建的笔记走的是另一个服务实例，主窗口还不知道它：留下来的话在这里补广播
         services.noteService.discardIfBlank(noteId)
-          .catch((error) => console.error('清理空白快速笔记失败:', error))
+          .then(async (discarded) => {
+            if (discarded) return
+            const { data } = await services.noteService.getNoteById(noteId)
+            if (data && !data.is_deleted) broadcastToAll('note:created', data)
+          })
+          .catch((error) => console.error('处理快速笔记失败:', error))
       })
     }
 
