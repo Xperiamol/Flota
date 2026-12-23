@@ -1,7 +1,6 @@
 import React, { useEffect, useState, lazy, Suspense, useCallback, useRef, useMemo } from 'react'
 import ReactDOM from 'react-dom/client'
 import * as MaterialUI from '@mui/material'
-import * as MaterialIcons from './components/common/AppIcons'
 import { CacheProvider } from '@emotion/react'
 import createCache from '@emotion/cache'
 import {
@@ -30,6 +29,7 @@ import { createAppTheme } from './styles/theme'
 import { generatePatternCSS } from './utils/patternStyles'
 import { PANE_GAP, paneOpacity, paneSurfaceSx } from './styles/paneStyles'
 import { initI18n } from './utils/i18n'
+import { usePluginIcons } from './plugins/pluginIcons'
 import Toolbar from './components/layout/Toolbar'
 import NoteEditor from './components/editor/NoteEditor'
 import { TrashNotePreview } from './components/notes/TrashView'
@@ -228,6 +228,7 @@ function App() {
 
   // 插件窗口状态
   const [pluginWindow, setPluginWindow] = useState(null)
+  const pluginIcons = usePluginIcons(Boolean(pluginWindow))
 
   // 存储当前多选实例的引用
   const [currentMultiSelectRef, setCurrentMultiSelectRef] = useState(null)
@@ -972,7 +973,7 @@ function App() {
 
   // 在插件窗口打开时注入 UI Bridge 和依赖
   useEffect(() => {
-    if (!pluginWindow || !pluginWindow.htmlContent) return
+    if (!pluginWindow || !pluginWindow.htmlContent || !pluginIcons) return
 
     let injected = false
     let styleObserver = null
@@ -1021,7 +1022,7 @@ function App() {
           iframe.contentWindow.React = React
           iframe.contentWindow.ReactDOM = ReactDOM
           iframe.contentWindow.MaterialUI = MaterialUI
-          iframe.contentWindow.MaterialIcons = MaterialIcons
+          iframe.contentWindow.MaterialIcons = pluginIcons
           iframe.contentWindow.appTheme = appTheme
 
           // 只有在cache有效时才暴露
@@ -1071,7 +1072,7 @@ function App() {
         styleObserver.disconnect()
       }
     }
-  }, [pluginWindow, appTheme])
+  }, [pluginWindow, appTheme, pluginIcons])
 
   // 处理todo创建，支持预设初始数据
   const handleOpenCreateTodo = (initialData = null) => {
@@ -1467,7 +1468,12 @@ function App() {
               )}
             </DialogTitle>
             <DialogContent sx={{ p: 0, overflow: 'hidden', height: `calc(${pluginWindow.height}px - 64px)` }}>
-              <iframe
+              {!pluginIcons ? (
+                <Box display="flex" justifyContent="center" alignItems="center" height="100%">
+                  <CircularProgress />
+                </Box>
+              ) : (
+                <iframe
                 srcDoc={pluginWindow.htmlContent}
                 style={{
                   width: '100%',
@@ -1501,7 +1507,7 @@ function App() {
                       iframe.contentWindow.React = React
                       iframe.contentWindow.ReactDOM = ReactDOM
                       iframe.contentWindow.MaterialUI = MaterialUI
-                      iframe.contentWindow.MaterialIcons = MaterialIcons
+                      iframe.contentWindow.MaterialIcons = pluginIcons
                       iframe.contentWindow.appTheme = appTheme
                       iframe.contentWindow.emotionCache = iframeCache
                       iframe.contentWindow.CacheProvider = CacheProvider
@@ -1512,7 +1518,8 @@ function App() {
                     }
                   }
                 }}
-              />
+                />
+              )}
             </DialogContent>
           </Dialog>
         )}

@@ -3,7 +3,6 @@ import LockIcon from '@mui/icons-material/LockOutlined';
 import PrivateSpace from '../editor/PrivateSpace';
 import { useTranslation } from '../../utils/i18n';
 import { Box, ButtonBase, Tooltip, Typography, Zoom } from '@mui/material';
-import * as MuiIcons from '../common/AppIcons';
 import {
   Hub,
   Person as AvatarIcon,
@@ -19,6 +18,7 @@ import {
   FlotaHomeIcon as HomeIcon,
   FlotaPluginIcon as Store,
 } from '../common/FlotaIcons';
+import { Add, HelpOutline, PushPinOutlined } from '../common/AppIcons';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -34,9 +34,11 @@ import FlotaAIIcon from '../common/FlotaAIIcon';
 import { WidgetGlyph } from '../widgets/widgetIcons';
 import { liquidGlassSx, usePaneOpacity } from '../../styles/paneStyles';
 import { createInstanceInteractive } from '../../utils/widgets/widgetActions';
+import { usePluginIcons } from '../../plugins/pluginIcons';
 
 const DynamicIcon = ({ name, ...props }) => {
-  const Icon = (name && MuiIcons[name]) || Hub;
+  const icons = usePluginIcons(Boolean(name));
+  const Icon = (name && icons?.[name]) || Hub;
   return <Icon {...props} />;
 };
 
@@ -642,7 +644,7 @@ const Sidebar = () => {
         items={widgetMenu ? [
           {
             label: '新建实例',
-            icon: <MuiIcons.Add fontSize="small" />,
+            icon: <Add fontSize="small" />,
             onClick: () => {
               const widget = allWidgets.find((item) => item.id === widgetMenu.widgetId);
               if (widget) createInstanceInteractive(widget);
@@ -650,14 +652,14 @@ const Sidebar = () => {
           },
           {
             label: '使用说明',
-            icon: <MuiIcons.HelpOutline fontSize="small" />,
+            icon: <HelpOutline fontSize="small" />,
             onClick: () => {
               useWidgetStore.getState().setIntroDismissed(widgetMenu.widgetId, false);
               openWidgetHome(widgetMenu.widgetId);
             },
           },
           { divider: true },
-          { label: '从侧边栏取消固定', icon: <MuiIcons.PushPinOutlined fontSize="small" />, onClick: () => useWidgetStore.getState().setPinned(widgetMenu.widgetId, false) },
+          { label: '从侧边栏取消固定', icon: <PushPinOutlined fontSize="small" />, onClick: () => useWidgetStore.getState().setPinned(widgetMenu.widgetId, false) },
         ] : []}
       />
     </Box>
