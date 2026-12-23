@@ -6,6 +6,19 @@
 import MarkdownIt from 'markdown-it'
 import markdownItMark from 'markdown-it-mark'
 import hljs from 'highlight.js/lib/common'
+import cmake from 'highlight.js/lib/languages/cmake'
+import dart from 'highlight.js/lib/languages/dart'
+import dockerfile from 'highlight.js/lib/languages/dockerfile'
+import elixir from 'highlight.js/lib/languages/elixir'
+import groovy from 'highlight.js/lib/languages/groovy'
+import haskell from 'highlight.js/lib/languages/haskell'
+import latex from 'highlight.js/lib/languages/latex'
+import matlab from 'highlight.js/lib/languages/matlab'
+import nginx from 'highlight.js/lib/languages/nginx'
+import powershell from 'highlight.js/lib/languages/powershell'
+import protobuf from 'highlight.js/lib/languages/protobuf'
+import scala from 'highlight.js/lib/languages/scala'
+import x86asm from 'highlight.js/lib/languages/x86asm'
 
 // 导入自定义插件
 import highlightPlugin from './plugins/highlight.js'
@@ -17,6 +30,11 @@ import customContainerPlugin from './plugins/customContainer.js'
 import mathPlugin, { transformOutsideMath } from './plugins/math.js'
 import { expandFlotaTableBlocks } from '../utils/flotaTableFormat.js'
 import taskListPlugin from './plugins/taskList.js'
+
+// common 只含 36 种语言；这些在笔记里也常见，逐个补上，避免引入全量包
+for (const [name, language] of Object.entries({
+  cmake, dart, dockerfile, elixir, groovy, haskell, latex, matlab, nginx, powershell, protobuf, scala, x86asm
+})) hljs.registerLanguage(name, language)
 
 export const RICH_TEXT_EMPTY_LINE_SENTINEL = '\u200B'
 const RICH_TEXT_SPACE_SENTINEL = '\u00A0'
