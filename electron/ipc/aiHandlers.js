@@ -5,6 +5,8 @@
  *   - ai:session-*：会话由主进程持有（发送、停止、重新生成、确认卡状态），结果广播给所有窗口
  */
 
+const { BrowserWindow } = require('electron');
+const { saveAllWindows } = require('../utils/saveWindows');
 const { registerIpcHandlers, createTryCatchHandler } = require('./helpers');
 const { getInstance: getLogger } = require('../services/LoggerService');
 
@@ -99,6 +101,16 @@ const registerAIHandlers = (services) => {
         }
       }
     },
+    { channel: 'ai:undo-action', handler: async (_event, actionId) => {
+      if (!services.aiChatService) return { success: false, error: 'AI助手服务尚未初始化，请稍后重试' };
+      try {
+        // 使用同步时的保存屏障，先落盘其他窗口的笔记编辑。
+        await saveAllWindows(BrowserWindow.getAllWindows(), { reason: 'sync' });
+        return services.aiChatService.undoAction(actionId);
+      } catch (error) {
+        return { success: false, error: error.message };
+      }
+    } },
     { channel: 'ai:automations-list', handler: async () => {
       const scheduler = services.automationScheduler;
       return scheduler ? { success: true, data: scheduler.list() } : { success: false, error: '定时任务服务尚未就绪' };

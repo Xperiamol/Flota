@@ -75,6 +75,7 @@ const ACTION_ICONS = {
 }
 
 const TODO_ACTIONS = new Set(['create_todo', 'create_todos'])
+const UNDOABLE_ACTIONS = new Set(['create_note', 'edit_note', 'edit_notes', 'save_document', ...TODO_ACTIONS])
 const KNOWN_STATUSES = new Set(['pending', 'running', 'done', 'failed', 'cancelled', 'dismissed', 'superseded'])
 
 const getStatus = (action, executing) => {
@@ -227,12 +228,31 @@ const rowSx = (theme) => ({
 const DoneRow = ({ action }) => {
   const result = useOpenResult(action)
   const text = action.resultMessage || getDetail(action)
+  const [undone, setUndone] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const canUndo = UNDOABLE_ACTIONS.has(action.name) && action.resultData?.undoable
+
+  const undo = async () => {
+    setBusy(true)
+    try {
+      const outcome = await window.electronAPI.ai.undoAction(action.resultData.actionId ?? action.actionId)
+      if (!outcome?.success) throw new Error(outcome?.error || '撤销失败')
+      setUndone(true)
+    } catch (error) {
+      notifyError(error.message || '撤销失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (undone) return <InactiveRowText text={`已撤销 · ${text}`} />
   return (
     <Box sx={rowSx}>
       <DoneIcon sx={{ fontSize: 15, color: 'success.main', flexShrink: 0 }} />
       <Typography noWrap title={text} sx={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'text.primary' }}>
         {text}
       </Typography>
+      {canUndo && <GhostButton compact disabled={busy} onClick={undo}>撤销</GhostButton>}
       {result ? (
         <Button size="small" color="primary" onClick={result.open} endIcon={<ChevronIcon sx={{ fontSize: '16px !important', ml: -0.5 }} />}
           sx={{ ...btnSx(true), height: 24, px: 0.75 }}>

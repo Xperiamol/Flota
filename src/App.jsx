@@ -411,6 +411,17 @@ function App() {
     return () => unsubscribe?.()
   }, [])
 
+  useEffect(() => {
+    const unsubscribe = window.electronAPI?.notes?.onNoteDeleted?.(async ({ id, source }) => {
+      if (source !== 'ai-undo') return
+      await useStore.getState().loadNotes({ ifChanged: true })
+      const state = useStore.getState()
+      if (state.selectedNoteId === id) state.setSelectedNoteId(null)
+      await state.loadTrash()
+    })
+    return () => unsubscribe?.()
+  }, [])
+
   // 监听来自独立窗口的笔记更新（实现同步）
   useEffect(() => {
     if (!window.electronAPI?.notes?.onNoteUpdated) return

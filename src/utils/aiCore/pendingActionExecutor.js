@@ -192,7 +192,9 @@ export const runPendingAction = async ({ action, overrides = null, deps = {} }) 
       error: success ? undefined : (result?.error || '未知错误'),
       finalAction,
       resultNoteId: success ? pickResultNoteId(finalAction.name, result) : null,
-      resultData: success ? (result?.resultData || null) : null,
+      resultData: success
+        ? (result.resultData || (result.result?.undoable ? { undoable: true, actionId: result.result.actionId } : null))
+        : null,
       reloadNotes: success && (NOTE_REFRESH_ACTIONS.has(finalAction.name) || (TODO_REFRESH_ACTIONS.has(finalAction.name) && Boolean(finalAction.args?.embed_in_note))),
       reloadTodos: success && TODO_REFRESH_ACTIONS.has(finalAction.name),
     }

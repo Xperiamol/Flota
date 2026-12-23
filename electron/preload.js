@@ -418,6 +418,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onOpenConversation: listen('ai:open-conversation'),
     autoAnnotate: inv('ai:auto-annotate'),
     executePendingAction: inv('ai:execute-pending-action'),
+    undoAction: inv('ai:undo-action'),
     consumePendingAction: inv('ai:consume-pending-action'),
     onActionProgress: listen('ai:action-progress'),
     // 会话由主进程持有：发送 / 停止 / 重新生成 / 确认卡状态，结果通过下面两个事件广播给所有窗口
