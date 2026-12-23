@@ -59,8 +59,10 @@ class BackupService {
         const hadRetrievalIndex = snapshot.prepare(
           "SELECT 1 FROM sqlite_master WHERE name GLOB 'retrieval_*' LIMIT 1"
         ).get();
-        createRetrievalStore(snapshot).remove();
-        if (hadRetrievalIndex) snapshot.exec('VACUUM');
+        if (hadRetrievalIndex) {
+          createRetrievalStore(snapshot).remove();
+          snapshot.exec('VACUUM');
+        }
         if (portable) {
           const { isSyncableSetting } = require('./sync/StorageAdapter');
           const remove = snapshot.prepare('DELETE FROM settings WHERE key = ?');

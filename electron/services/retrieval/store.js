@@ -23,6 +23,7 @@ const enqueue = id => `
   INSERT INTO retrieval_queue(note_id, revision) VALUES (${id}, ${initialRevision}) ${advance};
 `
 const displaced = 'SELECT id FROM notes WHERE sync_id = new.sync_id AND id IS NOT new.id'
+const HAN = /^\p{Script=Han}+$/u
 const triggerNames = ['insert', 'update', 'delete', 'sync_conflict', 'update_conflict']
 
 function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
@@ -224,9 +225,11 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
           const contains = term => tokens.includes(' ' + term + ' ')
           if (!lexicalFirst) return looseTerms.filter(contains).length >= minimum ? 1 : 0
           if (looseTerms.some(contains)) return 1
-          const normalizedTitle = normalize(titleText ?? '')
-          const normalizedBody = normalize(bodyText ?? '')
-          return phrases.some(phrase => normalizedTitle.includes(phrase) || normalizedBody.includes(phrase)) ? 1 : 0
+          // 原文直接命中就不必归一化，归一化整块正文很贵
+          const raw = (titleText ?? '') + '\n' + (bodyText ?? '')
+          if (phrases.some(phrase => raw.includes(phrase))) return 1
+          const normalized = normalize(raw)
+          return phrases.some(phrase => normalized.includes(phrase)) ? 1 : 0
         })
         const textFields = phrases.length ? 'c.title_text, c.body_text' : 'NULL, NULL'
         filter = `AND retrieval_accept(f.title, f.body, ${textFields})`
@@ -251,8 +254,10 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
     }
     if (fallback.length && candidates.size < 80) {
       db.function('retrieval_normalize', { deterministic: true }, text => normalize(text ?? ''))
-      const like = `retrieval_normalize(%FIELD%) LIKE ? ESCAPE '\\'`
-      const predicate = like.replace('%FIELD%', 'c.title_text') + ' OR ' + like.replace('%FIELD%', 'c.body_text')
+      // 纯汉字没有全半角、大小写变体，直接交给 SQLite 匹配；其他才逐块归一化
+      const predicate = fallback.map(term => ['c.title_text', 'c.body_text']
+        .map(field => `${HAN.test(term) ? field : `retrieval_normalize(${field})`} LIKE ? ESCAPE '\\'`)
+        .join(' OR ')).join(' OR ')
       const patterns = fallback.flatMap(term => {
         const pattern = '%' + term.replace(/[\\%_]/g, '\\$&') + '%'
         return [pattern, pattern]
@@ -260,7 +265,7 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
       const alreadyMatched = new Set(candidates.keys())
       const hits = db.prepare(`
         SELECT ${fields} FROM retrieval_chunks c JOIN notes n ON n.id = c.note_id
-        WHERE ${eligible('n')} AND (${fallback.map(() => predicate).join(' OR ')})
+        WHERE ${eligible('n')} AND (${predicate})
         ORDER BY c.note_id, c.id
       `)
       for (const row of hits.iterate(...patterns)) {
