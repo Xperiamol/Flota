@@ -600,7 +600,12 @@ class DatabaseManager {
   }
 
   async runMigrations() {
-    this.ensureNotesRevisionSchema();
+    // 版本号只用来跳过多余的重读，建不成就退回每次重读，不能挡住启动
+    try {
+      this.ensureNotesRevisionSchema();
+    } catch (error) {
+      console.warn('创建笔记版本号失败:', error.message);
+    }
 
     try {
       this.dropLegacyNotesFts();
