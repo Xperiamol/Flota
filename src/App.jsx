@@ -461,7 +461,7 @@ function App() {
   useEffect(() => {
     if (currentView === 'notes') {
       logger.log('[App] 切换到笔记视图，重新加载笔记列表');
-      loadNotes();
+      loadNotes({ ifChanged: true });
       // 回收站数量用于工具栏按钮上的提示点和首页统计
       useStore.getState().loadTrash();
     }

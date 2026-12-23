@@ -3,6 +3,7 @@ import { invoke, getNotesAPI } from './ipc';
 const notesAPI = () => getNotesAPI();
 
 export const fetchNotes = (options = {}) => invoke('note:get-all', options);
+export const fetchNotesRevision = () => invoke('note:get-revision');
 // 回收站一次取全（后端默认每页 50 条，以前超过 50 条的已删除笔记在回收站里看不到）
 export const fetchDeletedNotes = () => invoke('note:get-deleted', { limit: 100000 });
 export const emptyTrash = () => invoke('note:empty-trash');

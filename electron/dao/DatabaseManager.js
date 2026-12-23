@@ -600,6 +600,8 @@ class DatabaseManager {
   }
 
   async runMigrations() {
+    this.ensureNotesRevisionSchema();
+
     try {
       this.dropLegacyNotesFts();
     } catch (error) {
@@ -808,6 +810,27 @@ class DatabaseManager {
       console.error('数据库迁移失败:', error);
       // 不抛出错误，允许应用继续运行
     }
+  }
+
+  ensureNotesRevisionSchema() {
+    this.db.transaction(() => {
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS notes_revision (
+          id INTEGER PRIMARY KEY CHECK(id = 1),
+          value INTEGER NOT NULL
+        );
+        INSERT OR IGNORE INTO notes_revision (id, value) VALUES (1, 0);
+        CREATE TRIGGER IF NOT EXISTS notes_revision_insert AFTER INSERT ON notes BEGIN
+          UPDATE notes_revision SET value = value + 1 WHERE id = 1;
+        END;
+        CREATE TRIGGER IF NOT EXISTS notes_revision_update AFTER UPDATE ON notes BEGIN
+          UPDATE notes_revision SET value = value + 1 WHERE id = 1;
+        END;
+        CREATE TRIGGER IF NOT EXISTS notes_revision_delete AFTER DELETE ON notes BEGIN
+          UPDATE notes_revision SET value = value + 1 WHERE id = 1;
+        END;
+      `);
+    })();
   }
 
   /**

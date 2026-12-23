@@ -65,6 +65,15 @@ class NoteDAO {
     return this.dbManager.getDatabase();
   }
 
+  getRevision() {
+    try {
+      const row = this.getDB().prepare('SELECT value FROM notes_revision WHERE id = 1').get();
+      return Number.isInteger(row?.value) ? row.value : null;
+    } catch {
+      return null;
+    }
+  }
+
   protectConflict(syncId, local, remote, copyId) {
     const db = this.getDB();
     db.transaction(() => {

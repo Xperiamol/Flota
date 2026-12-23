@@ -313,7 +313,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     searchAPI: searchNotesAPI,
     onSearchResult: (results, query) => {
       // 通过store更新notes状态
-      useStore.setState({ notes: results, searchQuery: query })
+      useStore.setState({ notes: results, searchQuery: query, notesLoadedRevision: null })
     },
     onError: (error) => {
       console.error('Search error:', error)
