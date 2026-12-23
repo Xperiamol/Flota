@@ -3,6 +3,7 @@ import { useStore } from '../../store/useStore'
 import { matchesReference, referenceUrl, referencesIn } from '../../utils/todoReferences'
 import { openNoteLink } from '../../utils/linkUtils'
 import { notifyError } from '../../utils/notify'
+import { isLockedNote } from '../../../electron/utils/notePrivacy.mjs'
 
 export default function RelatedNotes({ todo, description, onNavigate }) {
   const notes = useStore(state => state.notes)
@@ -12,7 +13,7 @@ export default function RelatedNotes({ todo, description, onNavigate }) {
   const missing = [...outgoing].filter(id => !related.some(note => String(note.sync_id || note.id) === id))
   return <Box sx={{ mb: 2 }}>
     <Typography variant="caption" color="text.secondary">关联笔记</Typography>
-    <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.75 }}>{related.map(note => <Chip key={note.id} size="small" variant="outlined" label={note.title || '未命名'} onClick={async () => {
+    <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.75 }}>{related.map(note => <Chip key={note.id} size="small" variant="outlined" label={isLockedNote(note) ? '来源笔记' : note.title || '未命名'} onClick={async () => {
       try {
         if (onNavigate && await onNavigate() === false) return
         await openNoteLink(referenceUrl('note', note.sync_id || note.id))

@@ -43,6 +43,7 @@ test('图片部分落盘失败必须报错，不能返回残缺索引冒充成�
 let source = await readFile(new URL('../../src/utils/whiteboardAI.js', import.meta.url), 'utf8')
 // 渲染模块换成桩：__whiteboardGenerate 决定「渲染结果」，其余保存、合并、回滚逻辑都是生产代码
 source = source.replace("import logger from './logger'", 'const logger = { warn() {} }')
+  .replace('../../electron/utils/notePrivacy.mjs', new URL('../../electron/utils/notePrivacy.mjs', import.meta.url).href)
   .replaceAll("await import('./diagrams/agentCanvas')", "({ readCanvasSpec: (args) => (args.canvas ? { canvas: args.canvas } : null), renderCanvasSpec: (...a) => globalThis.__whiteboardGenerate(...a) })")
   .replaceAll("await import('./diagrams/canvasSvgPolicy')", "({ isAiCanvasSvgAllowed: async () => true })")
 const board = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)

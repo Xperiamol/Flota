@@ -4,6 +4,7 @@
  */
 
 const { Server } = require('@modelcontextprotocol/sdk/server/index.js');
+const { redactTodo } = require('../utils/todoPrivacy');
 const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
 const {
   ListToolsRequestSchema,
@@ -602,7 +603,7 @@ class MCPServer {
       content,
       category: category || '',
       tags: tags || '',
-    });
+    }, { external: true });
     return result;
   }
 
@@ -611,19 +612,20 @@ class MCPServer {
     const result = await this.services.noteService.searchNotes(keyword, {
       category,
       limit,
+      includeLocked: false,
     });
     return result;
   }
 
   async getNote(args) {
     const { id } = args;
-    const result = await this.services.noteService.getNoteById(id);
+    const result = await this.services.noteService.getNoteById(id, { includeLocked: false });
     return result;
   }
 
   async updateNote(args) {
     const { id, ...updates } = args;
-    const result = await this.services.noteService.updateNote(id, updates);
+    const result = await this.services.noteService.updateNote(id, updates, false, { external: true });
     return result;
   }
 
@@ -631,8 +633,9 @@ class MCPServer {
     const { page = 1, pageSize = 20, category } = args;
     const result = await this.services.noteService.getNotes({
       page,
-      pageSize,
+      limit: pageSize,
       category,
+      includeLocked: false,
     });
     return result;
   }
@@ -641,31 +644,33 @@ class MCPServer {
 
   async createTodo(args) {
     const todo = this.services.todoService.createTodo(args);
-    return { success: true, data: todo };
+    return { success: true, data: redactTodo(todo, this.services.todoService.todoDAO) };
   }
 
   async listTodos(args) {
     const { includeCompleted = false } = args;
     const todos = this.services.todoService.getAllTodos({ includeCompleted });
-    return { success: true, data: todos };
+    return { success: true, data: todos.map(todo => redactTodo(todo, this.services.todoService.todoDAO)) };
   }
 
   async getTodosByQuadrant(args) {
     const { includeCompleted = false } = args;
     const quadrants = this.services.todoService.getTodosByQuadrant(includeCompleted);
-    return { success: true, data: quadrants };
+    const dao = this.services.todoService.todoDAO;
+    return { success: true, data: Object.fromEntries(Object.entries(quadrants)
+      .map(([key, todos]) => [key, todos.map(todo => redactTodo(todo, dao))])) };
   }
 
   async updateTodo(args) {
     const { id, ...updates } = args;
     const todo = this.services.todoService.updateTodo(id, updates);
-    return { success: true, data: todo };
+    return { success: true, data: redactTodo(todo, this.services.todoService.todoDAO) };
   }
 
   async toggleTodoComplete(args) {
     const { id } = args;
     const todo = this.services.todoService.toggleTodoComplete(id);
-    return { success: true, data: todo };
+    return { success: true, data: redactTodo(todo, this.services.todoService.todoDAO) };
   }
 
   // ==================== AI 操作实现 ====================
@@ -723,14 +728,14 @@ class MCPServer {
   // ==================== 标签操作实现 ====================
 
   async listTags(args) {
-    const result = await this.services.tagService.getAllTags();
+    const result = await this.services.tagService.getAllTags({ includeLocked: false });
     return result;
   }
 
   async getNotesByTag(args) {
     const { tag } = args;
     // 使用 NoteService 的 searchNotes 方法搜索包含该标签的笔记
-    const result = await this.services.noteService.searchNotes(tag, {});
+    const result = await this.services.noteService.searchNotes(tag, { includeLocked: false });
     return result;
   }
 }

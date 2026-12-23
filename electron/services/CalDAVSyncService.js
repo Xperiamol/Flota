@@ -2,6 +2,7 @@ const { createDAVClient } = require('tsdav');
 const ICAL = require('ical.js');
 const TodoDAO = require('../dao/TodoDAO');
 const SettingDAO = require('../dao/SettingDAO');
+const { redactTodoDescription } = require('../utils/todoPrivacy');
 const { ipcMain } = require('electron');
 const { encryptValue, decryptValue, isEncryptedValue } = require('../utils/secureValue');
 
@@ -453,7 +454,7 @@ class CalDAVSyncService {
     const vtodo = new ICAL.Component('vtodo');
     vtodo.updatePropertyWithValue('uid', uid);
     vtodo.updatePropertyWithValue('summary', todo.content);
-    vtodo.updatePropertyWithValue('description', todo.description || '');
+    vtodo.updatePropertyWithValue('description', redactTodoDescription(todo.description, this.todoDAO) || '');
 
     if (todo.due_date) {
       // 将完整的UTC时间戳转换为ICAL日期时间
@@ -505,7 +506,7 @@ class CalDAVSyncService {
     const vtodo = new ICAL.Component('vtodo');
     vtodo.updatePropertyWithValue('uid', uid);
     vtodo.updatePropertyWithValue('summary', todo.content);
-    vtodo.updatePropertyWithValue('description', todo.description || '');
+    vtodo.updatePropertyWithValue('description', redactTodoDescription(todo.description, this.todoDAO) || '');
 
     if (todo.due_date) {
       // 将完整的UTC时间戳转换为ICAL日期时间

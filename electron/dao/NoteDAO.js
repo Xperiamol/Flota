@@ -3,7 +3,7 @@ const SettingDAO = require('./SettingDAO');
 const TagService = require('../services/TagService');
 const ChangeLogDAO = require('./ChangeLogDAO');
 const crypto = require('crypto');
-const LOCKED_NOTE_PREFIX = 'FLOTA-LOCK-1:';
+const { isLockedContent, isLockedNote, unlockedNoteSql } = require('../utils/notePrivacy.mjs');
 const HISTORY_FIELDS = ['title', 'content', 'tags', 'category', 'note_type', 'meta'];
 const historySnapshot = note => Object.fromEntries(HISTORY_FIELDS.map(key => [key, note[key] ?? null]));
 const historyRevision = note => crypto.createHash('sha256').update(JSON.stringify(historySnapshot(note))).digest('hex');
@@ -52,10 +52,6 @@ function enableAgentSearch(db) {
 }
 
 class NoteDAO {
-  static isLocked(note) {
-    return note.content?.startsWith(LOCKED_NOTE_PREFIX);
-  }
-
   constructor() {
     this.dbManager = getInstance();
     this.tagService = new TagService();
@@ -263,9 +259,10 @@ class NoteDAO {
   }
 
   updateInTransaction(id, noteData, options = {}) {
-    const { skipChangeLog = false } = options;
+    const { skipChangeLog = false, includeLocked = true } = options;
     const db = this.getDB();
     const { title, content, tags, category, is_pinned, is_favorite, is_deleted, deleted_at, note_type, updated_at, created_at } = noteData;
+    if (!includeLocked && (isLockedContent(content) || isLockedNote(this.findByIdIncludeDeleted(id)))) return null;
 
     const updates = [];
     const values = [];
@@ -391,7 +388,7 @@ class NoteDAO {
    * @param {boolean} options.skipChangeLog - 是否跳过变更日志（同步时使用，防止无限循环）
    */
   softDelete(id, options = {}) {
-    const { skipChangeLog = false } = options;
+    const { skipChangeLog = false, includeLocked = true } = options;
     const db = this.getDB();
     
     // 先获取完整实体数据（包含 sync_id），用于记录变更日志
@@ -400,7 +397,7 @@ class NoteDAO {
     const stmt = db.prepare(`
       UPDATE notes 
       SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
+      WHERE id = ?${includeLocked ? '' : ` AND ${unlockedNoteSql}`}
     `);
     
     const result = stmt.run(id).changes > 0;
@@ -498,7 +495,7 @@ class NoteDAO {
       WITH scored AS MATERIALIZED (
         SELECT id, updated_at, agent_note_score(title, content, ?, ?) AS score
         FROM notes
-        WHERE is_deleted = 0 AND substr(content, 1, length(?)) <> ?
+        WHERE is_deleted = 0 AND ${unlockedNoteSql}
       ), page AS (
         SELECT id, score FROM scored WHERE score > 0
         ORDER BY score DESC, updated_at DESC, id DESC
@@ -506,7 +503,7 @@ class NoteDAO {
       )
       SELECT notes.* FROM page JOIN notes ON notes.id = page.id
       ORDER BY page.score DESC, notes.updated_at DESC, notes.id DESC
-    `).all(phrase, JSON.stringify(keywords), LOCKED_NOTE_PREFIX, LOCKED_NOTE_PREFIX, limit, offset);
+    `).all(phrase, JSON.stringify(keywords), limit, offset);
   }
 
   /**
@@ -525,6 +522,7 @@ class NoteDAO {
       sortBy = 'updated_at',
       sortOrder = 'DESC',
       includeDeleted = false,
+      includeLocked = true,
       pinnedFirst = true
     } = options;
     
@@ -539,6 +537,7 @@ class NoteDAO {
     if (!includeDeleted) {
       whereConditions.push('is_deleted = 0');
     }
+    if (!includeLocked) whereConditions.push(unlockedNoteSql);
     
     // 分类筛选
     if (category) {
@@ -688,7 +687,7 @@ class NoteDAO {
    * 搜索笔记
    */
   search(query, options = {}) {
-    const { limit = 50, category = null } = options;
+    const { limit = 50, category = null, includeLocked = true } = options;
     
     const db = this.getDB();
     enableSpeechSearch(db);
@@ -710,6 +709,7 @@ class NoteDAO {
       `%${query}%`, `%${query}%`, `%${query}%`, String(query)
     ];
     
+    if (!includeLocked) sql += ` AND ${unlockedNoteSql}`;
     if (category) {
       sql += ' AND category = ?';
       params.push(category);

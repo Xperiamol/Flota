@@ -96,7 +96,7 @@ const toToolOutput = (raw) => {
   // 读图：图片直接放进工具结果，由 pi-ai 转成附图消息；前端只拿到路径，避免会话里存几 MB 的 base64
   if (parsed?.delivered_image) {
     const image = toImageContent(parsed.delivered_image);
-    const note = { ok: true, path: parsed.path };
+    const note = { ok: true, path: parsed.path, note_id: parsed.note_id };
     return {
       parsed,
       publicResult: JSON.stringify(note),

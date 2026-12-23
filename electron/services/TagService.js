@@ -1,5 +1,6 @@
 const TagDAO = require('../dao/TagDAO');
 const { EventEmitter } = require('events');
+const { unlockedNoteSql } = require('../utils/notePrivacy.mjs');
 
 /**
  * 标签服务类
@@ -49,6 +50,19 @@ class TagService extends EventEmitter {
    */
   static normalizeTags(tags) {
     return TagService.parseTags(tags);
+  }
+
+  static getLockedOnlyTags(db) {
+    const rows = db.prepare(`SELECT tags, ${unlockedNoteSql} AS unlocked, is_deleted
+      FROM notes WHERE tags IS NOT NULL AND tags <> ''`).all();
+    const locked = new Set();
+    const visible = new Set();
+    for (const row of rows) {
+      const target = !row.unlocked ? locked : !row.is_deleted ? visible : null;
+      if (target) for (const tag of TagService.parseTags(row.tags)) target.add(tag);
+    }
+    for (const tag of visible) locked.delete(tag);
+    return locked;
   }
 
   /**
@@ -145,9 +159,10 @@ class TagService extends EventEmitter {
   async getAllTags(options = {}) {
     try {
       const tags = await this.tagDAO.findAll(options);
+      const hidden = options.includeLocked === false ? TagService.getLockedOnlyTags(this.tagDAO.getDB()) : null;
       return {
         success: true,
-        data: tags
+        data: hidden ? tags.filter(tag => !hidden.has(tag.name)) : tags
       };
     } catch (error) {
       console.error('获取标签列表失败:', error);

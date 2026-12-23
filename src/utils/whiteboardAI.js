@@ -1,3 +1,4 @@
+import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
 // 画布的渲染、保存与对话卡片执行。画布内容由对话智能体直接给出（见 diagrams/agentCanvas），这里按需加载排版引擎
 import logger from './logger'
 
@@ -208,6 +209,7 @@ export const requestActiveWhiteboardGeneration = ({ noteId, spec = null, action 
 }
 
 export const applyWhiteboardGenerationToNote = async ({ note, spec = null, action = WHITEBOARD_AI_ACTIONS.APPEND, updateNote, task }) => {
+  if (isLockedNote(note)) throw new Error('笔记已上锁')
   if (!isWhiteboardNote(note)) {
     throw new Error('当前笔记不是画布')
   }
@@ -369,7 +371,7 @@ export const executeUpdateWhiteboardToolAction = async ({
     const snapshotId = resolveContextNoteId(actionContext)
     targetNote = snapshotId != null ? resolveNoteById(notes, snapshotId) : currentNote
   }
-  if (!targetNote || !isWhiteboardNote(targetNote)) {
+  if (!targetNote || isLockedNote(targetNote) || !isWhiteboardNote(targetNote)) {
     throw new Error('未找到可修改的目标画布')
   }
 

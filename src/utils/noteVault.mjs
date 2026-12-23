@@ -1,5 +1,6 @@
 // Portable envelope shared with Android. Byte layout is salt | nonce | ciphertext | GCM tag.
-export const vaultPrefix = 'FLOTA-LOCK-1:'
+import { vaultPrefix } from '../../electron/utils/notePrivacy.mjs'
+export { vaultPrefix }
 export const spaceKey = 'flota.private-space.v1'
 const SPACE_PREFIX = 'FLOTA-SPACE-2:'
 const randomHex = size => Array.from(crypto.getRandomValues(new Uint8Array(size)), b => b.toString(16).padStart(2, '0')).join('').toUpperCase()

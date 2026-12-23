@@ -3,6 +3,7 @@ const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 const { detectDefaultLanguage } = require('../utils/defaultLanguage');
+const { installLockedNoteMemoryCleanup } = require('./lockedNoteMemories');
 
 // ========== 数据库日志工具 ==========
 
@@ -125,6 +126,7 @@ class DatabaseManager {
       dbLog('开始执行数据库迁移...');
       await this.runMigrations();
       this.ensureNoteHistorySchema();
+      installLockedNoteMemoryCleanup(this.db);
       dbLog('数据库迁移完成');
     
       dbLog('数据库初始化成功');

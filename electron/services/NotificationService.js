@@ -1,5 +1,7 @@
 const EventEmitter = require('events');
 const TimeZoneUtils = require('../utils/timeZoneUtils');
+const { getInstance } = require('../dao/DatabaseManager');
+const { redactTodo } = require('../utils/todoPrivacy');
 
 /**
  * 通知服务类
@@ -143,7 +145,8 @@ class NotificationService extends EventEmitter {
       return;
     }
 
-    this.windowManager.showTodoReminder(todo).catch((error) => {
+    const safeTodo = redactTodo(todo, { getDB: () => getInstance().getDatabase() });
+    this.windowManager.showTodoReminder(safeTodo).catch((error) => {
       console.error('显示待办提醒窗口时出错:', error);
     });
   }

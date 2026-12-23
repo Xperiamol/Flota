@@ -3,13 +3,14 @@
 import { readCanvasSpec, renderCanvasSpec, summarizeRendered, renderCanvasPreview } from './agentCanvas'
 import { isAiCanvasSvgAllowed } from './canvasSvgPolicy'
 import { parseWhiteboardContent, resolveContextNoteId } from '../whiteboardAI'
+import { isLockedNote } from '../../../electron/utils/notePrivacy.mjs'
 
 const loadTargetElements = async (args, actionContext) => {
   const id = args.target_note_id ?? resolveContextNoteId(actionContext) ?? window.__flotaVisibleNoteId
   if (id == null || id === '') throw new Error('没有指定要修改的画布（target_note_id），当前也没有打开画布')
   const res = await window.electronAPI.notes.getById(Number(id))
   const note = res?.data || res
-  if (!note || note.note_type !== 'whiteboard') throw new Error(`笔记 ${id} 不存在或不是画布`)
+  if (!note || isLockedNote(note) || note.note_type !== 'whiteboard') throw new Error(`笔记 ${id} 不存在或不是画布`)
   const data = parseWhiteboardContent(note.content)
   return { elements: data.elements || [], files: data.fileMap || {} }
 }

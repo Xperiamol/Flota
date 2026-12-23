@@ -1,3 +1,5 @@
+const { isLockedNote } = require('../../utils/notePrivacy.mjs');
+
 /**
  * 当前笔记上下文取数 + 摘要构造（被 handlers 与 systemPrompt 共用）。
  */
@@ -14,7 +16,7 @@ const validateNoteContentUpdate = (existing, nextContent) => {
 const getCurrentNoteLines = async (getCurrentNote, action = '读取') => {
   if (!getCurrentNote) return { error: { error: '当前没有打开的笔记' } };
   const note = await getCurrentNote();
-  if (!note) return { error: { error: '当前没有打开的笔记' } };
+  if (!note || isLockedNote(note)) return { error: { error: '当前没有可读取的笔记' } };
   if ((note.note_type || 'markdown') === 'whiteboard') {
     return { error: { error: `画布笔记不支持${action}` } };
   }
@@ -22,13 +24,13 @@ const getCurrentNoteLines = async (getCurrentNote, action = '读取') => {
   return { note, lines, total: lines.length };
 };
 
-const extractImageRefs = (text) => {
-  const re = /!\[[^\]]*\]\((?:app:\/\/)?((?:attachments|images)\/[^)\s]+\.(?:png|jpe?g|gif|webp|bmp))\)/gi
+const extractImageRefs = (text, limit = 12) => {
+  const re = /!\[[^\]]*\]\((?:app:\/\/)?(?:\.\/)?((?:attachments|images)\/[^)\s]+\.(?:png|jpe?g|gif|webp|bmp))\)/gi
   const refs = []
   let m
   while ((m = re.exec(text)) !== null) {
     if (!refs.includes(m[1])) refs.push(m[1])
-    if (refs.length >= 12) break
+    if (refs.length >= limit) break
   }
   return refs
 }
@@ -87,5 +89,6 @@ const buildCurrentNoteSummary = (note, { headLines = 60, tailLines = 30, maxOutl
 module.exports = {
   validateNoteContentUpdate,
   getCurrentNoteLines,
-  buildCurrentNoteSummary
+  buildCurrentNoteSummary,
+  extractImageRefs
 };

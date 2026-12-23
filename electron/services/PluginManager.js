@@ -1,4 +1,7 @@
 const { getUserDataPath } = require('../utils/userDataPath');
+const { isLockedNote, isLockedContent } = require('../utils/notePrivacy.mjs')
+const { externalFilePath } = require('../utils/externalFilePath')
+const { redactTodoDescription } = require('../utils/todoPrivacy')
 const path = require('path')
 const fs = require('fs')
 const fsp = require('fs/promises')
@@ -1243,7 +1246,7 @@ class PluginManager extends EventEmitter {
 				case 'notes': {
 					if (action === 'list') {
 						this.assertPermission(pluginId, 'notes:read')
-						const response = await this.services.noteService.getNotes(payload || {})
+						const response = await this.services.noteService.getNotes({ ...payload, includeLocked: false })
 						const data = this.unwrapServiceResponse(response, '获取笔记列表失败')
 						const notes = Array.isArray(data?.notes) ? data.notes.map((note) => this.sanitizeNote(note, pluginId)) : []
 						result = {
@@ -1252,7 +1255,7 @@ class PluginManager extends EventEmitter {
 						}
 					} else if (action === 'getRandom') {
 						this.assertPermission(pluginId, 'notes:read')
-						const response = await this.services.noteService.getRandomNote({ includeDeleted: false })
+						const response = await this.services.noteService.getRandomNote({ includeDeleted: false, includeLocked: false })
 						const data = this.unwrapServiceResponse(response, '获取随机笔记失败')
 						result = data ? this.sanitizeNote(data, pluginId) : null
 					} else if (action === 'findById') {
@@ -1280,12 +1283,12 @@ class PluginManager extends EventEmitter {
 							note_type: payload.note_type || 'markdown'
 						}
 						
-						const noteId = noteDAO.create(noteData)
-						const note = noteDAO.findById(noteId)
+						if (isLockedContent(noteData.content)) throw new Error('笔记已上锁')
+						const note = noteDAO.create(noteData)
 						
 						result = {
 							success: true,
-							data: note ? this.sanitizeNote(note, pluginId) : { id: noteId }
+							data: this.sanitizeNote(note, pluginId)
 						}
 					} else if (action === 'update') {
 						this.assertPermission(pluginId, 'notes:write')
@@ -1298,7 +1301,7 @@ class PluginManager extends EventEmitter {
 						
 						// 使用 NoteService 但设置为静默模式，避免触发前端事件导致循环保存
 						// 插件更新笔记后会通过返回值通知调用者，不需要额外的事件广播
-						const updateResult = await noteService.updateNote(payload?.id, payload?.data, true)
+						const updateResult = await noteService.updateNote(payload?.id, payload?.data, true, { external: true })
 						
 						if (!updateResult.success) {
 							throw new Error(updateResult.error || '更新笔记失败')
@@ -1317,7 +1320,7 @@ class PluginManager extends EventEmitter {
 						
 						this.logger.info('[PluginManager] 收到删除笔记请求', { id: payload?.id })
 						
-						noteDAO.delete(payload?.id)
+						if (!noteDAO.softDelete(payload?.id, { includeLocked: false })) throw new Error('笔记不存在')
 						
 						result = { success: true }
 					} else {
@@ -1518,7 +1521,7 @@ class PluginManager extends EventEmitter {
 					}
 					if (action === 'list') {
 						this.assertPermission(pluginId, 'tags:read')
-						const response = await tagService.getAllTags()
+						const response = await tagService.getAllTags({ includeLocked: false })
 						result = this.unwrapServiceResponse(response, '获取标签列表失败')
 					} else if (action === 'create') {
 						this.assertPermission(pluginId, 'tags:write')
@@ -1561,7 +1564,7 @@ class PluginManager extends EventEmitter {
 						if (result_dialog.canceled) {
 							result = null
 						} else {
-							const filePath = result_dialog.filePaths[0]
+						const filePath = externalFilePath(result_dialog.filePaths[0])
 							const stats = await fs.stat(filePath)
 							result = {
 								filePath,
@@ -1571,8 +1574,9 @@ class PluginManager extends EventEmitter {
 						}
 					} else if (action === 'readFile') {
 						this.assertPermission(pluginId, 'filesystem:read')
-						const content = await fs.readFile(payload?.filePath, payload?.encoding || 'utf8')
-						const stats = await fs.stat(payload?.filePath)
+						const filePath = externalFilePath(payload?.filePath)
+						const content = await fs.readFile(filePath, payload?.encoding || 'utf8')
+						const stats = await fs.stat(filePath)
 						result = { content, size: stats.size }
 					} else if (action === 'pickDirectory') {
 						this.assertPermission(pluginId, 'filesystem:read')
@@ -1588,7 +1592,7 @@ class PluginManager extends EventEmitter {
 							defaultPath: payload?.filePath
 						})
 						if (!result_dialog.canceled) {
-							await fs.writeFile(result_dialog.filePath, payload?.content || '')
+							await fs.writeFile(externalFilePath(result_dialog.filePath), payload?.content || '')
 							result = { success: true, filePath: result_dialog.filePath }
 						} else {
 							result = { success: false }
@@ -1624,22 +1628,23 @@ class PluginManager extends EventEmitter {
 						throw new Error('NoteService 服务不可用')
 					}
 					if (action === 'fullText') {
-						const searchResult = await noteService.searchNotes(payload?.query, payload?.options)
+						const searchResult = await noteService.searchNotes(payload?.query, { ...payload?.options, includeLocked: false })
 						if (!searchResult.success) {
 							throw new Error(searchResult.error || '搜索失败')
 						}
+						const notes = searchResult.data || []
 						result = {
-							results: (searchResult.data?.notes || []).map(note => ({
+							results: notes.map(note => ({
 								noteId: note.id,
 								title: note.title,
 								// 简化匹配信息
 								matches: [{ content: note.title }]
 							})),
-							total: searchResult.data?.total || 0
+							total: notes.length
 						}
 					} else if (action === 'filter') {
 						// 高级过滤逻辑
-						const options = { ...payload?.conditions }
+						const options = { ...payload?.conditions, includeLocked: false }
 						const notesResult = await noteService.getNotes(options)
 						if (!notesResult.success) {
 							throw new Error(notesResult.error || '过滤失败')
@@ -1681,7 +1686,7 @@ class PluginManager extends EventEmitter {
 					this.assertPermission(pluginId, 'analytics:read')
 					if (action === 'notesStats') {
 						const noteService = this.services.noteService
-						const notesResult = await noteService.getNotes({ limit: 10000 })
+						const notesResult = await noteService.getNotes({ limit: 10000, includeLocked: false })
 						if (!notesResult.success) {
 							throw new Error(notesResult.error || '获取笔记统计失败')
 						}
@@ -1903,7 +1908,7 @@ class PluginManager extends EventEmitter {
 	}
 
 	sanitizeNote(note, pluginId) {
-		if (!note || typeof note !== 'object') return null
+		if (!note || typeof note !== 'object' || isLockedNote(note)) return null
 		
 		const state = this.pluginStates.get(pluginId)
 		const hasFullAccess = state?.permissions?.['notes:read:full']
@@ -1947,7 +1952,7 @@ class PluginManager extends EventEmitter {
 		
 		// 如果有完整读取权限，则包含详细内容
 		if (hasFullAccess) {
-			sanitized.description = todo.description || ''
+			sanitized.description = redactTodoDescription(todo.description || '', this.services.noteDAO)
 			sanitized.due_date = todo.due_date
 			sanitized.tags = todo.tags
 			sanitized.is_important = Boolean(todo.is_important)
@@ -2190,6 +2195,12 @@ class PluginManager extends EventEmitter {
 	async executeCommand(pluginId, commandId, payload, options = {}) {
 		if (!this.pluginWorkers.has(pluginId)) {
 			throw new Error('插件未运行或已禁用')
+		}
+		if (payload?.contextType === 'todo') {
+			payload = { ...payload, noteContent: redactTodoDescription(payload.noteContent, this.services.noteDAO) }
+		} else if (isLockedContent(payload?.noteContent) ||
+			(payload?.noteId != null && isLockedNote(this.services.noteDAO?.findById?.(payload.noteId)))) {
+			throw new Error('笔记已上锁')
 		}
 		const worker = this.pluginWorkers.get(pluginId)
 			const requestId = typeof crypto.randomUUID === 'function'

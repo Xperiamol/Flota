@@ -139,6 +139,8 @@ class ConversationSessions {
         options: {
           ...options,
           memoryQuery: text,
+          historyNoteIds: conversation.messages.flatMap(message => (message.contextSources || [])
+            .filter(source => ['currentNote', 'relatedNote'].includes(source.type)).map(source => source.id)),
           conversationId,
           requestId,
           abortSignal: run.controller.signal,

@@ -4,6 +4,7 @@ const { getSkillDirectory } = require('./skills');
  */
 
 const { buildCurrentNoteSummary } = require('./noteSummary');
+const { filterNoteContext } = require('./noteContext');
 const {
   PROFILE_INJECT_LIMIT,
   PROFILE_INJECT_CHARS,
@@ -65,6 +66,7 @@ ${profileSection}`;
 };
 
 const buildContextSection = (contextPackage = {}) => {
+  contextPackage = filterNoteContext(contextPackage);
   const sections = [];
   const truncate = (text, max = 1800) => {
     const value = String(text || '').trim();

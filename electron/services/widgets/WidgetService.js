@@ -6,6 +6,9 @@ const WidgetDAO = require('../../dao/WidgetDAO');
 const { parseManifest } = require('./manifest');
 const { WidgetNet } = require('./WidgetNet');
 const { WidgetScheduler } = require('./WidgetScheduler');
+const { isLockedNote, unlockedNoteSql } = require('../../utils/notePrivacy.mjs');
+const { externalFilePath } = require('../../utils/externalFilePath');
+const { redactTodo } = require('../../utils/todoPrivacy');
 
 const COLLECTION_RE = /^[A-Za-z_][\w-]{0,63}$/;
 const DRAFT_PREFIX = '__draft__';
@@ -73,7 +76,7 @@ const parseNoteMeta = (note) => {
 };
 
 const pickNote = (note) => {
-  if (!note) return null;
+  if (!note || isLockedNote(note)) return null;
   const source = parseNoteMeta(note)?.source;
   return {
     id: note.id,
@@ -610,7 +613,8 @@ class WidgetService extends EventEmitter {
         if (params.source === 'clip') {
           // 剪藏的笔记（按剪藏时间倒序）
           const rows = this.getDB().prepare(`
-            SELECT * FROM notes WHERE is_deleted = 0 AND meta IS NOT NULL AND json_extract(meta, '$.source.type') = 'clip'
+            SELECT * FROM notes WHERE is_deleted = 0 AND ${unlockedNoteSql}
+              AND meta IS NOT NULL AND json_extract(meta, '$.source.type') = 'clip'
             ORDER BY created_at DESC LIMIT ?
           `).all(limit);
           return rows.map((note) => {
@@ -626,6 +630,7 @@ class WidgetService extends EventEmitter {
           limit,
           sortBy: params.orderBy === 'created_at' ? 'created_at' : 'updated_at',
           pinnedFirst: false,
+          includeLocked: false,
         });
         return (result?.data?.notes || []).map((note) => {
           const picked = pickNote(note);
@@ -636,7 +641,7 @@ class WidgetService extends EventEmitter {
       case 'notes.get': {
         this.assertPermission(ctx, 'notes:read');
         const note = this.noteDAO.findBySyncId(String(params.id)) || this.noteDAO.findById(Number(params.id));
-        return note && !note.is_deleted ? pickNote(note) : null;
+        return note && !note.is_deleted && !isLockedNote(note) ? pickNote(note) : null;
       }
       case 'notes.create': {
         this.assertPermission(ctx, 'notes:write');
@@ -645,18 +650,18 @@ class WidgetService extends EventEmitter {
           content: params.content || '',
           tags: params.tags || [],
           category: params.category || 'default',
-        });
+        }, { external: true });
         if (!result?.success) throw new WidgetError('SAVE_FAILED', result?.error || '创建笔记失败');
         return pickNote(result.data);
       }
       case 'notes.update': {
         this.assertPermission(ctx, 'notes:write');
         const note = this.noteDAO.findBySyncId(String(params.id)) || this.noteDAO.findById(Number(params.id));
-        if (!note) throw new WidgetError('NOT_FOUND', '笔记不存在');
+        if (!note || isLockedNote(note)) throw new WidgetError('NOT_FOUND', '笔记不存在');
         const patch = {};
         if (typeof params.title === 'string') patch.title = params.title;
         if (typeof params.content === 'string') patch.content = params.content;
-        const result = await this.noteService.updateNote(note.id, patch);
+        const result = await this.noteService.updateNote(note.id, patch, false, { external: true });
         if (result && result.success === false) throw new WidgetError('SAVE_FAILED', result.error || '更新笔记失败');
         return pickNote(this.noteDAO.findById(note.id));
       }
@@ -670,13 +675,14 @@ class WidgetService extends EventEmitter {
           todos = todos.filter((todo) => String(todo.due_date || '').slice(0, 10) === day);
         }
         if (params.tag) todos = todos.filter((todo) => String(todo.tags || '').split(',').map((t) => t.trim()).includes(params.tag));
-        return todos.slice(0, Math.min(Math.max(Number(params.limit) || 200, 1), 1000));
+        return todos.slice(0, Math.min(Math.max(Number(params.limit) || 200, 1), 1000))
+          .map(todo => redactTodo(todo, this.noteDAO));
       }
       case 'todos.create': {
         this.assertPermission(ctx, 'todos:write');
         const todo = this.todoService.createTodo({ ...(params || {}) });
         this.broadcast('todo:changed', { source: 'widget' });
-        return todo;
+        return redactTodo(todo, this.noteDAO);
       }
       case 'todos.update': {
         this.assertPermission(ctx, 'todos:write');
@@ -685,7 +691,7 @@ class WidgetService extends EventEmitter {
           ? this.toggleTodoTo(id, patch.is_completed)
           : this.todoService.updateTodo(id, patch);
         this.broadcast('todo:changed', { source: 'widget' });
-        return todo;
+        return redactTodo(todo, this.noteDAO);
       }
 
       case 'ai.complete':
@@ -786,7 +792,8 @@ class WidgetService extends EventEmitter {
       filters: accept.length ? [{ name: '支持的文件', extensions: accept }] : undefined,
     });
     if (result.canceled || !result.filePaths?.length) return [];
-    return result.filePaths.slice(0, MAX_PICK_FILES).map((filePath) => {
+    return result.filePaths.slice(0, MAX_PICK_FILES).map((pickedPath) => {
+      const filePath = externalFilePath(pickedPath);
       const stat = fs.statSync(filePath);
       if (stat.size > MAX_FILE_BYTES) throw new WidgetError('TOO_LARGE', `${path.basename(filePath)} 超过 10MB 上限`);
       const ext = path.extname(filePath).slice(1).toLowerCase();
@@ -810,7 +817,7 @@ class WidgetService extends EventEmitter {
     const dialog = this.dialog || this.getElectron().dialog;
     const result = await dialog.showSaveDialog({ title: '保存文件', defaultPath: name });
     if (result.canceled || !result.filePath) return { saved: false };
-    fs.writeFileSync(result.filePath, buffer);
+    fs.writeFileSync(externalFilePath(result.filePath), buffer);
     return { saved: true, name: path.basename(result.filePath) };
   }
 

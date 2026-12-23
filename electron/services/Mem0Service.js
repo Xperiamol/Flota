@@ -28,6 +28,9 @@ const { EventEmitter } = require('events');
 const path = require('path');
 const fs = require('fs');
 const Module = require('module');
+const { installLockedNoteMemoryCleanup, memoryNoteIdSql } = require('../dao/lockedNoteMemories');
+const { unlockedNoteSql } = require('../utils/notePrivacy.mjs');
+const { redactTodoDescription } = require('../utils/todoPrivacy');
 
 // ── 记忆分层配置 ──────────────────────────────────
 const MEMORY_LAYERS = {
@@ -142,6 +145,12 @@ const jaccard = (a, b) => {
 };
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+const visibleMemorySql = `NOT EXISTS (
+  SELECT 1 FROM notes
+  WHERE notes.id = (${memoryNoteIdSql('mem0_memories')})
+    AND NOT (${unlockedNoteSql})
+)`;
 
 const safeParse = (json, fallback = {}) => {
   try { return JSON.parse(json || ''); } catch (_) { return fallback; }
@@ -259,6 +268,7 @@ class Mem0Service extends EventEmitter {
     `);
 
     this._migrateSchema();
+    installLockedNoteMemoryCleanup(this.db);
 
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_mem0_user_id ON mem0_memories(user_id);
@@ -576,7 +586,7 @@ class Mem0Service extends EventEmitter {
   _startReindex() {
     if (this._reindexRunning || !this.db || !this.embedder) return;
     const countStmt = this.db.prepare(
-      `SELECT COUNT(*) AS c FROM mem0_memories WHERE COALESCE(embedding_model, ?) != ?`
+      `SELECT COUNT(*) AS c FROM mem0_memories WHERE COALESCE(embedding_model, ?) != ? AND ${visibleMemorySql}`
     );
     const total = countStmt.get(LEGACY_MODEL, this.activeModel).c;
     if (total === 0) return;
@@ -586,10 +596,10 @@ class Mem0Service extends EventEmitter {
     this._emitStatus();
     const model = this.activeModel;
     const select = this.db.prepare(
-      `SELECT id, content FROM mem0_memories WHERE COALESCE(embedding_model, ?) != ? LIMIT ${REINDEX_BATCH}`
+      `SELECT id, content FROM mem0_memories WHERE COALESCE(embedding_model, ?) != ? AND ${visibleMemorySql} LIMIT ${REINDEX_BATCH}`
     );
     const update = this.db.prepare(
-      'UPDATE mem0_memories SET embedding_blob = ?, embedding = NULL, embedding_model = ? WHERE id = ?'
+      `UPDATE mem0_memories SET embedding_blob = ?, embedding = NULL, embedding_model = ? WHERE id = ? AND ${visibleMemorySql}`
     );
 
     const run = async () => {
@@ -600,6 +610,7 @@ class Mem0Service extends EventEmitter {
           const rows = select.all(LEGACY_MODEL, model);
           if (rows.length === 0) break;
           for (const row of rows) {
+            if (!this._memoryIsVisible(row.id)) continue;
             const vec = await this.textToVector(row.content);
             update.run(this.vectorToBlob(vec), model, row.id);
             this._reindex.done++;
@@ -819,6 +830,10 @@ class Mem0Service extends EventEmitter {
    */
   async upsertSourceMemory(userId, sourceKey, content, options = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
+    const lockedSource = () => sourceKey.startsWith('note:') && this.db.prepare(
+      `SELECT 1 FROM notes WHERE id = ? AND NOT (${unlockedNoteSql})`
+    ).get(sourceKey.slice(5));
+    if (lockedSource()) return { success: false, blocked: true };
     const layer = this._resolveLayer(options.category || 'knowledge', { memoryLayer: options.memoryLayer || 'artifact' });
     const finalContent = this._truncateContent(String(content || '').trim(), layer);
     if (this._gateValueCheck(finalContent)) return { success: false, blocked: true };
@@ -840,6 +855,7 @@ class Mem0Service extends EventEmitter {
         return { success: true, id: existing.id, unchanged: true };
       }
       const embedding = await this.textToVector(finalContent);
+      if (lockedSource()) return { success: false, blocked: true };
       this.db.prepare(`
         UPDATE mem0_memories
         SET content = ?, embedding = NULL, embedding_blob = ?, embedding_model = ?, metadata = ?, updated_at = ?
@@ -849,6 +865,7 @@ class Mem0Service extends EventEmitter {
     }
 
     const embedding = await this.textToVector(finalContent);
+    if (lockedSource()) return { success: false, blocked: true };
     this._enforceCapacity(userId, layer);
     const id = this._insertMemory(userId, finalContent, embedding, options.category || 'knowledge', layer,
       options.source || 'unknown', { ...options, sourceKey });
@@ -908,7 +925,7 @@ class Mem0Service extends EventEmitter {
              memory_layer, source, source_key, importance_score, access_count,
              created_at, updated_at, last_accessed_at
       FROM mem0_memories
-      WHERE user_id = ? AND superseded_by IS NULL
+      WHERE user_id = ? AND superseded_by IS NULL AND ${visibleMemorySql}
     `;
     const params = [userId];
     if (options.category) { sql += ' AND category = ?'; params.push(options.category); }
@@ -918,22 +935,22 @@ class Mem0Service extends EventEmitter {
     }
     sql += ' ORDER BY updated_at DESC LIMIT ?';
     params.push(MAX_SEARCH_CANDS);
-    const candidates = this.db.prepare(sql).all(...params);
-
     const queryVec = await this.textToVector(query);
+    const candidates = this.db.prepare(sql).all(...params);
     const terms = keywordTerms(query);
     const now = Date.now();
 
     const ranked = [];
     for (const row of candidates) {
-      const vec = this._rowVector(row);
+      const content = this._visibleMemoryText(row);
+      const vec = content === row.content ? this._rowVector(row) : null;
       const cos = vec ? this.cosineSimilarity(queryVec, vec) : 0;
       // 把模型的噪声底线以下压成 0，让不同模型的相关度可比
       const vecRel = vec ? clamp01((cos - floor) / (1 - floor)) * vecWeight : 0;
 
       let kwRel = 0;
       if (terms.length > 0) {
-        const lower = (row.content || '').toLowerCase();
+        const lower = (content || '').toLowerCase();
         let hit = 0;
         for (const t of terms) if (lower.includes(t)) hit++;
         kwRel = hit / terms.length;
@@ -950,7 +967,7 @@ class Mem0Service extends EventEmitter {
 
       ranked.push({
         id: row.id,
-        content: row.content,
+        content,
         score: RANK_WEIGHTS.relevance * relevance
           + RANK_WEIGHTS.freshness * freshness
           + RANK_WEIGHTS.importance * importance
@@ -995,12 +1012,14 @@ class Mem0Service extends EventEmitter {
     if (!this.initialized) return [];
     try {
       return this.db.prepare(`
-        SELECT content, category, importance_score
+        SELECT content, category, importance_score, source_key, source
         FROM mem0_memories
-        WHERE user_id = ? AND memory_layer = 'profile' AND superseded_by IS NULL
+        WHERE user_id = ? AND memory_layer = 'profile' AND superseded_by IS NULL AND ${visibleMemorySql}
         ORDER BY importance_score DESC, updated_at DESC
         LIMIT ?
-      `).all(userId, limit);
+      `).all(userId, limit).map(row => ({
+        content: this._visibleMemoryText(row), category: row.category, importance_score: row.importance_score
+      }));
     } catch (error) {
       console.warn('[Mem0] getProfileMemories failed:', error.message);
       return [];
@@ -1014,7 +1033,7 @@ class Mem0Service extends EventEmitter {
   async getMemories(userId, options = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
     const limit = options.limit || 50;
-    let sql = 'SELECT * FROM mem0_memories WHERE user_id = ? AND superseded_by IS NULL';
+    let sql = `SELECT * FROM mem0_memories WHERE user_id = ? AND superseded_by IS NULL AND ${visibleMemorySql}`;
     const params = [userId];
     if (options.category) { sql += ' AND category = ?'; params.push(options.category); }
     if (options.layer) { sql += ' AND memory_layer = ?'; params.push(options.layer); }
@@ -1022,7 +1041,7 @@ class Mem0Service extends EventEmitter {
     params.push(limit, options.offset || 0);
     return this.db.prepare(sql).all(...params).map(row => ({
       id: row.id,
-      content: row.content,
+      content: this._visibleMemoryText(row),
       metadata: safeParse(row.metadata),
       category: row.category,
       memory_type: row.memory_type || 'knowledge',
@@ -1040,9 +1059,19 @@ class Mem0Service extends EventEmitter {
     return this.db.prepare('DELETE FROM mem0_memories WHERE id = ?').run(memoryId).changes > 0;
   }
 
+  _memoryIsVisible(memoryId) {
+    return this.db.prepare(`SELECT 1 FROM mem0_memories WHERE id = ? AND ${visibleMemorySql}`).get(memoryId);
+  }
+
+  _visibleMemoryText(row) {
+    return row.source_key?.startsWith('todo:') || row.source === 'user_todo'
+      ? redactTodoDescription(row.content, this.db)
+      : row.content;
+  }
+
   async updateMemory(memoryId, content, options = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
-    const old = this.db.prepare('SELECT category, memory_layer, metadata FROM mem0_memories WHERE id = ?').get(memoryId);
+    const old = this.db.prepare(`SELECT category, memory_layer, metadata FROM mem0_memories WHERE id = ? AND ${visibleMemorySql}`).get(memoryId);
     if (!old) return { success: false, updated: false };
 
     const category = options.category || old.category;
@@ -1054,7 +1083,7 @@ class Mem0Service extends EventEmitter {
       UPDATE mem0_memories
       SET content = ?, embedding = NULL, embedding_blob = ?, embedding_model = ?,
           metadata = ?, category = ?, memory_layer = ?, updated_at = ?
-      WHERE id = ?
+      WHERE id = ? AND ${visibleMemorySql}
     `).run(truncated, this.vectorToBlob(embedding), this.activeModel, metadataStr, category, layer, Date.now(), memoryId);
     return { success: true, id: memoryId, updated: result.changes > 0 };
   }
@@ -1065,13 +1094,15 @@ class Mem0Service extends EventEmitter {
   async supersedeMemory(userId, oldId, content, options = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
     const old = this.db.prepare(
-      'SELECT category, memory_layer, content FROM mem0_memories WHERE id = ? AND superseded_by IS NULL'
+      `SELECT category, memory_layer, content, ${memoryNoteIdSql('mem0_memories')} AS note_id
+       FROM mem0_memories WHERE id = ? AND superseded_by IS NULL AND ${visibleMemorySql}`
     ).get(oldId);
     if (!old) return null;
     const finalContent = this._truncateContent(String(content).trim(), old.memory_layer);
     const embedding = await this.textToVector(finalContent);
+    if (!this._memoryIsVisible(oldId)) return null;
     const newId = this._insertMemory(userId, finalContent, embedding, old.category, old.memory_layer,
-      options.source || 'ai_auto', options);
+      options.source || 'ai_auto', old.note_id == null ? options : { ...options, sourceKey: `note:${old.note_id}` });
     this._markSuperseded(oldId, newId);
     return { id: newId, previousContent: old.content };
   }
@@ -1079,7 +1110,7 @@ class Mem0Service extends EventEmitter {
   /** 软删除（30 天内可撤销） */
   softDeleteMemory(memoryId) {
     if (!this.db) throw new Error('Mem0 database not ready');
-    const row = this.db.prepare('SELECT content FROM mem0_memories WHERE id = ? AND superseded_by IS NULL').get(memoryId);
+    const row = this.db.prepare(`SELECT content FROM mem0_memories WHERE id = ? AND superseded_by IS NULL AND ${visibleMemorySql}`).get(memoryId);
     if (!row) return null;
     this._markSuperseded(memoryId, SOFT_DELETED);
     return { previousContent: row.content };
@@ -1233,7 +1264,7 @@ class Mem0Service extends EventEmitter {
   /** 补齐缺失的向量（兼容旧插件 API） */
   async backfillEmbeddings(userId = null) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
-    let sql = 'SELECT id, content FROM mem0_memories WHERE embedding_blob IS NULL AND embedding IS NULL';
+    let sql = `SELECT id, content FROM mem0_memories WHERE embedding_blob IS NULL AND embedding IS NULL AND ${visibleMemorySql}`;
     const params = [];
     if (userId) { sql += ' AND user_id = ?'; params.push(userId); }
     const rows = this.db.prepare(sql).all(...params);
@@ -1241,6 +1272,7 @@ class Mem0Service extends EventEmitter {
     let cnt = 0;
     for (const row of rows) {
       try {
+        if (!this._memoryIsVisible(row.id)) continue;
         stmt.run(this.vectorToBlob(await this.textToVector(row.content)), this.activeModel, row.id);
         cnt++;
       } catch (_) {}

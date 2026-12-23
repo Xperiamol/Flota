@@ -2,6 +2,7 @@ const NoteDAO = require('../dao/NoteDAO');
 const TagService = require('./TagService');
 const { EventEmitter } = require('events');
 const { toStoredTime } = require('../utils/fileTimes');
+const { isLockedNote, isLockedContent } = require('../utils/notePrivacy.mjs');
 
 class NoteService extends EventEmitter {
   constructor() {
@@ -28,7 +29,8 @@ class NoteService extends EventEmitter {
   /**
    * 创建新笔记
    */
-  async createNote(noteData) {
+  async createNote(noteData, { external = false } = {}) {
+    if (external && isLockedContent(noteData?.content)) return { success: false, error: '笔记已上锁' };
     try {
       // 确保noteData存在并设置默认值
       const safeNoteData = {
@@ -84,10 +86,10 @@ class NoteService extends EventEmitter {
   /**
    * 获取笔记详情
    */
-  async getNoteById(id) {
+  async getNoteById(id, { includeLocked = true } = {}) {
     try {
       const note = this.noteDAO.findById(id);
-      if (!note) {
+      if (!note || (!includeLocked && isLockedNote(note))) {
         return {
           success: false,
           error: '笔记不存在'
@@ -111,7 +113,7 @@ class NoteService extends EventEmitter {
    * 更新笔记
    * @param {boolean} silent - 是否静默更新（不触发事件）
    */
-  async updateNote(id, noteData, silent = false) {
+  async updateNote(id, noteData, silent = false, { external = false } = {}) {
     let normalizedData = { ...noteData };
 
     // 规范化 tags 参数：如果是数组则转换为逗号分隔的字符串
@@ -135,21 +137,23 @@ class NoteService extends EventEmitter {
       normalizedData.created_at = date.toISOString().replace('T', ' ').slice(0, 19);
     }
 
+    const blocked = () => external && (isLockedNote(this.noteDAO.findById(id)) || isLockedContent(normalizedData.content));
     try {
+      if (blocked()) return { success: false, error: '笔记已上锁' };
       // A stale editor must never overwrite a lock applied from another window.
       if (normalizedData.expectedVaultContent !== undefined || normalizedData.content !== undefined) {
         const current = this.noteDAO.findById(id);
         const expected = normalizedData.expectedVaultContent;
         delete normalizedData.expectedVaultContent;
         if ((expected !== undefined && current?.content !== expected) ||
-            (current?.content?.startsWith('FLOTA-LOCK-1:') && current.content !== normalizedData.content && expected !== current.content)) {
+            (isLockedNote(current) && current.content !== normalizedData.content && expected !== current.content)) {
           return { success: false, error: '笔记已上锁或已更新，请重新打开' };
         }
       }
       // 清除自动保存定时器
       this.clearAutoSaveTimer(id);
       
-      const note = this.noteDAO.update(id, normalizedData);
+      const note = this.noteDAO.update(id, normalizedData, { includeLocked: !external });
       if (!note) {
         return {
           success: false,
@@ -181,7 +185,8 @@ class NoteService extends EventEmitter {
 
         if (repairResult.success) {
           try {
-            const retriedNote = this.noteDAO.update(id, normalizedData);
+            if (blocked()) return { success: false, error: '笔记已上锁' };
+            const retriedNote = this.noteDAO.update(id, normalizedData, { includeLocked: !external });
             if (!retriedNote) {
               return { success: false, error: '笔记不存在' };
             }
@@ -359,6 +364,7 @@ class NoteService extends EventEmitter {
   async getRandomNote(options = {}) {
     const {
       includeDeleted = false,
+      includeLocked = true,
       pageSize: rawPageSize = 50
     } = options
 
@@ -369,6 +375,7 @@ class NoteService extends EventEmitter {
         page: 1,
         limit: pageSize,
         includeDeleted,
+        includeLocked,
         pinnedFirst: false,
         sortBy: 'updated_at',
         sortOrder: 'DESC'
@@ -392,6 +399,7 @@ class NoteService extends EventEmitter {
             page: targetPage,
             limit: pageSize,
             includeDeleted,
+            includeLocked,
             pinnedFirst: false,
             sortBy: 'updated_at',
             sortOrder: 'DESC'

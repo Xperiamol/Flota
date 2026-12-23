@@ -5,6 +5,7 @@ const http = require('http');
 const url = require('url');
 const TodoDAO = require('../dao/TodoDAO');
 const SettingDAO = require('../dao/SettingDAO');
+const { redactTodoDescription } = require('../utils/todoPrivacy');
 
 // 判断是否为开发环境
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
@@ -697,7 +698,8 @@ class GoogleCalendarService {
     // 组合：元数据 + 原始描述
     const parts = [];
     if (metadata.length > 0) parts.push(metadata.join(''));
-    if (todo.description && todo.description.trim()) parts.push(todo.description);
+    const description = redactTodoDescription(todo.description, this.todoDAO);
+    if (description?.trim()) parts.push(description);
     
     return parts.join('\n');
   }

@@ -1,3 +1,4 @@
+import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
 import { summarizeWhiteboardContentForAI } from './whiteboardAI'
 
 export const truncateText = (text, max = 1200) => {
@@ -282,7 +283,8 @@ export const formatNoteContentForAI = (note, max = 0) => {
 }
 
 export const buildContextPackageFromNotes = ({ notes = [], todos = [], memories = [], selectedNoteId, query = '', contextEnabled = {} }) => {
-  const currentNote = notes.find(note => String(note.id) === String(selectedNoteId))
+  const visibleNotes = notes.filter(note => !isLockedNote(note))
+  const currentNote = visibleNotes.find(note => String(note.id) === String(selectedNoteId))
   const contextPackage = {}
 
   if (contextEnabled.currentNote && currentNote) {
@@ -302,7 +304,7 @@ export const buildContextPackageFromNotes = ({ notes = [], todos = [], memories 
   }
 
   if (contextEnabled.relatedNotes) {
-    const relatedNotes = getRelatedNotes({ notes, selectedNoteId, query, limit: 5 })
+    const relatedNotes = getRelatedNotes({ notes: visibleNotes, selectedNoteId, query, limit: 5 })
     if (relatedNotes.length > 0) contextPackage.relatedNotes = relatedNotes
   }
 

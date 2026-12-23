@@ -31,6 +31,7 @@ const TagInput = ({
   getSuggestions, // 自定义获取建议的函数
   noteContent = '', // 笔记内容，用于插件上下文
   noteId = null, // 笔记ID，用于插件上下文
+  contextType = 'note',
   compact = false,
   sx = {}
 }) => {
@@ -47,7 +48,8 @@ const TagInput = ({
   const { extensions, executeExtension } = usePluginExtensions('tag-input', {
     currentTags: tags,
     noteContent,
-    noteId
+    noteId,
+    contextType
   });
 
   useEffect(() => {

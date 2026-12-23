@@ -2,6 +2,7 @@
  * read_whiteboard：读取画布里已有的元素（id、类型、位置、尺寸、文字、颜色），
  * 供模型用 update_whiteboard 的 patch 按 id 局部修改，或判断追加内容放在哪里。
  */
+const { isLockedNote } = require('../../../../utils/notePrivacy.mjs');
 const MAX_ELEMENTS = 400;
 
 const round = (value) => (Number.isFinite(value) ? Math.round(value) : value);
@@ -25,7 +26,7 @@ const read_whiteboard = async (args, _runtime, { noteDAO, getCurrentNote }) => {
   let note = null;
   if (args.note_id != null && args.note_id !== '') note = noteDAO.findById(Number(args.note_id));
   else if (getCurrentNote) note = await getCurrentNote();
-  if (!note) return JSON.stringify({ error: args.note_id != null ? `笔记 ${args.note_id} 不存在` : '当前没有打开的画布，请传 note_id' });
+  if (!note || isLockedNote(note)) return JSON.stringify({ error: args.note_id != null ? `笔记 ${args.note_id} 不存在` : '当前没有打开的画布，请传 note_id' });
   if (note.note_type !== 'whiteboard') return JSON.stringify({ error: `笔记 ${note.id} 不是画布` });
   let elements = [];
   try {

@@ -4,6 +4,8 @@
 
 const { getLocalDateKey, getTodoTemporalStatus } = require('../../utils');
 const { searchKeywords } = require('../searchKeywords');
+const { isLockedNote } = require('../../../../utils/notePrivacy.mjs');
+const { redactTodoDescription } = require('../../../../utils/todoPrivacy');
 
 const REPEAT_TYPES = new Set(['none', 'daily', 'weekly', 'monthly', 'yearly']);
 
@@ -66,7 +68,7 @@ const serializeTodo = (todo, todoDAO) => {
     id: todo.id,
     sync_id: todo.sync_id,
     content: todo.content,
-    description: todo.description,
+    description: redactTodoDescription(todo.description, todoDAO),
     is_completed: todo.is_completed,
     is_important: todo.is_important,
     is_urgent: todo.is_urgent,
@@ -78,7 +80,7 @@ const serializeTodo = (todo, todoDAO) => {
     subtasks: todo.sync_id ? todoDAO.getSubtasks(todo.sync_id).map((subtask) => ({
       id: subtask.id,
       content: subtask.content,
-      description: subtask.description,
+      description: redactTodoDescription(subtask.description, todoDAO),
       is_completed: subtask.is_completed,
       due_date: subtask.due_date
     })) : [],
@@ -96,7 +98,7 @@ const search_todos = async (args, _runtime, { todoDAO }) => {
   const todos = results.filter(todo => {
     if (args.status === 'completed' && !todo.is_completed) return false;
     if (!keywords.length) return true;
-    const text = [todo.content, todo.description, todo.tags].join('\n').toLowerCase();
+    const text = [todo.content, redactTodoDescription(todo.description, todoDAO), todo.tags].join('\n').toLowerCase();
     return keywords.some(word => text.includes(word));
   }).slice(0, limit).map(todo => serializeTodo(todo, todoDAO));
   return JSON.stringify(todos);
@@ -116,10 +118,10 @@ const createLinkedTodos = (args, list, { todoDAO, noteDAO }) => {
     if (args.source_note_id != null) {
       note = noteDAO?.findBySyncId?.(String(args.source_note_id)) || noteDAO?.findById?.(args.source_note_id);
       if (!note || note.is_deleted) throw new Error('来源笔记不存在或已删除');
-      if (args.embed_in_note && note.note_type && note.note_type !== 'markdown') throw new Error('待办清单只能插入文本笔记');
+      if (args.embed_in_note && !isLockedNote(note) && note.note_type && note.note_type !== 'markdown') throw new Error('待办清单只能插入文本笔记');
     }
     if (args.embed_in_note && !note) throw new Error('插入待办清单需要指定 source_note_id');
-    const link = note ? `[${String(note.title || '来源笔记').replace(/[\\[\]\r\n]/g, ' ')}](app://note/${encodeURIComponent(note.sync_id || note.id)})` : '';
+    const link = note ? `[${String((isLockedNote(note) ? null : note.title) || '来源笔记').replace(/[\\[\]\r\n]/g, ' ')}](app://note/${encodeURIComponent(note.sync_id || note.id)})` : '';
     const linkTask = todo => ({ ...todo, description: [todo.description, link].filter(Boolean).join('\n\n'),
       subtasks: Array.isArray(todo.subtasks) ? todo.subtasks.map(subtask => ({ ...subtask, description: [subtask.description, link].filter(Boolean).join('\n\n') })) : todo.subtasks });
     const created = list.filter(todo => todo?.content?.trim()).map(todo => {
@@ -127,28 +129,28 @@ const createLinkedTodos = (args, list, { todoDAO, noteDAO }) => {
       return { id: parent.id, sync_id: parent.sync_id, content: parent.content, repeat_type: parent.repeat_type,
         repeat_interval: parent.repeat_interval, repeat_days: parent.repeat_days, subtasks };
     });
-    if (note && args.embed_in_note && created.length) {
+    if (note && args.embed_in_note && created.length && !isLockedNote(note)) {
       const reference = `app://todo-list/${encodeURIComponent(`note/${note.sync_id || note.id}`)}`;
       if (!String(note.content || '').includes(reference)) {
-        const updated = noteDAO.update(note.id, { content: `${note.content || ''}\n\n[待办清单](${reference})\n\n` });
+        const updated = noteDAO.update(note.id, { content: `${note.content || ''}\n\n[待办清单](${reference})\n\n` }, { includeLocked: false });
         if (!updated) throw new Error('保存笔记失败');
       }
     }
-    return created;
+    return { created, ...(args.embed_in_note && isLockedNote(note) ? { embedded: false } : {}) };
   };
   // Existing unlinked callers and test doubles keep their previous path.
   return args.source_note_id != null ? todoDAO.getDB().transaction(execute)() : execute();
 };
 
 const create_todo = async (args, _runtime, services) => {
-  const [todo] = createLinkedTodos(args, [args], services);
+  const { created: [todo], embedded } = createLinkedTodos(args, [args], services);
   if (!todo) throw new Error('待办内容不能为空');
-  return JSON.stringify({ success: true, ...todo, noteId: args.source_note_id || null });
+  return JSON.stringify({ success: true, ...todo, noteId: args.source_note_id || null, embedded });
 };
 
 const create_todos = async (args, _runtime, services) => {
-  const created = createLinkedTodos(args, Array.isArray(args.todos) ? args.todos : [], services);
-  return JSON.stringify({ success: true, count: created.length, todos: created, noteId: args.source_note_id || null });
+  const { created, embedded } = createLinkedTodos(args, Array.isArray(args.todos) ? args.todos : [], services);
+  return JSON.stringify({ success: true, count: created.length, todos: created, noteId: args.source_note_id || null, embedded });
 };
 
 module.exports = { search_todos, get_today_todos, create_todo, create_todos };

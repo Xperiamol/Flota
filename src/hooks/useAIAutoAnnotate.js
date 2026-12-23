@@ -1,3 +1,4 @@
+import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
 import { useEffect, useRef } from 'react'
 import { parseTags, formatTags } from '../utils/tagUtils'
 import logger from '../utils/logger'
@@ -49,7 +50,7 @@ const useAIAutoAnnotate = ({ selectedNoteId, notes, onSuggestTitle, onSuggestTag
       if (!wantTitle && !wantTags) return
 
       const content = String(note.content || '')
-      if (content.startsWith('FLOTA-LOCK-1:') || content.trim().length < 30) return
+      if (isLockedNote(note) || content.trim().length < 30) return
 
       const contentHash = `${content.length}:${content.slice(0, 64)}:${content.slice(-64)}`
       const last = lastAnnotateRef.current.get(key)
@@ -61,12 +62,14 @@ const useAIAutoAnnotate = ({ selectedNoteId, notes, onSuggestTitle, onSuggestTag
       // 全局标签库：所有笔记出现过的标签去重，供模型优先复用
       const librarySet = new Set()
       for (const n of (notesRef.current || [])) {
+        if (isLockedNote(n)) continue
         for (const t of parseTags(n.tags)) {
           const v = String(t || '').trim()
           if (v) librarySet.add(v)
         }
       }
       const result = await api.autoAnnotate({
+        id: noteId,
         title: note.title || '',
         content,
         existingTags,
@@ -78,6 +81,10 @@ const useAIAutoAnnotate = ({ selectedNoteId, notes, onSuggestTitle, onSuggestTag
       }
 
       const data = result.data || {}
+      if (isLockedNote(notesRef.current?.find(n => String(n.id) === String(noteId)))) {
+        onStateChangeRef.current?.(noteId, { loading: false, error: null })
+        return
+      }
       lastAnnotateRef.current.set(key, { contentHash, ts: Date.now() })
 
       if (wantTitle && data.title && isEmptyTitle(note.title)) {

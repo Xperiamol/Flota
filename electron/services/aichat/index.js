@@ -33,6 +33,9 @@ const { toAgentMessages } = require('../llm/messages');
 const { compactTranscript } = require('./sessions/transcript');
 const PendingActionStore = require('./PendingActionStore');
 const { MemoryExtractor } = require('./memoryExtractor');
+const { isLockedNote, isLockedContent } = require('../../utils/notePrivacy.mjs');
+const { filterNoteContext, hasLockedNoteHistory } = require('./noteContext');
+const TagService = require('../TagService');
 
 // 本轮已经由模型显式调用过记忆工具时，不再做对话后自动提取，避免同一信息写两遍
 const MEMORY_TOOLS = new Set(['add_memory', 'update_memory']);
@@ -204,6 +207,11 @@ class AIChatService {
       const { referenceImages, ...targetContext } = options.actionContext || {};
       const usesReferences = ['create_whiteboard', 'update_whiteboard', 'create_widget', 'update_widget'].includes(name);
       const context = options.actionContext ? (usesReferences ? options.actionContext : targetContext) : null;
+      if (name === 'update_whiteboard') {
+        const targetId = args?.target_note_id ?? context?.selectedNoteId ?? context?.currentNoteId;
+        const note = targetId != null ? this.noteDAO?.findById?.(targetId) : await this._toolServices(options.contextPackage).getCurrentNote?.();
+        if (isLockedNote(note)) return JSON.stringify({ success: false, error: '笔记已上锁' });
+      }
       if ((name === 'create_whiteboard' || name === 'update_whiteboard') && this._canvasChecker) {
         return JSON.stringify(await this._proposeCanvas(name, args, context));
       }
@@ -262,6 +270,7 @@ class AIChatService {
     try {
       const parsed = safeJsonParse(rawResult);
       if (!parsed || parsed.error || parsed.success === false || parsed.cancelled) return;
+      if (linkedTasks && parsed.embedded === false) return;
       let ids = [];
       if (linkedTasks) ids = [args.source_note_id];
       else if (name === 'edit_note') ids = [args?.id];
@@ -545,8 +554,9 @@ class AIChatService {
         ? options.maxTokens
         : (limitMaxTokensEnabled ? config.maxTokens : undefined);
 
-      const enrichedPackage = await enrichContextPackageWithMemories(
-        options.contextPackage,
+      const findNote = id => this.noteDAO?.findById?.(id);
+      let enrichedPackage = await enrichContextPackageWithMemories(
+        filterNoteContext(options.contextPackage, findNote),
         this.mem0Service,
         { query: options.memoryQuery || '', scene: options.scene || 'chat_panel' }
       );
@@ -563,6 +573,10 @@ class AIChatService {
         webSearchEnabled: isEnabledSetting(config.webSearchEnabled) && Boolean(config.webSearchApiKey),
         memoryEnabled: Boolean(this.mem0Service?.isAvailable?.()),
       });
+      const basePrompt = await getSystemPrompt({ mem0Service: this.mem0Service, imageReadingEnabled });
+      enrichedPackage = filterNoteContext(enrichedPackage, findNote);
+      const historyNoteIds = [options.actionContext?.selectedNoteId, ...(options.historyNoteIds || [])];
+      if (hasLockedNoteHistory(transcript, historyNoteIds, findNote)) transcript = [];
       // 本对话前几轮已读过的技能保持开放：模型上下文里已有它的说明，追问时可以直接用对应工具
       for (const message of transcript) {
         if (message?.role !== 'assistant' || !Array.isArray(message.content)) continue;
@@ -573,7 +587,7 @@ class AIChatService {
 
       const model = buildModel(config, this.aiService, { vision: imageReadingEnabled });
       const [prompt] = toAgentMessages([{ role: 'user', content: userContent }], model);
-      const systemPrompt = `${await getSystemPrompt({ mem0Service: this.mem0Service, imageReadingEnabled })}${buildContextSection(enrichedPackage)}`;
+      const systemPrompt = basePrompt + buildContextSection(enrichedPackage);
       this._compactionCache ||= new Map();
       // 完整记录可能很长：按预算压缩后再发（压缩只影响本次请求，不改动保存的记录）
       const compacted = await compactTranscript(systemPrompt, [...transcript, prompt], MAX_CONTEXT_TOKENS, {
@@ -676,17 +690,19 @@ class AIChatService {
    * - 内容过短直接返回空建议，避免无意义请求。
    * - 走 _generatePlainText（无工具、低温度、JSON 输出），尽量短小快速。
    */
-  async autoAnnotate({ title = '', content = '', existingTags = [], libraryTags = [] } = {}) {
+  async autoAnnotate({ id, title = '', content = '', existingTags = [], libraryTags = [] } = {}) {
     const text = String(content || '').trim();
-    if (text.length < 30) {
+    if (text.length < 30 || isLockedContent(content) || (id != null && isLockedNote(this.noteDAO?.findById?.(id)))) {
       return { success: true, data: { title: '', tags: [] } };
     }
     const truncated = text.length > 4000 ? `${text.slice(0, 4000)}…` : text;
     const existing = Array.isArray(existingTags)
       ? existingTags.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 10)
       : [];
+    const db = this.noteDAO?.getDB?.();
+    const hidden = db ? TagService.getLockedOnlyTags(db) : new Set();
     const library = Array.isArray(libraryTags)
-      ? libraryTags.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 60)
+      ? libraryTags.map((t) => String(t || '').trim()).filter(t => t && !hidden.has(t)).slice(0, 60)
       : [];
 
     const sys = '你是笔记元数据助手。仅根据用户给出的笔记内容，输出一个简洁标题和最多 5 个高相关中文标签。严格只返回 JSON，不要任何解释、前后缀或代码块包裹。';

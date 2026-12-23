@@ -1,5 +1,7 @@
 const path = require('path');
 const { EventEmitter } = require('events');
+const { isLockedNote, unlockedNoteSql } = require('../../utils/notePrivacy.mjs');
+const TagService = require('../TagService');
 
 const MAX_IMAGES = 40;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -84,10 +86,16 @@ class ClipService extends EventEmitter {
 
   findByUrl(urlKey) {
     return this.getDB().prepare(`
-      SELECT id, sync_id, title FROM notes
+      SELECT id, sync_id, title, ${unlockedNoteSql} AS unlocked FROM notes
       WHERE is_deleted = 0 AND meta IS NOT NULL AND json_extract(meta, '$.source.urlKey') = ?
       ORDER BY updated_at DESC LIMIT 1
     `).get(urlKey) || null;
+  }
+
+  duplicateResult(note, trusted) {
+    return note.unlocked || trusted
+      ? { duplicate: true, noteId: note.id, syncId: note.sync_id, title: note.title }
+      : { duplicate: true };
   }
 
   // ==================== 抓取与解析 ====================
@@ -260,7 +268,7 @@ class ClipService extends EventEmitter {
    * @param {object} [clip.target] { tags }（旧版扩展还会带 category，已忽略：用标签归类）
    * @param {object} [options] { aiSummary, aiTags, createTodo, allowDuplicate, source }
    */
-  async saveClip(clip = {}, rawOptions = {}) {
+  async saveClip(clip = {}, rawOptions = {}, { trusted = false } = {}) {
     // 未显式指定的选项使用“设置 → 网页剪藏”中的默认值
     const defaults = this.getDefaults() || {};
     const options = {
@@ -274,7 +282,7 @@ class ClipService extends EventEmitter {
     if (!options.allowDuplicate) {
       const existing = this.findByUrl(urlKey);
       if (existing && kind !== 'selection') {
-        return { duplicate: true, noteId: existing.id, syncId: existing.sync_id, title: existing.title };
+        return this.duplicateResult(existing, trusted);
       }
     }
 
@@ -341,11 +349,11 @@ class ClipService extends EventEmitter {
     return { noteId: note.id, syncId: note.sync_id, title: note.title, tags, images: imageStats };
   }
 
-  async clipUrl(url, options = {}) {
+  async clipUrl(url, options = {}, { trusted = false } = {}) {
     const urlKey = this.normalizeUrl(url);
     if (!options.allowDuplicate) {
       const existing = this.findByUrl(urlKey);
-      if (existing) return { duplicate: true, noteId: existing.id, syncId: existing.sync_id, title: existing.title };
+      if (existing) return this.duplicateResult(existing, trusted);
     }
     const { html, finalUrl } = await this.fetchText(url);
     if (options.kind === 'bookmark') {
@@ -386,7 +394,7 @@ class ClipService extends EventEmitter {
     if (!config?.success || !config.data?.enabled || !config.data?.apiKey) return;
 
     const note = this.noteDAO.findById(noteId);
-    if (!note) return;
+    if (!note || isLockedNote(note)) return;
     const text = String(note.content || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').slice(0, 12000);
     const patch = {};
 
@@ -408,15 +416,20 @@ class ClipService extends EventEmitter {
     }
 
     if (tags && typeof chatService.autoAnnotate === 'function') {
-      const library = this.getDB().prepare('SELECT name FROM tags ORDER BY usage_count DESC LIMIT 60').all().map((row) => row.name);
+      if (isLockedNote(this.noteDAO.findById(noteId))) return;
+      const db = this.getDB();
+      const hidden = TagService.getLockedOnlyTags(db);
+      const library = db.prepare('SELECT name FROM tags ORDER BY usage_count DESC LIMIT 60').all()
+        .map(row => row.name).filter(tag => !hidden.has(tag));
       const existing = String(note.tags || '').split(',').map((tag) => tag.trim()).filter(Boolean);
-      const result = await chatService.autoAnnotate({ title: note.title, content: text, existingTags: existing, libraryTags: library });
+      const result = await chatService.autoAnnotate({ id: noteId, title: note.title, content: text, existingTags: existing, libraryTags: library });
       const suggested = result?.success ? result.data.tags || [] : [];
       if (suggested.length) patch.tags = [...new Set([...existing, ...suggested])].slice(0, 10).join(',');
     }
 
     if (!Object.keys(patch).length) return;
-    await this.noteService.updateNote(noteId, patch);
+    const result = await this.noteService.updateNote(noteId, patch, false, { external: true });
+    if (!result.success) return;
     const updated = this.noteDAO.findById(noteId);
     if (updated) this.broadcast('ai:notes-changed', [updated]);
   }

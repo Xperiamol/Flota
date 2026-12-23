@@ -1,5 +1,7 @@
 const crypto = require('crypto');
 const DatabaseManager = require('../dao/DatabaseManager');
+const { unlockedNoteSql } = require('../utils/notePrivacy.mjs');
+const { redactTodo } = require('../utils/todoPrivacy');
 
 /**
  * 笔记 / 待办 → 记忆索引（artifact 层）
@@ -126,6 +128,7 @@ class HistoricalDataMigrationService {
       SELECT id, title, content, tags, note_type, created_at, updated_at
       FROM notes
       WHERE (is_deleted = 0 OR is_deleted IS NULL)
+        AND ${unlockedNoteSql}
         AND length(content) > 1
         AND (updated_at >= datetime('now', ?) OR created_at >= datetime('now', ?))
       ORDER BY updated_at DESC
@@ -134,6 +137,7 @@ class HistoricalDataMigrationService {
     const index = this.mem0Service.getSourceIndex(userId, 'note:');
     const settleBefore = Date.now() - this.config.settleMinutes * 60 * 1000;
     const r = { added: 0, updated: 0, skipped: 0, errors: [] };
+    const stillUnlocked = this.db.prepare(`SELECT 1 FROM notes WHERE id = ? AND ${unlockedNoteSql}`);
 
     for (const note of notes) {
       const key = `note:${note.id}`;
@@ -144,8 +148,9 @@ class HistoricalDataMigrationService {
       if (this._parseDbTime(note.updated_at) > settleBefore) { r.skipped++; continue; }
 
       try {
+        if (!stillUnlocked.get(note.id)) { r.skipped++; continue; }
         const text = await this._noteToMemoryText(note);
-        if (!text) { r.skipped++; continue; }
+        if (!text || !stillUnlocked.get(note.id)) { r.skipped++; continue; }
         const tags = note.tags ? note.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
         const res = await this.mem0Service.upsertSourceMemory(userId, key, text, {
           category: 'knowledge',
@@ -284,7 +289,8 @@ class HistoricalDataMigrationService {
     const index = this.mem0Service.getSourceIndex(userId, 'todo:');
     const r = { added: 0, updated: 0, skipped: 0, errors: [] };
 
-    for (const todo of todos) {
+    for (const row of todos) {
+      const todo = redactTodo(row, this.db);
       if (!todo.content || todo.content.trim().length < 5) { r.skipped++; continue; }
       const key = `todo:${todo.id}`;
       const hash = this._hash(todo.content, todo.description, todo.is_completed, todo.is_important,

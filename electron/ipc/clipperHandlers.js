@@ -126,7 +126,7 @@ const registerClipperHandlers = ({ getIngress, getClipService, getPluginManager,
       createTodo: options.createTodo ?? settings.createTodo,
       allowDuplicate: Boolean(options.allowDuplicate),
       source: 'app',
-    });
+    }, { trusted: true });
   });
 };
 
