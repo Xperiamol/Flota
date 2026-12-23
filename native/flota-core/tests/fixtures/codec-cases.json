@@ -9,5 +9,5 @@
   { "json": "{\"version\":2}", "error": "UnsupportedVersion" },
   { "json": "{}", "error": "InvalidField", "field": "version" },
   { "json": "{\"version\":1.0}", "error": "InvalidField", "field": "version" },
-  { "json": "{\"version\":1e400}", "error": "InvalidField", "field": "version" }
+  { "json": "{\"version\":1e400}", "error": "InvalidJson" }
 ]

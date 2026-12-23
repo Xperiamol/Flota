@@ -1,7 +1,7 @@
 use std::fmt;
 
 use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
-use serde::{de, Deserialize, Deserializer};
+use serde::{de, Deserializer};
 use serde_json::{json, Map, Value};
 
 use super::{is_uuid, parse_epoch, Record, Records, Snapshot, MAX_SAFE_INTEGER};
@@ -29,37 +29,6 @@ impl<'de> DeserializeSeed<'de> for CheckedValue<'_> {
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Value, D::Error> {
         deserializer.deserialize_any(self)
-    }
-}
-
-// serde_json visits arbitrary-precision numbers as a synthetic map. Real
-// object keys honor the newtype request, while the synthetic key visits a str.
-struct ObjectKey(Option<String>);
-
-impl<'de> Deserialize<'de> for ObjectKey {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct KeyVisitor;
-
-        impl<'de> Visitor<'de> for KeyVisitor {
-            type Value = ObjectKey;
-
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("an object key")
-            }
-
-            fn visit_newtype_struct<D: Deserializer<'de>>(
-                self,
-                key: D,
-            ) -> Result<ObjectKey, D::Error> {
-                String::deserialize(key).map(|key| ObjectKey(Some(key)))
-            }
-
-            fn visit_str<E: de::Error>(self, _: &str) -> Result<ObjectKey, E> {
-                Ok(ObjectKey(None))
-            }
-        }
-
-        deserializer.deserialize_newtype_struct("ObjectKey", KeyVisitor)
     }
 }
 
@@ -104,14 +73,7 @@ impl<'de> Visitor<'de> for CheckedValue<'_> {
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
         let mut values = Map::new();
-        while let Some(ObjectKey(key)) = map.next_key()? {
-            let Some(key) = key else {
-                let number = map
-                    .next_value::<String>()?
-                    .parse()
-                    .map_err(de::Error::custom)?;
-                return Ok(Value::Number(number));
-            };
+        while let Some(key) = map.next_key::<String>()? {
             let value = map.next_value_seed(CheckedValue(self.0))?;
             if values.insert(key, value).is_some() {
                 *self.0 = true;
