@@ -30,6 +30,11 @@ function validate(name, doc) {
 function createStore(root) {
   const dir = path.join(root, folder)
   const cache = new Map()
+  const listeners = new Set()
+  function subscribe(listener) {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
   function read(name) {
     if (!name || !nameOf('audio/' + name)) return null
     if (cache.has(name)) return cache.get(name)
@@ -48,6 +53,13 @@ function createStore(root) {
     fs.writeFileSync(target + '.tmp', JSON.stringify(doc), { mode: 0o600 })
     fs.renameSync(target + '.tmp', target)
     cache.set(name, doc)
+    for (const listener of [...listeners]) {
+      try {
+        listener(name)
+      } catch {
+        console.warn('Recording change listener failed')
+      }
+    }
     return doc
   }
   function save(src, data) {
@@ -84,7 +96,7 @@ function createStore(root) {
     }
     return stats
   }
-  return { read, put, save, sync, forNote: content => references(content).map(read).filter(Boolean) }
+  return { read, put, save, sync, subscribe, forNote: content => references(content).map(read).filter(Boolean) }
 }
 let instance
 function store() {

@@ -148,6 +148,7 @@ const { installAppMenu } = require('./utils/appMenu')
 
 // 保持对窗口对象的全局引用，如果不这样做，当JavaScript对象被垃圾回收时，窗口将自动关闭
 let mainWindow
+let retrievalStartTimer
 let services = {}
 let windowManager
 let shortcutService
@@ -730,6 +731,16 @@ async function initializeServices() {
     // 并行初始化AI/STT/Mem0服务，减少启动时间
     const SettingDAO = require('./dao/SettingDAO')
     const settingDAO = new SettingDAO()
+    try {
+      const { createRetrievalService } = require('./services/retrieval/service')
+      services.retrieval = createRetrievalService({
+        getDb: () => dbManager.getDatabase(),
+        recordings: require('./services/recordings').store(),
+        isEnabled: () => settingDAO.get('retrieval_index_enabled')?.value !== false
+      })
+    } catch {
+      console.warn('[Main] Could not create retrieval service')
+    }
 
     // macOS：设置里旧的钥匙串密文迁移到本机密钥（只在存在旧密文时访问一次钥匙串），要在各服务读取设置之前完成
     try {
@@ -868,7 +879,7 @@ async function initializeServices() {
       // 初始化 AI Chat 助手服务
       services.aiChatService = new AIChatService(
         services.aiService, services.noteDAO, services.todoDAO, services.mem0Service,
-        services.webSearchService
+        services.webSearchService, services.retrieval
       )
       services.aiChatService.setWidgetService(services.widgetService)
       // AI 会话由主进程持有：发送、流式进度、结果保存都在这里完成，再广播给所有窗口
@@ -1386,6 +1397,7 @@ if (!gotTheLock) {
     }
 
     createWindow()
+    if (services.retrieval) retrievalStartTimer = setTimeout(() => services.retrieval.start(), 3000)
     createTray()
     // 桌面卡片点击：把主窗口拿到前面并打开对应页面（{ view, filterBy?, pluginStore? }）
     ipcMain.handle('app:open-view', (_event, target) => {
@@ -1687,6 +1699,9 @@ app.on('before-quit', async (event) => {
           window.destroy();
         }
       }
+
+      clearTimeout(retrievalStartTimer);
+      services.retrieval?.stop();
 
       // 4. 关闭数据库连接
       const dbManager = DatabaseManager.getInstance();

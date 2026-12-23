@@ -11,7 +11,8 @@ const {
 } = require('../../noteSummary');
 const { applyNoteEdits, contentHash } = require('../../noteEdits');
 const { searchKeywords } = require('../searchKeywords');
-const { isLockedNote, isLockedContent } = require('../../../../utils/notePrivacy.mjs');
+const { toUtf16Range } = require('../../../retrieval/chunks');
+const { isLockedNote, isLockedContent, unlockedNoteSql } = require('../../../../utils/notePrivacy.mjs');
 const path = require('path');
 const fs = require('fs');
 const { getUserDataPath } = require('../../../../utils/userDataPath');
@@ -81,30 +82,135 @@ function lateSnippet(content, keywords) {
   return content.slice(Math.max(0, start - 60), Math.max(start + 240, end))
 }
 
-const search_notes = async (args, _runtime, { noteDAO }) => {
-  const phrase = String(args.query ?? '').trim().toLowerCase()
-  const keywords = searchKeywords(phrase)
-  const requestedPage = Number(args.page)
-  const results = noteDAO.searchForAgent({
-    keywords,
-    phrase,
-    limit: Math.min(20, Math.max(1, Math.floor(Number(args.limit) || 5))),
-    page: Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1
-  });
-  const notes = results.map((n) => ({
+const SEARCH_POOL = 80
+
+function tagMatches(noteDAO, keywords) {
+  const db = noteDAO.getDB?.()
+  if (!db || !keywords.length) return []
+  const rows = db.prepare(`
+    SELECT id, tags FROM notes WHERE is_deleted = 0 AND ${unlockedNoteSql} AND tags <> ''
+    ORDER BY updated_at DESC, id DESC
+  `).iterate()
+  const found = []
+  for (const row of rows) {
+    const tags = row.tags.toLowerCase()
+    if (!keywords.some(word => tags.includes(word))) continue
+    found.push(row)
+    if (found.length === SEARCH_POOL) break
+  }
+  return found
+}
+
+function mergeSearch(noteDAO, indexed, criteria, offset, limit) {
+  const candidates = new Map()
+  indexed.forEach(({ noteId, chunks }, index) => {
+    candidates.set(noteId, { id: noteId, chunks, score: 1 / (61 + index), oldRank: Infinity })
+  })
+  const legacyPage = page => noteDAO.searchForAgent({ ...criteria, limit: SEARCH_POOL, page })
+  let old = legacyPage(1)
+  old.forEach(({ id }, index) => {
+    const candidate = candidates.get(id) ?? { id, score: 0 }
+    candidate.oldRank = index + 1
+    candidate.score += 0.8 / (60 + candidate.oldRank)
+    candidates.set(id, candidate)
+  })
+  const ranked = [...candidates.values()].sort((a, b) =>
+    b.score - a.score || a.oldRank - b.oldRank || a.id - b.id)
+  for (const { id } of tagMatches(noteDAO, criteria.keywords)) {
+    if (candidates.has(id)) continue
+    ranked.push({ id })
+    candidates.set(id, true)
+  }
+  const live = []
+  function append({ id, chunks }) {
+    const note = noteDAO.findById(id)
+    if (note && !note.is_deleted && !isLockedNote(note)) live.push({ note, chunks })
+  }
+  ranked.forEach(append)
+  // Keep deeper legacy pages reachable after the ranked candidates.
+  for (let page = 2; live.length < offset + limit && old.length === SEARCH_POOL; page++) {
+    old = legacyPage(page)
+    for (const { id } of old) {
+      if (!candidates.has(id)) append({ id })
+    }
+  }
+  return live.slice(offset, offset + limit)
+}
+
+function indexedSnippet(content, chunks) {
+  for (const chunk of chunks) {
+    if (chunk.kind === 'whiteboard') {
+      try {
+        const board = JSON.parse(content)
+        if (chunk.elementId != null && board?.elements?.some(element =>
+          element?.id === chunk.elementId && !element.isDeleted)) return chunk.bodyText
+      } catch {}
+    } else if (chunk.kind !== 'transcript' && chunk.endByte > chunk.startByte) {
+      const range = toUtf16Range(content, chunk)
+      if (range) return content.slice(range.start, range.end)
+    }
+  }
+}
+
+function indexedRecordings(content, chunks) {
+  const hits = chunks.filter(chunk => chunk.kind === 'transcript')
+  if (!hits.length) return
+  const docs = require('../../../recordings').store().forNote(content)
+  const recordings = []
+  for (const { audio, startMs, endMs } of hits) {
+    const doc = docs.find(item => item.audio === audio)
+    if (!doc) continue
+    const text = startMs == null ? doc.text : doc.segments
+      .filter(segment => segment.startMs < endMs && segment.endMs > startMs)
+      .map(segment => segment.text).join('\n')
+    if (text) recordings.push({ audio, startMs, text: text.slice(0, 600) })
+  }
+  return recordings.length ? recordings.slice(0, 4) : undefined
+}
+
+function searchResult(n, keywords, chunks) {
+  const content = String(n.content || '')
+  const speech = speechSources(n.content, keywords)
+  const snippet = lateSnippet(n.content, keywords)
+  return {
     id: n.id,
     title: n.title,
-    ...speechSources(n.content, keywords),
+    ...(chunks ? { recordings: speech.recordings ?? indexedRecordings(content, chunks) } : speech),
     content: n.content?.substring(0, PREVIEW_LENGTH),
-    snippet: lateSnippet(n.content, keywords),
-    total_chars: String(n.content || '').length,
-    has_more: String(n.content || '').length > PREVIEW_LENGTH,
+    snippet: chunks ? (indexedSnippet(content, chunks) ?? snippet)?.slice(0, 600) : snippet,
+    total_chars: content.length,
+    has_more: content.length > PREVIEW_LENGTH,
     note_type: n.note_type || 'markdown',
     tags: n.tags,
     category: n.category,
-    updated_at: n.updated_at
-  }));
-  return JSON.stringify(notes);
+    updated_at: n.updated_at,
+    ...(chunks?.length ? {
+      sources: chunks.map(({ kind, headingPath, startLine, endLine, audio, startMs, endMs, elementId }) =>
+        ({ kind, headingPath, startLine, endLine, audio, startMs, endMs, elementId }))
+    } : {})
+  }
+}
+
+const search_notes = async (args, _runtime, { noteDAO, retrieval }) => {
+  const query = String(args.query ?? '').trim()
+  const phrase = query.toLowerCase()
+  const keywords = searchKeywords(phrase)
+  const requestedPage = Number(args.page)
+  const limit = Math.min(20, Math.max(1, Math.floor(Number(args.limit) || 5)))
+  const page = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1
+  const offset = (page - 1) * limit
+  const criteria = { keywords, phrase }
+  if (query && retrieval && Number.isSafeInteger(offset)) {
+    try {
+      const indexed = await retrieval.search(query, { limit: SEARCH_POOL })
+      const hits = mergeSearch(noteDAO, indexed, criteria, offset, limit)
+      return JSON.stringify(hits.map(({ note, chunks }) => searchResult(note, keywords, chunks?.slice(0, 2))))
+    } catch {
+      console.warn('Indexed note search failed')
+    }
+  }
+  const results = noteDAO.searchForAgent({ ...criteria, limit, page })
+  return JSON.stringify(results.map(note => searchResult(note, keywords)))
 };
 
 // 明确的字符游标避免单行长文被按行分页反复截断；不依赖当前打开哪篇笔记。

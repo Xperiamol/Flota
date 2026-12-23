@@ -16,6 +16,7 @@ const hashUtils = require('./utils/hash');
 // 会经同步把其他设备的 AI 功能“莫名其妙”关掉，或把 provider/model 换成与本机密钥不匹配的值。
 const DEVICE_LOCAL_SETTING_KEYS = new Set([
   'ai_enabled',
+  'retrieval_index_enabled',
   'ai_provider',
   'ai_api_url',
   'ai_api_format',

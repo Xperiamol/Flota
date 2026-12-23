@@ -49,12 +49,13 @@ const CONFIRMATION_CLAIM_RE = /确认卡|确认执行|点(?:击)?确认/;
 const PHANTOM_CONFIRMATION_NUDGE = '（系统提示）你刚才的回复声称已准备好确认卡，但本轮没有调用任何写入工具，用户看不到确认卡。现在按需 read_skill 加载对应能力并调用写入工具生成确认卡，不要先输出说明文字。';
 
 class AIChatService {
-  constructor(aiService, noteDAO, todoDAO, mem0Service, webSearchService = null) {
+  constructor(aiService, noteDAO, todoDAO, mem0Service, webSearchService = null, retrieval = null) {
     this.aiService = aiService;
     this.noteDAO = noteDAO;
     this.todoDAO = todoDAO;
     this.mem0Service = mem0Service;
     this.webSearchService = webSearchService;
+    this.retrieval = retrieval;
     this.logger = getLogger();
     this._currentNoteGetter = null; // 由 main.js 注入
     this._canvasChecker = null; // 由 main.js 注入：在渲染进程里用真实排版引擎试渲染画布
@@ -172,6 +173,7 @@ class AIChatService {
     return {
       aiService: this.aiService,
       noteDAO: this.noteDAO,
+      retrieval: this.retrieval,
       todoDAO: this.todoDAO,
       mem0Service: this.mem0Service,
       webSearchService: this.webSearchService,

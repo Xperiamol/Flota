@@ -11,11 +11,11 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'search_notes',
-      description: '搜索笔记。根据关键词搜索用户的笔记内容和标题。',
+      description: '搜索笔记。可直接传入完整问句，也可以传入用空格分隔的关键词。',
       parameters: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: '多个关键词用空格分隔，命中任意一个即可返回' },
+          query: { type: 'string', description: '完整问句或用空格分隔的关键词' },
           limit: { type: 'number', description: '最多返回条数，默认5，最大20' },
           page: { type: 'integer', minimum: 1, description: '搜索结果页码，默认1' }
         },
