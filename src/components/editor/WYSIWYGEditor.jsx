@@ -394,6 +394,7 @@ const isAttachmentRef = (src) => {
 // 在 WYSIWYG 中检测 blockquote 内的 [!type] 标记,渲染为彩色卡片
 import { CALLOUT_TYPES } from '../../markdown/calloutConfig.js'
 import { isImeComposing } from '../../utils/imeUtils'
+import { registerEditorSaver } from '../../utils/editorSaveRegistry'
 
 const calloutPluginKey = new PluginKey('calloutDecoration')
 
@@ -2562,6 +2563,12 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
     // 一次输入往往包含多笔 ProseMirror transaction；合并后只做一次全文 Markdown 序列化。
     markdownEmitTimerRef.current = setTimeout(emitPendingMarkdown, 120)
   }, [emitPendingMarkdown])
+
+  // 关窗、退出、同步前的保存屏障：还没交给外层的输入要先交出去（优先级排在落盘之前），
+  // 否则打完字 120ms 内关闭，这几个字就没了
+  useEffect(() => registerEditorSaver(
+    () => { emitPendingMarkdown() }, -1, () => pendingMarkdownEditorRef.current !== null
+  ), [emitPendingMarkdown])
 
   // 始终指向最新 handleImageUpload，供 editorProps 闭包使用
   const handleImageUploadRef = useRef(null)
