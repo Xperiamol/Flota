@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
 import {
     fetchNotes,
+    fetchNotesRevision,
     fetchDeletedNotes,
     emptyTrash as emptyTrashAPI,
     fetchTrashPolicy,
@@ -30,6 +31,7 @@ import { searchNotesAPI } from '../api/searchAPI'
 import logger from '../utils/logger'
 import { useLinkGraph } from './useLinkGraph'
 import { reuseUnchangedNotes, shallowEqualRecord } from './noteReuse'
+import { shouldSkipReload } from './notesFreshness.mjs'
 
 const IS_MACOS =
     typeof navigator !== 'undefined' &&
@@ -124,6 +126,7 @@ const useStore = create(
 
                 // 笔记相关状态
                 notes: [],
+                notesLoadedRevision: null,
                 selectedNoteId: null,
                 searchQuery: '',
                 // 「在图谱中查看」：知识图谱插件打开时读取并清空 { noteId, at }
@@ -612,15 +615,33 @@ const useStore = create(
                 },
 
                 loadNotes: async (options = {}) => {
+                    const loadOptions = options || {}
                     // 兼容旧调用：loadNotes({ deleted: true }) 只刷新回收站
-                    if (options.deleted) return get().loadTrash()
+                    if (loadOptions.deleted) return get().loadTrash()
+                    const { ifChanged = false, ...queryOptions } = loadOptions
+                    const hasOptions = Object.keys(queryOptions).length > 0
+                    let currentRevision = null
+                    try {
+                        const revision = await fetchNotesRevision()
+                        currentRevision = Number.isInteger(revision) ? revision : null
+                    } catch (error) {
+                        console.warn('Failed to read notes revision:', error)
+                    }
+                    if (shouldSkipReload({
+                        ifChanged,
+                        hasOptions,
+                        loadedRevision: get().notesLoadedRevision,
+                        currentRevision,
+                        noteCount: get().notes.length
+                    })) return
+                    if (hasOptions) set({ notesLoadedRevision: null })
                     // 已有数据时是后台刷新：不切加载态（只有列表为空时才显示骨架屏），避免整列表跟着重渲染
                     const hadNotes = get().notes.length > 0
                     if (!hadNotes) set({ isLoading: true })
                     try {
                         // 一次取全部未删除的笔记：列表、筛选、日历、首页都基于它。
                         // 以前默认只取最近 50 条，老笔记在列表里看不到，按标签也筛不出来。
-                        const payload = await fetchNotes({ limit: 100000, ...options })
+                        const payload = await fetchNotes({ limit: 100000, ...queryOptions })
                         const rawNotes = Array.isArray(payload) ? payload : (payload?.notes || [])
                         const normalized = rawNotes.map(n => ({
                             ...n,
@@ -646,6 +667,7 @@ const useStore = create(
                         const patch = {}
                         if (notes !== get().notes) patch.notes = notes
                         if (!shallowEqualRecord(get().whiteboardElementCounts, elementCounts)) patch.whiteboardElementCounts = elementCounts
+                        patch.notesLoadedRevision = hasOptions ? null : currentRevision
                         if (get().isLoading) patch.isLoading = false
                         if (Object.keys(patch).length) set(patch)
 
@@ -657,7 +679,7 @@ const useStore = create(
                         }
                     } catch (error) {
                         console.error('Failed to load notes:', error)
-                        set({ isLoading: false })
+                        set({ isLoading: false, notesLoadedRevision: null })
                     }
                 },
 
@@ -990,7 +1012,7 @@ const useStore = create(
                         const result = await searchNotesAPI(query)
 
                         if (result?.success) {
-                            set({ notes: result.data, searchQuery: query })
+                            set({ notes: result.data, searchQuery: query, notesLoadedRevision: null })
                             return result
                         }
 

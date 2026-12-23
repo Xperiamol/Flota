@@ -31,6 +31,10 @@ const NOTE_PASSTHROUGH = {
 
 const registerNoteHandlers = (services) => {
   registerIpcHandlers([
+    {
+      channel: 'note:get-revision',
+      handler: async () => ({ success: true, data: services.noteDAO.getRevision() })
+    },
     { channel: 'note:stage-draft', handler: async (_event, draft) => services.editorDraftService.stage(draft) },
     { channel: 'note:clear-draft', handler: async (_event, draft) => services.editorDraftService.clear(draft) },
     ...Object.entries(NOTE_PASSTHROUGH).map(([channel, methodName]) => ({

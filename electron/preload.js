@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 应用信息
   // 笔记相关API
   notes: {
+    getRevision: inv('note:get-revision'),
     stageDraft: inv('note:stage-draft'),
     clearDraft: inv('note:clear-draft'),
     create: inv('note:create'),
