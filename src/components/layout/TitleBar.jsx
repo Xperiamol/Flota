@@ -265,8 +265,10 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
       {/* 应用标题 - 居中 */}
       {!isMinibarMode && (
         <Typography
+          key={getViewTitle()}
           variant="body2"
           sx={{
+            animation: 'flota-fade-in 220ms ease backwards',
             fontSize: '13px',
             fontWeight: 500,
             color: theme.palette.text.primary,

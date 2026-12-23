@@ -70,9 +70,10 @@ const OnboardingTour = lazy(() => import('./components/common/OnboardingTour'))
 const ChristmasDecorations = lazy(() => import('./components/common/ChristmasSnow'))
 
 // 加载指示器组件
+// 多数懒加载几十毫秒就好，转圈延后出现，避免一闪而过
 const LoadingFallback = () => (
   <Box display="flex" justifyContent="center" alignItems="center" height="100%">
-    <CircularProgress />
+    <CircularProgress size={28} sx={{ opacity: 1, '& svg': { animation: 'flota-fade-in 160ms 200ms backwards' } }} />
   </Box>
 )
 
@@ -1345,7 +1346,7 @@ function App() {
                 </Suspense>
 
                 {/* 主内容区域 */}
-                <Box sx={(theme) => ({
+                <Box className="flota-view-host" sx={(theme) => ({
                   ...paneSurfaceSx(theme, paneOpacityValue),
                   flex: 1,
                   overflow: 'hidden',

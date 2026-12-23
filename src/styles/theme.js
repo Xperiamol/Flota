@@ -5,6 +5,7 @@ import { choiceChipStyles } from './choiceChipStyles';
 import { EASING, DURATION_MS } from '../utils/animationConfig';
 import { createMaterials, glassSx, RADIUS } from './materials';
 import { checkboxParts } from './checkboxStyles';
+import { motionStyles } from './motion';
 
 const checkboxIcon = React.createElement('span', { className: 'FlotaCheckbox-icon' });
 const checkboxCheckedIcon = React.createElement('span', { className: 'FlotaCheckbox-icon FlotaCheckbox-iconChecked' });
@@ -154,6 +155,7 @@ export const createAppTheme = (mode = 'light', primaryColor = '#1976d2', { onWal
         components: {
             MuiCssBaseline: {
                 styleOverrides: {
+                    ...motionStyles,
                     // 不经过 React / MUI 的界面（如预览里直接拼 DOM 的音频播放器）用它跟随主题色
                     ':root': {
                         '--flota-primary': primaryColor,
@@ -502,6 +504,8 @@ export const createAppTheme = (mode = 'light', primaryColor = '#1976d2', { onWal
                     paper: {
                         ...popoverSx,
                         borderRadius: RADIUS.lg,
+                        // 弹窗遮罩本身已经淡入，这里补上轻微的放大上浮
+                        animation: `flota-dialog-in 240ms ${EASING.standard} backwards`,
                     }
                 }
             },
