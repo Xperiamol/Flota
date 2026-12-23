@@ -104,6 +104,9 @@ const DEFAULT_TOOLBAR_ORDER = [
   'colorText', 'callout', 'clearFormat', 'blockSelect',
 ]
 
+// 加密内容里不能用的项：会在别处落下明文文件或记录
+const PUBLIC_ONLY_ITEMS = new Set(['image', 'audio', 'embedWhiteboard', 'embedTodo', 'embedWidget'])
+
 const DEFAULT_FLOATING_ORDER = [
   'aiRewrite', 'aiSummarize', 'aiTranslate', 'aiContinue', 'aiMeetingTodos', 'aiFollowupEmail', 'aiChat',
 ]
@@ -208,6 +211,7 @@ const MarkdownToolbar = ({
   editorMode = 'markdown',
   blockSelectActive = false,
   onToggleBlockSelect,
+  privateContent = false,
 }) => {
   const [calloutAnchor, setCalloutAnchor] = React.useState(null)
   const [embedPickerOpen, setEmbedPickerOpen] = React.useState(false)
@@ -260,8 +264,9 @@ const MarkdownToolbar = ({
   const effectiveOrder = React.useMemo(() => {
     const saved = toolbarOrder
     const missing = DEFAULT_TOOLBAR_ORDER.filter(id => id !== '|' && !saved.includes(id))
-    return missing.length ? [...saved, '|', ...missing] : saved
-  }, [toolbarOrder])
+    const order = missing.length ? [...saved, '|', ...missing] : saved
+    return privateContent ? order.filter(id => !PUBLIC_ONLY_ITEMS.has(id)) : order
+  }, [toolbarOrder, privateContent])
 
   // ── 自适应宽度：测量容器宽度，溢出的项隐藏到“更多”菜单 ────────────────────────
   const containerRef = React.useRef(null)

@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import LockIcon from '@mui/icons-material/LockOutlined';
-import PrivateSpace from '../editor/PrivateSpace';
 import { useTranslation } from '../../utils/i18n';
 import { Box, ButtonBase, Tooltip, Typography, Zoom } from '@mui/material';
 import {
@@ -170,7 +169,6 @@ const CHRISTMAS_GREETINGS = [
 ];
 
 const Sidebar = () => {
-  const [privateOpen, setPrivateOpen] = useState(false);
   const { t } = useTranslation();
   const theme = useTheme();
   const paneOpacityValue = usePaneOpacity();
@@ -626,10 +624,9 @@ const Sidebar = () => {
             opacity: 0.5,
           }}
         />
-        <NavItem tooltip="密码箱" active={privateOpen} onClick={() => setPrivateOpen(true)}>
+        <NavItem tooltip="密码箱" active={currentView === 'vault'} onClick={() => handleMenuClick('vault')}>
           <LockIcon sx={{ fontSize: '20px' }} />
         </NavItem>
-        {privateOpen && <PrivateSpace close={() => setPrivateOpen(false)} />}
         <NavItem
           tooltip={t('sidebar.settingsTooltip')}
           tourId="settings"

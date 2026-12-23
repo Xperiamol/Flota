@@ -2466,7 +2466,9 @@ const EditorContextMenu = ({ editor, menu, noteId, containerRef, undoBaseline, b
  * - lastExternalContentRef：记录最近一次从父组件收到/向父组件发出的内容，防止无意义 setContent
  * - editorRef：始终指向当前 editor 实例，供异步回调（粘贴/拖放）使用
  */
-const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, onBlockSelectModeChange, onWikiLinkClick, onOpenAI, enableTodoReferences = true, placeholder = '开始输入...' }, ref) => {
+// privateContent：密码箱这类加密内容。图片和附件会以明文落盘、AI 会把文字发出去、待办引用会写进数据库，都要关掉。
+const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, onBlockSelectModeChange, onWikiLinkClick, onOpenAI, enableTodoReferences: todoReferences = true, privateContent = false, placeholder = '开始输入...' }, ref) => {
+  const enableTodoReferences = todoReferences && !privateContent
   // 用 ref 追踪最新 onChange，避免在 useEditor 回调中因闭包失效而用到旧 handler
   const [todoPickerOpen, setTodoPickerOpen] = useState(false)
   const [linkedTaskMenu, setLinkedTaskMenu] = useState(null)
@@ -2628,10 +2630,12 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
   const handleAttachmentUploadRef = useRef(null)
 
   // 每次渲染都更新 ref，确保 editorProps 闭包用到的是最新版本
+  const rejectPrivateAsset = () => { notifyError('密码箱暂不支持图片和附件：它们没法一起加密'); return Promise.resolve() }
   handleImageUploadRef.current = (...args) => {
+    if (privateContent) return rejectPrivateAsset()
     return trackAssetUpload(handleImageUpload(...args))
   }
-  handleAttachmentUploadRef.current = (...args) => trackAssetUpload(handleAttachmentUpload(...args))
+  handleAttachmentUploadRef.current = (...args) => (privateContent ? rejectPrivateAsset() : trackAssetUpload(handleAttachmentUpload(...args)))
 
   const editor = useEditor({
     extensions: [
@@ -2737,7 +2741,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
 
     editorProps: {
       // 默认开启拼写检查（更现代）；代码块/行内代码已通过节点配置关闭
-      attributes: { class: 'wysiwyg-editor-content', spellcheck: 'true' },
+      attributes: { class: 'wysiwyg-editor-content', spellcheck: privateContent ? 'false' : 'true' },
       transformPastedHTML: normalizePastedHtml,
       // 复制到外面的纯文本（微信、记事本、终端、VS Code 用它）：和笔记存储、源码模式看到的 Markdown 一致，
       // 不带编辑器内部的零宽占位符和 \[\[ 这类转义
@@ -3591,7 +3595,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
         sx={{ minHeight: '40vh', cursor: 'text' }}
         onClick={() => editor?.commands?.focus?.('end')}
       />
-      <AIAssistPanel editor={editor} onOpenAI={onOpenAI} />
+      {!privateContent && <AIAssistPanel editor={editor} onOpenAI={onOpenAI} />}
     </Box>
   )
 })

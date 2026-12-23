@@ -12,6 +12,7 @@ const VIEW_TITLES = {
   timeline: '时间轴',
   profile: '首页',
   ai: 'FlotaAI',
+  vault: '密码箱',
 }
 
 /**

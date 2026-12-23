@@ -1,60 +1,94 @@
-import { useEffect, useState, useRef } from 'react'
-import { Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Typography } from '@mui/material'
-import { openNote, sealNote, vaultPrefix, openLocalSpace, saveLocalSpace, spaceKey } from '../../utils/noteVault.mjs'
+import { useEffect, useState } from 'react'
+import { Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Typography } from '@mui/material'
+import MarkdownPreview from './MarkdownPreview'
+import { openNote, sealNote, vaultPrefix } from '../../utils/noteVault.mjs'
+import { vaultSession } from '../../store/vaultSession'
+import { useStore } from '../../store/useStore'
 
+/** 单篇笔记的两个动作：把明文笔记移入密码箱；查看从前上锁的笔记 */
 export default function VaultDialog({ note, save, close }) {
   const locked = note.content.startsWith(vaultPrefix)
   const [password, setPassword] = useState('')
   const [plain, setPlain] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const live = useRef(false)
+  const [exists] = useState(() => vaultSession.exists())
+  const unlocked = vaultSession.getState().status === 'unlocked'
+  const needsPassword = locked ? !plain : exists && !unlocked
+
+  // 只在明文显示出来后限时关闭；输密码时切去别处复制是正常操作
   useEffect(() => {
-    live.current = true
-    const hide = () => { live.current = false; close() }
-    window.addEventListener('blur', hide)
-    const timer = setTimeout(hide, 120000)
-    return () => { live.current = false; clearTimeout(timer); window.removeEventListener('blur', hide) }
-  }, [])
-  async function apply() {
+    if (!plain) return
+    const hide = () => { if (document.hidden) close() }
+    const timer = setTimeout(close, 120000)
+    document.addEventListener('visibilitychange', hide)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', hide) }
+  }, [plain])
+
+  async function moveIn() {
+    const data = { title: note.title || '', content: note.content, tags: Array.isArray(note.tags) ? note.tags.join(',') : note.tags || '' }
+    const wasLocked = vaultSession.getState().status !== 'unlocked'
+    if (wasLocked) await vaultSession.unlock(password)
+    try {
+      const secret = wasLocked ? password : vaultSession.password()
+      const content = await sealNote(data, secret)
+      if (JSON.stringify(await openNote(content, secret)) !== JSON.stringify(data)) throw Error('加密校验没有通过')
+      vaultSession.add({ ...data, tags: data.tags.split(',').filter(Boolean) })
+      await vaultSession.flush()
+      try { await save({ title: '已上锁', content, tags: '' }, true) }
+      catch { throw Error('密码箱里已经有一份，但原笔记没有移走（可能刚被改过），请核对两处') }
+    } finally {
+      if (wasLocked) await vaultSession.lock()
+    }
+  }
+
+  async function submit(event) {
+    event.preventDefault()
+    if (busy || (needsPassword && !password)) return
     setBusy(true)
     setError('')
     try {
       if (plain) await save(plain)
       else if (locked) {
-        const value = await openNote(note.content, password)
-        if (live.current) { setPlain(value); setPassword('') }
+        try { setPlain(await openNote(note.content, password)) }
+        catch { throw Error('密码错误或密文不完整') }
+        setPassword('')
         return
-      } else {
-        const data = { title: note.title || '', content: note.content, tags: Array.isArray(note.tags) ? note.tags.join(',') : note.tags || '' }
-        const content = await sealNote(data, password)
-        if (JSON.stringify(await openNote(content, password)) !== JSON.stringify(data)) throw Error()
-        const original = localStorage.getItem(spaceKey)
-        if (!original) throw Error("请先在密码箱设置密码")
-        const { notes: entries, dataKey } = await openLocalSpace(original, password)
-        const now = Date.now()
-        const entry = { ...data, tags: data.tags.split(',').filter(Boolean), id: crypto.randomUUID(), createdAt: now, updatedAt: now }
-        const sealed = await saveLocalSpace(original, [entry, ...entries], dataKey)
-        if (!live.current || localStorage.getItem(spaceKey) !== original) throw Error()
-        localStorage.setItem(spaceKey, sealed)
-        if (live.current) await save({ title: '已上锁', content, tags: '' }, true)
-      }
+      } else await moveIn()
       close()
-    } catch { setError(!locked ? '移入未完成，请确认已设置密码箱密码，并核对两处笔记' : !plain ? '密码错误或密文不完整' : '未能保存，请检查笔记是否已变化') }
+    } catch (e) { setError(e.message || (plain ? '未能保存，请检查笔记是否已变化' : '操作没有完成')) }
     finally { setBusy(false) }
   }
-  return <Dialog open onClose={busy ? undefined : close} fullWidth maxWidth="sm">
-    <DialogTitle>{plain ? plain.title || '临时查看' : locked ? '解锁查看' : '移入密码箱'}</DialogTitle>
-    <DialogContent>
-      {plain ? <Typography sx={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{plain.content}</Typography> : <>
-        <Typography variant="body2">{locked ? '临时查看将在离开窗口或两分钟后关闭。' : '请输入已设置的密码箱密码。原笔记加密后进入回收站，删除状态会同步。附件和已存在的备份仍在原处。'}</Typography>
-        <TextField disabled={busy} autoFocus type="password" label="密码" value={password} onChange={e=>setPassword(e.target.value)} fullWidth margin="normal" />
-      </>}
-      {error && <Typography color="error">{error}</Typography>}
-    </DialogContent>
-    <DialogActions><Button onClick={close} disabled={busy}>关闭</Button>
-      <Button disabled={busy || (!plain && !password)} onClick={apply}>
-        {plain ? '移除密码并保存明文' : locked ? '临时查看' : '确认移入'}
-      </Button></DialogActions>
+
+  if (!locked && !exists) {
+    return <Dialog open onClose={close} fullWidth maxWidth="xs">
+      <DialogTitle>移入密码箱</DialogTitle>
+      <DialogContent><Typography variant="body2">还没有密码箱。先创建一个，再回到这篇笔记移入。</Typography></DialogContent>
+      <DialogActions>
+        <Button onClick={close}>取消</Button>
+        <Button variant="contained" onClick={() => { close(); useStore.getState().setCurrentView('vault') }}>去创建</Button>
+      </DialogActions>
+    </Dialog>
+  }
+
+  return <Dialog open onClose={busy ? undefined : close} fullWidth maxWidth={plain ? 'md' : 'xs'}>
+    <Box component="form" onSubmit={submit}>
+      <DialogTitle>{plain ? plain.title || '临时查看' : locked ? '解锁查看' : '移入密码箱'}</DialogTitle>
+      <DialogContent>
+        {plain ? <MarkdownPreview content={plain.content} sx={{ maxHeight: '55vh', overflow: 'auto' }} /> : <>
+          <Typography variant="body2" color="text.secondary">
+            {locked ? '只是临时查看，两分钟后自动关闭。' : '笔记会加密存进这台电脑的密码箱，原笔记变成密文进回收站。附件和已有备份仍在原处。'}
+          </Typography>
+          {needsPassword && <TextField disabled={busy} autoFocus type="password" size="small" label="密码箱密码" autoComplete="off" value={password} onChange={e => { setPassword(e.target.value); setError('') }} fullWidth margin="normal" />}
+        </>}
+        {error && <Typography variant="body2" color="error" role="alert" sx={{ mt: 1 }}>{error}</Typography>}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={close} disabled={busy}>{plain ? '关闭' : '取消'}</Button>
+        <Button type="submit" variant={plain ? 'text' : 'contained'} disabled={busy || (needsPassword && !password)}>
+          {busy ? '请稍候…' : plain ? '取消上锁并保存明文' : locked ? '查看' : '移入'}
+        </Button>
+      </DialogActions>
+    </Box>
   </Dialog>
 }

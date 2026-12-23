@@ -61,6 +61,7 @@ const CalendarView = lazy(() => import('./components/notes/CalendarView'))
 const TimelineView = lazy(() => import('./components/notes/TimelineView'))
 const Settings = lazy(() => import('./components/settings/Settings'))
 const PluginStore = lazy(() => import('./components/plugins/PluginStore'))
+const VaultView = lazy(() => import('./components/vault/VaultView'))
 const SecondarySidebar = lazy(() => import('./components/layout/SecondarySidebar'))
 const Profile = lazy(() => import('./components/settings/Profile'))
 const AIChatView = lazy(() => import('./components/ai/AIChatView'))
@@ -1105,7 +1106,7 @@ function App() {
             {/* 工具栏和内容区域 */}
             <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
               {/* 顶部工具栏（首页没有工具栏，编辑按钮在页面里） */}
-              {currentView !== 'profile' && (
+              {currentView !== 'profile' && currentView !== 'vault' && (
               <AppBar
                 position="static"
                 sx={{
@@ -1304,14 +1305,14 @@ function App() {
 
               {/* 内容区域 */}
               <Box sx={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0, position: 'relative' }}>
-                {isMobile && visibleSecondarySidebar && (
+                {isMobile && visibleSecondarySidebar && currentView !== 'vault' && (
                   <Box component="button" aria-label="关闭侧栏" onClick={() => setCompactSidebarOpen(false)}
                     sx={{ position: 'absolute', inset: 0, zIndex: 49, border: 0, p: 0, bgcolor: 'rgba(0,0,0,.16)', borderRadius: 2, cursor: 'default' }} />
                 )}
                 {/* 二级侧边栏 - 始终渲染以支持动画 */}
                 <Suspense fallback={<LoadingFallback />}>
                   <SecondarySidebar
-                    open={visibleSecondarySidebar}
+                    open={visibleSecondarySidebar && currentView !== 'vault'}
                     overlay={isMobile}
                     onClose={closeSecondarySidebar}
                     onTodoSelect={setSelectedTodo}
@@ -1373,6 +1374,7 @@ function App() {
                       </Box>
                     )}
                     {currentView === 'profile' && <Profile />}
+                    {currentView === 'vault' && <VaultView />}
                     {hasOpenedAI && (
                       <Box
                         sx={{
