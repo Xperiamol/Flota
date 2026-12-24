@@ -6,12 +6,17 @@ import {
   Typography,
   Button,
   Tooltip,
-  Badge
+  Badge,
+  Menu,
+  MenuItem,
+  ListItemText,
+  Switch
 } from '@mui/material'
 import {
   Add as AddIcon,
   Delete as DeleteIcon,
   ArrowBackRounded as NotesBackIcon,
+  AutoAwesome,
   ChevronLeft,
   ChevronRight,
   EditNote as EditNoteIcon,
@@ -32,6 +37,8 @@ import { executePluginCommand } from '../../api/pluginAPI'
 import { getPluginCommandIcon } from '../../utils/pluginCommandUtils.jsx'
 import SegmentedControl from '../common/SegmentedControl'
 import { wallpaperControlGlassSx } from '../../styles/paneStyles'
+import PanelIconButton from '../common/PanelIconButton'
+import { readPrefs, writePrefs } from '../../utils/timelineAssistant.mjs'
 import { t } from '../../utils/i18n'
 
 // 工具栏左侧的文字按钮（新建、随手记、回收站的全部恢复 / 清空）统一尺寸
@@ -40,6 +47,12 @@ const TIMELINE_RANGES = [
   { value: 'today', label: '今天' },
   { value: 'week', label: '本周' },
   { value: 'month', label: '本月' },
+]
+
+const ASSISTANT_OPTIONS = [
+  ['reply', '记完回一句（用 AI）'],
+  ['followUps', '待跟进提醒'],
+  ['due', '今天到期'],
 ]
 
 const TOOLBAR_PILL_SX = {
@@ -98,6 +111,16 @@ const Toolbar = ({
     return widgetId ? state.widgets.find((widget) => widget.id === widgetId)?.name || '组件' : null
   })
   const timelineFilter = useStore((state) => state.timelineFilter)
+  const [assistantMenu, setAssistantMenu] = useState(null)
+  const [assistantPrefs, setAssistantPrefs] = useState(() => readPrefs(localStorage))
+  const toggleAssistantPref = (key) => {
+    const prefs = readPrefs(localStorage)
+    setAssistantPrefs(writePrefs(localStorage, {
+      [key]: !prefs[key],
+      ...(key === 'reply' ? { replyAsked: true } : {}),
+    }))
+    window.dispatchEvent(new CustomEvent('timeline:assistant-prefs'))
+  }
   const setTimelineFilter = useStore((state) => state.setTimelineFilter)
   const [pluginCommandPending, setPluginCommandPending] = useState(null)
 
@@ -729,6 +752,29 @@ const Toolbar = ({
           >
             最新
           </Button>
+        )}
+        {currentView === 'timeline' && (
+          <>
+            <PanelIconButton
+              title="Flota 的消息"
+              aria-haspopup="menu"
+              aria-expanded={Boolean(assistantMenu)}
+              onClick={(event) => {
+                setAssistantPrefs(readPrefs(localStorage))
+                setAssistantMenu(event.currentTarget)
+              }}
+            >
+              <AutoAwesome />
+            </PanelIconButton>
+            <Menu anchorEl={assistantMenu} open={Boolean(assistantMenu)} onClose={() => setAssistantMenu(null)}>
+              {ASSISTANT_OPTIONS.map(([key, label]) => (
+                <MenuItem key={key} role="menuitemcheckbox" aria-checked={assistantPrefs[key]} onClick={() => toggleAssistantPref(key)}>
+                  <ListItemText>{label}</ListItemText>
+                  <Switch size="small" checked={assistantPrefs[key]} tabIndex={-1} aria-hidden sx={{ ml: 1, pointerEvents: 'none' }} />
+                </MenuItem>
+              ))}
+            </Menu>
+          </>
         )}
 
         {/* 插件命令按钮 */}

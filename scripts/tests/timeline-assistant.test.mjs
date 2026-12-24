@@ -1,0 +1,115 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  DIGEST_KEY, PREFS_KEY, REPLIES_KEY, buildAssistantItems, buildReplyMessages,
+  digestAt, parseReply, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, writePrefs,
+} from '../../src/utils/timelineAssistant.mjs'
+
+const now = new Date(2026, 11, 24, 10)
+const digestTime = now.getTime()
+const memoryStorage = () => {
+  const entries = new Map()
+  return { getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value) }
+}
+const note = (id, content, day = 24) => ({
+  id, sync_id: `n${id}`, content, created_at: new Date(2026, 11, day, 8, id).toISOString(),
+})
+const record = (raw) => ({ type: 'note', raw, rawId: raw.id, time: Date.parse(raw.created_at) })
+const build = ({ notes = [], ...overrides } = {}) => buildAssistantItems({
+  items: notes.map(record), notes, todos: [], handled: new Set(), replies: {},
+  prefs: readPrefs(memoryStorage()), now, digestTime, aiReady: false, ...overrides,
+})
+
+test('groups follow-ups next to their source and excludes locked or absent sources', () => {
+  const notes = [
+    note(1, '- [ ] 补一下测试\n- [ ] 发一下报价'),
+    note(2, 'FLOTA-LOCK-1:- [ ] 秘密事项'),
+    note(3, '- [ ] 时间轴里没有我'),
+  ]
+  const items = notes.slice(0, 2).map(record)
+  const cards = build({ notes, items, replies: {
+    'note:n1': { text: '先确认时间', at: digestTime },
+    'note:n2': { text: '已锁定', at: digestTime },
+    'note:n3': { text: '不可见', at: digestTime },
+  } })
+  assert.deepEqual(cards.map(({ kind, time }) => [kind, time]), [
+    ['followup', items[0].time + 1], ['reply', items[0].time + 2],
+  ])
+  assert.deepEqual(cards[0].entries.map(({ text }) => text), ['补一下测试', '发一下报价'])
+})
+
+test('includes local due dates up to seven days overdue, with a five-item preview', () => {
+  const todos = [
+    { id: 1, due_date: '2026-12-17' },
+    { id: 2, due_date: '2026-12-24' },
+    { id: 3, due_date: new Date(2026, 11, 24, 23, 59).toISOString() },
+    { id: 4, due_date: '2026-12-16' },
+    { id: 5, due_date: new Date(2026, 11, 25, 0, 1).toISOString() },
+    { id: 6, due_date: '2026-12-24', completed: 1 },
+    { id: 7, due_date: '2026-12-24', is_completed: true },
+    { id: 8, due_date: '2026-12-24', repeat_type: 'daily', completions: '["2026-12-24"]' },
+    { id: 9, due_date: 'invalid' },
+  ]
+  const [due] = build({ todos })
+  assert.equal(due.kind, 'due')
+  assert.equal(due.time, digestTime)
+  assert.deepEqual(due.entries.map(({ id }) => id), [1, 2, 3])
+  assert.equal(due.more, 0)
+  const [preview] = build({ todos: [...todos, ...[10, 11, 12].map((id) => ({ id, due_date: '2026-12-24' }))] })
+  assert.equal(preview.entries.length, 5)
+  assert.equal(preview.more, 1)
+})
+
+test('honors handled keys, the latest three sources per day, and preferences', () => {
+  const notes = [
+    note(1, '- [ ] 买点咖啡'), note(2, '- [ ] 预约牙医'), note(3, '- [ ] 取包裹'),
+    note(4, '- [ ] 发下周报'), note(5, '- [ ] 交水电费', 23), note(6, '- [ ] 修椅子'),
+  ]
+  const handled = new Set(['n6|修椅子'])
+  const answers = build({ notes, handled, aiReady: true })
+  assert.deepEqual(answers.filter(({ kind }) => kind === 'followup').map(({ sourceKey }) => sourceKey), [
+    'note:n5', 'note:n2', 'note:n3', 'note:n4',
+  ])
+  assert.equal(answers.at(-1).kind, 'invite')
+  assert.equal(answers.at(-1).time, record(notes.at(-1)).time + 3)
+  assert.deepEqual(build({
+    notes, aiReady: true, todos: [{ due_date: '2026-12-24' }],
+    prefs: { reply: false, replyAsked: true, followUps: false, due: false },
+  }), [])
+  assert.deepEqual(build({ aiReady: true }), [])
+})
+
+test('parses replies and accepts only enough text outside media links', () => {
+  for (const value of [null, '  ', '“”', '"无"', ' 「无。」 ']) assert.equal(parseReply(value), null)
+  assert.equal(parseReply(' “ 先加进日历 ” '), '先加进日历')
+  assert.equal(parseReply('测'.repeat(120)), '测'.repeat(120))
+  assert.equal(parseReply('测'.repeat(121)), '测'.repeat(120) + '…')
+  for (const value of [undefined, 'FLOTA-LOCK-1:明天交周报', '一 二 三。', '三个字 ![插图](photo.png) [试听](audio/a.m4a)', '[录音链接](https://host/audio.mp3?x=1)']) {
+    assert.equal(shouldRequestReply(value), false)
+  }
+  assert.equal(shouldRequestReply('这有四字 ![录音](audio/foo)'), true)
+  assert.equal(buildReplyMessages('𠮷'.repeat(2001))[1].content, '𠮷'.repeat(2000))
+})
+
+test('stores preferences, caps replies, and keeps one digest timestamp per local day', () => {
+  const storage = memoryStorage()
+  storage.setItem(PREFS_KEY, '{bad')
+  storage.setItem(REPLIES_KEY, '[]')
+  storage.setItem(DIGEST_KEY, 'null')
+  assert.deepEqual(readPrefs(storage), { reply: false, followUps: true, due: true, replyAsked: false })
+  writePrefs(storage, { reply: true })
+  writePrefs(storage, { due: false })
+  assert.deepEqual(readPrefs(storage), { reply: true, followUps: true, due: false, replyAsked: false })
+  assert.deepEqual(readReplies(storage), {})
+  assert.equal(sourceKeyOf({ type: 'todo', raw: { sync_id: 't1' }, rawId: 1 }), 'todo:t1')
+  assert.equal(sourceKeyOf({ type: 'note', rawId: 1 }), 'note:1')
+  for (let id = 0; id <= 500; id += 1) saveReply(storage, `note:${id}`, '提醒', id)
+  assert.equal(Object.keys(readReplies(storage)).length, 500)
+  assert.equal(readReplies(storage)['note:0'], undefined)
+  saveReply(storage, 'note:500', null)
+  assert.equal(readReplies(storage)['note:500'], undefined)
+  assert.equal(digestAt(storage, now), digestTime)
+  assert.equal(digestAt(storage, digestTime + 1000), digestTime)
+  const tomorrow = new Date(2026, 11, 25, 10)
+  assert.equal(digestAt(storage, tomorrow), tomorrow.getTime())
+})

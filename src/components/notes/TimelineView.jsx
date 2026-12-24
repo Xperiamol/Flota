@@ -59,6 +59,9 @@ import { getWhiteboardPreviewUrl } from '../../utils/whiteboardPreview'
 import MarkdownPreview from '../editor/MarkdownPreview'
 import { detailPopoverModifiers, placeDetailPopover } from '../../utils/detailPopoverPlacement.mjs'
 import TodoEditDialog from '../todos/TodoEditDialog'
+import AssistantBubble from './timeline/AssistantBubble'
+import useTimelineAssistant from './timeline/useTimelineAssistant'
+import { sourceKeyOf } from '../../utils/timelineAssistant.mjs'
 import TimelineComposer from './timeline/TimelineComposer'
 import TimelineDayPicker from './timeline/TimelineDayPicker'
 import useTimelineItemActions from './timeline/useTimelineItemActions'
@@ -498,12 +501,13 @@ const groupItemsByDay = (items) => {
   const groups = []
   items.forEach((item) => {
     const key = new Date(item.time).toDateString()
-    const last = groups[groups.length - 1]
-    if (!last || last.key !== key) {
-      groups.push({ key, label: formatDay(item.time), items: [item] })
-    } else {
-      last.items.push(item)
+    let group = groups[groups.length - 1]
+    if (!group || group.key !== key) {
+      group = { key, label: formatDay(item.time), items: [], records: [] }
+      groups.push(group)
     }
+    group.items.push(item)
+    if (item.type !== 'assistant') group.records.push(item)
   })
   return groups
 }
@@ -634,9 +638,19 @@ const TimelineView = ({ onTodoUpdated }) => {
     (timelineFilter?.quickMode || 'all') !== 'all'
   )
 
-  const allGroups = useMemo(() => groupItemsByDay(timelineItems), [timelineItems])
+  const assistant = useTimelineAssistant({ items: timelineItems, notes, todos, refreshTodos, onTodoUpdated })
+  const { assistantItems, requestReply } = assistant
+  const showAssistant = !(timelineFilter?.search || '').trim()
+    && !(timelineFilter?.tags || []).length
+    && (timelineFilter?.quickMode || 'all') === 'all'
+    && isDefaultTimelineTypes(timelineFilter?.types)
+  const dateRange = timelineFilter?.dateRange || 'all'
+  const allGroups = useMemo(() => {
+    const visibleAssistant = showAssistant ? assistantItems.filter((item) => inDateRange(item.time, dateRange)) : []
+    return groupItemsByDay([...timelineItems, ...visibleAssistant].sort((a, b) => a.time - b.time))
+  }, [assistantItems, timelineItems, showAssistant, dateRange])
   const dayCounts = useMemo(
-    () => new Map(allGroups.map((group) => [group.key, group.items.length])),
+    () => new Map(allGroups.filter((group) => group.records.length).map((group) => [group.key, group.records.length])),
     [allGroups]
   )
 
@@ -648,17 +662,19 @@ const TimelineView = ({ onTodoUpdated }) => {
     let start = allGroups.length
     while (start > 0 && count < renderLimit) {
       start -= 1
-      count += allGroups[start].items.length
+      count += allGroups[start].records.length
     }
     const groups = start === 0 ? allGroups : allGroups.slice(start)
     // 一天就有上千条（比如批量导入）时，按整天切挡不住：这一天先只画最近的部分。
-    // allItems 留着整天的记录，「合并这天」不能只合并画出来的那些。
+    // records 留着整天的记录，「合并这天」不能只合并画出来的那些。
     const over = count - renderLimit
     if (over <= RENDER_BATCH) return groups
     const [first, ...rest] = groups
-    return [{ ...first, items: first.items.slice(over), allItems: first.items }, ...rest]
+    const hiddenSources = new Set(first.records.slice(0, over).map(sourceKeyOf))
+    const items = first.items.filter((item) => !hiddenSources.has(item.sourceKey || sourceKeyOf(item)))
+    return [{ ...first, items, truncated: true }, ...rest]
   }, [allGroups, renderLimit])
-  const hasEarlier = groupedItems.length < allGroups.length || Boolean(groupedItems[0]?.allItems)
+  const hasEarlier = groupedItems.length < allGroups.length || Boolean(groupedItems[0]?.truncated)
 
   const timelineImageSources = useMemo(() => {
     const sources = new Set()
@@ -744,11 +760,11 @@ const TimelineView = ({ onTodoUpdated }) => {
 
   useLayoutEffect(() => {
     const el = scrollRef.current
-    if (!el || timelineItems.length === 0 || positionedKeyRef.current === filterKey) return
+    if (!el || allGroups.length === 0 || positionedKeyRef.current === filterKey) return
     positionedKeyRef.current = filterKey
     el.scrollTop = el.scrollHeight
     atBottomRef.current = true
-  }, [filterKey, timelineItems.length])
+  }, [filterKey, allGroups.length])
 
   // 换筛选时重新从最近一批开始渲染
   useEffect(() => { setRenderLimit(RENDER_BATCH) }, [filterKey])
@@ -794,7 +810,7 @@ const TimelineView = ({ onTodoUpdated }) => {
   const jumpToDay = useCallback((dayKey) => {
     const index = allGroups.findIndex((group) => group.key === dayKey)
     if (index < 0) return
-    const needed = allGroups.slice(index).reduce((sum, group) => sum + group.items.length, 0)
+    const needed = allGroups.slice(index).reduce((sum, group) => sum + group.records.length, 0)
     // 跳转期间不贴底：扩大渲染范围会撑高内容，贴底逻辑会把视图拉回最新
     atBottomRef.current = false
     if (needed > renderLimit) {
@@ -970,10 +986,10 @@ const TimelineView = ({ onTodoUpdated }) => {
 
   const contextMenuDay = useMemo(() => {
     const id = contextMenu?.item?.id
-    return id ? groupedItems.find((group) => group.items.some((item) => item.id === id)) : null
+    return id ? groupedItems.find((group) => group.records.some((item) => item.id === id)) : null
   }, [contextMenu, groupedItems])
   const contextMenuDayMergeCount = contextMenuDay && contextMenu?.item?.type === 'note'
-    ? mergeableCount(contextMenuDay.allItems || contextMenuDay.items)
+    ? mergeableCount(contextMenuDay.records)
     : 0
 
   const copyImageToClipboard = useCallback(async (src) => {
@@ -1056,16 +1072,19 @@ const TimelineView = ({ onTodoUpdated }) => {
 
   // 输入框提交：失败时抛错，输入框会保留内容并提示
   const handleComposerSubmit = useCallback(async ({ kind, content }) => {
+    let created
     if (kind === 'todo') {
-      await createTodo({ content, tags: TIMELINE_TAG })
+      created = await createTodo({ content, tags: TIMELINE_TAG })
       await refreshTodos()
       onTodoUpdated?.()
     } else {
       const result = await createNote({ title: '', content, tags: [TIMELINE_TAG], selectAfterCreate: false })
       if (!result?.success) throw new Error(result?.error || '保存失败')
+      created = result.data
     }
     pendingScrollLatestRef.current = true
-  }, [createNote, onTodoUpdated, refreshTodos])
+    if (created) requestReply({ sourceKey: sourceKeyOf({ type: kind, raw: created, rawId: created.id }), text: content })
+  }, [createNote, onTodoUpdated, refreshTodos, requestReply])
 
   // 在时间轴任意位置松开文件，都交给输入框导入
   const handleDropFiles = (event) => {
@@ -1170,6 +1189,20 @@ const TimelineView = ({ onTodoUpdated }) => {
   }
 
   const renderBubble = (item) => {
+    if (item.type === 'assistant') {
+      return (
+        <AssistantBubble
+          item={item}
+          clock={formatClock(item.time)}
+          glassCard={glassCard}
+          actions={assistant}
+          onOpenNote={(entry) => {
+            closeDetail()
+            handleOpenItem({ type: 'note', rawId: entry.noteId })
+          }}
+        />
+      )
+    }
     const isTodo = item.type === 'todo'
     const showWhiteboardPreview = item.noteKind === 'whiteboard' && item.whiteboardPreviewUrl && !failedWhiteboardPreviews[item.whiteboardPreviewUrl]
     const timelineAudios = item.audios?.slice(0, TIMELINE_AUDIO_LIMIT) || []
@@ -1511,14 +1544,14 @@ const TimelineView = ({ onTodoUpdated }) => {
         anchorEl={dayPicker?.anchorEl || null}
         onClose={() => setDayPicker(null)}
         dayCounts={dayCounts}
-        activeTime={dayPicker?.group?.items?.[0]?.time}
+        activeTime={dayPicker?.group?.records[0]?.time ?? dayPicker?.group?.items[0]?.time}
         onPick={(dayKey) => {
           setDayPicker(null)
           jumpToDay(dayKey)
         }}
-        mergeCount={dayPicker ? mergeableCount(dayPicker.group.allItems || dayPicker.group.items) : 0}
+        mergeCount={dayPicker ? mergeableCount(dayPicker.group.records) : 0}
         onMerge={() => {
-          const items = dayPicker?.group?.allItems || dayPicker?.group?.items
+          const items = dayPicker?.group?.records
           setDayPicker(null)
           if (items) mergeDay(items)
         }}
@@ -2010,7 +2043,7 @@ const TimelineView = ({ onTodoUpdated }) => {
         {contextMenuDayMergeCount >= 2 && (
           <MenuItem
             onClick={() => {
-              const items = contextMenuDay?.allItems || contextMenuDay?.items
+              const items = contextMenuDay?.records
               closeContextMenu()
               if (items) mergeDay(items)
             }}
