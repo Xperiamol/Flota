@@ -1,4 +1,5 @@
 const { validateTodos, validateSettings } = require('./payloadValidation');
+const RepeatUtils = require('../../utils/repeatUtils');
 const { writeFileAtomic, writeFileAtomicSync } = require('../../utils/atomicFile');
 /**
  * Flota v3.0 原子化同步系统 - 同步引擎
@@ -18,6 +19,9 @@ const StorageAdapter = require('./StorageAdapter');
 const WidgetSync = require('./WidgetSync');
 const { getInstance: getDeviceIdManager } = require('../../utils/DeviceIdManager');
 const { collectReferencedImageNames, isImageReferenced } = require('../imageReferences');
+
+// 笔记内容可能来自网页剪藏或别的设备；带 .. 或反斜杠的引用会读写到数据目录之外
+const isSafeAssetPath = (ref) => !/[\\\x00-\x1f]/.test(ref) && !ref.split('/').includes('..');
 
 /**
  * 同步引擎类
@@ -451,7 +455,7 @@ class SyncEngine extends EventEmitter {
       const remoteTodos = validateTodos(await this.client.downloadJson(todosRemotePath));
       if (remoteTodos.length) {
         const merged = this.mergeTodoLists(Object.values(localTodos), remoteTodos);
-        const remoteWinners = remoteTodos.filter(todo => merged.byId.get(todo.id) === todo);
+        const remoteWinners = merged.changed;
         if (remoteWinners.length) {
           await this.syncTodoAssets(remoteWinners, false);
           this.storage.applyTodos(remoteWinners);
@@ -2187,7 +2191,7 @@ class SyncEngine extends EventEmitter {
       }
     }
 
-    return Array.from(imageRefs);
+    return Array.from(imageRefs).filter(isSafeAssetPath);
   }
 
   extractAttachmentReferences(content, noteType) {
@@ -2206,7 +2210,7 @@ class SyncEngine extends EventEmitter {
         if (captured && !captured.startsWith('file://')) refs.add(captured);
       }
     }
-    return Array.from(refs);
+    return Array.from(refs).filter(isSafeAssetPath);
   }
 
   /**
@@ -2258,8 +2262,8 @@ class SyncEngine extends EventEmitter {
 
   /**
    * 本地与云端待办逐条按 updated_at LWW 合并（纯内存，不写库）。
-   * 远端胜出的条目保持原对象引用，调用方据此判断哪些要写回本地。
-   * @returns {{ byId: Map<string, object> }}
+   * changed 是和本地不一样的条目（远端胜出、远端独有、或并入了远端的完成记录），调用方只写回这些。
+   * @returns {{ byId: Map<string, object>, changed: object[] }}
    */
   mergeTodoLists(localTodos, remoteTodos) {
     const byId = new Map();
@@ -2268,6 +2272,7 @@ class SyncEngine extends EventEmitter {
       void db_id;
       byId.set(syncData.id, syncData);
     }
+    const locals = new Set(byId.values());
     for (const remoteTodo of remoteTodos) {
       const sid = remoteTodo.id || remoteTodo.sync_id;
       if (!sid) continue;
@@ -2278,9 +2283,18 @@ class SyncEngine extends EventEmitter {
       }
       const lt = this.storage.parseTimestamp(localOne.updated_at) || 0;
       const rt = this.storage.parseTimestamp(remoteTodo.updated_at) || 0;
-      if (rt > lt) byId.set(sid, remoteTodo);
+      byId.set(sid, rt > lt ? this.unionCompletions(remoteTodo, localOne) : this.unionCompletions(localOne, remoteTodo));
     }
-    return { byId };
+    return { byId, changed: [...byId.values()].filter((todo) => !locals.has(todo)) };
+  }
+
+  // 重复待办的完成记录取并集（与手机端、upsertTodo 一致），只按时间取整条会丢掉另一端勾过的日期
+  unionCompletions(winner, other) {
+    const repeats = (todo) => todo.repeat_type && todo.repeat_type !== 'none';
+    if (winner.is_deleted || !(repeats(winner) || repeats(other))) return winner;
+    const mine = RepeatUtils.parseCompletions(winner.completions);
+    const merged = RepeatUtils.mergeCompletions(mine, RepeatUtils.parseCompletions(other.completions));
+    return merged.length === new Set(mine).size ? winner : { ...winner, completions: JSON.stringify(merged) };
   }
 
   /**
@@ -2309,7 +2323,7 @@ class SyncEngine extends EventEmitter {
 
     // Step 2: 在内存中按 sync_id 聚合本地 + 远端，逐条按 updated_at LWW 仲裁
     const localTodos = await this.storage.getAllTodos(true);
-    const { byId: mergedMap } = this.mergeTodoLists(Object.values(localTodos), remoteTodos);
+    const { byId: mergedMap, changed } = this.mergeTodoLists(Object.values(localTodos), remoteTodos);
     const mergedArray = Array.from(mergedMap.values());
 
     // Step 3: 上传合并结果到远端（先于本地写入，确保失败时本地仍是旧状态）
@@ -2322,11 +2336,9 @@ class SyncEngine extends EventEmitter {
     }
     task.uploadedTodos = mergedArray;
 
-    // Step 4: 上传成功后才把"远端独有"的部分 upsert 到本地 DB
-    // 注意：这里只 upsert 那些在本次合并中"被远端版本胜出"的条目，避免无谓写入
-    const remoteWinners = remoteTodos.filter(todo => mergedMap.get(todo.id) === todo);
-    this.storage.applyTodos(remoteWinners);
-    this.log(`[MergeTodos] 已写入 ${remoteWinners.length} 条远端胜出的 todos 到本地`);
+    // Step 4: 上传成功后才写本地，且只写和本地不一样的条目
+    this.storage.applyTodos(changed);
+    this.log(`[MergeTodos] 已写入 ${changed.length} 条 todos 到本地`);
   }
 
   // ==================== 阶段 4: 提交 (Commit) ====================

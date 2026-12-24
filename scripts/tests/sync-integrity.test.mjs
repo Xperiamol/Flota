@@ -12,6 +12,7 @@ const context = { module: { exports: {} }, Buffer, console, process, setTimeout,
     if (name === '../../utils/atomicFile') return require('../../electron/utils/atomicFile')
     if (name === './payloadValidation') return require('../../electron/services/sync/payloadValidation')
     if (name.endsWith('userDataPath')) return { getUserDataPath: () => os.tmpdir() }
+    if (name === '../../utils/repeatUtils') return require('../../electron/utils/repeatUtils')
     if (name.startsWith('.')) return {}
     return require(name)
   },
@@ -550,4 +551,30 @@ test('旧格式设置整体写入时，值没变的键保留原时间戳', async
   } finally {
     db.close()
   }
+})
+
+test('重复待办两端各勾一天，合并后两天都在，并写回本机', () => {
+  const e = engine()
+  e.storage = { parseTimestamp: value => Date.parse(value) }
+  const todo = (days, updated_at) => ({ id: 'r', content: '浇花', repeat_type: 'daily', completions: JSON.stringify(days), updated_at })
+  for (const [localAt, remoteAt] of [['2026-05-02T00:00:00Z', '2026-05-01T00:00:00Z'], ['2026-05-01T00:00:00Z', '2026-05-02T00:00:00Z']]) {
+    const { byId, changed } = e.mergeTodoLists([todo(['2026-05-01'], localAt)], [todo(['2026-05-02'], remoteAt)])
+    assert.deepEqual(JSON.parse(byId.get('r').completions), ['2026-05-01', '2026-05-02'])
+    assert.equal(changed.length, 1)
+    assert.equal(changed[0], byId.get('r'))
+  }
+  const same = todo(['2026-05-01'], '2026-05-02T00:00:00Z')
+  assert.equal(e.mergeTodoLists([same], [todo(['2026-05-01'], '2026-05-01T00:00:00Z')]).changed.length, 0)
+})
+
+test('跳出数据目录的资源引用不参与同步', () => {
+  const e = engine()
+  const markdown = [
+    '![好图](images/a b.png)', '![越界](images/../../secret.png)', '<img src="images/whiteboard/../../x.png">',
+    '[文件](attachments/ok.pdf)', '[越界](attachments/../../../.ssh/id_rsa)', '![录音](audio/..\\..\\x.m4a)',
+  ].join('\n')
+  assert.deepEqual([...e.extractImageReferences(markdown, 'markdown')], ['images/a b.png'])
+  assert.deepEqual([...e.extractAttachmentReferences(markdown, 'markdown')], ['attachments/ok.pdf'])
+  const board = JSON.stringify({ fileMap: { a: 'ok.png', b: '../secret.png', c: { fileName: '..' } } })
+  assert.deepEqual([...e.extractImageReferences(board, 'whiteboard')], ['images/whiteboard/ok.png'])
 })
