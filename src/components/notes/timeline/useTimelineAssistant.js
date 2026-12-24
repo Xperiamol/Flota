@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createTodo, toggleTodoComplete, updateTodo } from '../../../api/todoAPI'
 import { isLockedContent } from '../../../../electron/utils/notePrivacy.mjs'
 import { followUpToTodo } from '../../../utils/followUps.mjs'
-import { notifyError } from '../../../utils/notify'
+import { notifyError, notifySuccess } from '../../../utils/notify'
 import { toDateKey } from '../../../utils/todoDisplayUtils'
 import TimeZoneUtils from '../../../utils/timeZoneUtils'
 import {
@@ -122,6 +122,8 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     markHandled([entry])
     try {
       await createTodo(followUpToTodo(entry))
+      // 时间轴默认不显示未到时间的待办，卡片消失后要说一声东西去哪了
+      notifySuccess(entry.label ? `已建待办 · ${entry.label}` : '已建待办')
       await refreshTodos()
       onTodoUpdated?.()
     } catch (error) {
@@ -132,11 +134,12 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     }
   }
 
-  async function changeTodo(id, action, message) {
+  async function changeTodo(id, action, message, done) {
     if (updatingTodos.current.has(id)) return
     updatingTodos.current.add(id)
     try {
       await action()
+      if (done) notifySuccess(done)
       await refreshTodos()
       onTodoUpdated?.()
     } catch (error) {
@@ -154,7 +157,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       due.setFullYear(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate())
       const due_date = TimeZoneUtils.isDateOnly(todo.due_date) ? toDateKey(tomorrow) : due.toISOString()
       return updateTodo(todo.id, { due_date })
-    }, '推迟待办失败')
+    }, '推迟待办失败', '已推到明天')
   }
 
   function chooseReply(reply) {

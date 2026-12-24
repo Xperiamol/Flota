@@ -17,7 +17,8 @@ const typing = keyframes`
 const textSx = { fontSize: 14, lineHeight: 1.55, overflowWrap: 'anywhere' }
 const labelSx = { fontSize: 12, color: 'text.secondary' }
 const rowSx = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 0.75, py: 0.25 }
-const actionSx = { minWidth: 0, px: 0.5, fontSize: 12 }
+const actionSx = { minWidth: 0, px: 0.75, fontSize: 12 }
+const quietActionSx = { ...actionSx, color: 'text.secondary' }
 const motionQuery = '@media (prefers-reduced-motion: no-preference)'
 
 export default function AssistantBubble({ item, glassCard, clock, actions, onOpenNote }) {
@@ -77,13 +78,13 @@ export default function AssistantBubble({ item, glassCard, clock, actions, onOpe
               <Typography sx={textSx}>这条里提到了要做的事</Typography>
               {item.entries.map((entry) => (
                 <Box key={entry.key} sx={rowSx}>
-                  <ButtonBase onClick={() => onOpenNote(entry)} sx={{ flex: '1 1 100px', minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 0.5 }}>
+                  <ButtonBase onClick={() => onOpenNote(entry)} sx={{ flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 0.5 }}>
                     <Typography sx={textSx}>{entry.text}</Typography>
                   </ButtonBase>
                   {entry.label && <Typography sx={labelSx}>{entry.label}</Typography>}
                   <Stack direction="row" spacing={0.25}>
                     <Button sx={actionSx} onClick={() => actions.convert(entry)}>建待办</Button>
-                    <Button sx={actionSx} color="inherit" onClick={() => actions.ignore(entry)}>不用</Button>
+                    <Button sx={quietActionSx} color="inherit" onClick={() => actions.ignore(entry)}>不用</Button>
                   </Stack>
                 </Box>
               ))}
@@ -95,11 +96,14 @@ export default function AssistantBubble({ item, glassCard, clock, actions, onOpe
               <Typography sx={textSx}>今天要处理的</Typography>
               {item.entries.map((todo) => (
                 <Box key={todo.id} sx={rowSx}>
-                  <Typography sx={{ ...textSx, flex: '1 1 100px', minWidth: 0 }}>{todo.content || todo.title || '未命名待办'}</Typography>
+                  <Typography sx={{ ...textSx, flex: '1 1 auto', minWidth: 0 }}>{todo.content || todo.title || '未命名待办'}</Typography>
                   <Typography sx={labelSx}>{shortDueLabel(todo)}</Typography>
                   <Stack direction="row" spacing={0.25}>
                     <Button sx={actionSx} onClick={() => actions.complete(todo.id)}>完成</Button>
-                    <Button sx={actionSx} color="inherit" onClick={() => actions.postpone(todo)}>推到明天</Button>
+                    {/* 重复待办改截止日会挪动整个周期，只给完成 */}
+                    {(!todo.repeat_type || todo.repeat_type === 'none') && (
+                      <Button sx={quietActionSx} color="inherit" onClick={() => actions.postpone(todo)}>推到明天</Button>
+                    )}
                   </Stack>
                 </Box>
               ))}
@@ -112,7 +116,7 @@ export default function AssistantBubble({ item, glassCard, clock, actions, onOpe
               <Typography sx={textSx}>要我在你记下东西后回一句吗？会用你配置的 AI，只发送刚记的那一条。</Typography>
               <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
                 <Button sx={actionSx} onClick={actions.enableReply}>开启</Button>
-                <Button sx={actionSx} color="inherit" onClick={actions.declineReply}>不用了</Button>
+                <Button sx={quietActionSx} color="inherit" onClick={actions.declineReply}>不用了</Button>
               </Stack>
             </>
           )}
