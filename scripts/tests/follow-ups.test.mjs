@@ -87,3 +87,13 @@ test('reads screenshot style dates and pickup codes', () => {
   assert.deepEqual(items.map((item) => [item.kind, item.text, item.dueDate]), [['pickup', '取件码 5-2-1024', null]])
   assert.deepEqual(extractFollowUps([note(2, '取件码 8812', { created_at: iso(18), updated_at: iso(18) })], { now }), [])
 })
+
+test('rescans a note once its content or the day changes', () => {
+  const texts = (items) => items.map((item) => item.text)
+  assert.deepEqual(texts(extractFollowUps([note(90, '- [ ] 旧的事项')], { now })), ['旧的事项'])
+  assert.deepEqual(texts(extractFollowUps([note(90, '- [ ] 新的事项')], { now })), ['新的事项'])
+  // 取件码过几天就不再提醒，换了一天要重新判断
+  const pickup = [note(91, '取件码 8-2-3011')]
+  assert.equal(extractFollowUps(pickup, { now }).length, 1)
+  assert.equal(extractFollowUps(pickup, { now: new Date(2026, 11, 30, 10, 0) }).length, 0)
+})

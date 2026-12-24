@@ -93,6 +93,18 @@ function candidatesIn(note, now) {
   return found
 }
 
+// 进一次首页就把最近的笔记全部重扫一遍，笔记多时会卡。结果只取决于正文、两个时间和当天日期。
+const scanned = new Map()
+function candidatesOf(note, now) {
+  const key = note.sync_id || note.id
+  const day = dateKey(now)
+  const hit = scanned.get(key)
+  if (hit && hit.day === day && hit.content === note.content && hit.updated === note.updated_at && hit.created === note.created_at) return hit.found
+  const found = candidatesIn(note, now)
+  scanned.set(key, { day, content: note.content, updated: note.updated_at, created: note.created_at, found })
+  return found
+}
+
 const coveredBy = (normalized, todoTexts) => todoTexts.some((todo) => todo === normalized
   || (todo.length >= 3 && normalized.includes(todo))
   || (normalized.length >= 4 && todo.includes(normalized)))
@@ -111,7 +123,7 @@ export function extractFollowUps(notes, { todos = [], handled = new Set(), now =
     const noteRef = String(note.sync_id || note.id)
     const updated = parseTime(note.updated_at || note.created_at).getTime()
     let count = 0
-    for (const candidate of candidatesIn(note, now)) {
+    for (const candidate of candidatesOf(note, now)) {
       if (count >= PER_NOTE) break
       const normalized = normalizeText(candidate.text)
       const key = `${noteRef}|${normalized}`
