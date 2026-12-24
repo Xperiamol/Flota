@@ -352,9 +352,10 @@ const CustomTimePicker = ({ value, onChange, onClose, anchorEl }) => {
               key={label}
               size="small"
               variant="outlined"
+              // 快捷时间点一下就定下来，和点日期一样
               onClick={() => {
-                setHours(h);
-                setMinutes(m);
+                onChange(label);
+                onClose();
               }}
               sx={{
                 borderRadius: '8px',

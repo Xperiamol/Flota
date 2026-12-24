@@ -167,6 +167,16 @@ const NoteNavigator = ({
   // 卸载时清理高亮
   useEffect(() => () => clearHighlights(), [])
 
+  // 点过大纲条目后焦点不在搜索框里了，Esc 也要能关
+  useEffect(() => {
+    if (!open) return
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !isImeComposing(event)) onClose?.()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [open, onClose])
+
   const headings = useMemo(() => extractHeadings(noteContent || ''), [noteContent])
 
   const filteredHeadings = useMemo(() => {

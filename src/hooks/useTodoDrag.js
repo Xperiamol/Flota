@@ -181,8 +181,8 @@ const useTodoDrag = (onUpdate, onError) => {
         return;
       }
 
+      // 只提交象限字段：整条回写会重复计算标签使用次数、覆盖并发修改
       await updateTodo(draggedTodo.id, {
-        ...draggedTodo,
         is_important: quadrant.isImportant,
         is_urgent: quadrant.isUrgent,
         priority

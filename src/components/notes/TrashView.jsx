@@ -134,7 +134,7 @@ export function TrashList() {
             onChange={(event) => setQuery(event.target.value)}
             // 与笔记列表的搜索框同尺寸同样式
             sx={{
-              '& .MuiOutlinedInput-root': { height: 36, borderRadius: '10px', fontSize: '0.8125rem', paddingLeft: '8px', paddingRight: '4px' },
+              '& .MuiOutlinedInput-root': { height: 36, borderRadius: 1, fontSize: '0.8125rem', paddingLeft: '8px', paddingRight: '4px' },
               '& .MuiOutlinedInput-input': { padding: '6px 4px' },
               '& .MuiInputAdornment-root': { marginRight: '4px' },
               '& .MuiSvgIcon-root': { fontSize: 18 },

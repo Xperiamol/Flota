@@ -31,6 +31,7 @@ import { askAIToCreateWidget } from '../../utils/widgets/askAI'
 import { clipUrlFromApp } from '../settings/ClipperSettings'
 import { BookmarkBorder } from '../common/AppIcons'
 import { reportResult } from '../../utils/notify'
+import { isImeComposing } from '../../utils/imeUtils'
 
 const PALETTE_TOP_OFFSET = 84
 const IS_MAC =
@@ -308,6 +309,8 @@ const CommandPalette = ({ open, onClose }) => {
     if (!open) return
 
     const handleKeyDown = (e) => {
+      // 拼音等输入法组字时，回车和方向键是在挑候选词
+      if (isImeComposing(e)) return
       switch (e.key) {
         case 'ArrowDown':
           e.preventDefault()

@@ -713,6 +713,8 @@ function App() {
       logger.log('[App] 待办事项创建成功');
     } catch (error) {
       console.error('创建待办事项失败:', error);
+      // 交给弹窗提示；吞掉的话弹窗停在原地，看不出为什么
+      throw error;
     }
   };
 

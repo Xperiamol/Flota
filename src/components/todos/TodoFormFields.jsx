@@ -1,5 +1,6 @@
 import { Flag, PriorityHigh } from '../common/AppIcons';
 import React, { forwardRef, useImperativeHandle, useRef } from 'react';
+import { isImeComposing } from '../../utils/imeUtils';
 import TodoDescription from './TodoDescription';
 import { Box, TextField, ButtonBase, FormHelperText } from '@mui/material';
 import TagInput from '../common/TagInput';
@@ -18,7 +19,8 @@ const TodoFormFields = forwardRef(({
   mode = 'create',
   errors = {},
   getTagSuggestions,
-  identity = 'new'
+  identity = 'new',
+  onSubmit
 }, ref) => {
   const descriptionRef = useRef(null);
   const latestValue = useRef(value);
@@ -76,6 +78,11 @@ const TodoFormFields = forwardRef(({
         variant="outlined"
         value={value.content || ''}
         onChange={(e) => handleFieldChange('content', e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || isImeComposing(e)) return;
+          e.preventDefault();
+          onSubmit?.();
+        }}
         sx={{ mb: 2 }}
         error={Boolean(errors.content)}
         helperText={errors.content}

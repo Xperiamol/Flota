@@ -349,6 +349,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
           value={formData}
           onChange={handleFieldChange}
           mode="edit"
+          onSubmit={handleSubmit}
           errors={errors}
           getTagSuggestions={getTodoTagSuggestions}
         />

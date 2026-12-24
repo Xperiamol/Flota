@@ -68,6 +68,7 @@ const CreateTodoModal = ({ open, onExited, todo, onChange, onSubmit, onCancel })
           value={shownTodo.current}
           onChange={handleFieldChange}
           mode="create"
+          onSubmit={handleSubmit}
           errors={errors}
           getTagSuggestions={getTodoTagSuggestions}
         />

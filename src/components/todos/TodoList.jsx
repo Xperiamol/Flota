@@ -257,9 +257,13 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
         not_urgent_not_important: { is_important: false, is_urgent: false, priority: 'low' },
       }[quadrant]
       if (!target) return
-      await updateTodo(item.id, { ...item, ...target })
-      await loadTodos()
-      onTodoUpdated?.()
+      try {
+        await updateTodo(item.id, target)
+        await loadTodos()
+        onTodoUpdated?.()
+      } catch (error) {
+        showError(error, '移动待办失败')
+      }
     }
   })
 

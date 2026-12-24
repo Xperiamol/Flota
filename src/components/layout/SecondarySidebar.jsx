@@ -391,12 +391,6 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
           { id: 'todo', label: '待办', icon: <AddTaskIcon fontSize="small" /> }
         ]
         const normalizedTypes = normalizeTimelineTypes(timelineFilter.types)
-        const dateOptions = [
-          { id: 'all', label: '全部' },
-          { id: 'today', label: '今天' },
-          { id: 'week', label: '本周' },
-          { id: 'month', label: '本月' }
-        ]
         const quickOptions = [
           { id: 'all', label: '全部' },
           { id: 'open', label: '未处理' },
@@ -512,22 +506,9 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
             </Box>
 
             <Box sx={filterSectionSx}>
-              <Typography sx={sectionTitleSx}>时间范围</Typography>
-              <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-                {dateOptions.map((opt) => {
-                  const active = timelineFilter.dateRange === opt.id
-                  return (
-                    <FilterChip
-                      key={opt.id}
-                      label={opt.label}
-                      value={opt.id}
-                      isSelected={active}
-                      onClick={value => setTimelineFilter({ dateRange: value })}
-                    />
-                  )
-                })}
-              </Stack>
-              <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mt: 0.75 }}>
+              {/* 时间范围只在顶部工具栏选，这里不再放第二套 */}
+              <Typography sx={sectionTitleSx}>显示</Typography>
+              <Stack direction="row" alignItems="center" spacing={0.75}>
                 <Checkbox
                   size="small"
                   checked={timelineFilter.showCompleted}
