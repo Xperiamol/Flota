@@ -17,7 +17,8 @@ import {
   CheckCircle as CheckCircleIcon,
   SelectAll as SelectAllIcon,
   Edit as EditIcon,
-  Delete as DeleteIcon
+  Delete as DeleteIcon,
+  Schedule as ScheduleIcon
 } from '../common/AppIcons';
 import { isToday, parseISO } from 'date-fns';
 import ProgressiveItems from '../common/ProgressiveItems';
@@ -27,10 +28,12 @@ import {
   fetchTodosByQuadrant,
   fetchSubtasksForParents,
   toggleTodoComplete,
-  addTodoFocusTime
+  addTodoFocusTime,
+  updateTodo
 } from '../../api/todoAPI';
 import { ANIMATIONS, createTransitionString } from '../../utils/animationConfig';
-import useTodoDrag from '../../hooks/useTodoDrag';
+import useTodoDrag, { buildDateMovePatch } from '../../hooks/useTodoDrag';
+import { rescheduleOptions } from '../../utils/todoReschedule';
 import { useError } from '../common/ErrorProvider';
 import { isTodoCompleted, isTodoOverdue, isFutureRecurringTodo } from '../../utils/todoDisplayUtils';
 import { useStore } from '../../store/useStore';
@@ -38,7 +41,7 @@ import { deleteTodosWithUndo } from '../../utils/undoableDelete';
 
 const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedChange, onRefresh, onTodoSelect, refreshTrigger = 0 }) => {
   const { t } = useTranslation();
-  const { showError } = useError();
+  const { showError, showSuccess } = useError();
   const theme = useTheme();
   const todoNavigationRequest = useStore((state) => state.todoNavigationRequest);
   const consumeTodoNavigationRequest = useStore((state) => state.consumeTodoNavigationRequest);
@@ -357,6 +360,20 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       onRefresh();
     }
   }, [onRefresh]);
+
+  const handleReschedule = async (todo, day) => {
+    const patch = buildDateMovePatch(todo, day);
+    if (!patch) return;
+    try {
+      await updateTodo(todo.id, patch);
+      loadTodos();
+      onRefresh?.();
+      const [, month, date] = day.split('-');
+      showSuccess?.(`已改到 ${Number(month)} 月 ${Number(date)} 日`);
+    } catch (error) {
+      showError(error, '改期失败');
+    }
+  };
 
   // 删除待办事项
   const handleDeleteTodo = async (id) => {
@@ -776,6 +793,20 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
           </ListItemIcon>
           <ListItemText>{t('common.edit')}</ListItemText>
         </MenuItem>
+        {rescheduleOptions(contextMenuState?.todo).map(({ label, day }) => (
+          <MenuItem
+            key={day}
+            onClick={() => {
+              handleCloseContextMenu();
+              handleReschedule(contextMenuState.todo, day);
+            }}
+          >
+            <ListItemIcon>
+              <ScheduleIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{label}</ListItemText>
+          </MenuItem>
+        ))}
         <MenuItem
           onClick={async () => {
             if (contextMenuState?.todo?.id) {

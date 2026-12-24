@@ -90,6 +90,7 @@ import {
 } from '../../utils/priorityUtils';
 import { useDragAnimation } from '../../hooks/useDragAnimation';
 import { buildDateMovePatch } from '../../hooks/useTodoDrag';
+import { rescheduleOptions } from '../../utils/todoReschedule';
 import {
   fetchTodosByPriority,
   fetchTodosByDueDate,
@@ -624,6 +625,22 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
         console.error('删除待办事项失败:', error);
         showError(error, '删除待办失败');
       }
+    }
+  };
+
+  const handleReschedule = async (day) => {
+    const todo = selectedTodo;
+    handleMenuClose();
+    const patch = todo && buildDateMovePatch(todo, day);
+    if (!patch) return;
+    try {
+      await updateTodo(todo.id, patch);
+      await loadTodos();
+      onTodoUpdated?.();
+      const [, month, date] = day.split('-');
+      showSuccess?.(`已改到 ${Number(month)} 月 ${Number(date)} 日`);
+    } catch (error) {
+      showError(error, '改期失败');
     }
   };
 
@@ -1257,6 +1274,14 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
           </ListItemIcon>
           <ListItemText>{t('todos.convertToNote')}</ListItemText>
         </MenuItem>
+        {rescheduleOptions(selectedTodo).map(({ label, day }) => (
+          <MenuItem key={day} onClick={() => handleReschedule(day)}>
+            <ListItemIcon>
+              <ScheduleIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{label}</ListItemText>
+          </MenuItem>
+        ))}
         <Divider />
         <MenuItem onClick={handleDelete}>
           <ListItemIcon>
