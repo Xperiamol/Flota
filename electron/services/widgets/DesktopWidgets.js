@@ -38,7 +38,7 @@ const SAVE_DELAY_MS = 400;
 const SIZES = ['compact', 'medium'];
 const LAYERS = ['desktop', 'top'];
 // 首页内置卡片的 id（与 src/store/useHomeStore.js 的 HOME_BUILTIN_CARDS 一致）
-const HOME_CARD_IDS = new Set(['quick-note', 'todo-rate', 'todo-today', 'upcoming', 'recent-notes', 'todo-overdue', 'notes-overview', 'focus', 'heatmap', 'top-words', 'plugins', 'recent-clips', 'pinned-notes', 'review', 'tags']);
+const HOME_CARD_IDS = new Set(['quick-note', 'todo-rate', 'todo-today', 'upcoming', 'recent-notes', 'todo-overdue', 'notes-overview', 'focus', 'heatmap', 'top-words', 'plugins', 'recent-clips', 'pinned-notes', 'review', 'tags', 'follow-ups']);
 const HOME_PREFIX = 'home:';
 
 /** 桌面卡片的唯一键：组件实例用实例 id，内置卡片用 home:卡片 id */

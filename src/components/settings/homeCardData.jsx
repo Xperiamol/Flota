@@ -5,7 +5,7 @@ import { fetchTodoStats } from '../../api/todoAPI'
 import { fetchActivityHeatmap } from '../../api/noteAPI'
 import { fetchInstalledPlugins } from '../../api/pluginAPI'
 import {
-  FocusCard, HeatmapCard, NotesOverviewCard, OverdueCard, PinnedNotesCard, PluginsCard, QuickNoteCard, RecentClipsCard, RecentNotesCard,
+  FocusCard, FollowUpsCard, HeatmapCard, NotesOverviewCard, OverdueCard, PinnedNotesCard, PluginsCard, QuickNoteCard, RecentClipsCard, RecentNotesCard,
   ReviewCard, TagsCard, TodayTodosCard, TodoRateCard, TopWordsCard, UpcomingCard,
 } from './homeCards'
 
@@ -190,6 +190,7 @@ export const renderBuiltinHomeCard = (cardId, data, open) => {
     case 'pinned-notes': return <PinnedNotesCard onOpen={open} />
     case 'review': return <ReviewCard />
     case 'tags': return <TagsCard onOpen={open} />
+    case 'follow-ups': return <FollowUpsCard refreshKey={data.refreshKey} />
     default: return null
   }
 }

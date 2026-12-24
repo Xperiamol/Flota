@@ -18,10 +18,11 @@ export const HOME_BUILTIN_CARDS = [
   { id: 'pinned-notes', name: '置顶笔记', description: '常用笔记的快捷入口' },
   { id: 'review', name: '温故', description: '每天翻出一篇旧笔记重读' },
   { id: 'tags', name: '常用标签', description: '点标签筛选笔记' },
+  { id: 'follow-ups', name: '待跟进', description: '笔记里写了要做、还没建待办的事' },
 ]
 
 // 新用户的默认首页：不放全部卡片，其余的在「添加卡片」里
-const DEFAULT_CARD_IDS = ['quick-note', 'todo-rate', 'todo-today', 'upcoming', 'recent-notes', 'todo-overdue', 'notes-overview', 'focus', 'heatmap', 'review', 'top-words']
+const DEFAULT_CARD_IDS = ['quick-note', 'todo-rate', 'todo-today', 'follow-ups', 'upcoming', 'recent-notes', 'todo-overdue', 'notes-overview', 'focus', 'heatmap', 'review', 'top-words']
 
 /** 启动时可以打开的页面；'last' 表示上次离开时所在的页面 */
 export const STARTUP_VIEWS = [
@@ -86,7 +87,7 @@ export const useHomeStore = create(
     }),
     {
       name: 'Flota-home',
-      version: 3,
+      version: 4,
       partialize: (state) => ({ cards: state.cards, wide: state.wide, startupView: state.startupView, lastView: state.lastView, aiBarHidden: state.aiBarHidden }),
       // v1 新增「最近笔记」：放在今日待办后面（用户之后可以移除）
       migrate: (persisted, version) => {
@@ -104,6 +105,11 @@ export const useHomeStore = create(
           }
         }
         // v3：「启动时打开首页」开关改为可选启动页面
+        // v4：「待跟进」放到老用户首页的今日待办后面
+        if (version < 4 && !cards.includes('follow-ups')) {
+          const index = cards.indexOf('todo-today')
+          cards.splice(index < 0 ? cards.length : index + 1, 0, 'follow-ups')
+        }
         const next = { ...persisted, cards }
         if (version < 3) {
           next.startupView = persisted?.openOnStartup ? 'profile' : 'notes'

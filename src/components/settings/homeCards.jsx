@@ -1,15 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Box, ButtonBase, Checkbox, InputBase, Popover, Tooltip, Typography, alpha } from '@mui/material'
 import {
-  AutoStoriesRounded, BookmarkBorder, CalendarMonth, CheckCircle, EditNote, EventRounded, Extension, Notes, PlayArrowRounded,
-  MoreHorizRounded, PushPinRounded, RefreshRounded, SellRounded, Tag, Today, TrendingUp, Warning
+  AddTask, AutoStoriesRounded, BookmarkBorder, Close, CalendarMonth, CheckCircle, EditNote, EventRounded, Extension, Notes, PlayArrowRounded,
+  MoreHorizRounded, PushPinRounded, TaskAlt, RefreshRounded, SellRounded, Tag, Today, TrendingUp, Warning
 } from '../common/AppIcons'
-import { createTodo, fetchOverdueTodos, fetchTodosByDueDate, fetchTodosDueToday, toggleTodoComplete } from '../../api/todoAPI'
+import { createTodo, fetchOverdueTodos, fetchTodos, fetchTodosByDueDate, fetchTodosDueToday, toggleTodoComplete } from '../../api/todoAPI'
 import { stripMarkdownToPreviewText } from '../../utils/markdownTextUtils'
 import PanelIconButton from '../common/PanelIconButton'
 import AppContextMenu from '../common/AppContextMenu'
 import WaveOrb from '../common/WaveOrb'
 import { useStore } from '../../store/useStore'
+import { detectTaskHint } from '../../utils/taskHint.mjs'
+import { extractFollowUps, followUpToTodo } from '../../utils/followUps.mjs'
 import { notifyError } from '../../utils/notify'
 import { formatRelativeNoteTime, parseNoteDate } from '../../utils/noteDateUtils'
 import { zhCN as dateFnsZhCN } from 'date-fns/locale/zh-CN'
@@ -505,6 +507,8 @@ export function QuickNoteCard() {
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(null)
+  // 刚记下的那句像是待办时，给一次转成待办的机会
+  const [suggestion, setSuggestion] = useState(null)
   const save = async () => {
     const content = draft.trim()
     if (!content || saving) return
@@ -514,12 +518,28 @@ export function QuickNoteCard() {
     if (!result?.success) return notifyError(result?.error || '保存失败')
     setDraft('')
     setSaved(result.data)
+    const hint = detectTaskHint(content)
+    setSuggestion(hint ? { text: content, note: result.data, hint } : null)
   }
   useEffect(() => {
     if (!saved) return undefined
     const timer = setTimeout(() => setSaved(null), 4000)
     return () => clearTimeout(timer)
   }, [saved])
+  useEffect(() => {
+    if (!suggestion) return undefined
+    const timer = setTimeout(() => setSuggestion(null), 12000)
+    return () => clearTimeout(timer)
+  }, [suggestion])
+  const convert = async () => {
+    const { text, note, hint } = suggestion
+    setSuggestion(null)
+    try {
+      await createTodo({ content: text, description: `[来源笔记](app://note/${encodeURIComponent(note.sync_id || note.id)})`, due_date: hint.dueDate })
+    } catch (error) {
+      notifyError(error?.message || '建待办失败')
+    }
+  }
   return (
     <HomeCard icon={EditNote} title="快速记录" meta={saved ? (
       <ButtonBase onClick={() => openNote(saved)} sx={{ fontSize: 12, color: 'success.main', borderRadius: 1 }}>已保存 · 打开</ButtonBase>
@@ -548,6 +568,13 @@ export function QuickNoteCard() {
           </ButtonBase>
         </Box>
       </Box>
+      {suggestion && (
+        <Box onClick={stop} sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, px: 0.25 }}>
+          <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'text.secondary' }}>像是待办 · {suggestion.hint.label}</Typography>
+          <ButtonBase onClick={convert} sx={{ flexShrink: 0, px: 0.75, height: 24, borderRadius: 1, fontSize: 12.5, fontWeight: 600, color: 'primary.main' }}>转为待办</ButtonBase>
+          <ButtonBase onClick={() => setSuggestion(null)} sx={{ flexShrink: 0, px: 0.75, height: 24, borderRadius: 1, fontSize: 12.5, color: 'text.secondary' }}>不用</ButtonBase>
+        </Box>
+      )}
     </HomeCard>
   )
 }
@@ -676,6 +703,103 @@ export function ReviewCard() {
           </Typography>
           <Typography sx={{ fontSize: 12, color: 'text.disabled', mt: 1 }}>写于{age}</Typography>
         </>
+      )}
+    </HomeCard>
+  )
+}
+
+// 处理过（转成待办或忽略）的条目记在本机；首页和桌面卡片窗口共用
+const HANDLED_KEY = 'flota.followups.handled'
+const readHandled = () => {
+  try { return new Set(JSON.parse(localStorage.getItem(HANDLED_KEY) || '[]')) } catch { return new Set() }
+}
+const writeHandled = (keys) => {
+  try { localStorage.setItem(HANDLED_KEY, JSON.stringify([...keys].slice(-500))) } catch { /* 存不下时只在本次运行中生效 */ }
+}
+const FOLLOW_UP_PREVIEW = 4
+// 随手记的标题就是这句话本身，不重复显示
+const followUpSource = (note, item) => {
+  const title = noteDisplayTitle(note || { title: item.noteTitle })
+  return title.startsWith(item.text) || item.text.startsWith(title) ? '随手记' : title
+}
+
+/** 待跟进：笔记里写了要做、还没建待办的事（本地识别，不改动原笔记） */
+export function FollowUpsCard({ refreshKey = 0 }) {
+  const notes = useStore((state) => state.notes)
+  const [todos, setTodos] = useState(null)
+  const [handled, setHandled] = useState(readHandled)
+  const [expanded, setExpanded] = useState(false)
+  useEffect(() => {
+    let alive = true
+    // 待办没读到之前不显示条目，避免已经建过的事闪一下
+    fetchTodos().then((list) => alive && setTodos(Array.isArray(list) ? list : [])).catch(() => {})
+    return () => { alive = false }
+  }, [refreshKey])
+  useEffect(() => {
+    const sync = (event) => { if (event.key === HANDLED_KEY) setHandled(readHandled()) }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
+  const items = useMemo(() => (todos ? extractFollowUps(notes, { todos, handled }) : []), [notes, todos, handled])
+  const settle = (key, done) => setHandled((previous) => {
+    const next = new Set(previous)
+    if (done) next.add(key)
+    else next.delete(key)
+    writeHandled(next)
+    return next
+  })
+  const convert = async (item) => {
+    settle(item.key, true)
+    try {
+      const todo = await createTodo(followUpToTodo(item))
+      setTodos((list) => [...(list || []), todo || { content: item.text }])
+    } catch (error) {
+      settle(item.key, false)
+      notifyError(error?.message || '建待办失败')
+    }
+  }
+  const open = (item) => {
+    const note = notes.find((entry) => entry.id === item.noteId)
+    if (note) openNote(note)
+  }
+  const shown = expanded ? items : items.slice(0, FOLLOW_UP_PREVIEW)
+  return (
+    <HomeCard icon={TaskAlt} title="待跟进" meta={items.length || null}>
+      {todos && !items.length && (
+        <Typography sx={{ fontSize: 14, color: 'text.secondary', lineHeight: 1.65 }}>
+          最近的笔记里没有漏掉的事。没勾的清单项、「周五交报告」这样的句子会出现在这里。
+        </Typography>
+      )}
+      <Box sx={{ mx: -1 }}>
+        {shown.map((item) => (
+          <Box key={item.key} sx={{
+            display: 'flex', alignItems: 'center', borderRadius: 1, pr: 0.5,
+            '&:hover': { bgcolor: 'action.hover' },
+            '& .follow-up-actions': { opacity: 0.35, transition: 'opacity 140ms ease' },
+            '&:hover .follow-up-actions, &:focus-within .follow-up-actions': { opacity: 1 },
+          }}>
+            <ButtonBase onClick={() => open(item)} sx={{ flex: 1, minWidth: 0, flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', py: 0.625, px: 1, borderRadius: 1 }}>
+              <Typography noWrap sx={{ width: '100%', fontSize: 14 }}>{item.text}</Typography>
+              <Typography noWrap sx={{ width: '100%', fontSize: 11.5, color: 'text.secondary' }}>
+                {item.label && (
+                  <Box component="span" sx={{ color: item.overdue ? 'error.main' : 'primary.main', mr: 0.75 }}>
+                    {item.overdue ? `${item.label} 已过` : item.label}
+                  </Box>
+                )}
+                {followUpSource(notes.find((entry) => entry.id === item.noteId), item)}
+              </Typography>
+            </ButtonBase>
+            <Box className="follow-up-actions" sx={{ display: 'flex', flexShrink: 0 }}>
+              <PanelIconButton title="转为待办" size="sm" onClick={() => convert(item)}><AddTask /></PanelIconButton>
+              <PanelIconButton title="忽略" size="sm" onClick={() => settle(item.key, true)}><Close /></PanelIconButton>
+            </Box>
+          </Box>
+        ))}
+      </Box>
+      {items.length > FOLLOW_UP_PREVIEW && (
+        <ButtonBase onClick={() => setExpanded((value) => !value)} sx={{ mt: 0.5, fontSize: 12, color: 'text.secondary', borderRadius: 1 }}>
+          {expanded ? '收起' : `还有 ${items.length - FOLLOW_UP_PREVIEW} 条`}
+        </ButtonBase>
       )}
     </HomeCard>
   )

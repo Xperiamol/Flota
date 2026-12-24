@@ -1,0 +1,139 @@
+// 「待跟进」：从最近的笔记里找出写了要做、但还没建成待办的事。纯本地，不联网、不改动笔记。
+// 手机端同一套规则在 data/util/FollowUps.kt。
+import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
+import { MONTH_DAY, dateKey, dayDiff, dayLabel, detectTaskHint } from './taskHint.mjs'
+
+const RECENT_DAYS = 14
+const EXPIRED_DAYS = 7
+const PER_NOTE = 3
+const FENCE = /^\s*(```|~~~)/
+const TASK = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(.*)$/
+const SKIPPED_LINE = /^\s*(>|\||<)/
+
+const parseTime = (value) => {
+  if (value == null || value === '') return null
+  const text = String(value).trim()
+  // SQLite 的 CURRENT_TIMESTAMP 不带时区，按 UTC 解析
+  const date = /^\d+$/.test(text) ? new Date(Number(text))
+    : new Date(text.includes('T') || text.includes('Z') ? text : `${text.replace(' ', 'T')}Z`)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+export const plainLine = (line) => String(line || '')
+  .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+  .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+  .replace(/\[\[([^\]]+)\]\]/g, '$1')
+  .replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, '$1')
+  .replace(/<[^>]*>/g, '')
+  .replace(/^\s*(#{1,6}\s+|(?:[-*+]|\d+[.)])\s+)/, '')
+  .replace(/(\*\*|__|~~|`|==)/g, '')
+  .replace(/\\([\\`*_{}[\]()#+\-.!])/g, '$1')
+  .trim()
+
+export const normalizeText = (text) => String(text || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '')
+
+const isClip = (note) => typeof note.meta === 'string' ? note.meta.includes('"type":"clip"') : note.meta?.source?.type === 'clip'
+const tagsOf = (note) => Array.isArray(note.tags) ? note.tags : String(note.tags || '').split(',').map((tag) => tag.trim())
+const isWelcomeNote = (note) => {
+  const tags = tagsOf(note)
+  return tags.includes('Flota') && (tags.includes('欢迎') || tags.includes('技巧'))
+}
+
+const eligible = (note, now) => {
+  if (!note || note.is_deleted || isLockedNote(note) || isClip(note) || isWelcomeNote(note)) return false
+  if (note.note_type && note.note_type !== 'markdown') return false
+  const updated = parseTime(note.updated_at || note.created_at)
+  return Boolean(updated) && dayDiff(updated, now) <= RECENT_DAYS
+}
+
+/** 一篇笔记里的候选：没勾的清单项，和带将来时间的句子 */
+function candidatesIn(note) {
+  const created = parseTime(note.created_at || note.updated_at)
+  const updated = parseTime(note.updated_at || note.created_at) || created
+  // 隔天又改过的笔记，「明天」「周五」说的是哪天已经说不准了，只认写明月日的
+  const editedLater = updated - created > 86400000
+  const hintFor = (text) => (editedLater && !MONTH_DAY.test(text) ? null : detectTaskHint(text, created))
+  const found = []
+  let fence = null
+  for (const line of String(note.content || '').split('\n')) {
+    const fenceMatch = FENCE.exec(line)
+    if (fenceMatch) {
+      if (!fence) fence = fenceMatch[1]
+      else if (fenceMatch[1] === fence) fence = null
+      continue
+    }
+    if (fence || line.includes('app://todo')) continue
+    const task = TASK.exec(line)
+    if (task) {
+      const text = plainLine(task[2])
+      if (task[1] === ' ' && normalizeText(text).length >= 2 && text.length <= 120) {
+        found.push({ kind: 'task', text, hint: hintFor(text) })
+      }
+      continue
+    }
+    if (SKIPPED_LINE.test(line)) continue
+    // 问号留在句子里，问句才能被识别规则排除
+    for (const sentence of plainLine(line).split(/[。！!；;]|(?<=[?？])/)) {
+      const text = sentence.trim()
+      const hint = text ? hintFor(text) : null
+      if (hint) found.push({ kind: 'phrase', text, hint })
+    }
+  }
+  return found
+}
+
+const coveredBy = (normalized, todoTexts) => todoTexts.some((todo) => todo === normalized
+  || (todo.length >= 3 && normalized.includes(todo))
+  || (normalized.length >= 4 && todo.includes(normalized)))
+
+/**
+ * @param {object[]} notes 笔记列表
+ * @param {{ todos?: object[], handled?: Set<string>, now?: Date }} options
+ */
+export function extractFollowUps(notes, { todos = [], handled = new Set(), now = new Date() } = {}) {
+  const todoTexts = todos.map((todo) => normalizeText(todo.content)).filter(Boolean)
+  const today = dateKey(now)
+  const seen = new Set()
+  const items = []
+  for (const note of notes || []) {
+    if (!eligible(note, now)) continue
+    const noteRef = String(note.sync_id || note.id)
+    const updated = parseTime(note.updated_at || note.created_at).getTime()
+    let count = 0
+    for (const candidate of candidatesIn(note)) {
+      if (count >= PER_NOTE) break
+      const normalized = normalizeText(candidate.text)
+      const key = `${noteRef}|${normalized}`
+      if (handled.has(key) || seen.has(normalized) || coveredBy(normalized, todoTexts)) continue
+      const dueDate = candidate.hint?.dueDate || null
+      let label = null
+      let overdue = false
+      if (dueDate) {
+        const [year, month, day] = dueDate.slice(0, 10).split('-').map(Number)
+        const due = new Date(year, month - 1, day)
+        if (dayDiff(due, now) > EXPIRED_DAYS) continue
+        overdue = dueDate.slice(0, 10) < today
+        label = `${dayLabel(due, now)}${dueDate.length > 10 ? ` ${dueDate.slice(11, 16)}` : ''}`
+      }
+      seen.add(normalized)
+      count += 1
+      items.push({ key, noteRef, noteId: note.id, noteTitle: String(note.title || '').trim(), text: candidate.text, kind: candidate.kind, dueDate, label, overdue, updated })
+    }
+  }
+  // 快到期的在前，其次刚过期的，没有时间的按笔记新旧
+  const rank = (item) => (!item.dueDate ? 2 : item.overdue ? 1 : 0)
+  return items.sort((a, b) => rank(a) - rank(b)
+    || (rank(a) === 0 ? a.dueDate.localeCompare(b.dueDate) : 0)
+    || (rank(a) === 1 ? b.dueDate.localeCompare(a.dueDate) : 0)
+    || b.updated - a.updated)
+}
+
+/** 转成待办时写进去的内容：原句 + 指回来源笔记的链接 */
+export function followUpToTodo(item) {
+  const title = (item.noteTitle && item.noteTitle !== '无标题' ? item.noteTitle : '来源笔记').replace(/[\\[\]\r\n]/g, ' ')
+  return {
+    content: item.text,
+    description: `[${title}](app://note/${encodeURIComponent(item.noteRef)})`,
+    due_date: item.dueDate,
+  }
+}
