@@ -477,7 +477,6 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
         setTimeout(async () => {
           try {
             await toggleTodoComplete(todo.id);
-            if (christmasMode) window.dispatchEvent(new CustomEvent('flota:christmas-celebrate', { detail: { kind: 'todo' } }));
             loadTodos();
             // 如果有更新回调，触发它
             if (onTodoUpdated) {

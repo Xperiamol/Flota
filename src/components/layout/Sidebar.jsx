@@ -28,7 +28,6 @@ import { EASING, DURATION_MS } from '../../utils/animationConfig';
 import RecentNotesRail from './RecentNotesRail';
 import AppContextMenu from '../common/AppContextMenu';
 import { useWidgetStore, ensureWidgetsLoaded, widgetViewId, parseWidgetViewId, openWidgetHome } from '../../store/useWidgetStore';
-import { CHRISTMAS_ART } from '../../assets/christmas';
 import FlotaAIIcon from '../common/FlotaAIIcon';
 import { WidgetGlyph } from '../widgets/widgetIcons';
 import { liquidGlassSx, usePaneOpacity } from '../../styles/paneStyles';
@@ -147,16 +146,6 @@ const NavItem = React.memo(function NavItem({
     </Tooltip>
   );
 });
-
-// 圣诞图标路径
-const CHRISTMAS_ICONS = {
-  notes: CHRISTMAS_ART.gifts,
-  todo: CHRISTMAS_ART.wreath,
-  calendar: './png/christmas-bell.png',
-  timeline: CHRISTMAS_ART.snowman,
-  plugins: CHRISTMAS_ART.tree,
-  profile: './png/hat.png',
-};
 
 // 圣诞问候语
 const CHRISTMAS_GREETINGS = [
@@ -581,26 +570,9 @@ const Sidebar = () => {
               setWidgetMenu({ x: event.clientX, y: event.clientY, widgetId: parseWidgetViewId(item.id) });
             } : undefined}
           >
-            {christmasMode && CHRISTMAS_ICONS[item.id] ? (
-              <Box
-                component="img"
-                src={CHRISTMAS_ICONS[item.id]}
-                data-christmas-nav={item.id}
-                alt={item.label}
-                sx={{
-                  width: '28px',
-                  height: '28px',
-                  objectFit: 'contain',
-                  '&:hover': { animation: 'christmas-nav-nod 650ms ease-in-out' },
-                  '@keyframes christmas-nav-nod': { '0%,100%': { transform: 'rotate(0)' }, '30%': { transform: 'rotate(-10deg)' }, '65%': { transform: 'rotate(7deg)' } },
-                  '@media (prefers-reduced-motion: reduce)': { animation: 'none !important' },
-                }}
-              />
-            ) : (
-              React.cloneElement(item.icon, {
-                sx: { fontSize: '20px' }
-              })
-            )}
+            {React.cloneElement(item.icon, {
+              sx: { fontSize: '20px' }
+            })}
           </NavItem>
         ))}
 

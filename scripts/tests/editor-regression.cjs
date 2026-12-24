@@ -96,7 +96,7 @@ let server, browser, socket, profile
     throw new Error(`${error.message}; test step: ${step}`)
   })
   if (process.env.EDITOR_SURFACE === 'features') {
-    for (const [view, mode, width, height = 850] of [['ai-settings','light',1200],['ai-settings','dark',1200],['ai-settings','light',500],['settings-search','light',1200],['settings-search','dark',1200],['settings-search','light',500],['ai-capabilities','light',1200],['ai-capabilities','dark',1200],['ai-capabilities','light',500],['christmas-art','light',1200],['christmas-art','dark',1200],['onboarding','light',1200],['onboarding','dark',1200],['onboarding','light',500],['onboarding','light',500,500],['patterns','light',1200],['patterns','dark',1200],['patterns','light',500],['christmas','light',1200],['christmas','dark',1200],['christmas','light',500],['shortcuts','light',1200],['shortcuts','dark',1200],['shortcuts','light',500],['choices','light',1200],['choices','dark',1200],['choices','light',500],['timeline','light',1200],['timeline','dark',1200],['timeline','light',500],['cloud','light',1200],['offline','light',1200],['history','light',1200],['cloud','dark',1200],['offline','dark',1200],['history','dark',1200],['cloud','light',500],['offline','light',500],['history','light',500],['history','light',1200,500],['history','light',500,500]]) {
+    for (const [view, mode, width, height = 850] of [['ai-settings','light',1200],['ai-settings','dark',1200],['ai-settings','light',500],['settings-search','light',1200],['settings-search','dark',1200],['settings-search','light',500],['ai-capabilities','light',1200],['ai-capabilities','dark',1200],['ai-capabilities','light',500],['onboarding','light',1200],['onboarding','dark',1200],['onboarding','light',500],['onboarding','light',500,500],['patterns','light',1200],['patterns','dark',1200],['patterns','light',500],['christmas','light',1200],['christmas','dark',1200],['christmas','light',500],['shortcuts','light',1200],['shortcuts','dark',1200],['shortcuts','light',500],['choices','light',1200],['choices','dark',1200],['choices','light',500],['timeline','light',1200],['timeline','dark',1200],['timeline','light',500],['cloud','light',1200],['offline','light',1200],['history','light',1200],['cloud','dark',1200],['offline','dark',1200],['history','dark',1200],['cloud','light',500],['offline','light',500],['history','light',500],['history','light',1200,500],['history','light',500,500]]) {
       await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
       if (view === 'ai-capabilities') await evaluate('window.captureCapabilityPause = true')
       await evaluate(`window.showFeature(${JSON.stringify(view)}, ${JSON.stringify(mode)})`)
@@ -130,17 +130,12 @@ let server, browser, socket, profile
         await sleep(100)
         await screenshot(`feature-onboarding-special-${mode}-${width}-${height}.png`)
       }
-      if (view === 'christmas') {
-        await evaluate("(() => { for (let i = 0; i < 3; i++) window.dispatchEvent(new CustomEvent('flota:christmas-celebrate', { detail: { kind: 'note' } })); })()")
-        await sleep(500)
-        await screenshot(`feature-christmas-discovery-${mode}-${width}.png`)
-      }
       noteResults.push({ name: `${view} ${mode} ${width}px 无页面横向溢出`, ok: await evaluate('document.documentElement.scrollWidth <= innerWidth') })
     }
     await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
     await evaluate("window.showFeature('christmas', 'light')")
     await sleep(200)
-    noteResults.push({ name: '圣诞模式尊重减少动态效果设置', ok: await evaluate("!document.querySelector('[data-christmas-snow]') && !document.querySelector('[data-christmas-burst]') && !document.querySelector('[data-christmas-gift]')") })
+    noteResults.push({ name: '减少动态效果时装饰仍在但静止', ok: await evaluate("(async () => { const canvas = document.querySelector('[data-winter-trim] canvas'); if (!canvas) return false; const first = canvas.toDataURL(); await new Promise(resolve => setTimeout(resolve, 300)); return canvas.toDataURL() === first; })()") })
     await evaluate("window.captureCapabilityPause = false; window.showFeature('ai-capabilities')")
     await sleep(150)
     noteResults.push({ name: '减少动态效果时 AI 能力完整静态显示', ok: await evaluate("document.querySelector('[data-ai-capability-ticker]').textContent.includes('做一个读书打卡组件')") })

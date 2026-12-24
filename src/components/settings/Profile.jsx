@@ -24,6 +24,7 @@ import {
 } from '../common/AppIcons';
 import AppContextMenu from '../common/AppContextMenu';
 import { notifyInfo } from '../../utils/notify';
+import WinterTrim from '../common/WinterTrim';
 import { useStore } from '../../store/useStore';
 import { useTranslation } from '../../utils/i18n';
 import { useError } from '../common/ErrorProvider';
@@ -298,11 +299,12 @@ const Profile = () => {
         {/* 与 AI 小窗同一个入口：回车直接发送；可以本次隐藏或永久隐藏 */}
         {showAiBar && (
         <Box sx={(theme) => ({
-          height: 46, mb: 2.5, pl: 1.75, pr: 0.75, display: 'flex', alignItems: 'center', gap: 1.25, borderRadius: 1.5,
+          position: 'relative', height: 46, mb: 2.5, pl: 1.75, pr: 0.75, display: 'flex', alignItems: 'center', gap: 1.25, borderRadius: 1.5,
           // 半透明：设了壁纸时不是一整条白块
           bgcolor: alpha(theme.palette.background.paper, theme.palette.mode === 'dark' ? 0.5 : 0.72), border: `1px solid ${theme.palette.divider}`,
           transition: 'border-color 150ms ease', '&:focus-within': { borderColor: alpha(theme.palette.primary.main, 0.6) },
         })}>
+          <WinterTrim />
           <FlotaAIIcon sx={{ fontSize: 18, color: 'primary.main' }} />
           <InputBase
             fullWidth

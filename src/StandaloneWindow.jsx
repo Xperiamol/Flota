@@ -90,10 +90,8 @@ function StandaloneContent({ windowType, windowData }) {
  * 独立窗口组件
  * 根据URL参数决定显示笔记编辑器还是Todo列表
  */
-const ChristmasDecorations = lazy(() => import('./components/common/ChristmasSnow'))
 
 function StandaloneWindow() {
-  const christmasMode = useStore(state => state.christmasMode)
   // 笔记窗口里的「问 AI」：加载会话并订阅主进程广播，和主窗口看到的同一份会话
   useAISessionSync({ loadConversations: true })
   useApplyEditorPrefs()
@@ -455,7 +453,6 @@ function StandaloneWindow() {
           </StandaloneProvider>
         )}
       </Box>
-      {christmasMode && ['note', 'todo', 'external-file'].includes(windowType) && <Suspense fallback={null}><ChristmasDecorations /></Suspense>}
       <TodoReferenceDialogs />
     </ErrorProvider>
     </ThemeProvider>

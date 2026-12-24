@@ -13,6 +13,7 @@ import {
   floatingComposerSx,
   floatingComposerToolSx,
 } from '../../../styles/floatingComposerSx'
+import WinterTrim from '../../common/WinterTrim'
 import { IMAGE_EXT, appendDraftText, attachmentToMarkdown, parseTodoInput } from './timelineContent'
 
 // 时间轴底部的输入框。
@@ -303,6 +304,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
         }}
         onDrop={handleDrop}
       >
+        <WinterTrim />
         <AttachmentQueue attachments={attachments} onRemove={removeAttachment} />
         <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 0.25, '& > span': { display: 'inline-flex' } }}>
           <Tooltip title="添加文件">

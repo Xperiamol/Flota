@@ -68,7 +68,6 @@ const Profile = lazy(() => import('./components/settings/Profile'))
 const AIChatView = lazy(() => import('./components/ai/AIChatView'))
 const ConflictResolutionDialog = lazy(() => import('./components/sync/ConflictResolutionDialog'))
 const OnboardingTour = lazy(() => import('./components/common/OnboardingTour'))
-const ChristmasDecorations = lazy(() => import('./components/common/ChristmasSnow'))
 
 // 加载指示器组件
 // 多数懒加载几十毫秒就好，转圈延后出现，避免一闪而过
@@ -90,7 +89,7 @@ import { showOpenExternalFileDialog } from './utils/externalFiles'
 import { notifyAINoteIdsUpdated } from './utils/aiCore/noteRefresh'
 
 function App() {
-  const { theme, primaryColor, notes, loadNotes, currentView, initializeSettings, setCurrentView, createNote, batchDeleteNotes, batchDeleteTodos, batchCompleteTodos, batchRestoreNotes, batchPermanentDeleteNotes, getAllTags, batchSetTags, selectedNoteId, setSelectedNoteId, updateNoteInList, aiDeleteConvs, aiCommandCenterEnabled, aiCommandCenterOpen, setAiCommandCenterOpen, noteNavigatorOpen, setNoteNavigatorOpen, maskOpacity, christmasMode, backgroundPattern, patternOpacity, wallpaperPath } = useStore(useShallow((state) => ({
+  const { theme, primaryColor, notes, loadNotes, currentView, initializeSettings, setCurrentView, createNote, batchDeleteNotes, batchDeleteTodos, batchCompleteTodos, batchRestoreNotes, batchPermanentDeleteNotes, getAllTags, batchSetTags, selectedNoteId, setSelectedNoteId, updateNoteInList, aiDeleteConvs, aiCommandCenterEnabled, aiCommandCenterOpen, setAiCommandCenterOpen, noteNavigatorOpen, setNoteNavigatorOpen, maskOpacity, backgroundPattern, patternOpacity, wallpaperPath } = useStore(useShallow((state) => ({
     theme: state.theme,
     primaryColor: state.primaryColor,
     notes: state.notes,
@@ -116,7 +115,6 @@ function App() {
     noteNavigatorOpen: state.noteNavigatorOpen,
     setNoteNavigatorOpen: state.setNoteNavigatorOpen,
     maskOpacity: state.maskOpacity,
-    christmasMode: state.christmasMode,
     backgroundPattern: state.backgroundPattern,
     patternOpacity: state.patternOpacity,
     wallpaperPath: state.wallpaperPath,
@@ -1574,7 +1572,6 @@ function App() {
         />
 
         <Suspense fallback={null}>
-          {christmasMode && <ChristmasDecorations />}
           <OnboardingTour ready={appReady} />
         </Suspense>
         <TodoReferenceDialogs />

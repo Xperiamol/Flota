@@ -15,8 +15,7 @@ import SettingsSearch from '../../src/components/settings/SettingsSearch'
 import QuickPromptShortcuts from '../../src/components/ai/QuickPromptShortcuts'
 import { GENERAL_AI_QUICK_PROMPTS } from '../../src/utils/aiQuickPrompts'
 import AICapabilityTicker from '../../src/components/ai/AICapabilityTicker'
-import { CHRISTMAS_ART } from '../../src/assets/christmas'
-import ChristmasDecorations from '../../src/components/common/ChristmasSnow'
+import WinterTrim from '../../src/components/common/WinterTrim'
 import ShortcutInput from '../../src/components/common/ShortcutInput'
 import FilterChip from '../../src/components/filters/FilterChip'
 import SecondarySidebar from '../../src/components/layout/SecondarySidebar'
@@ -101,18 +100,17 @@ window.electronAPI = {
 }
 window.showFeature = async (view = 'cloud', mode = 'light') => {
   serial++
+  useStore.setState({ christmasMode: view === 'christmas' })
   if (view === 'timeline') useStore.setState({ currentView: 'timeline', notes: Array.from({ length: 24 }, (_, i) => ({ id: i, tags: ['字节学习', '时间轴', '需求', '欢迎', '教程', '2.3', 'nus 准备', 'Agent', '网络错误'].slice(i % 9, i % 9 + 3) })) })
   root.render(<ThemeProvider theme={createAppTheme(mode)}><CssBaseline /><ErrorProvider>
     <Box sx={{ minHeight: '100vh', p: { xs: 2, sm: 4 }, background: mode === 'dark' ? 'radial-gradient(at 20% 10%, #202933, #161618 70%)' : 'radial-gradient(at 20% 10%, #e9eef4, #f4f4f2 70%)' }}>
-      <Box sx={{ maxWidth: 1000, mx: 'auto' }}><Typography variant="caption" color="text.secondary">FLOTA / 设置</Typography><Typography variant="h5" fontWeight={650} sx={{ mt: 1, mb: 3 }}>{{ 'ai-capabilities': 'AI 可以做什么', 'christmas-art': '圣诞美术素材', onboarding: '初次见面', patterns: '材质纹理', cloud: '同步与备份', offline: '语音转文字', history: '笔记 · 历史版本', christmas: '圣诞模式', timeline: '时间轴筛选', choices: '选项样式', shortcuts: '快捷键' }[view]}</Typography>
+      <Box sx={{ maxWidth: 1000, mx: 'auto' }}><Typography variant="caption" color="text.secondary">FLOTA / 设置</Typography><Typography variant="h5" fontWeight={650} sx={{ mt: 1, mb: 3 }}>{{ 'ai-capabilities': 'AI 可以做什么', onboarding: '初次见面', patterns: '材质纹理', cloud: '同步与备份', offline: '语音转文字', history: '笔记 · 历史版本', christmas: '圣诞模式', timeline: '时间轴筛选', choices: '选项样式', shortcuts: '快捷键' }[view]}</Typography>
         <Paper elevation={0} sx={{ borderRadius: 4, p: { xs: 2, sm: 3 }, border: 1, borderColor: 'divider', bgcolor: mode === 'dark' ? 'rgba(31,31,34,.65)' : 'rgba(255,255,255,.72)' }}>
-          {view === 'ai-settings' ? <AISettingsPreview key={serial} /> : view === 'ai-capabilities' ? <CapabilityPreview /> : view === 'christmas-art' ? <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, 1fr)' }, gap: 2 }}>
-            {Object.entries({ garland: '松枝彩灯', gifts: '圣诞礼物', snowman: '读书雪人', sleigh: '驯鹿雪橇', wreath: '花环铜铃', tree: '圣诞树' }).map(([id, name]) => <Box key={id} sx={{ border: 1, borderColor: 'divider', borderRadius: '16px', p: 1.5, textAlign: 'center', background: 'radial-gradient(ellipse, rgba(223,199,139,.08), transparent 75%)' }}><Box component="img" src={CHRISTMAS_ART[id]} alt={name} sx={{ display: 'block', width: '100%', height: 170, objectFit: 'contain' }} /><Typography variant="caption" color="text.secondary">{name}</Typography></Box>)}
-          </Box> : view === 'onboarding' ? <Box sx={{ minHeight: 470, display: 'flex', gap: 3 }}>
+          {view === 'ai-settings' ? <AISettingsPreview key={serial} /> : view === 'ai-capabilities' ? <CapabilityPreview /> : view === 'onboarding' ? <Box sx={{ minHeight: 470, display: 'flex', gap: 3 }}>
             <Box sx={{ position: 'fixed', top: 20, right: 28 }}><TitleBarAIButton /></Box>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: 40 }}>{[['notes','笔记'],['todo','待办'],['calendar','日历'],['timeline','时间轴'],['ai','AI'],['settings','设置']].map(([id, label]) => <Button key={id} data-tour={id} sx={{ minWidth: 36, width: 36, height: 36, fontSize: 10, p: 0, bgcolor: 'action.hover' }}>{label}</Button>)}</Box>
             <Box sx={{ pt: 2 }}><Typography variant="h5" fontWeight={700}>记录，从这里开始。</Typography><Typography color="text.secondary" sx={{ mt: 2 }}>笔记 · 待办 · 日历 · 时间轴</Typography></Box>
-          </Box> : view === 'settings-search' ? <SettingsSearchPreview key={serial} /> : view === 'patterns' ? <PatternPreview /> : view === 'christmas' ? <Box sx={{ minHeight: 390, p: 2 }}><Typography variant="overline" color="text.secondary">WINTER NOTES / 01</Typography><Typography variant="h4" fontWeight={700} sx={{ my: 2 }}>把冬天的小事记下来</Typography><Typography color="text.secondary" sx={{ lineHeight: 2, mb: 4 }}>一杯热饮，一首喜欢的歌，和一个突然冒出来的灵感。</Typography><Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}><Button variant="contained">新建一篇笔记</Button><Button onClick={() => window.dispatchEvent(new Event('flota:christmas-celebrate'))}>完成今日心愿</Button></Box></Box> : view === 'shortcuts' ? <ShortcutPreview key={serial} /> : view === 'choices' ? <Box sx={{ display: 'grid', gap: 3 }}>
+          </Box> : view === 'settings-search' ? <SettingsSearchPreview key={serial} /> : view === 'patterns' ? <PatternPreview /> : view === 'christmas' ? <Box sx={{ minHeight: 390, p: 2, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}><Box data-composer sx={{ position: 'relative', height: 52, px: 2, display: 'flex', alignItems: 'center', borderRadius: '16px', border: 1, borderColor: 'divider', bgcolor: 'background.paper', color: 'text.secondary' }}><WinterTrim />记点什么…</Box></Box> : view === 'shortcuts' ? <ShortcutPreview key={serial} /> : view === 'choices' ? <Box sx={{ display: 'grid', gap: 3 }}>
             {[{ title: '快照最小间隔', values: ['30 秒', '1 分钟', '5 分钟', '10 分钟'] }, { title: '每篇保留版本', values: ['20 份', '50 份', '100 份', '200 份'] }].map(group => <Box key={group.title}>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{group.title}</Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>{group.values.map((label, i) => <Chip key={label} label={label} size="small" variant={i === 1 ? 'filled' : 'outlined'} color={i === 1 ? 'primary' : 'default'} onClick={() => {}} />)}</Box>
@@ -121,7 +119,6 @@ window.showFeature = async (view = 'cloud', mode = 'light') => {
           </Box> : view === 'timeline' ? <Box sx={{ height: 'calc(100vh - 190px)', minHeight: 320 }}><SecondarySidebar open /></Box> : view === 'cloud' ? <CloudBackupSettings key={serial} /> : view === 'offline' ? <STTSettings key={serial} showSnackbar={() => {}} /> : <Typography color="text.secondary">每次编辑都留下可以回来的路。</Typography>}
         </Paper>
       </Box>
-      {view === 'christmas' && <ChristmasDecorations />}
       {view === 'onboarding' && <OnboardingTour ready={window.onboardingReady !== false} />}
       {view === 'history' && <NoteHistoryDialog key={serial} noteId={noteId} onClose={() => window.showFeature('cloud', mode)} onRestored={note => { restored = note }} />}
     </Box>
@@ -185,31 +182,14 @@ window.runEditorTests = async () => {
     document.querySelector('button[aria-label="恢复新建笔记默认值"]').click()
     await waitFor(() => field().textContent.includes('N'))
   })
-  await test('圣诞彩蛋只在使用里出现、自动收起且关闭清理', async () => {
+  await test('圣诞装饰只挂在输入框上，× 能收起', async () => {
     await window.showFeature('christmas')
-    assert(document.documentElement.dataset.flotaChristmas === 'true', 'missing festive theme')
-    assert(!document.querySelector('[data-christmas-gift]'), 'persistent gift entry remains')
-    assert(!document.querySelector('[data-christmas-surprise]'), 'surprise appeared without using app')
-    button('新建一篇笔记').click()
-    await sleep(100)
-    assert(!document.querySelector('[data-christmas-burst]'), 'ordinary clicks trigger fireworks')
-    for (let i = 0; i < 2; i++) window.dispatchEvent(new CustomEvent('flota:christmas-celebrate', { detail: { kind: 'todo' } }))
-    await sleep(30)
-    assert(!document.querySelector('[data-christmas-surprise]'), 'surprise appears too often')
-    window.dispatchEvent(new CustomEvent('flota:christmas-celebrate', { detail: { kind: 'todo' } }))
-    await waitFor(() => document.querySelector('[data-christmas-surprise="sleigh"]'))
-    await document.querySelector('[data-christmas-surprise]').decode()
-    assert(getComputedStyle(document.querySelector('[data-christmas-layer]')).pointerEvents === 'none', 'surprise intercepts input')
-    await window.showFeature('cloud')
-    assert(!document.querySelector('[data-christmas-layer]') && !document.documentElement.dataset.flotaChristmas, 'festive overlay survives close')
-    await window.showFeature('christmas')
-    for (let i = 0; i < 3; i++) window.dispatchEvent(new CustomEvent('flota:christmas-celebrate', { detail: { kind: 'note' } }))
-    await waitFor(() => document.querySelector('[data-christmas-surprise="tree"]'))
-    await sleep(3700)
-    assert(!document.querySelector('[data-christmas-surprise]'), 'surprise does not hide automatically')
-    await window.showFeature('cloud')
-    window.dispatchEvent(new Event('flota:christmas-celebrate'))
-    assert(!document.querySelector('[data-christmas-burst]'), 'listener survives close')
+    const trim = await waitFor(() => document.querySelector('[data-winter-trim]'))
+    assert(trim.parentElement.hasAttribute('data-composer'), 'trim left the composer')
+    assert(getComputedStyle(trim).pointerEvents === 'none', 'trim intercepts typing')
+    document.querySelector('button[aria-label="收起圣诞装饰"]').click()
+    await waitFor(() => !document.querySelector('[data-winter-trim]'))
+    assert(useStore.getState().christmasMode === false, 'dismiss did not turn the setting off')
   })
   await test('材质纹理 CSS 有效，实际背景与预览同步使用主题色和强度', async () => {
     await window.showFeature('patterns')

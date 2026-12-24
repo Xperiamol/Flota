@@ -706,7 +706,6 @@ const useStore = create(
                                 selectedNoteId: selectAfterCreate ? newNote.id : state.selectedNoteId
                             }))
                             try { useLinkGraph.getState().indexNote(newNote) } catch {}
-                            if (get().christmasMode && newNote.id != null) window.dispatchEvent(new CustomEvent('flota:christmas-celebrate', { detail: { kind: 'note' } }))
                             return { success: true, data: newNote }
                         }
                         return { success: false, error: result?.error || 'Failed to create note' }

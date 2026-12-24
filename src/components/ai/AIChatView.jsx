@@ -27,6 +27,7 @@ import { getUiLocation } from '../../utils/aiCore/uiLocation'
 import { getMessagePendingActions, stripInternalActionAnnotations } from '../../utils/aiCore/pendingActions'
 import PendingActionCard from './PendingActionCard'
 import { floatingComposerDockSx, floatingComposerSx, floatingComposerSendSx } from '../../styles/floatingComposerSx'
+import WinterTrim from '../common/WinterTrim'
 import MemoryUpdateNotice from './MemoryUpdateNotice'
 import { messageText } from '../../utils/aiCore/messageModel'
 import useAIChatSession from '../../hooks/useAIChatSession'
@@ -854,6 +855,7 @@ export default function AIChatView({ onTodoUpdated }) {
           onDragOver={(e) => { if (visionEnabled) e.preventDefault() }}
           onDrop={handleDrop}
         >
+          <WinterTrim />
           {pendingImages.length > 0 && (
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
               {pendingImages.map((img) => (

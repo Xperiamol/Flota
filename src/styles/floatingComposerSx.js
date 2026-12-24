@@ -34,6 +34,7 @@ export const floatingComposerSx = (theme, { highlight = false } = {}) => {
     : `0 14px 40px rgba(22,22,24,0.16), 0 0 0 3px ${alpha(primary, 0.12)}, inset 0 1px 0 rgba(255,255,255,0.95)`
   const focusBorder = alpha(primary, dark ? 0.55 : 0.45)
   return {
+    position: 'relative',
     pointerEvents: 'auto',
     borderRadius: `${RADIUS.lg}px`,
     backgroundColor: dark ? 'rgba(32,32,38,0.4)' : 'rgba(255,255,255,0.35)',
