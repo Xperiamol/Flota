@@ -108,11 +108,17 @@ function VaultWorkspace() {
     return [...list].sort((a, b) => b.createdAt - a.createdAt)
   }, [notes, query])
 
-  // 离开一条什么都没写的新条目时顺手删掉
-  const select = id => {
-    if (selected && selected.id !== id && isEmptyEntry(selected)) vaultSession.remove(selected.id).catch(report)
-    setSelectedId(id)
-  }
+  // 离开一条什么都没写的新条目时顺手删掉。要等编辑器卸载、交出还在防抖里的正文之后再判断，
+  // 否则打完字立刻点别处，会被当成空条目整条删掉
+  const previousId = useRef(selectedId)
+  useEffect(() => {
+    const left = previousId.current
+    previousId.current = selectedId
+    if (!left || left === selectedId) return
+    const entry = vaultSession.getState().notes.find(n => n.id === left)
+    if (entry && isEmptyEntry(entry)) vaultSession.remove(left).catch(report)
+  }, [selectedId])
+  const select = id => setSelectedId(id)
   const create = () => {
     setQuery('')
     if (selected && isEmptyEntry(selected)) return
