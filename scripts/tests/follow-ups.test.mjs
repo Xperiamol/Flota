@@ -47,6 +47,8 @@ test('never reads locked, deleted, clipped, welcome, whiteboard or stale notes',
     note(4, body, { tags: ['欢迎', 'Flota'] }),
     note(5, body, { note_type: 'whiteboard' }),
     note(6, body, { created_at: iso(1), updated_at: iso(1) }),
+    note(7, body, { tags: ['收件箱', '剪藏'] }),
+    note(8, `> 来源：[某站](https://example.com) · 剪藏于 2026/12/24\n\n${body}`),
   ], { now })
   assert.deepEqual(items, [])
 })

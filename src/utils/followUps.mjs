@@ -32,8 +32,11 @@ export const plainLine = (line) => String(line || '')
 
 export const normalizeText = (text) => String(text || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '')
 
-const isClip = (note) => typeof note.meta === 'string' ? note.meta.includes('"type":"clip"') : note.meta?.source?.type === 'clip'
 const tagsOf = (note) => Array.isArray(note.tags) ? note.tags : String(note.tags || '').split(',').map((tag) => tag.trim())
+// 网页剪藏是别人写的话。meta 不跨端同步，所以还要认手机端的标签和电脑端写在开头的来源行
+const isClip = (note) => (typeof note.meta === 'string' ? note.meta.includes('"type":"clip"') : note.meta?.source?.type === 'clip')
+  || tagsOf(note).some((tag) => tag === '剪藏' || tag === '剪藏链接')
+  || /^> 来源：.*剪藏于 /m.test(String(note.content || '').slice(0, 600))
 const isWelcomeNote = (note) => {
   const tags = tagsOf(note)
   return tags.includes('Flota') && (tags.includes('欢迎') || tags.includes('技巧'))
