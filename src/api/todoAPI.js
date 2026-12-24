@@ -18,6 +18,7 @@ export const processRecurringTodos = () => invoke('todo:processRecurring');
 export const createTodo = (todoData) => invoke('todo:create', todoData);
 export const updateTodo = (id, todoData) => invoke('todo:update', id, todoData);
 export const deleteTodo = (id) => invoke('todo:delete', id);
+export const restoreTodos = (ids) => invoke('todo:restore', ids);
 export const toggleTodoComplete = (id) => invoke('todo:toggleComplete', id);
 export const fetchSubtasks = (parentSyncId) => invoke('todo:getSubtasks', parentSyncId);
 export const fetchSubtasksForParents = (parentSyncIds) => invoke('todo:getSubtasksForParents', parentSyncIds);

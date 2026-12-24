@@ -96,10 +96,10 @@ import {
   fetchSubtasksForParents,
   toggleTodoComplete,
   updateTodo,
-  deleteTodo as deleteTodoAPI
 } from '../../api/todoAPI';
 import { ANIMATIONS, createAnimationString, createTransitionString, GREEN_SWEEP_KEYFRAMES } from '../../utils/animationConfig';
 import { useStore } from '../../store/useStore';
+import { deleteTodosWithUndo } from '../../utils/undoableDelete';
 import { isTodoCompleted, isFutureRecurringTodo } from '../../utils/todoDisplayUtils';
 import logger from '../../utils/logger';
 
@@ -608,15 +608,16 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
   const handleDelete = async () => {
     if (selectedTodo) {
       try {
-        await deleteTodoAPI(selectedTodo.id);
-        loadTodos();
         handleMenuClose();
+        await deleteTodosWithUndo([selectedTodo.id], selectedTodo.content);
+        loadTodos();
         // 如果有更新回调，触发它
         if (onTodoUpdated) {
           onTodoUpdated();
         }
       } catch (error) {
         console.error('删除待办事项失败:', error);
+        showError(error, '删除待办失败');
       }
     }
   };
@@ -672,8 +673,8 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
       const result = await createNote(noteData);
 
       if (result) {
-        // 删除原待办
-        await deleteTodoAPI(selectedTodo.id);
+        // 删除原待办（提示里可以撤销，把它找回来）
+        await deleteTodosWithUndo([selectedTodo.id], selectedTodo.content, '已转为笔记，原待办已删除');
 
         // 刷新待办列表
         loadTodos();

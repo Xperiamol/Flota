@@ -54,7 +54,8 @@ import AICommandCenter from './components/ai/AICommandCenter'
 import NoteNavigator from './components/editor/NoteNavigator'
 import { ErrorProvider } from './components/common/ErrorProvider'
 import logger from './utils/logger'
-import { notifyWithAction, reportResult } from './utils/notify'
+import { confirmAction, notifyWithAction, reportResult } from './utils/notify'
+import { deleteTodosWithUndo, offerNoteUndo } from './utils/undoableDelete'
 
 // 懒加载非首屏组件，减少初始bundle大小
 const TodoView = lazy(() => import('./components/todos/TodoView'))
@@ -89,7 +90,7 @@ import { showOpenExternalFileDialog } from './utils/externalFiles'
 import { notifyAINoteIdsUpdated } from './utils/aiCore/noteRefresh'
 
 function App() {
-  const { theme, primaryColor, notes, loadNotes, currentView, initializeSettings, setCurrentView, createNote, batchDeleteNotes, batchDeleteTodos, batchCompleteTodos, batchRestoreNotes, batchPermanentDeleteNotes, getAllTags, batchSetTags, selectedNoteId, setSelectedNoteId, updateNoteInList, aiDeleteConvs, aiCommandCenterEnabled, aiCommandCenterOpen, setAiCommandCenterOpen, noteNavigatorOpen, setNoteNavigatorOpen, maskOpacity, backgroundPattern, patternOpacity, wallpaperPath } = useStore(useShallow((state) => ({
+  const { theme, primaryColor, notes, loadNotes, currentView, initializeSettings, setCurrentView, createNote, batchDeleteNotes, batchCompleteTodos, batchRestoreNotes, batchPermanentDeleteNotes, getAllTags, batchSetTags, selectedNoteId, setSelectedNoteId, updateNoteInList, aiDeleteConvs, aiCommandCenterEnabled, aiCommandCenterOpen, setAiCommandCenterOpen, noteNavigatorOpen, setNoteNavigatorOpen, maskOpacity, backgroundPattern, patternOpacity, wallpaperPath } = useStore(useShallow((state) => ({
     theme: state.theme,
     primaryColor: state.primaryColor,
     notes: state.notes,
@@ -99,7 +100,6 @@ function App() {
     setCurrentView: state.setCurrentView,
     createNote: state.createNote,
     batchDeleteNotes: state.batchDeleteNotes,
-    batchDeleteTodos: state.batchDeleteTodos,
     batchCompleteTodos: state.batchCompleteTodos,
     batchRestoreNotes: state.batchRestoreNotes,
     batchPermanentDeleteNotes: state.batchPermanentDeleteNotes,
@@ -1194,22 +1194,20 @@ function App() {
 
                     try {
                       if (multiSelectState.itemType === '笔记') {
-                        const result = await batchDeleteNotes(multiSelectState.selectedIds);
-                        if (result.success) {
-                          logger.log(`成功删除 ${multiSelectState.selectedIds.length} 个笔记`);
-                        } else {
-                          console.error('批量删除笔记失败:', result.error);
-                        }
+                        const ids = [...multiSelectState.selectedIds];
+                        if (reportResult(await batchDeleteNotes(ids), '删除笔记')) offerNoteUndo(ids);
                       } else if (multiSelectState.itemType === '待办事项') {
-                        const result = await batchDeleteTodos(multiSelectState.selectedIds);
-                        if (result.success) {
-                          logger.log(`成功删除 ${multiSelectState.selectedIds.length} 个待办事项`);
-                          // 触发待办事项列表刷新
-                          setTodoRefreshTrigger(prev => prev + 1);
-                        } else {
-                          console.error('批量删除待办事项失败:', result.error);
-                        }
+                        await deleteTodosWithUndo(multiSelectState.selectedIds);
+                        // 触发待办事项列表刷新
+                        setTodoRefreshTrigger(prev => prev + 1);
                       } else if (multiSelectState.itemType === 'AI对话') {
+                        const accepted = await confirmAction({
+                          title: '删除对话',
+                          message: `选中的 ${multiSelectState.selectedIds.length} 条对话删除后无法找回。`,
+                          confirmText: '删除',
+                          danger: true,
+                        });
+                        if (!accepted) return;
                         aiDeleteConvs(multiSelectState.selectedIds);
                         logger.log(`成功删除 ${multiSelectState.selectedIds.length} 个AI对话`);
                       }

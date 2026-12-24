@@ -76,6 +76,8 @@ class TodoService extends EventEmitter {
       }
     });
 
+    // 撤销删除：广播与批量更新相同，各视图照常刷新
+    this._ipc('todo:restore', (ids) => { const c = this.restoreTodos(ids); this.emit('todos-batch-updated', ids); return c })
     this._ipc('todo:toggleComplete', (id) => { const t = this.toggleTodoComplete(id); this.emit('todo-updated', t); return t })
     this._ipc('todo:addFocusTime', (id, s) => { const t = this.addFocusTime(id, s); this.emit('todo-updated', t); return t })
     this._ipc('todo:getStats', () => this.getTodoStats())
@@ -274,6 +276,23 @@ class TodoService extends EventEmitter {
     }
 
     return this.todoDAO.delete(id);
+  }
+
+  /**
+   * 恢复刚删除的待办（软删除的反操作）
+   */
+  restoreTodos(ids) {
+    let restored = 0;
+    for (const id of ids) {
+      const todo = this.todoDAO.findByIdIncludeDeleted(id);
+      if (!todo || !todo.is_deleted) continue;
+      if (!this.todoDAO.restore(id)) continue;
+      restored += 1;
+      // 删除时减过标签使用次数，这里加回来
+      const tags = TagService.parseTags(todo.tags || '');
+      if (tags.length > 0) this.tagService.updateTagsUsage(tags);
+    }
+    return restored;
   }
 
   /**

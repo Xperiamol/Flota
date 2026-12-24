@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Typography, Chip,
   TextField, IconButton, ListItemIcon, ListItemText, Checkbox,
-  Menu, MenuItem, Divider, DialogContentText, LinearProgress, CircularProgress } from '@mui/material';
+  Menu, MenuItem, Divider, LinearProgress, CircularProgress } from '@mui/material';
 import { History as HistoryIcon, Close as CloseIcon, Add as AddIcon,
   MoreHoriz as MoreHorizIcon,
   ExpandMore as ExpandMoreIcon, ExpandLess as ExpandLessIcon,
@@ -22,6 +22,7 @@ import {
 import zhCN from '../../locales/zh-CN';
 import { todoSchema, extractValidationErrors } from '../../validators/todoValidation';
 import { isImeComposing } from '../../utils/imeUtils'
+import { deleteTodosWithUndo } from '../../utils/undoableDelete'
 
 const AnimatedProgressValue = ({ value, color = 'text.primary', variant = 'body2' }) => {
   const previousValueRef = useRef(value);
@@ -121,7 +122,6 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
   const [newSubtask, setNewSubtask] = useState('');
   const [actionAnchorEl, setActionAnchorEl] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [subtaskBusyId, setSubtaskBusyId] = useState(null);
   const [parentCompletedOverride, setParentCompletedOverride] = useState(null);
 
@@ -147,7 +147,6 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
     setNewSubtask('');
     setActionAnchorEl(null);
     setActionBusy(false);
-    setDeleteConfirmOpen(false);
     setSubtaskBusyId(null);
     setParentCompletedOverride(null);
     if (todo?.sync_id) loadSubtasks();
@@ -271,16 +270,16 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
     }
   };
 
-  const handleConfirmDelete = async () => {
+  const handleDelete = async () => {
     if (actionBusy) return;
     setActionBusy(true);
     try {
-      await deleteTodo(todo.id);
-      setDeleteConfirmOpen(false);
+      await deleteTodosWithUndo([todo.id], todo.content);
       onUpdated?.();
       onClose?.();
     } catch (error) {
       console.error('删除待办失败:', error);
+      notifyError(`删除待办失败：${error.message || '未知原因'}`);
     } finally {
       setActionBusy(false);
     }
@@ -579,7 +578,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
             <MenuItem
               onClick={() => {
                 setActionAnchorEl(null);
-                setDeleteConfirmOpen(true);
+                handleDelete();
               }}
               disabled={actionBusy}
               sx={{ borderRadius: '10px', minHeight: 44, px: 1.25, color: 'error.main' }}
@@ -596,26 +595,6 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
           {saving ? dialog.saving : dialog.save}
         </Button>
       </DialogActions>
-
-      <Dialog
-        open={deleteConfirmOpen}
-        onClose={() => { if (!actionBusy) setDeleteConfirmOpen(false); }}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle sx={{ pb: 1 }}>删除待办？</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            “{todo.content || '此待办'}”将被移入回收站，之后仍可恢复。
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setDeleteConfirmOpen(false)} disabled={actionBusy}>取消</Button>
-          <Button onClick={handleConfirmDelete} color="error" variant="contained" disabled={actionBusy}>
-            {actionBusy ? '删除中…' : '删除'}
-          </Button>
-        </DialogActions>
-      </Dialog>
     </Dialog>
   );
 };

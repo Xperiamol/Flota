@@ -55,6 +55,7 @@ import CalendarNotesPanel from '../notes/CalendarNotesPanel';
 import TodoList from '../todos/TodoList';
 import MyDayPanel from '../todos/MyDayPanel';
 import { t } from '../../utils/i18n';
+import { confirmAction } from '../../utils/notify';
 import { compactGlassPanelSx, thinScrollbarSx } from '../../styles/commonStyles';
 import SegmentedControl from '../common/SegmentedControl';
 import { PANE_GAP, liquidGlassSx, usePaneOpacity } from '../../styles/paneStyles';
@@ -189,6 +190,16 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
   const aiActiveConvId = useStore((state) => state.aiActiveConvId);
   const aiSwitchConv = useStore((state) => state.aiSwitchConv);
   const aiDeleteConv = useStore((state) => state.aiDeleteConv);
+  // 对话删掉就是删文件，撤销不了，先问一句
+  const confirmDeleteConv = async (conv) => {
+    const accepted = await confirmAction({
+      title: '删除对话',
+      message: `「${conv.title || '新对话'}」删除后无法找回。`,
+      confirmText: '删除',
+      danger: true,
+    });
+    if (accepted) aiDeleteConv(conv.id);
+  };
   const aiNewChat = useStore((state) => state.aiNewChat);
   const selectedNoteId = useStore((state) => state.selectedNoteId);
   const aiNoteConversationMap = useStore((state) => state.aiNoteConversationMap);
@@ -786,8 +797,9 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                       <IconButton
                         className="del-btn"
                         size="small"
-                        onClick={(e) => { e.stopPropagation(); aiDeleteConv(conv.id) }}
-                        sx={{ opacity: 0, transition: 'opacity 0.15s', ml: 0.25, width: 26, height: 26 }}
+                        aria-label={`删除对话：${conv.title || '新对话'}`}
+                        onClick={(e) => { e.stopPropagation(); confirmDeleteConv(conv) }}
+                        sx={{ opacity: 0, transition: 'opacity 0.15s', ml: 0.25, width: 26, height: 26, '&.Mui-focusVisible': { opacity: 1 } }}
                       >
                         <DeleteIcon sx={{ fontSize: 16 }} />
                       </IconButton>
@@ -836,10 +848,9 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
               </MenuItem>
               <MenuItem
                 onClick={() => {
-                  if (aiContextMenu?.conv?.id) {
-                    aiDeleteConv(aiContextMenu.conv.id);
-                  }
+                  const conv = aiContextMenu?.conv;
                   closeAiContextMenu();
+                  if (conv?.id) confirmDeleteConv(conv);
                 }}
                 disabled={aiMultiSelectMode || !aiContextMenu?.conv?.id}
               >

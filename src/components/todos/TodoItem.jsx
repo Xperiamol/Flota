@@ -463,6 +463,7 @@ const TodoItem = ({
           },
         }}
         onClick={(e) => onClick && onClick(e, todo)}
+        onContextMenu={(e) => onContextMenu && onContextMenu(e, todo)}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, position: 'relative' }}>
           <Box sx={{ position: 'absolute', left: 0, top: '50%', transform: 'translateY(-50%)', zIndex: 2 }}>

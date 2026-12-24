@@ -26,7 +26,6 @@ import {
   fetchTodosByQuadrant,
   fetchSubtasksForParents,
   toggleTodoComplete,
-  deleteTodo as deleteTodoAPI,
   addTodoFocusTime
 } from '../../api/todoAPI';
 import { ANIMATIONS, createTransitionString } from '../../utils/animationConfig';
@@ -34,6 +33,7 @@ import useTodoDrag from '../../hooks/useTodoDrag';
 import { useError } from '../common/ErrorProvider';
 import { isTodoCompleted, isTodoOverdue, isFutureRecurringTodo } from '../../utils/todoDisplayUtils';
 import { useStore } from '../../store/useStore';
+import { deleteTodosWithUndo } from '../../utils/undoableDelete';
 
 const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedChange, onRefresh, onTodoSelect, refreshTrigger = 0 }) => {
   const { t } = useTranslation();
@@ -360,12 +360,11 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
   // 删除待办事项
   const handleDeleteTodo = async (id) => {
     try {
-      const success = await deleteTodoAPI(id);
-      if (success) {
-        loadTodos();
-        if (onRefresh) {
-          onRefresh();
-        }
+      const label = Object.values(todos || {}).flat().find((todo) => todo.id === id)?.content;
+      await deleteTodosWithUndo([id], label);
+      loadTodos();
+      if (onRefresh) {
+        onRefresh();
       }
     } catch (error) {
       console.error('删除待办事项失败:', error);
@@ -665,9 +664,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
 
   const handleMultiSelectDelete = async () => {
     try {
-      for (const todoId of selectedTodos) {
-        await deleteTodoAPI(todoId);
-      }
+      await deleteTodosWithUndo(selectedTodos);
       loadTodos();
       if (onRefresh) {
         onRefresh();

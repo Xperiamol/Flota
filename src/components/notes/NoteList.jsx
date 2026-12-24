@@ -63,6 +63,7 @@ import { usePrefsStore } from '../../store/usePrefsStore'
 import { getNoteDisplayTitle as getNoteDisplayTitleText, getNoteRowPreview } from '../../utils/notePreviewCache'
 import NoteRow, { NOTE_LIST_GUTTER } from './NoteRow'
 import { notifyWithAction, reportResult } from '../../utils/notify'
+import { offerNoteUndo } from '../../utils/undoableDelete'
 import { referenceLink } from '../../utils/todoReferences'
 
 const NOTE_SCROLLBAR_COMPENSATION = '8px'
@@ -381,8 +382,11 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
 
   const handleDelete = useCallback(async () => {
     if (selectedNote) {
-      reportResult(await deleteNote(selectedNote.id, { nextNoteId: selectionAfterRemoval(filteredNotes, selectedNoteId, [selectedNote.id]) }), '删除笔记')
+      const { id, title } = selectedNote
       handleMenuClose()
+      if (reportResult(await deleteNote(id, { nextNoteId: selectionAfterRemoval(filteredNotes, selectedNoteId, [id]) }), '删除笔记')) {
+        offerNoteUndo([id], title)
+      }
     }
   }, [selectedNote, deleteNote, handleMenuClose, filteredNotes, selectedNoteId])
 
