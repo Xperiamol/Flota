@@ -429,6 +429,18 @@ class DatabaseManager {
     for (const setting of defaultSettings) {
       insertSetting.run(setting.key, setting.value, setting.type, setting.description);
     }
+    this.repairMacAutoLanguage(insertSetting);
+  }
+
+  /**
+   * 4.7.x 及更早的 macOS 安装包没有声明支持中文，中文系统首次启动会把 en-US 写进库里。
+   * 只纠正一次，之后无论用户选什么都不再改。
+   */
+  repairMacAutoLanguage(insertSetting) {
+    if (process.platform !== 'darwin') return;
+    const first = insertSetting.run('language_auto_fixed', 'true', 'boolean', '已检查过默认界面语言').changes === 1;
+    if (!first || detectDefaultLanguage() !== 'zh-CN') return;
+    this.db.prepare("UPDATE settings SET value = 'zh-CN', updated_at = CURRENT_TIMESTAMP WHERE key = 'language' AND value = 'en-US'").run();
   }
 
   /**

@@ -50,6 +50,7 @@ const DEVICE_LOCAL_SETTING_KEYS = new Set([
   'autolaunch',
   'mcpenabled',
   'trash_retention_since',
+  'language_auto_fixed',
   'google_calendar_expiry_date',
   'google_calendar_last_sync',
 ]);

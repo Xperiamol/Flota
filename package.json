@@ -497,6 +497,13 @@
     },
     "mac": {
       "icon": "build/logo.icns",
+      "extendInfo": {
+        "CFBundleLocalizations": [
+          "zh_CN",
+          "zh_TW",
+          "en"
+        ]
+      },
       "target": [
         {
           "target": "dmg",

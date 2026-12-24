@@ -5,7 +5,8 @@ function detectDefaultLanguage() {
   let locale = '';
   try {
     const { app } = require('electron');
-    if (app && typeof app.getLocale === 'function') locale = app.getLocale();
+    // 系统首选语言，而不是 app.getLocale()：后者受安装包声明的语言限制，中文 Mac 上会拿到 en-US。
+    locale = app?.getPreferredSystemLanguages?.()[0] || app?.getLocale?.() || '';
   } catch (e) {
     // 独立运行模式（如 MCP Server）
   }
