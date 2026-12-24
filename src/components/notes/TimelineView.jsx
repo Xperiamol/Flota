@@ -650,9 +650,15 @@ const TimelineView = ({ onTodoUpdated }) => {
       start -= 1
       count += allGroups[start].items.length
     }
-    return start === 0 ? allGroups : allGroups.slice(start)
+    const groups = start === 0 ? allGroups : allGroups.slice(start)
+    // 一天就有上千条（比如批量导入）时，按整天切挡不住：这一天先只画最近的部分。
+    // allItems 留着整天的记录，「合并这天」不能只合并画出来的那些。
+    const over = count - renderLimit
+    if (over <= RENDER_BATCH) return groups
+    const [first, ...rest] = groups
+    return [{ ...first, items: first.items.slice(over), allItems: first.items }, ...rest]
   }, [allGroups, renderLimit])
-  const hasEarlier = groupedItems.length < allGroups.length
+  const hasEarlier = groupedItems.length < allGroups.length || Boolean(groupedItems[0]?.allItems)
 
   const timelineImageSources = useMemo(() => {
     const sources = new Set()
@@ -967,7 +973,7 @@ const TimelineView = ({ onTodoUpdated }) => {
     return id ? groupedItems.find((group) => group.items.some((item) => item.id === id)) : null
   }, [contextMenu, groupedItems])
   const contextMenuDayMergeCount = contextMenuDay && contextMenu?.item?.type === 'note'
-    ? mergeableCount(contextMenuDay.items)
+    ? mergeableCount(contextMenuDay.allItems || contextMenuDay.items)
     : 0
 
   const copyImageToClipboard = useCallback(async (src) => {
@@ -1510,9 +1516,9 @@ const TimelineView = ({ onTodoUpdated }) => {
           setDayPicker(null)
           jumpToDay(dayKey)
         }}
-        mergeCount={dayPicker ? mergeableCount(dayPicker.group.items) : 0}
+        mergeCount={dayPicker ? mergeableCount(dayPicker.group.allItems || dayPicker.group.items) : 0}
         onMerge={() => {
-          const items = dayPicker?.group?.items
+          const items = dayPicker?.group?.allItems || dayPicker?.group?.items
           setDayPicker(null)
           if (items) mergeDay(items)
         }}
@@ -2004,7 +2010,7 @@ const TimelineView = ({ onTodoUpdated }) => {
         {contextMenuDayMergeCount >= 2 && (
           <MenuItem
             onClick={() => {
-              const items = contextMenuDay?.items
+              const items = contextMenuDay?.allItems || contextMenuDay?.items
               closeContextMenu()
               if (items) mergeDay(items)
             }}
