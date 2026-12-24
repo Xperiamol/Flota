@@ -7,6 +7,8 @@ const REQUEST_TIMEOUT_MS = 120_000;
 function createEmbedder(options, deps = {}) {
   const fork = deps.fork ?? (process.type === 'browser' ? require('electron').utilityProcess?.fork : undefined);
   const idleMs = deps.idleMs ?? 3 * 60 * 1000;
+  // 启动时只是确认模型能加载，没人接着用就很快退出，不让它白占内存
+  const loadIdleMs = deps.loadIdleMs ?? 10 * 1000;
   const pending = new Map();
   let child;
   let idleTimer;
@@ -36,9 +38,10 @@ function createEmbedder(options, deps = {}) {
     child = worker;
     worker.on('message', ({ id, ok, data, error }) => {
       if (child !== worker || !pending.has(id)) return;
+      const { type } = pending.get(id);
       settle(id, ok ? null : new Error(error), data);
       if (pending.size === 0) {
-        idleTimer = setTimeout(() => stop(new Error('Embedding worker became idle')), idleMs);
+        idleTimer = setTimeout(() => stop(new Error('Embedding worker became idle')), type === 'load' ? Math.min(loadIdleMs, idleMs) : idleMs);
         idleTimer.unref();
       }
     });
@@ -79,7 +82,7 @@ function createEmbedder(options, deps = {}) {
       clearTimeout(idleTimer);
       const worker = child ?? start();
       const timeout = setTimeout(() => stop(new Error('Embedding worker request timed out')), REQUEST_TIMEOUT_MS);
-      pending.set(id, { resolve, reject, timeout });
+      pending.set(id, { resolve, reject, timeout, type });
       try {
         const message = { id, type, options };
         if (type === 'embed') Object.assign(message, { text, pipelineOptions });

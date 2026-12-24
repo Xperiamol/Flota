@@ -24,7 +24,7 @@ class FakeChild extends EventEmitter {
   }
 }
 
-function setup(t, idleMs) {
+function setup(t, idleMs, loadIdleMs) {
   const children = [];
   const embed = createEmbedder(options, {
     fork(_path, args, forkOptions) {
@@ -35,6 +35,7 @@ function setup(t, idleMs) {
       return child;
     },
     idleMs,
+    loadIdleMs,
   });
   t.after(() => embed.dispose());
   return { children, embed };
@@ -89,6 +90,21 @@ test('kills the idle child and spawns another for the next request', { timeout: 
   const data = Float32Array.of(2);
   children[1].reply(0, { data });
   assert.deepEqual(await freshResult, { data });
+});
+
+test('releases a child that was only asked to load much sooner than a used one', { timeout: 1000 }, async t => {
+  const { children, embed } = setup(t, 60_000, 30);
+  const ready = embed.ready();
+  const killed = once(children[0], 'killed');
+  children[0].reply(0);
+  await ready;
+  await killed;
+
+  const result = embed('used', pipelineOptions);
+  children[1].reply(0, { data: Float32Array.of(1) });
+  await result;
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(children[1].killed, false);
 });
 
 test('rejects all pending requests on unexpected exit and starts a fresh child', async t => {
