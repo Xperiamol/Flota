@@ -27,7 +27,7 @@
 const { EventEmitter } = require('events');
 const path = require('path');
 const fs = require('fs');
-const Module = require('module');
+const { createEmbedder } = require('./embedding/embedderClient');
 const { installLockedNoteMemoryCleanup, memoryNoteIdSql } = require('../dao/lockedNoteMemories');
 const { unlockedNoteSql } = require('../utils/notePrivacy.mjs');
 const { redactTodoDescription } = require('../utils/todoPrivacy');
@@ -156,33 +156,6 @@ const safeParse = (json, fallback = {}) => {
   try { return JSON.parse(json || ''); } catch (_) { return fallback; }
 };
 
-/**
- * @xenova/transformers 在顶层 import 了 sharp（只用于图片处理）。sharp 的原生模块
- * 一旦缺失或架构不符，整个 transformers 都加载失败，记忆功能也就整体不可用——
- * 而我们只用文本向量化。这里预先试加载 sharp，失败就放一个占位模块进 require 缓存，
- * ESM 加载器会复用已缓存的 CommonJS 模块。
- */
-const makeSharpOptional = () => {
-  try {
-    const transformersEntry = require.resolve('@xenova/transformers');
-    const sharpPath = Module.createRequire(transformersEntry).resolve('sharp');
-    try {
-      require(sharpPath);
-    } catch (error) {
-      const stub = new Module(sharpPath);
-      stub.filename = sharpPath;
-      stub.loaded = true;
-      stub.exports = function sharpUnavailable() {
-        throw new Error('sharp 不可用：当前环境不支持图片处理');
-      };
-      Module._cache[sharpPath] = stub;
-      console.warn('[Mem0] sharp 加载失败，已替换为占位模块（不影响文本向量化）:', (error.message || '').split('\n')[0]);
-    }
-  } catch (_) {
-    // 找不到 transformers / sharp 时交给后面的 import 报错
-  }
-};
-
 class Mem0Service extends EventEmitter {
   /**
    * @param {string} databasePath
@@ -204,7 +177,6 @@ class Mem0Service extends EventEmitter {
     this.lastError = null;
     this._reindex = null;   // { done, total } 进行中时有值
     this._download = null;  // { modelId, loaded, total, abort } 进行中时有值
-    this._transformers = null;
     // 可观测指标
     this._metrics = { searches: 0, hits: 0, writes: 0, blocked: 0, deduped: 0 };
   }
@@ -450,39 +422,25 @@ class Mem0Service extends EventEmitter {
   }
 
   /** @private */
-  async _getTransformers() {
-    if (!this._transformers) {
-      makeSharpOptional();
-      this._transformers = await import('@xenova/transformers');
-    }
-    return this._transformers;
-  }
-
-  /** @private */
   async _loadEmbedder(modelId) {
     console.log('[Mem0] Loading embedding model', modelId);
-    const { pipeline, env } = await this._getTransformers();
-    const root = this._findModelRoot(modelId);
-    if (root) {
-      env.localModelPath = root;
-      env.cacheDir = root;
-      env.allowRemoteModels = false;
-    } else if (modelId === LEGACY_MODEL) {
+    let root = this._findModelRoot(modelId);
+    let allowRemote = false;
+    if (!root) {
+      if (modelId !== LEGACY_MODEL) throw new Error(`模型 ${modelId} 尚未下载`);
       // 开发环境没预下载随包模型时，允许从网络拉一次（与旧版行为一致）
-      const userRoot = this._userModelsPath();
-      env.localModelPath = userRoot;
-      env.cacheDir = userRoot;
-      env.allowRemoteModels = true;
-    } else {
-      throw new Error(`模型 ${modelId} 尚未下载`);
+      root = this._userModelsPath();
+      allowRemote = true;
     }
-    env.allowLocalModels = true;
-    const embedder = await pipeline('feature-extraction', modelId, {
-      quantized: true,
-      local_files_only: !env.allowRemoteModels,
-    });
-    console.log('[Mem0] Embedding model loaded:', modelId);
-    return embedder;
+    const embedder = createEmbedder({ modelId, root, allowRemote });
+    try {
+      await embedder.ready();
+      console.log('[Mem0] Embedding model loaded:', modelId);
+      return embedder;
+    } catch (error) {
+      embedder.dispose();
+      throw error;
+    }
   }
 
   async textToVector(text) {
@@ -570,8 +528,10 @@ class Mem0Service extends EventEmitter {
     if (modelId === this.activeModel && this.initialized) return { success: true };
 
     const embedder = await this._loadEmbedder(modelId);
+    const previousEmbedder = this.embedder;
     this.embedder = embedder;
     this.activeModel = modelId;
+    previousEmbedder?.dispose?.();
     this.setSetting('embedding_model', modelId);
     if (!this.initialized) {
       this.initialized = true;
@@ -595,6 +555,8 @@ class Mem0Service extends EventEmitter {
     this._reindex = { done: 0, total };
     this._emitStatus();
     const model = this.activeModel;
+    const embedder = this.embedder;
+    const isCurrentModel = () => this.activeModel === model && this.embedder === embedder;
     const select = this.db.prepare(
       `SELECT id, content FROM mem0_memories WHERE COALESCE(embedding_model, ?) != ? AND ${visibleMemorySql} LIMIT ${REINDEX_BATCH}`
     );
@@ -606,12 +568,13 @@ class Mem0Service extends EventEmitter {
       try {
         for (;;) {
           // 模型在重算过程中又被切换：交给新一轮
-          if (this.activeModel !== model) break;
+          if (!isCurrentModel()) return;
           const rows = select.all(LEGACY_MODEL, model);
           if (rows.length === 0) break;
           for (const row of rows) {
             if (!this._memoryIsVisible(row.id)) continue;
             const vec = await this.textToVector(row.content);
+            if (!isCurrentModel()) return;
             update.run(this.vectorToBlob(vec), model, row.id);
             this._reindex.done++;
           }
@@ -620,12 +583,12 @@ class Mem0Service extends EventEmitter {
         }
         console.log(`[Mem0] Reindex done: ${this._reindex.done}/${this._reindex.total}`);
       } catch (error) {
-        console.error('[Mem0] Reindex failed:', error);
+        if (isCurrentModel()) console.error('[Mem0] Reindex failed:', error);
       } finally {
         this._reindexRunning = false;
         this._reindex = null;
         this._emitStatus();
-        if (this.activeModel !== model) this._startReindex();
+        if (!isCurrentModel()) this._startReindex();
       }
     };
     run();
@@ -1284,6 +1247,7 @@ class Mem0Service extends EventEmitter {
 
   close() {
     this.cancelDownload();
+    this.embedder?.dispose?.();
     if (this.db) { this.db.close(); this.db = null; }
     this.embedder = null;
     this.initialized = false;
