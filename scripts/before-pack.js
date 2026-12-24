@@ -6,8 +6,31 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { Arch } = require('builder-util');
+
+// 每个打包目标只带自己的原生二进制。这件事不能写在 build.mac/win/linux.files 里：
+// electron-builder 26 会把它们当成另一组匹配规则，结果是整个项目目录都被打进包里。
+let baseFilter = null;
+function excludeForeignBinaries({ packager, arch }) {
+  const fileSet = packager.config.files.find(it => typeof it === 'object' && !it.from && !it.to);
+  if (!fileSet) throw new Error('[beforePack] build.files not found, cannot exclude foreign binaries');
+  // 一次构建多个架构时会反复进来，每次都从原始规则重新生成
+  baseFilter ||= [...fileSet.filter];
+
+  const platform = packager.platform.nodeName; // darwin / win32 / linux
+  const archName = Arch[arch];
+  const onnx = 'node_modules/onnxruntime-node/bin/napi-v3';
+  fileSet.filter = [
+    ...baseFilter,
+    `!${onnx}/!(${platform}){,/**/*}`,
+    `!${onnx}/${platform}/!(${archName}){,/**/*}`,
+    `!node_modules/koffi/build/koffi/!(${platform}_${archName}){,/**/*}`
+  ];
+}
 
 exports.default = async function beforePack(context) {
+  excludeForeignBinaries(context);
+
   const projectRoot = context.packager.projectDir;
   const sharpDir = path.join(projectRoot, 'node_modules', 'sharp');
   const sharpBak = path.join(projectRoot, 'node_modules', '.sharp_dev_backup');
