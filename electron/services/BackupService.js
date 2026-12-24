@@ -2,11 +2,11 @@ const fs = require('fs');
 const fsp = require('fs').promises;
 const os = require('os');
 const path = require('path');
-const AdmZip = require('adm-zip');
 const Database = require('better-sqlite3');
 const { dialog, app } = require('electron');
 const DatabaseManager = require('../dao/DatabaseManager');
 const { createRetrievalStore } = require('./retrieval/store');
+const { writeZip, listZip, extractZip } = require('./archive');
 
 const getUserDataPath = () => app.getPath('userData');
 
@@ -74,18 +74,20 @@ class BackupService {
         }
       } finally { snapshot.close(); }
 
-      const zip = new AdmZip();
-      zip.addLocalFile(snapshotPath, '', 'flota.db');
+      const entries = [{ name: 'flota.db', path: snapshotPath }];
       for (const dir of DATA_DIRS) {
         const fullDir = path.join(userDataPath, dir);
-        if (fs.existsSync(fullDir)) this._addDirectoryToZip(zip, fullDir, dir);
+        if (fs.existsSync(fullDir)) this._collectFiles(entries, fullDir, dir);
       }
-      zip.addFile('backup-meta.json', Buffer.from(JSON.stringify({
-        version: app.getVersion(),
-        createdAt: new Date().toISOString(),
-        platform: process.platform,
-      }, null, 2), 'utf8'));
-      await zip.writeZipPromise(filePath);
+      entries.push({
+        name: 'backup-meta.json',
+        data: Buffer.from(JSON.stringify({
+          version: app.getVersion(),
+          createdAt: new Date().toISOString(),
+          platform: process.platform,
+        }, null, 2), 'utf8'),
+      });
+      await writeZip(filePath, entries);
 
     } finally {
       if (snapshotDir) fs.rmSync(snapshotDir, { recursive: true, force: true });
@@ -109,18 +111,15 @@ class BackupService {
         return { success: false, error: '用户取消' };
       }
 
-      const zip = new AdmZip(result.filePaths[0]);
-      const entries = zip.getEntries();
-      if (!entries.some((entry) => entry.entryName === 'flota.db')) {
+      const source = result.filePaths[0];
+      const names = await listZip(source);
+      if (!names.includes('flota.db')) {
         return { success: false, error: '无效的备份文件：缺少数据库' };
       }
 
       // 1. 先解到临时目录并校验，坏的备份不能把现有数据换掉
       stagingDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'flota-restore-'));
-      zip.extractEntryTo('flota.db', stagingDir, false, true);
-      for (const extra of ['flota.db-wal', 'flota.db-shm']) {
-        if (entries.some((entry) => entry.entryName === extra)) zip.extractEntryTo(extra, stagingDir, false, true);
-      }
+      await extractZip(source, ['flota.db', 'flota.db-wal', 'flota.db-shm'].filter((name) => names.includes(name)), stagingDir);
       const stagedDb = path.join(stagingDir, 'flota.db');
       const check = new Database(stagedDb);
       try {
@@ -144,6 +143,10 @@ class BackupService {
       const safetyCopy = path.join(safetyDir, `pre-restore-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.db`);
       await dbManager.backup(safetyCopy);
 
+      // 图片等文件先解出来，数据库最后换：中途出错时现有数据库原样保留，应用还能继续用
+      const dataNames = names.filter((name) => DATA_DIRS.some((dir) => name.startsWith(`${dir}/`)));
+      await extractZip(source, dataNames, userDataPath);
+
       // 3. 关闭连接后替换数据库（正在使用的库文件不能直接覆盖）
       dbManager.close();
       for (const suffix of ['-wal', '-shm']) fs.rmSync(livePath + suffix, { force: true });
@@ -151,9 +154,8 @@ class BackupService {
 
       const restoredItems = ['数据库'];
       for (const dir of DATA_DIRS) {
-        const dirEntries = entries.filter((entry) => entry.entryName.startsWith(`${dir}/`) && !entry.isDirectory);
-        for (const entry of dirEntries) zip.extractEntryTo(entry, userDataPath, true, true);
-        if (dirEntries.length) restoredItems.push(`${{ images: '图片', audio: '音频', attachments: '附件', wallpaper: '壁纸' }[dir]}(${dirEntries.length})`);
+        const count = dataNames.filter((name) => name.startsWith(`${dir}/`)).length;
+        if (count) restoredItems.push(`${{ images: '图片', audio: '音频', attachments: '附件', wallpaper: '壁纸' }[dir]}(${count})`);
       }
 
       // 4. 清掉同步缓存：下次同步按首次同步处理，两边按修改时间取较新的版本
@@ -171,20 +173,13 @@ class BackupService {
     }
   }
 
-  /**
-   * Recursively add directory contents to zip
-   */
-  _addDirectoryToZip(zip, dirPath, zipDir) {
-    const items = fs.readdirSync(dirPath);
-    for (const item of items) {
+  _collectFiles(entries, dirPath, zipDir) {
+    for (const item of fs.readdirSync(dirPath)) {
       const fullPath = path.join(dirPath, item);
-      const stat = fs.statSync(fullPath);
-      if (stat.isDirectory()) {
-        // zip 内一律用 /：Windows 上 path.join 会写成 images\\whiteboard，恢复时认不出目录
-        this._addDirectoryToZip(zip, fullPath, path.posix.join(zipDir, item));
-      } else {
-        zip.addLocalFile(fullPath, zipDir);
-      }
+      // zip 内一律用 /：Windows 上 path.join 会写成 images\\whiteboard，恢复时认不出目录
+      const name = `${zipDir}/${item}`;
+      if (fs.statSync(fullPath).isDirectory()) this._collectFiles(entries, fullPath, name);
+      else entries.push({ name, path: fullPath });
     }
   }
 }

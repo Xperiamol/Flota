@@ -2,7 +2,7 @@ const { ipcMain, dialog, BrowserWindow, app } = require('electron')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
-const AdmZip = require('adm-zip')
+const { writeZip } = require('../services/archive')
 
 // 笔记导出：Markdown / HTML 直接落盘；PDF / PNG 用离屏窗口渲染自包含 HTML 后导出。
 // 渲染层已把图片内联为 base64、并把 CSS 一起拼进 html，所以离屏窗口无需额外协议/资源。
@@ -126,7 +126,7 @@ const replaceLiteral = (source, search, replacement) => String(source).split(sea
 
 const exportBundle = async ({ title, html, markdown, attachments }, filePath) => {
   const baseName = sanitizeFileName(title)
-  const zip = new AdmZip()
+  const zipEntries = []
   const usedNames = new Set()
   const copiedByRef = new Map()
   const missing = []
@@ -154,7 +154,7 @@ const exportBundle = async ({ title, html, markdown, attachments }, filePath) =>
         url: `attachments/${encodeURIComponent(fileName)}`,
       }
       copiedByRef.set(parsed.cleaned.toLowerCase(), entry)
-      zip.addFile(`attachments/${fileName}`, await fs.promises.readFile(fullPath))
+      zipEntries.push({ name: `attachments/${fileName}`, path: fullPath })
     }
 
     linkedHtml = replaceLiteral(linkedHtml, `flota-attachment://${id}`, `./${entry.url}`)
@@ -166,9 +166,9 @@ const exportBundle = async ({ title, html, markdown, attachments }, filePath) =>
   // PDF 只呈现附件卡片；真正可移植的相对链接保留在同包 HTML 中。
   const pdfHtml = String(html || '').replace(/\s+href="flota-attachment:\/\/\d+"/g, '')
   const pdfData = await renderPdf(pdfHtml)
-  zip.addFile(`${baseName}.pdf`, Buffer.from(pdfData))
-  zip.addFile(`${baseName}.html`, Buffer.from(linkedHtml, 'utf8'))
-  zip.addFile(`${baseName}.md`, Buffer.from(portableMarkdown, 'utf8'))
+  zipEntries.push({ name: `${baseName}.pdf`, data: Buffer.from(pdfData) })
+  zipEntries.push({ name: `${baseName}.html`, data: Buffer.from(linkedHtml, 'utf8') })
+  zipEntries.push({ name: `${baseName}.md`, data: Buffer.from(portableMarkdown, 'utf8') })
 
   const missingSection = missing.length
     ? `\n未找到的附件（${missing.length}）：\n${missing.map((name) => `- ${name}`).join('\n')}\n`
@@ -179,11 +179,9 @@ const exportBundle = async ({ title, html, markdown, attachments }, filePath) =>
     `- ${baseName}.md：可继续编辑，附件路径已改为资料包内相对路径\n` +
     `- attachments/：附件副本；Flota 中的原文件未被移动或删除\n` +
     missingSection
-  zip.addFile('导出说明.txt', Buffer.from(readme, 'utf8'))
+  zipEntries.push({ name: '导出说明.txt', data: Buffer.from(readme, 'utf8') })
 
-  await new Promise((resolve, reject) => {
-    zip.writeZip(filePath, (error) => (error ? reject(error) : resolve()))
-  })
+  await writeZip(filePath, zipEntries)
   return { attachmentCount: copiedByRef.size, missing }
 }
 
@@ -208,7 +206,7 @@ const registerExportHandlers = () => {
 
       if (format === 'batch') {
         if (!Array.isArray(payload.documents) || !payload.documents.length) throw new Error('未选择笔记')
-        const zip = new AdmZip()
+        const zipEntries = []
         const used = new Set()
         for (const doc of payload.documents) {
           const ext = doc.note_type === 'whiteboard' ? 'excalidraw' : 'md'
@@ -217,9 +215,9 @@ const registerExportHandlers = () => {
           let suffix = 2
           while (used.has(name.toLowerCase())) name = `${base} (${suffix++}).${ext}`
           used.add(name.toLowerCase())
-          zip.addFile(name, Buffer.from(String(doc.content || ''), 'utf8'))
+          zipEntries.push({ name, data: Buffer.from(String(doc.content || ''), 'utf8') })
         }
-        await new Promise((resolve, reject) => zip.writeZip(filePath, (error) => error ? reject(error) : resolve()))
+        await writeZip(filePath, zipEntries)
       } else if (format === 'md') {
         await fs.promises.writeFile(filePath, markdown, 'utf8')
       } else if (format === 'html') {

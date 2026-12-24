@@ -49,9 +49,15 @@ const assert = (value, message) => { if (!value) throw new Error(message) }
   fs.writeFileSync(path.join(userData, 'images', 'whiteboard', '2_b.png'), 'wb-bytes')
   fs.mkdirSync(path.join(userData, 'attachments'), { recursive: true })
   fs.writeFileSync(path.join(userData, 'attachments', 'doc.pdf'), 'pdf-bytes')
+  fs.writeFileSync(path.join(userData, 'attachments', '报告 最终版.pdf'), 'cn-bytes')
+  const oldTime = new Date(2026, 0, 2, 3, 4, 6)
+  fs.utimesSync(path.join(userData, 'images', '1_a.png'), oldTime, oldTime)
 
   const created = await new BackupService().createBackup()
   assert(created.success, `创建备份失败: ${created.error}`)
+
+  fs.rmSync(path.join(userData, 'attachments', '报告 最终版.pdf'))
+  fs.rmSync(path.join(userData, 'images', '1_a.png'))
 
   // 备份之后的改动：改一篇、删图片、加一篇、写同步缓存
   const db = dbManager.getDatabase()
@@ -68,6 +74,11 @@ const assert = (value, message) => { if (!value) throw new Error(message) }
   assert(!fs.existsSync(path.join(userData, 'sync-manifest.json')), '同步缓存没清掉')
   assert(fs.readFileSync(path.join(userData, 'images', 'whiteboard', '2_b.png'), 'utf8') === 'wb-bytes', '画布图片没恢复')
   assert(fs.readFileSync(path.join(userData, 'attachments', 'doc.pdf'), 'utf8') === 'pdf-bytes', '附件没恢复')
+
+  assert(fs.readFileSync(path.join(userData, 'attachments', '报告 最终版.pdf'), 'utf8') === 'cn-bytes', '中文名附件没恢复')
+  // 孤儿图片清理按修改时间判断，恢复后必须保留原时间
+  const restoredTime = fs.statSync(path.join(userData, 'images', '1_a.png')).mtime
+  assert(Math.abs(restoredTime - oldTime) <= 2000, `图片修改时间没保留: ${restoredTime.toISOString()}`)
 
   // 重新打开数据库（相当于重启后）检查内容
   await dbManager.initialize()
