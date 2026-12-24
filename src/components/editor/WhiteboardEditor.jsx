@@ -1,4 +1,4 @@
-import { preserveWhiteboardFileMap } from '../../utils/whiteboardFileMap'
+import { filesNeedingSave, preserveWhiteboardFileMap } from '../../utils/whiteboardFileMap'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -15,7 +15,7 @@ import {
   Tooltip,
   IconButton,
 } from '@mui/material'
-import { Excalidraw, exportToSvg, convertToExcalidrawElements, THEME } from '@excalidraw/excalidraw'
+import { Excalidraw, exportToBlob, exportToSvg, convertToExcalidrawElements, THEME } from '@excalidraw/excalidraw'
 import NoteReferencePicker from './NoteReferencePicker'
 import { noteReferenceText } from '../../utils/noteReference'
 import { useStore } from '../../store/useStore'
@@ -35,6 +35,8 @@ import { renderMermaidNative } from '../../utils/diagrams/mermaidNative'
 import { createSvgAsset, createSvgDataURL } from '../../utils/diagrams/svgAsset'
 import { prepareSceneStyle } from '../../utils/diagrams/sceneStyle'
 import { getWhiteboardPreviewKey } from '../../utils/whiteboardPreview'
+import { createPreviewScheduler, previewDelayFor, previewDimensions } from '../../utils/whiteboardPreviewScheduler'
+import { registerEditorSaver } from '../../utils/editorSaveRegistry'
 import useWhiteboardProperties from '../../hooks/useWhiteboardProperties'
 import useExcalidrawControlSlots from '../../hooks/useExcalidrawControlSlots'
 import { Tune, CenterFocusStrong, VisibilityOff } from '../common/AppIcons'
@@ -151,6 +153,34 @@ const getSelectedEditableImage = (elements = [], appState = {}) => {
   return (kind === 'mermaid-image' && mermaidSource) || (kind === 'svg-image' && svgSource)
     ? selected
     : null
+}
+
+const renderPreview = async ({ elements, appState, files }) => {
+  // 清空后的画布也照常导出，用空白图盖掉旧预览
+  const blob = await exportToBlob({
+    elements: elements.filter(element => !element.isDeleted),
+    appState: { ...appState, exportWithDarkMode: false },
+    files: files || {},
+    mimeType: 'image/png',
+    getDimensions: previewDimensions,
+  })
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onloadend = () => resolve(reader.result.split(',')[1])
+    reader.onerror = reject
+    reader.readAsDataURL(blob)
+  })
+}
+
+// 放在组件外：离开画布后组件卸载了，排着的预览图仍要导出完
+const previewScheduler = createPreviewScheduler({
+  render: renderPreview,
+  save: (key, base64) => window.electronAPI?.whiteboard?.savePreview?.(key, base64),
+})
+if (typeof window !== 'undefined') {
+  // 切到别的应用时正好补导出；退出前的保存流程里也补一次（排在各编辑器保存之后）
+  window.addEventListener('blur', () => { previewScheduler.flushAll() })
+  registerEditorSaver(() => previewScheduler.flushAll(), 10)
 }
 
 const getPersistedAppState = (appState = {}) => ({
@@ -371,7 +401,9 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
   const latestSceneRef = useRef({ elements: [], appState: {}, files: {} })
   const viewportOnlyChangeRef = useRef(false)
   const contentChangePendingRef = useRef(false)
-  const lastViewportSaveScheduleRef = useRef(0)
+  const viewportSaveTimerRef = useRef(null)
+  const savedFileIdsRef = useRef(new Set())
+  const previewKeyRef = useRef(null)
   const sceneRevisionRef = useRef(0)
   const aiGenerationInFlightRef = useRef(false)
   const editorMountedRef = useRef(true)
@@ -805,6 +837,8 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       hasUnsavedChangesRef.current = false
       viewportOnlyChangeRef.current = false
       contentChangePendingRef.current = false
+      clearTimeout(viewportSaveTimerRef.current)
+      viewportSaveTimerRef.current = null
       sceneRevisionRef.current += 1
     }
 
@@ -1003,6 +1037,9 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       
       // 标记正在切换笔记
       isSwitchingNoteRef.current = true
+      // 旧画布排着的视图保存作废：它的视图位置由下面这次保存带走
+      clearTimeout(viewportSaveTimerRef.current)
+      viewportSaveTimerRef.current = null
       setBridgeActive(true)
       setIsLoading(true)
       setInitialData(null)
@@ -1029,19 +1066,17 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
             }
 
             // 将图片保存到文件系统
-            const fileMap = preserveWhiteboardFileMap(elements, await saveWhiteboardFiles(files), notes?.find(n => String(n.id) === String(prevNoteId))?.content)
+            const prevNote = notes?.find(n => String(n.id) === String(prevNoteId))
+            const savedFiles = await saveWhiteboardFiles(filesNeedingSave(files, savedFileIdsRef.current, prevNote?.content))
+            Object.keys(savedFiles).forEach(id => savedFileIdsRef.current.add(id))
+            const fileMap = preserveWhiteboardFileMap(elements, savedFiles, prevNote?.content)
 
             const data = {
               type: 'excalidraw',
               version: 2,
               source: 'Flota-local',
               elements,
-              appState: {
-                viewBackgroundColor: appState.viewBackgroundColor,
-                currentItemFontFamily: appState.currentItemFontFamily,
-                gridModeEnabled: Boolean(appState.gridModeEnabled),
-                gridSize: appState.gridSize
-              },
+              appState: getPersistedAppState(appState),
               fileMap
             }
 
@@ -1050,6 +1085,8 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
               note_type: 'whiteboard'
             })
             if (saved?.success === false) throw new Error(saved.error || '保存画布失败')
+            const prevPreviewKey = getWhiteboardPreviewKey(prevNote || { id: prevNoteId })
+            if (prevPreviewKey) previewScheduler.schedule(prevPreviewKey, { elements, appState, files }, previewDelayFor(elements.length))
             
             hasUnsavedChangesRef.current = false
             setHasUnsavedChanges(false)
@@ -1177,8 +1214,11 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         return
       }
 
-      // 将图片保存到文件系统
-      const fileMap = preserveWhiteboardFileMap(elements, await saveWhiteboardFiles(files), currentNote?.content)
+      // 将图片保存到文件系统（只传这次会话里还没落过盘的）
+      const pendingFiles = filesNeedingSave(files, savedFileIdsRef.current, currentNote?.content)
+      const savedFiles = await saveWhiteboardFiles(pendingFiles)
+      Object.keys(savedFiles).forEach(id => savedFileIdsRef.current.add(id))
+      const fileMap = preserveWhiteboardFileMap(elements, savedFiles, currentNote?.content)
 
       const persistedAppState = getPersistedAppState(appState)
 
@@ -1205,50 +1245,10 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         contentChangePendingRef.current = false
       }
 
-      // 异步导出 PNG 预览图供移动端查看（不阻塞保存流程）
-      // 使用 SVG→Canvas 方式保证清晰度，scale: 2 兼顾质量与文件大小
-      try {
-        const note = notes?.find(n => n.id === currentNoteId)
-        const previewKey = getWhiteboardPreviewKey(note || { id: currentNoteId })
-        if (previewKey && window.electronAPI?.whiteboard?.savePreview) {
-          exportToSvg({
-            elements,
-            appState: { ...appState, exportWithDarkMode: false },
-            files: files || {},
-          }).then(svgElement => {
-              const svgString = new XMLSerializer().serializeToString(svgElement)
-              const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' })
-              const svgUrl = URL.createObjectURL(svgBlob)
-              return new Promise((resolve, reject) => {
-                const img = new Image()
-                img.onload = async () => {
-                  try {
-                    const SCALE = 2
-                    const canvas = document.createElement('canvas')
-                    canvas.width = img.naturalWidth * SCALE
-                    canvas.height = img.naturalHeight * SCALE
-                    const ctx = canvas.getContext('2d')
-                    ctx.scale(SCALE, SCALE)
-                    ctx.drawImage(img, 0, 0)
-                    URL.revokeObjectURL(svgUrl)
-                    const pngBlob = await canvasToPngBlob(canvas)
-                    const reader = new FileReader()
-                    reader.onloadend = () => resolve(reader.result.split(',')[1])
-                    reader.onerror = reject
-                    reader.readAsDataURL(pngBlob)
-                  } catch (error) {
-                    URL.revokeObjectURL(svgUrl)
-                    reject(error)
-                  }
-                }
-                img.onerror = (e) => { URL.revokeObjectURL(svgUrl); reject(e) }
-                img.src = svgUrl
-              })
-            })
-            .then(base64 => window.electronAPI.whiteboard.savePreview(previewKey, base64))
-            .catch(err => console.warn('[WhiteboardEditor] 预览图导出失败:', err))
-        }
-      } catch (_) { /* 预览导出失败不影响主保存 */ }
+      // 手机端看的预览图：不跟着每次保存导出，停手或离开画布时再做
+      const previewKey = getWhiteboardPreviewKey(currentNote || { id: currentNoteId })
+      previewKeyRef.current = previewKey
+      if (previewKey) previewScheduler.schedule(previewKey, { elements, appState, files }, previewDelayFor(elements.length))
     } catch (error) {
       console.error('[WhiteboardEditor] 保存失败', error)
       setError('保存失败: ' + error.message)
@@ -1282,12 +1282,35 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
   const { debouncedSave, saveNow, cancelSave } = useDebouncedSave(performSaveWithLog, 1500, 5000, () => {
     if (viewOnly || !contentChangePendingRef.current) return null
     const scene = latestSceneRef.current
+    const previous = notes?.find(n => String(n.id) === String(activeNoteIdRef.current))?.content
+    // 已经落盘的图片草稿里只记文件名，不把几十 MB 的原图每画一笔抄一遍
+    const unsaved = filesNeedingSave(scene.files, savedFileIdsRef.current, previous)
     return { noteId: activeNoteIdRef.current, updates: {
       note_type: 'whiteboard',
       content: { type: 'excalidraw', version: 2, elements: scene.elements,
-        appState: scene.appState, fileMap: preserveWhiteboardFileMap(scene.elements, scene.files, notes?.find(n => String(n.id) === String(activeNoteIdRef.current))?.content) },
+        appState: scene.appState, fileMap: preserveWhiteboardFileMap(scene.elements, unsaved, previous) },
     } }
   })
+
+  // 只是平移、缩放时，画布内容没变：停手几秒后再记视图位置，不为此反复整张重写
+  const scheduleViewportSave = useCallback(() => {
+    clearTimeout(viewportSaveTimerRef.current)
+    viewportSaveTimerRef.current = setTimeout(() => {
+      viewportSaveTimerRef.current = null
+      debouncedSave()
+    }, 6000)
+  }, [debouncedSave])
+  const flushViewportSave = useRef(null)
+  flushViewportSave.current = async () => {
+    if (!viewportSaveTimerRef.current) return
+    clearTimeout(viewportSaveTimerRef.current)
+    viewportSaveTimerRef.current = null
+    await saveNow()
+  }
+  useEffect(() => {
+    const unregister = registerEditorSaver(() => flushViewportSave.current())
+    return () => { unregister(); clearTimeout(viewportSaveTimerRef.current) }
+  }, [])
 
   // 监听视图切换，从笔记视图切换出去时触发保存（仅非独立窗口模式）
   const prevViewRef = useRef(currentView)
@@ -1637,15 +1660,8 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
               if (viewportChanged) {
                 sceneRevisionRef.current += 1
                 if (!contentChangePendingRef.current) viewportOnlyChangeRef.current = true
-                if (!hasUnsavedChangesRef.current) {
-                  setHasUnsavedChanges(true)
-                  hasUnsavedChangesRef.current = true
-                }
-                const now = Date.now()
-                if (now - lastViewportSaveScheduleRef.current >= 250) {
-                  lastViewportSaveScheduleRef.current = now
-                  debouncedSave()
-                }
+                hasUnsavedChangesRef.current = true
+                scheduleViewportSave()
               }
               return
             }
@@ -1683,23 +1699,17 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
               sceneRevisionRef.current += 1
               contentChangePendingRef.current = true
               viewportOnlyChangeRef.current = false
-              if (!hasUnsavedChangesRef.current) {
-                setHasUnsavedChanges(true)
-                hasUnsavedChangesRef.current = true
-              }
+              setHasUnsavedChanges(true)
+              hasUnsavedChangesRef.current = true
+              clearTimeout(viewportSaveTimerRef.current)
+              viewportSaveTimerRef.current = null
+              if (previewKeyRef.current) previewScheduler.postpone(previewKeyRef.current)
               debouncedSave()
             } else if (viewportChanged) {
               sceneRevisionRef.current += 1
               if (!contentChangePendingRef.current) viewportOnlyChangeRef.current = true
-              if (!hasUnsavedChangesRef.current) {
-                setHasUnsavedChanges(true)
-                hasUnsavedChangesRef.current = true
-              }
-              const now = Date.now()
-              if (now - lastViewportSaveScheduleRef.current >= 250) {
-                lastViewportSaveScheduleRef.current = now
-                debouncedSave()
-              }
+              hasUnsavedChangesRef.current = true
+              scheduleViewportSave()
             }
           }}
           theme={isDark ? THEME.DARK : THEME.LIGHT}

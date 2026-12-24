@@ -30,7 +30,8 @@ import { normalizeTags } from '../utils/tagUtils'
 import { searchNotesAPI } from '../api/searchAPI'
 import logger from '../utils/logger'
 import { useLinkGraph } from './useLinkGraph'
-import { reuseUnchangedNotes, shallowEqualRecord } from './noteReuse'
+import { reuseUnchangedNotes, sameNoteRecord, shallowEqualRecord } from './noteReuse'
+import { summarizeWhiteboard } from '../utils/whiteboardSummary'
 import { shouldSkipReload } from './notesFreshness.mjs'
 
 const IS_MACOS =
@@ -738,8 +739,7 @@ const useStore = create(
                                 const contentToUse = updates.content || updatedNote.content
                                 if (contentToUse) {
                                     try {
-                                        const whiteboardData = JSON.parse(contentToUse)
-                                        const elementCount = whiteboardData.elements?.length || 0
+                                        const elementCount = summarizeWhiteboard(contentToUse).total
                                         stateUpdate.whiteboardElementCounts = elementCount
                                         logger.log(`[Store] 更新画布元素数量缓存: noteId=${id}, count=${elementCount}`)
                                     } catch (error) {
@@ -904,11 +904,15 @@ const useStore = create(
                 },
 
                 updateNoteInList: (updatedNote) => {
-                    set((state) => ({
-                        notes: state.notes.map(note =>
-                            note.id === updatedNote.id ? { ...note, ...updatedNote } : note
-                        )
-                    }))
+                    set((state) => {
+                        // 本窗口保存后主进程会把同一条笔记广播回来；内容没变就不惊动订阅者
+                        const current = state.notes.find(note => note.id === updatedNote.id)
+                        if (!current) return state
+                        const merged = { ...current, ...updatedNote }
+                        if (updatedNote.tags !== undefined) merged.tags = normalizeTags(updatedNote.tags)
+                        if (sameNoteRecord(current, merged)) return state
+                        return { notes: state.notes.map(note => note.id === updatedNote.id ? merged : note) }
+                    })
                 },
 
                 // 批量删除笔记

@@ -4,6 +4,8 @@ export const referenceUrl = (kind, id) => `app://${kind}/${encodeURIComponent(St
 export const referenceLink = (kind, item) => `[${String(item.title || item.content || '未命名').replace(/[\\[\]\r\n]/g, ' ')}](${referenceUrl(kind, item.sync_id || item.id)})`
 export function referencesIn(markdown, kind) {
   const result = new Set()
+  // 绝大多数正文（包括几 MB 的画布 JSON）根本没有应用内链接，不必跑下面两个正则
+  if (!String(markdown || '').includes('app://')) return result
   // Ignore fenced and inline code: examples are not relationships.
   const text = String(markdown || '').replace(/```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`/g, '')
   for (const match of text.matchAll(/\[(?:\\.|[^\]\\\n])*\]\(<?app:\/\/(note|todo|todo-list)\/([^\s)>]+)>?\)/g)) {

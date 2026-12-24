@@ -1,4 +1,5 @@
 import { stripMarkdownToPreviewText } from './markdownTextUtils'
+import { summarizeWhiteboard } from './whiteboardSummary'
 
 // 笔记预览文字缓存（模块级，笔记列表、引用选择器等共用，离开页面再回来仍有效）：正文没变就不重复清洗。
 // 长笔记清洗一次要对全文跑二十多个正则，而这些列表每次渲染、每行都要用到。
@@ -6,14 +7,8 @@ const previewCache = new Map()
 const computeCleanPreview = (content, noteType) => {
   if (noteType === 'whiteboard') {
     try {
-      const whiteboardData = JSON.parse(content)
-      const texts = whiteboardData.elements
-        ?.filter(e => e.type === 'text' && !e.isDeleted && e.text?.trim())
-        .map(e => stripMarkdownToPreviewText(e.text).trim())
-        .filter(Boolean) || []
-      if (texts.length > 0) return { whiteboard: texts.join(' ').substring(0, 100) }
-      const count = whiteboardData.elements?.filter(e => !e.isDeleted)?.length || 0
-      return { whiteboard: count > 0 ? `画布笔记 · ${count} 个元素` : '画布笔记' }
+      const { text, live } = summarizeWhiteboard(content)
+      return { whiteboard: text || (live > 0 ? `画布笔记 · ${live} 个元素` : '画布笔记') }
     } catch (error) {
       return { whiteboard: '画布笔记' }
     }
