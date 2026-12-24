@@ -115,7 +115,7 @@ export const renderCanvasPreview = async (elements, files = {}, { dark = false, 
   const blob = await exportToBlob({
     elements,
     files,
-    appState: { viewBackgroundColor: dark ? '#121212' : '#ffffff', exportBackground: true, exportWithDarkMode: dark },
+    appState: { viewBackgroundColor: '#ffffff', exportBackground: true, exportWithDarkMode: dark },
     mimeType: 'image/png',
     maxWidthOrHeight: maxSize,
   })

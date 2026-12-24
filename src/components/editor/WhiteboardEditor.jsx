@@ -15,7 +15,7 @@ import {
   Tooltip,
   IconButton,
 } from '@mui/material'
-import { Excalidraw, exportToBlob, exportToSvg, convertToExcalidrawElements, THEME } from '@excalidraw/excalidraw'
+import { Excalidraw, exportToBlob, exportToSvg, convertToExcalidrawElements, MainMenu, THEME } from '@excalidraw/excalidraw'
 import NoteReferencePicker from './NoteReferencePicker'
 import { noteReferenceText } from '../../utils/noteReference'
 import { useStore } from '../../store/useStore'
@@ -41,7 +41,7 @@ import useWhiteboardProperties from '../../hooks/useWhiteboardProperties'
 import useExcalidrawControlSlots from '../../hooks/useExcalidrawControlSlots'
 import { Tune, CenterFocusStrong, VisibilityOff } from '../common/AppIcons'
 import { openNoteLink } from '../../utils/linkUtils'
-import { createWhiteboardSurfaceSx, createWhiteboardSurfaceTokens } from '../../utils/whiteboardSurfaceTheme'
+import { canvasBackground, createWhiteboardSurfaceSx, createWhiteboardSurfaceTokens } from '../../utils/whiteboardSurfaceTheme'
 import WhiteboardToolbar from './WhiteboardToolbar'
 import { glassSx, glassSxFor, RADIUS } from '../../styles/materials'
 
@@ -807,7 +807,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
   const blankBoardData = useMemo(() => ({
     elements: [],
     appState: {
-      viewBackgroundColor: isDark ? '#1e1e1e' : '#ffffff',
+      viewBackgroundColor: '#ffffff',
       // 规整模式：默认使用 Helvetica（fontFamily=2）+ 直线（roughness=0）+ 实线（strokeStyle=solid）
       // 手绘模式：保留 Excalidraw 默认（Virgil + roughness=1 + solid）
       currentItemFontFamily: styleMode === 'neat' ? 2 : 1,
@@ -815,7 +815,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       currentItemStrokeStyle: 'solid',
     },
     files: {}
-  }), [isDark, styleMode])
+  }), [styleMode])
 
   // 重置Excalidraw内容的通用函数
   const resetExcalidrawContent = useCallback(async (api, note) => {
@@ -870,7 +870,8 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       setError(null)
       const elements = applyWhiteboardStyleToElements(excalidrawData.elements || [])
       const appState = {
-        ...(excalidrawData.appState || { viewBackgroundColor: '#ffffff' }),
+        ...excalidrawData.appState,
+        viewBackgroundColor: canvasBackground(excalidrawData.appState?.viewBackgroundColor),
         currentItemFontFamily: styleMode === 'neat' ? 2 : 1,
         currentItemRoughness: styleMode === 'neat' ? 0 : 1,
         currentItemStrokeStyle: 'solid',
@@ -976,7 +977,8 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         const initialScene = {
           elements: applyWhiteboardStyleToElements(excalidrawData.elements || []),
           appState: {
-            ...(excalidrawData.appState || { viewBackgroundColor: '#ffffff' }),
+            ...excalidrawData.appState,
+            viewBackgroundColor: canvasBackground(excalidrawData.appState?.viewBackgroundColor),
             currentItemFontFamily: styleMode === 'neat' ? 2 : 1,
             currentItemRoughness: styleMode === 'neat' ? 0 : 1,
             currentItemStrokeStyle: 'solid',
@@ -1731,7 +1733,16 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
               saveAsImage: false, // 禁用另存为图片（我们有自己的PNG导出）
             },
           }}
-        />
+        >
+          {/* 默认菜单带 Excalidraw 自己的社交链接，这里只留和画布有关的项 */}
+          <MainMenu>
+            <MainMenu.DefaultItems.SearchMenu />
+            <MainMenu.DefaultItems.Help />
+            <MainMenu.DefaultItems.ClearCanvas />
+            <MainMenu.Separator />
+            <MainMenu.DefaultItems.ChangeCanvasBackground />
+          </MainMenu>
+        </Excalidraw>
         {viewOnly && (
           <Tooltip title="适应内容" placement="top">
             <IconButton

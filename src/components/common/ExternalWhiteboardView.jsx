@@ -1,13 +1,14 @@
 import { useMemo } from 'react'
 import { Excalidraw, THEME } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
+import { canvasBackground } from '../../utils/whiteboardSurfaceTheme'
 
 // 外部 .excalidraw 文件：默认只读查看（可平移缩放），editable 时可直接编辑
 const ExternalWhiteboardView = ({ whiteboard, isDark, editable = false, onChange, apiRef }) => {
   const initialData = useMemo(() => ({
     elements: whiteboard?.elements || [],
     appState: {
-      viewBackgroundColor: whiteboard?.appState?.viewBackgroundColor || '#ffffff'
+      viewBackgroundColor: canvasBackground(whiteboard?.appState?.viewBackgroundColor)
     },
     files: whiteboard?.files || {},
     scrollToContent: true

@@ -180,7 +180,7 @@ export default function MCPSettings({ enabled, onEnabledChange }) {
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
                     <CodeIcon color="primary" fontSize="large" />
                     <Box sx={{ flex: 1 }}>
-                        <Typography variant="h6" sx={sectionTitleSx}>Model Context Protocol Server</Typography>
+                        <Typography variant="h6" sx={sectionTitleSx}>MCP 服务器</Typography>
 
                     </Box>
                     <Chip

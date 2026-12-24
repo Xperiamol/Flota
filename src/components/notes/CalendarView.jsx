@@ -38,11 +38,12 @@ import { useError } from '../common/ErrorProvider';
 import { isTodoCompleted, isFutureRecurringTodo, isTodoInDateInstance, isTodoCompletedOnDate, toListResult } from '../../utils/todoDisplayUtils';
 import { stripMarkdownToPreviewText } from '../../utils/markdownTextUtils'
 import { parseNoteDate } from '../../utils/noteDateUtils';
+import { canvasBackground } from '../../utils/whiteboardSurfaceTheme';
 import { buildNoteDayIndex, dayKey, formatClock, moveNoteToDay, noteCreatedDate, useNoteActivity } from '../../utils/noteCalendar'
 
 // 画布预览组件 - 只读模式
 const WhiteboardPreview = ({ content, theme }) => {
-  const previewBg = theme?.palette?.background?.paper || '#ffffff';
+  const previewBg = '#ffffff';
   const [whiteboardData, setWhiteboardData] = useState({
     elements: [],
     appState: { viewBackgroundColor: previewBg },
@@ -65,7 +66,7 @@ const WhiteboardPreview = ({ content, theme }) => {
       try {
         const parsed = JSON.parse(content);
         const elements = parsed.elements || [];
-        const appState = parsed.appState || { viewBackgroundColor: previewBg };
+        const appState = { ...parsed.appState, viewBackgroundColor: canvasBackground(parsed.appState?.viewBackgroundColor) };
         let files = {};
 
         // 处理图片文件

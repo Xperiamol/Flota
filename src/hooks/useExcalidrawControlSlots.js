@@ -4,10 +4,14 @@ const EXCALIDRAW_LABEL_OVERRIDES = {
   'zh-CN': {
     'Toggle grid': '显示网格',
     'Canvas & Shape properties': '画布与图形属性',
+    'Wrap selection in frame': '放入画框',
+    'Find on canvas': '在画布中查找',
   },
   'en-US': {
     '显示网格': 'Toggle grid',
     '画布与图形属性': 'Canvas & Shape properties',
+    '放入画框': 'Wrap selection in frame',
+    '在画布中查找': 'Find on canvas',
   },
 }
 
@@ -45,8 +49,11 @@ export default function useExcalidrawControlSlots(container, language = 'zh-CN',
   useEffect(() => {
     if (!container || !enabled) return undefined
     let frame = 0
+    let timer = 0
     let contextPoint = null
     const findSlots = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
       frame = 0
       localizeMissingExcalidrawLabels(container, language)
       const contextMenu = container.querySelector('.context-menu')
@@ -101,7 +108,12 @@ export default function useExcalidrawControlSlots(container, language = 'zh-CN',
           : next
       ))
     }
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(findSlots) }
+    // 窗口被遮挡时帧回调会暂停，定时器兜底，避免工具条一直没挂上。
+    const schedule = () => {
+      if (frame) return
+      frame = requestAnimationFrame(findSlots)
+      timer = setTimeout(findSlots, 200)
+    }
     const rememberContextPoint = event => {
       contextPoint = { x: event.clientX, y: event.clientY }
       schedule()
@@ -112,6 +124,7 @@ export default function useExcalidrawControlSlots(container, language = 'zh-CN',
     schedule()
     return () => {
       cancelAnimationFrame(frame)
+      clearTimeout(timer)
       observer.disconnect()
       container.removeEventListener('contextmenu', rememberContextPoint, true)
     }

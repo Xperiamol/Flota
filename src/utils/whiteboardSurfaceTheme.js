@@ -1,6 +1,10 @@
 import { alpha } from '@mui/material/styles'
 import { createMaterials } from '../styles/materials'
 
+// 深色主题由 Excalidraw 把整张画布反色实现，背景必须按浅色存。早期版本在深色模式下自动写入过
+// #1e1e1e / #121212（都不在画布背景预设里），反色后反而成了浅灰，读取时当作默认白底。
+export const canvasBackground = color => (!color || /^#(1e1e1e|121212)$/i.test(color) ? '#ffffff' : color)
+
 export const createWhiteboardSurfaceTokens = ({ isDark, primaryColor }) => {
   const accent = primaryColor || '#1976d2'
   const text = isDark ? '#f2f2f3' : '#1f1f22'
@@ -50,7 +54,8 @@ export const createWhiteboardSurfaceSx = ({ isDark, primaryColor }) => {
     selectedBorder,
   } = tokens
 
-  return {
+  // Excalidraw 在 .excalidraw / .theme--dark 上声明了自己的变量，设在外层容器上会被盖掉。
+  const variables = {
     '--color-primary': accent,
     '--color-primary-hover': accent,
     '--color-primary-darker': accent,
@@ -67,17 +72,25 @@ export const createWhiteboardSurfaceSx = ({ isDark, primaryColor }) => {
     '--text-primary-color': text,
     '--icon-fill-color': muted,
     '--keybinding-color': muted,
+    '--color-slider-track': selectedBorder,
+    '--color-slider-thumb': accent,
+  }
 
+  return {
+    '& .excalidraw, & .excalidraw.theme--dark': variables,
     '& .excalidraw .HintViewer': { display: 'none !important' },
     '& .excalidraw .App-menu_top': {
       position: 'relative !important',
-      alignItems: 'center !important',
+      // 顶部对齐：属性面板展开会撑高这一行，居中对齐会让菜单和素材库按钮跟着往下跳。
+      alignItems: 'start !important',
       gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr) !important',
       gap: '12px !important',
     },
-    '& .excalidraw .App-menu_top > *': { alignSelf: 'center' },
+    '& .excalidraw .App-menu_top > *': { alignSelf: 'start' },
+    // 两侧按钮高 40，中间工具条高 48：下移 4px 共用一条中线。
     '& .excalidraw .App-menu_top > .App-menu_top__left': {
       gridColumn: '1 !important',
+      marginTop: '4px',
     },
     '& .excalidraw .App-menu_top > .shapes-section': {
       position: 'absolute !important',
@@ -91,6 +104,7 @@ export const createWhiteboardSurfaceSx = ({ isDark, primaryColor }) => {
     },
     '& .excalidraw .layer-ui__wrapper__top-right': {
       gridColumn: '3 !important',
+      marginTop: '4px',
       alignItems: 'center',
       justifyContent: 'flex-end',
       zIndex: 2,
@@ -318,6 +332,11 @@ export const createWhiteboardSurfaceSx = ({ isDark, primaryColor }) => {
     '& .excalidraw .flota-context-menu-item': {
       color: `${text} !important`,
     },
+    '& .excalidraw .context-menu-item-separator': {
+      borderTopColor: isDark ? alpha('#ffffff', 0.08) : alpha('#161618', 0.08),
+    },
+    // 只有选中图片时才往里放东西，空着时不能占一条空白。
+    '& .excalidraw .flota-context-menu-host:empty': { display: 'none' },
     '& .excalidraw .flota-context-menu-host': {
       marginBottom: '4px',
       paddingBottom: '4px',
