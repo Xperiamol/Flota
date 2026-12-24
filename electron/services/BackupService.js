@@ -15,6 +15,20 @@ const DATA_DIRS = ['images', 'audio', 'attachments', 'wallpaper'];
 // 本地同步缓存：恢复后必须清掉，否则同步会把"备份之后新建的笔记"当成本机删掉的，去删其他设备上的
 const SYNC_CACHE_FILES = ['sync-manifest.json', 'sync-widgets-v2-manifest.json'];
 
+// 数据目录里的子目录可能链接到别的磁盘，改名会跨设备失败，退回复制并保留修改时间
+function moveIntoPlace(from, to) {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  try {
+    fs.renameSync(from, to);
+  } catch (error) {
+    if (error.code !== 'EXDEV') throw error;
+    const { atime, mtime } = fs.statSync(from);
+    fs.rmSync(to, { force: true });
+    fs.copyFileSync(from, to);
+    fs.utimesSync(to, atime, mtime);
+  }
+}
+
 class BackupService {
   /**
    * 创建完整备份（数据库 + 图片 + 音频 + 附件 + 壁纸）
@@ -101,6 +115,7 @@ class BackupService {
    */
   async restoreBackup() {
     let stagingDir = null;
+    let stagingData = null;
     try {
       const result = await dialog.showOpenDialog({
         title: '选择备份文件',
@@ -143,9 +158,13 @@ class BackupService {
       const safetyCopy = path.join(safetyDir, `pre-restore-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.db`);
       await dbManager.backup(safetyCopy);
 
-      // 图片等文件先解出来，数据库最后换：中途出错时现有数据库原样保留，应用还能继续用
+      // 图片等文件先全部解到旁边的临时目录（解压时会校验），都完好才挪进数据目录：
+      // 直接往现用目录里解，备份里有一个坏文件就会留下半套被覆盖、被写坏的附件
       const dataNames = names.filter((name) => DATA_DIRS.some((dir) => name.startsWith(`${dir}/`)));
-      await extractZip(source, dataNames, userDataPath);
+      stagingData = await fsp.mkdtemp(path.join(userDataPath, '.restore-'));
+      await extractZip(source, dataNames, stagingData);
+      // 数据库最后换：中途出错时现有数据库原样保留，应用还能继续用
+      for (const name of dataNames) moveIntoPlace(path.join(stagingData, name), path.join(userDataPath, name));
 
       // 3. 关闭连接后替换数据库（正在使用的库文件不能直接覆盖）
       dbManager.close();
@@ -169,7 +188,9 @@ class BackupService {
       console.error('恢复备份失败:', error);
       return { success: false, error: error.message };
     } finally {
-      if (stagingDir) fs.rmSync(stagingDir, { recursive: true, force: true });
+      for (const dir of [stagingDir, stagingData]) {
+        if (dir) fs.rmSync(dir, { recursive: true, force: true });
+      }
     }
   }
 

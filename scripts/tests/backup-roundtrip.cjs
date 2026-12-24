@@ -95,6 +95,28 @@ const assert = (value, message) => { if (!value) throw new Error(message) }
   safety.close()
   assert(safetyTitles.includes('备份之后新建的'), '另存的数据库不是恢复前的状态')
 
+  // 备份里某个附件损坏：恢复要整体失败，现用的图片和附件一个字节都不能动
+  const zipBytes = fs.readFileSync(backupZip)
+  let patched = 0
+  for (const [signature, nameAt, crcAt] of [[0x04034b50, 30, 14], [0x02014b50, 46, 16]]) {
+    for (let at = 0; at + nameAt < zipBytes.length; at++) {
+      if (zipBytes.readUInt32LE(at) !== signature) continue
+      if (!zipBytes.subarray(at + nameAt).toString('latin1', 0, 19).startsWith('attachments/doc.pdf')) continue
+      zipBytes.writeUInt32LE((zipBytes.readUInt32LE(at + crcAt) ^ 1) >>> 0, at + crcAt)
+      patched++
+    }
+  }
+  assert(patched === 2, `没改到损坏条目: ${patched}`)
+  fs.writeFileSync(backupZip, zipBytes)
+  const live = { 'images/1_a.png': 'current-image', 'attachments/doc.pdf': 'current-pdf' }
+  for (const [name, text] of Object.entries(live)) fs.writeFileSync(path.join(userData, name), text)
+  const broken = await new BackupService().restoreBackup()
+  assert(!broken.success, '损坏的备份不应恢复成功')
+  for (const [name, text] of Object.entries(live)) {
+    assert(fs.readFileSync(path.join(userData, name), 'utf8') === text, `恢复失败后现用文件被改动: ${name}`)
+  }
+  assert(!fs.readdirSync(userData).some((name) => name.startsWith('.restore-')), '临时恢复目录没清掉')
+
   print('RESULT ok')
 })().catch((error) => {
   print(`ERROR ${error.stack || error}`)
