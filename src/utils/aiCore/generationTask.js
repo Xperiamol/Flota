@@ -3,6 +3,7 @@ const tasks = new Map()
 const listeners = new Set()
 const emit = () => listeners.forEach(listener => listener())
 export const subscribeGenerationTasks = listener => { listeners.add(listener); return () => listeners.delete(listener) }
+export const hasRunningGenerationTask = () => tasks.size > 0
 export const getGenerationTaskPhase = id => tasks.get(id)?.phase || null
 export const cancelGenerationTask = id => tasks.get(id)?.cancel() || false
 const abortError = () => Object.assign(new Error('已停止生成'), { name: 'AbortError' })

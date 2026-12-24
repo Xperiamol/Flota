@@ -261,6 +261,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getWindowById: inv('window:get-by-id'),
     closeWindow: inv('window:close-window'),
     windowReady: inv('window:ready'),
+    // 主窗口被释放后重建：告诉主进程界面挂载好了，并取回之前所在的页面
+    rendererReady: () => ipcRenderer.send('window:renderer-ready'),
+    takeRestoreState: inv('window:take-restore-state'),
     getInitData: inv('window:get-init-data'),
     onWindowStateChanged: listen('window:state-changed'),
     onWindowCreated: listen('window:created'),

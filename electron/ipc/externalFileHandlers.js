@@ -13,7 +13,7 @@ const wrap = (fn) => async (...args) => {
 }
 
 // 外部文件窗口：只允许读写由系统或打开对话框登记过的路径
-const registerExternalFileHandlers = ({ externalFileService, getMainWindow }) => {
+const registerExternalFileHandlers = ({ externalFileService, showMainWindow }) => {
   ipcMain.handle('external-file:stage-draft', wrap((_event, filePath, draft) => externalFileService.stageDraft(filePath, draft)))
   ipcMain.handle('external-file:clear-draft', wrap((_event, filePath, token) => externalFileService.clearDraft(filePath, token)))
 
@@ -38,7 +38,7 @@ const registerExternalFileHandlers = ({ externalFileService, getMainWindow }) =>
 
   // 选中的文件各自在独立窗口中打开
   ipcMain.handle('external-file:show-open-dialog', async (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender) || getMainWindow()
+    const win = BrowserWindow.fromWebContents(event.sender) || showMainWindow()
     const result = await dialog.showOpenDialog(win, {
       title: '打开文件',
       properties: ['openFile', 'multiSelections'],
@@ -89,13 +89,8 @@ const registerExternalFileHandlers = ({ externalFileService, getMainWindow }) =>
 
   // 导入为笔记后，在主窗口中打开这条笔记
   ipcMain.handle('external-file:show-note', (_event, noteId) => {
-    const win = getMainWindow()
-    if (!win || win.isDestroyed()) return { success: false, error: '主窗口不可用' }
-    if (win.isMinimized()) win.restore()
-    win.show()
-    win.focus()
-    win.webContents.send('app-menu:command', { command: 'open-note', payload: noteId })
-    return { success: true }
+    const shown = showMainWindow((win) => win.webContents.send('app-menu:command', { command: 'open-note', payload: noteId }))
+    return shown ? { success: true } : { success: false, error: '主窗口不可用' }
   })
 }
 

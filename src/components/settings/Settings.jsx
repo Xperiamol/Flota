@@ -613,10 +613,15 @@ const Settings = () => {
     const checkForUpdates = useStore((state) => state.checkForUpdates);
     const prefs = usePrefsStore();
     const [closeToTray, setCloseToTray] = useState(true);
+    const [releaseHiddenWindow, setReleaseHiddenWindow] = useState(true);
     useEffect(() => {
         window.electronAPI?.settings?.get?.('close_to_tray').then((result) => {
             const value = result?.data ?? result;
             if (value === false || value === 'false') setCloseToTray(false);
+        }).catch(() => {});
+        window.electronAPI?.settings?.get?.('release_hidden_window').then((result) => {
+            const value = result?.data ?? result;
+            if (value === false || value === 'false') setReleaseHiddenWindow(false);
         }).catch(() => {});
     }, []);
     const savePref = (key, value) => {
@@ -1322,6 +1327,19 @@ const Settings = () => {
                                 value={closeToTray ? 'tray' : 'quit'}
                                 onChange={(value) => { setCloseToTray(value === 'tray'); handleSettingChange('close_to_tray', value === 'tray'); }} />}
                         />
+                        {closeToTray && (
+                        <SettingRow
+                            primary="隐藏到托盘后释放内存"
+                            secondary="隐藏 5 分钟后关掉界面，少占几百 MB；再打开会多等一两秒"
+                            action={(
+                                <Switch
+                                    checked={releaseHiddenWindow}
+                                    onChange={(event) => { setReleaseHiddenWindow(event.target.checked); handleSettingChange('release_hidden_window', event.target.checked); }}
+                                    inputProps={{ 'aria-label': '隐藏到托盘后释放内存' }}
+                                />
+                            )}
+                        />
+                        )}
                         <SettingRow
                             primary={t('settings.defaultMinibarMode')}
                             secondary={t('settings.defaultMinibarModeDesc')}

@@ -32,6 +32,7 @@ import {
 import { useStore } from '../../store/useStore';
 import { isTodoCompleted, isFutureRecurringTodo } from '../../utils/todoDisplayUtils';
 import { glassSxFor } from '../../styles/materials'
+import { useReleaseBlocker } from '../../utils/releaseGuard';
 
 const LONG_PRESS_DURATION = 1200;
 
@@ -99,6 +100,7 @@ const FocusModeView = ({
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isFocusing, setIsFocusing] = useState(false);
+  useReleaseBlocker(isFocusing);
   const [isPaused, setIsPaused] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   // 本次专注里已经写进待办的秒数：暂停、每分钟自动存档都会先存一部分，结束时只补存剩下的

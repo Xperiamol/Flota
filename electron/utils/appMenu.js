@@ -7,16 +7,11 @@ const { app, Menu, shell } = require('electron')
 
 const REPO_URL = 'https://github.com/Xperiamol/Flota'
 
-const installAppMenu = ({ getMainWindow, isDev = false }) => {
+const installAppMenu = ({ showMainWindow, isDev = false }) => {
   if (process.platform !== 'darwin') return
 
   const send = (command, payload) => {
-    const win = getMainWindow?.()
-    if (!win || win.isDestroyed()) return
-    if (win.isMinimized()) win.restore()
-    win.show()
-    win.focus()
-    win.webContents.send('app-menu:command', { command, payload })
+    showMainWindow?.((win) => win.webContents.send('app-menu:command', { command, payload }))
   }
 
   // 仅展示快捷键提示，实际由全局快捷键或渲染层处理

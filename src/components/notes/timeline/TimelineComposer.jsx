@@ -15,6 +15,7 @@ import {
 } from '../../../styles/floatingComposerSx'
 import WinterTrim from '../../common/WinterTrim'
 import { IMAGE_EXT, appendDraftText, attachmentToMarkdown, parseTodoInput } from './timelineContent'
+import { useReleaseBlocker } from '../../../utils/releaseGuard'
 
 // 时间轴底部的输入框。
 //
@@ -92,6 +93,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
   const theme = useTheme()
   const [draft, setDraft] = useState('')
   const [attachments, setAttachments] = useState([])
+  useReleaseBlocker(attachments.length > 0)
   const [submitting, setSubmitting] = useState(false)
   const [importing, setImporting] = useState(false)
   const [dragActive, setDragActive] = useState(false)
@@ -322,6 +324,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
             sx={{ ...floatingComposerToolSx(theme), mb: '2px' }}
           />
           <InputBase
+            data-draft
             inputRef={inputRef}
             multiline
             maxRows={4}

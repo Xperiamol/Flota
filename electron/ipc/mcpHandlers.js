@@ -11,7 +11,7 @@ function wrap(ch, fn) {
 /**
  * MCP 相关 IPC 处理器
  */
-function setupMCPHandlers(mcpDownloader, mainWindow) {
+function setupMCPHandlers(mcpDownloader, getMainWindow) {
   wrap('mcp:isInstalled', () => mcpDownloader.isInstalled());
   wrap('mcp:getInstallInfo', () => mcpDownloader.getInstallInfo());
 
@@ -25,21 +25,23 @@ function setupMCPHandlers(mcpDownloader, mainWindow) {
       }
 
       // 显示下载对话框
-      const shouldDownload = await mcpDownloader.showDownloadDialog(mainWindow);
+      const shouldDownload = await mcpDownloader.showDownloadDialog(getMainWindow());
       if (!shouldDownload) {
         return { success: false, error: '用户取消下载' };
       }
 
       // 监听进度事件并转发给渲染进程
       const progressListener = (data) => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('mcp:install-progress', data);
+        const win = getMainWindow();
+        if (win && !win.isDestroyed()) {
+          win.webContents.send('mcp:install-progress', data);
         }
       };
 
       const retryListener = (data) => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('mcp:install-progress', {
+        const win = getMainWindow();
+        if (win && !win.isDestroyed()) {
+          win.webContents.send('mcp:install-progress', {
             ...data,
             percent: data?.percent || 0,
             status: 'retrying'
@@ -50,8 +52,9 @@ function setupMCPHandlers(mcpDownloader, mainWindow) {
       mcpDownloader.on('download-progress', progressListener);
       mcpDownloader.on('download-retry', retryListener);
       mcpDownloader.on('extract-start', () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('mcp:install-progress', { 
+        const win = getMainWindow();
+        if (win && !win.isDestroyed()) {
+          win.webContents.send('mcp:install-progress', { 
             percent: 90, 
             status: 'extracting' 
           });

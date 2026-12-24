@@ -295,7 +295,7 @@ export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }) {
         </ButtonBase>
       )}
       <Box onClick={stop} sx={(theme) => ({ mt: 1, pt: 1, borderTop: `1px solid ${theme.palette.divider}` })}>
-        <InputBase fullWidth value={draft} placeholder="＋ 添加今天的待办" onChange={(event) => setDraft(event.target.value)}
+        <InputBase data-draft fullWidth value={draft} placeholder="＋ 添加今天的待办" onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) add() }}
           inputProps={{ 'aria-label': '添加今天的待办' }} sx={{ fontSize: 14, py: 0.25 }} />
       </Box>
@@ -549,7 +549,7 @@ export function QuickNoteCard() {
         border: `1px solid ${theme.palette.divider}`, transition: 'border-color 150ms ease, box-shadow 150ms ease',
         '&:focus-within': { borderColor: alpha(theme.palette.primary.main, 0.55), boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.1)}` },
       })}>
-        <InputBase fullWidth multiline minRows={2} maxRows={8} value={draft} placeholder="记下一个想法…"
+        <InputBase data-draft fullWidth multiline minRows={2} maxRows={8} value={draft} placeholder="记下一个想法…"
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) { event.preventDefault(); save() }

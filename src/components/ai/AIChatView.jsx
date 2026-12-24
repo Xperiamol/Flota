@@ -34,6 +34,7 @@ import useAIChatSession from '../../hooks/useAIChatSession'
 import { notifyError, notifySuccess } from '../../utils/notify'
 import { isImeComposing } from '../../utils/imeUtils'
 import { TypewriterText } from './thinking'
+import { useReleaseBlocker } from '../../utils/releaseGuard'
 
 // ─── Markdown 渲染（react-markdown + remark-gfm） ───
 
@@ -339,6 +340,7 @@ export default function AIChatView({ onTodoUpdated }) {
 
   const [input, setInput] = useState('')
   const [pendingImages, setPendingImages] = useState([]) // [{ id, dataUrl }]
+  useReleaseBlocker(pendingImages.length > 0)
   const [visionEnabled, setVisionEnabled] = useState(false)
   const [messageContextMenu, setMessageContextMenu] = useState(null)
   const [inputContextMenu, setInputContextMenu] = useState(null)
@@ -870,6 +872,7 @@ export default function AIChatView({ onTodoUpdated }) {
           )}
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-end' }}>
           <TextField
+            data-draft
             inputRef={inputRef}
             fullWidth
             multiline

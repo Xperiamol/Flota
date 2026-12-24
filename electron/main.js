@@ -1,4 +1,5 @@
-const { saveAllWindows } = require('./utils/saveWindows')
+const { saveAllWindows, saveWindow } = require('./utils/saveWindows')
+const { WindowReleaser } = require('./services/windowReleaser')
 const { app, BrowserWindow, Notification, shell, Tray, Menu, nativeImage, protocol, nativeTheme, net, session, ipcMain } = require('electron')
 const path = require('path')
 
@@ -156,6 +157,51 @@ let tray = null
 let pluginManager
 let cspConfigured = false
 
+// 布尔设置在启动早期、窗口事件里同步读取
+function readSettingFlag(key, fallback = true) {
+  try {
+    const SettingDAO = require('./dao/SettingDAO')
+    const row = new SettingDAO().get(key)
+    if (row && row.value !== undefined) return row.value !== false && row.value !== 'false'
+  } catch {}
+  return fallback
+}
+
+// 隐藏到托盘一段时间后释放主窗口（见 services/windowReleaser.js）
+const windowReleaser = new WindowReleaser({
+  getWindow: () => mainWindow,
+  isEnabled: () => !app.isQuiting && readSettingFlag('release_hidden_window'),
+  isBusy: () => Boolean(services.conversationSessions?.runs.size),
+  flush: (win) => saveWindow(win),
+  destroy: (win) => {
+    console.log('[Main] 主窗口隐藏已久，释放界面进程')
+    mainWindow = null
+    win.destroy()
+  },
+  delayMs: Number(process.env.FLOTA_RELEASE_DELAY_MS) || undefined
+})
+
+// 当前主窗口的界面挂载完成后兑现；发给界面的消息太早会丢
+let mainWindowReady = Promise.resolve(null)
+
+function presentWindow(win) {
+  if (win.isMinimized()) win.restore()
+  if (!win.isVisible()) win.show()
+  win.focus()
+}
+
+/**
+ * 把主窗口叫到前面（已释放则先重建），然后执行要做的事。
+ * @returns {boolean} 主窗口不可用（正在启动或退出）时返回 false
+ */
+function showMainWindow(then) {
+  if (mainWindow && !mainWindow.isDestroyed()) presentWindow(mainWindow)
+  else if (windowReleaser.released && !app.isQuiting) createWindow() // 加载好后自己显示
+  else return false
+  if (then) mainWindowReady.then((win) => { if (win && !win.isDestroyed()) then(win) })
+  return true
+}
+
 // 外部文件（双击 .md / .excalidraw、拖到 Dock、「打开方式」）
 const externalFileService = new ExternalFileService()
 // 每个文件在自己的独立窗口中打开；窗口管理器就绪前的文件先排队
@@ -269,6 +315,18 @@ function createWindow() {
     titleBarStyle: 'hidden', // 隐藏默认标题栏，使用自定义标题栏
     frame: false, // 完全隐藏窗口边框
     show: false // 先不显示窗口，等加载完成后再显示
+  })
+
+  const createdWindow = mainWindow
+  windowReleaser.released = false
+  windowReleaser.attach(createdWindow)
+  mainWindowReady = new Promise((resolve) => {
+    const onReady = (event) => {
+      if (createdWindow.isDestroyed() || event.sender !== createdWindow.webContents) return
+      ipcMain.off('window:renderer-ready', onReady)
+      resolve(createdWindow)
+    }
+    ipcMain.on('window:renderer-ready', onReady)
   })
 
   // 所有显示路径（启动、托盘、全局快捷键、第二实例）最终都会触发 show。
@@ -471,7 +529,7 @@ function createWindow() {
     // 取消引用window对象，如果你的应用支持多窗口，
     // 通常会把多个window对象存放在一个数组里，
     // 与此同时，你应该删除相应的元素。
-    mainWindow = null
+    if (mainWindow === createdWindow) mainWindow = null
   })
 }
 
@@ -586,15 +644,7 @@ function createTray() {
     const contextMenu = Menu.buildFromTemplate([
       {
         label: '显示主窗口',
-        click: () => {
-          if (mainWindow) {
-            if (mainWindow.isMinimized()) {
-              mainWindow.restore()
-            }
-            mainWindow.show()
-            mainWindow.focus()
-          }
-        }
+        click: () => { showMainWindow() }
       },
       {
         label: '隐藏窗口',
@@ -609,14 +659,7 @@ function createTray() {
         label: '新建笔记',
         accelerator: 'CmdOrCtrl+N',
         click: () => {
-          if (mainWindow) {
-            mainWindow.webContents.send('create-new-note')
-            if (mainWindow.isMinimized()) {
-              mainWindow.restore()
-            }
-            mainWindow.show()
-            mainWindow.focus()
-          }
+          showMainWindow((win) => win.webContents.send('create-new-note'))
         }
       },
       {
@@ -645,14 +688,7 @@ function createTray() {
       {
         label: '设置',
         click: () => {
-          if (mainWindow) {
-            mainWindow.webContents.send('open-settings')
-            if (mainWindow.isMinimized()) {
-              mainWindow.restore()
-            }
-            mainWindow.show()
-            mainWindow.focus()
-          }
+          showMainWindow((win) => win.webContents.send('open-settings'))
         }
       },
       { type: 'separator' },
@@ -670,17 +706,8 @@ function createTray() {
 
     // 双击托盘图标显示/隐藏主窗口
     tray.on('double-click', () => {
-      if (mainWindow) {
-        if (mainWindow.isVisible()) {
-          mainWindow.hide()
-        } else {
-          if (mainWindow.isMinimized()) {
-            mainWindow.restore()
-          }
-          mainWindow.show()
-          mainWindow.focus()
-        }
-      }
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) mainWindow.hide()
+      else showMainWindow()
     })
 
     console.log('系统托盘创建成功')
@@ -784,11 +811,7 @@ async function initializeServices() {
         if (!Notification.isSupported()) return
         const notification = new Notification({ title, body, silent: false })
         notification.on('click', () => {
-          if (!mainWindow || mainWindow.isDestroyed()) return
-          if (mainWindow.isMinimized()) mainWindow.restore()
-          if (!mainWindow.isVisible()) mainWindow.show()
-          mainWindow.focus()
-          mainWindow.webContents.send('widget:open-instance', { widgetId, instanceId })
+          showMainWindow((win) => win.webContents.send('widget:open-instance', { widgetId, instanceId }))
         })
         notification.show()
       }
@@ -920,11 +943,7 @@ async function initializeServices() {
             : `没有完成：${String(outcome.error || '未知原因').slice(0, 80)}`
           const notification = new Notification({ title: `⏰ ${task.title}`, body, silent: false })
           notification.on('click', () => {
-            if (!mainWindow || mainWindow.isDestroyed()) return
-            if (mainWindow.isMinimized()) mainWindow.restore()
-            if (!mainWindow.isVisible()) mainWindow.show()
-            mainWindow.focus()
-            mainWindow.webContents.send('ai:open-conversation', { conversationId: task.id })
+            showMainWindow((win) => win.webContents.send('ai:open-conversation', { conversationId: task.id }))
           })
           notification.show()
         },
@@ -1018,14 +1037,8 @@ async function initializeServices() {
 
     // 监听通知点击事件，打开主窗口并聚焦到待办事项
     services.notificationService.on('notification-clicked', (todo) => {
-      if (mainWindow) {
-        if (mainWindow.isMinimized()) mainWindow.restore()
-        if (!mainWindow.isVisible()) mainWindow.show()
-        mainWindow.focus()
-
-        // 发送事件到渲染进程，让前端跳转到对应的待办事项
-        mainWindow.webContents.send('todo:focus', todo.id)
-      }
+      // 发送事件到渲染进程，让前端跳转到对应的待办事项
+      showMainWindow((win) => win.webContents.send('todo:focus', todo.id))
     })
 
     // 初始化窗口管理器
@@ -1203,14 +1216,7 @@ if (!gotTheLock) {
     console.log('检测到第二个实例启动，聚焦到主窗口')
     // Windows / Linux：应用已运行时双击文件，文件路径在第二个实例的命令行里
     extractFilesFromArgv(commandLine).forEach((filePath) => externalFileService.open(filePath))
-    // 如果主窗口存在，显示并聚焦
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) {
-        mainWindow.restore()
-      }
-      mainWindow.show()
-      mainWindow.focus()
-    }
+    showMainWindow()
   })
 
   // Electron初始化完成，创建窗口
@@ -1407,27 +1413,24 @@ if (!gotTheLock) {
       console.error('[启动] 加载代理配置失败:', error)
     }
 
+    ipcMain.handle('window:take-restore-state', () => windowReleaser.takeSnapshot())
     createWindow()
     if (services.retrieval) retrievalStartTimer = setTimeout(() => services.retrieval.start(), 3000)
     createTray()
     // 桌面卡片点击：把主窗口拿到前面并打开对应页面（{ view, filterBy?, pluginStore? }）
     ipcMain.handle('app:open-view', (_event, target) => {
-      if (!mainWindow || mainWindow.isDestroyed()) return { success: false, error: '主窗口不可用' }
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      if (!mainWindow.isVisible()) mainWindow.show()
-      mainWindow.focus()
-      if (target && typeof target === 'object') mainWindow.webContents.send('app:open-view', target)
-      return { success: true }
+      const send = target && typeof target === 'object' ? (win) => win.webContents.send('app:open-view', target) : undefined
+      return showMainWindow(send) ? { success: true } : { success: false, error: '主窗口不可用' }
     })
     // 恢复固定在桌面的组件（不阻塞启动）
     services.desktopWidgets?.restoreAll().catch((error) => console.warn('[DesktopWidgets] 恢复失败', error?.message))
-    installAppMenu({ getMainWindow: () => mainWindow, isDev })
+    installAppMenu({ showMainWindow, isDev })
 
     // Windows / Linux 冷启动时双击文件，路径在 argv 里
     extractFilesFromArgv(process.argv).forEach((filePath) => externalFileService.open(filePath))
 
     // 设置 MCP 相关 IPC 处理器（在窗口创建后）
-    setupMCPHandlers(services.mcpDownloader, mainWindow)
+    setupMCPHandlers(services.mcpDownloader, () => mainWindow)
 
     // 监听系统主题变化
     nativeTheme.on('updated', () => {
@@ -1459,8 +1462,8 @@ if (!gotTheLock) {
     }
 
     // 设置快捷键服务的主窗口和窗口管理器引用
-    if (shortcutService && mainWindow) {
-      shortcutService.setMainWindow(mainWindow)
+    if (shortcutService) {
+      shortcutService.setMainWindow({ get: () => mainWindow, show: showMainWindow })
       shortcutService.setWindowManager(windowManager)
 
       // 加载并注册快捷键
@@ -1520,8 +1523,8 @@ if (!gotTheLock) {
 // 当所有窗口关闭时的处理
 app.on('window-all-closed', () => {
   // 检查主窗口是否还存在（可能只是隐藏到托盘）
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    // 主窗口存在（可能隐藏到托盘），继续运行
+  if ((mainWindow && !mainWindow.isDestroyed()) || windowReleaser.released) {
+    // 主窗口存在（可能隐藏到托盘，或隐藏久了已释放），继续运行
     console.log('所有窗口已关闭，主窗口在托盘中，应用继续运行')
   } else {
     // 主窗口不存在，说明是独立窗口单独运行后关闭，退出应用
@@ -1534,13 +1537,7 @@ app.on('window-all-closed', () => {
 
 app.on('activate', () => {
   // macOS 点击 Dock 图标时恢复已隐藏的主窗口；窗口确实不存在才重建。
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.show()
-    mainWindow.focus()
-  } else if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow()
-  }
+  if (!showMainWindow() && BrowserWindow.getAllWindows().length === 0) createWindow()
 })
 
 // 在这个文件中，你可以包含应用的其他主进程代码
@@ -1679,7 +1676,7 @@ registerShortcutHandlers(() => services.shortcutService)
 registerMediaHandlers(services)
 registerAttachmentsHandlers(services)
 registerWhiteboardHandlers()
-registerExternalFileHandlers({ externalFileService, getMainWindow: () => mainWindow })
+registerExternalFileHandlers({ externalFileService, showMainWindow })
 
 // 应用退出时清理资源
 let isQuittingApp = false;

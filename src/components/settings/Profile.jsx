@@ -307,6 +307,7 @@ const Profile = () => {
           <WinterTrim />
           <FlotaAIIcon sx={{ fontSize: 18, color: 'primary.main' }} />
           <InputBase
+            data-draft
             fullWidth
             value={aiDraft}
             placeholder="问 FlotaAI…"

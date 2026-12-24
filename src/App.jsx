@@ -56,6 +56,8 @@ import { ErrorProvider } from './components/common/ErrorProvider'
 import logger from './utils/logger'
 import { confirmAction, notifyWithAction, reportResult } from './utils/notify'
 import { deleteTodosWithUndo, offerNoteUndo } from './utils/undoableDelete'
+import { isReleaseBlocked } from './utils/releaseGuard'
+import { hasRunningGenerationTask } from './utils/aiCore/generationTask'
 
 // 懒加载非首屏组件，减少初始bundle大小
 const TodoView = lazy(() => import('./components/todos/TodoView'))
@@ -872,6 +874,36 @@ function App() {
       }
     }
   }, [createNote])
+
+  // 主窗口隐藏久了会被主进程释放（electron/services/windowReleaser.js）：
+  // 这里回答“现在能不能关”，重建后回到原来的页面。
+  useEffect(() => {
+    window.__flotaPrepareRelease = () => {
+      if (isReleaseBlocked() || hasRunningGenerationTask()) return null
+      const state = useStore.getState()
+      return { view: state.currentView, noteId: state.selectedNoteId, settingsTab: state.settingsTabValue }
+    }
+    return () => { delete window.__flotaPrepareRelease }
+  }, [])
+  useEffect(() => {
+    if (!appReady) return
+    const restore = async () => {
+      try {
+        const snapshot = (await window.electronAPI?.window?.takeRestoreState?.()) || null
+        const saved = snapshot?.data ?? snapshot
+        if (!saved?.view) return
+        const state = useStore.getState()
+        if (saved.noteId) await state.loadNotes()
+        state.setCurrentView(saved.view)
+        state.setSettingsTabValue(saved.settingsTab || 0)
+        if (saved.noteId) state.setSelectedNoteId(saved.noteId)
+      } catch (error) {
+        logger.warn('[App] 恢复上次位置失败:', error)
+      }
+    }
+    // 先回到原位置，再接收「打开某条待办」之类的指令，指令才不会被盖掉
+    restore().finally(() => window.electronAPI?.window?.rendererReady?.())
+  }, [appReady])
 
   // macOS 菜单栏命令（electron/utils/appMenu.js）
   useEffect(() => {

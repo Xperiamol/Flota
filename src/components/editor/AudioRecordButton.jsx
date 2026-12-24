@@ -3,10 +3,12 @@ import { IconButton, Tooltip } from '@mui/material'
 import { Mic as MicIcon, Stop as StopIcon } from '../common/AppIcons'
 import { blobToWav } from '../../utils/audioCodec'
 import { notifyError } from '../../utils/notify'
+import { useReleaseBlocker } from '../../utils/releaseGuard'
 
 const AudioRecordButton = ({ onAudioInsert, onTranscription, disabled = false, sx }) => {
   const [isRecording, setIsRecording] = useState(false)
   const [sttBusy, setSttBusy] = useState(false)
+  useReleaseBlocker(isRecording || sttBusy)
   const mediaRecorderRef = useRef(null)
   const chunksRef = useRef([])
   const streamRef = useRef(null)
