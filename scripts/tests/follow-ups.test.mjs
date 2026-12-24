@@ -79,6 +79,7 @@ test('caps each note and links the todo back to its source', () => {
 })
 
 test('reads screenshot style dates and pickup codes', () => {
+  assert.equal(extractFollowUps([note(9, '复查时间:2026-12-3014:00')], { now })[0].text, '复查时间:2026-12-30 14:00')
   assert.equal(detectTaskHint('复查时间：2026-12-30 14:00', now).dueDate, '2026-12-30 14:00:00')
   assert.equal(detectTaskHint('复查时间:2026-12-3014:00', now).dueDate, '2026-12-30 14:00:00')
   assert.equal(detectTaskHint('2026.11.02 体检', now), null)

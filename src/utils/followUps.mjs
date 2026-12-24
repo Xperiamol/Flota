@@ -1,7 +1,7 @@
 // 「待跟进」：从最近的笔记里找出写了要做、但还没建成待办的事。纯本地，不联网、不改动笔记。
 // 手机端同一套规则在 data/util/FollowUps.kt。
 import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
-import { dateKey, dayDiff, dayLabel, detectTaskHint, hasAbsoluteDate } from './taskHint.mjs'
+import { dateKey, dayDiff, dayLabel, detectTaskHint, hasAbsoluteDate, unglueDateTime } from './taskHint.mjs'
 
 const RECENT_DAYS = 14
 const EXPIRED_DAYS = 7
@@ -22,7 +22,7 @@ const parseTime = (value) => {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-export const plainLine = (line) => String(line || '')
+export const plainLine = (line) => unglueDateTime(String(line || ''))
   .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
   .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
   .replace(/\[\[([^\]]+)\]\]/g, '$1')

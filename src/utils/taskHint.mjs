@@ -13,6 +13,7 @@ const MONTH_DAY = /(?<!\d)(\d{1,2})月(\d{1,2})[日号]/
 const FULL_DATE = /(?<!\d)(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/
 // 图片识别常把日期和时间之间的空格吃掉：2026-12-3014:00
 const GLUED_TIME = /(20\d{2}[-/.]\d{1,2}[-/.](?:3[01]|[12]\d|0?[1-9]))(?=(?:[01]\d|2[0-3])[:：]\d{2})/g
+export const unglueDateTime = (text) => text.replace(GLUED_TIME, '$1 ')
 /** 写明了哪一天，不依赖「今天是几号」 */
 export const hasAbsoluteDate = (text) => MONTH_DAY.test(text) || FULL_DATE.test(text)
 const DAY_OF_MONTH = /(?<![月\d])(\d{1,2})号(?![楼线门房院厅机店桌位])/
