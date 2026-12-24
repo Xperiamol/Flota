@@ -1,6 +1,6 @@
 import { useTheme } from '@mui/material/styles'
 import { createRoot } from 'react-dom/client'
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Box, Typography } from '@mui/material'
 import { getImageResolver } from '../../utils/ImageProtocolResolver'
 import { notifyError } from '../../utils/notify'
@@ -13,7 +13,6 @@ import { useStore } from '../../store/useStore'
 import { useLinkGraph } from '../../store/useLinkGraph'
 import '../../markdown/markdown.css'
 import 'highlight.js/styles/github.css'
-import logger from '../../utils/logger'
 import useFloatingTableScrollbar from '../../hooks/useFloatingTableScrollbar'
 import { getLocalPathFromFileUrl } from '../../utils/fileUrl'
 import { openNoteLink } from '../../utils/linkUtils'
@@ -22,6 +21,183 @@ import { previewTaskListSx } from '../../styles/taskListSx'
 import useTodoReferences, { findTodoByReference, refreshTodoReferences } from '../../hooks/useTodoReferences'
 import { isFutureRecurringTodo, isTodoCompleted } from '../../utils/todoDisplayUtils'
 import { fetchSubtasks, toggleTodoComplete } from '../../api/todoAPI'
+import {
+  cacheHighlight,
+  deferPreviewMath,
+  fillPreviewMath,
+  isReplacedContent,
+  lazyPreviewImages,
+  patchPreviewBlocks,
+  previewRenderDelay,
+  transferPreviewBlock,
+} from '../../utils/previewRender.mjs'
+
+const AUDIO_EXTS = new Set(['.m4a', '.mp3', '.ogg', '.wav', '.aac', '.opus', '.flac', '.webm'])
+const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg', '.avif', '.ico'])
+
+// 样式表放在组件外：打字时不重新构造
+const PREVIEW_SX = {
+  height: '100%',
+  overflow: 'auto',
+  overflowX: 'hidden',
+  p: 2,
+  minHeight: 0,
+  maxWidth: '100%',
+  width: '100%',
+  boxSizing: 'border-box',
+  wordBreak: 'break-word',
+  userSelect: 'text',
+  WebkitUserSelect: 'text',
+  MozUserSelect: 'text',
+  msUserSelect: 'text',
+  fontFamily: '"OPPOSans R", "OPPOSans", system-ui, -apple-system, sans-serif',
+  ...editorScrollbarSx,
+  '& h1, & h2, & h3, & h4, & h5, & h6': {
+    marginTop: 2,
+    marginBottom: 1,
+    fontWeight: 600
+  },
+  '& h1': {
+    fontSize: '2rem',
+    borderBottom: '2px solid',
+    borderColor: 'divider',
+    paddingBottom: 1
+  },
+  '& h2': {
+    fontSize: '1.5rem',
+    borderBottom: '1px solid',
+    borderColor: 'divider',
+    paddingBottom: 0.5
+  },
+  '& h3': {
+    fontSize: '1.25rem'
+  },
+  '& p': {
+    marginBottom: 1,
+    lineHeight: 1.6
+  },
+  '& a': {
+    color: (theme) => (theme.palette.mode === 'dark' ? theme.palette.primary.light : theme.palette.primary.main),
+    textDecoration: 'underline',
+    textUnderlineOffset: '2px',
+    textDecorationThickness: 'from-font',
+    wordBreak: 'break-all',
+  },
+  '& a:visited': {
+    color: (theme) => (theme.palette.mode === 'dark' ? theme.palette.primary.light : theme.palette.primary.main),
+  },
+  '& a:hover': {
+    textDecorationThickness: '2px',
+  },
+  '& a[href^="file://"], & a[href^="app://attachments/"], & a[href^="attachments/"]': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    maxWidth: '100%',
+    px: 1,
+    py: 0.4,
+    borderRadius: 1,
+    bgcolor: 'action.hover',
+    color: 'text.primary',
+    textDecoration: 'none',
+    verticalAlign: 'middle',
+    '&::before': {
+      content: '"📎"',
+      mr: 0.5,
+      fontSize: '0.9em'
+    },
+    '&:hover': {
+      bgcolor: 'action.selected',
+      textDecoration: 'none'
+    }
+  },
+  '& ul, & ol': {
+    paddingLeft: 2,
+    marginBottom: 1
+  },
+  '& li': {
+    marginBottom: 0.5
+  },
+  // 任务列表（勾选框外观与全应用一致）
+  '&': previewTaskListSx,
+  '& blockquote': {
+    borderLeft: '4px solid',
+    borderColor: 'primary.main',
+    paddingLeft: 2,
+    marginLeft: 0,
+    marginRight: 0,
+    marginBottom: 1,
+    fontStyle: 'italic',
+    backgroundColor: 'action.hover'
+  },
+  '& code': {
+    backgroundColor: 'action.hover',
+    padding: '2px 4px',
+    borderRadius: 1,
+    fontSize: '0.875rem',
+    fontFamily: 'monospace'
+  },
+  '& pre': {
+    backgroundColor: 'action.hover',
+    padding: 2,
+    borderRadius: 1,
+    overflow: 'auto',
+    marginBottom: 1,
+    maxWidth: '100%',
+    width: '100%',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-all',
+    boxSizing: 'border-box',
+    '& code': {
+      backgroundColor: 'transparent',
+      padding: 0,
+      whiteSpace: 'pre-wrap',
+      wordBreak: 'break-all',
+      overflowWrap: 'break-word',
+      display: 'block',
+      maxWidth: '100%'
+    }
+  },
+  '& table': {
+    width: '100%',
+    borderCollapse: 'collapse',
+    marginBottom: 1,
+    tableLayout: 'auto',
+    overflowX: 'auto',
+    display: 'block',
+    whiteSpace: 'nowrap'
+  },
+  '& th, & td': {
+    border: '1px solid',
+    borderColor: 'divider',
+    padding: 1,
+    textAlign: 'left'
+  },
+  '& th': {
+    backgroundColor: 'action.hover',
+    fontWeight: 600
+  },
+  '& img': {
+    maxWidth: '100%',
+    maxHeight: '400px',
+    width: 'auto',
+    height: 'auto',
+    borderRadius: 1,
+    cursor: 'zoom-in',
+    objectFit: 'contain',
+    display: 'block',
+    margin: '8px auto',
+    transition: 'opacity 180ms cubic-bezier(0.32, 0.72, 0, 1)',
+    '&:hover': {
+      opacity: 0.9
+    }
+  },
+  '& hr': {
+    border: 'none',
+    borderTop: '1px solid',
+    borderColor: 'divider',
+    margin: '2rem 0'
+  },
+}
 
 const MarkdownPreview = ({
   content,
@@ -29,13 +205,22 @@ const MarkdownPreview = ({
   onWikiLinkClick,
   onTagClick,
   baseFileUrl,
-  showAudioTranscription = true
+  showAudioTranscription = true,
+  onContainerChange
 }) => {
   const { showSuccess, showError } = useError()
   const [renderedHTML, setRenderedHTML] = useState('')
   const previewTheme = useTheme()
-  const previewRef = useRef(null)
-  useFloatingTableScrollbar(previewRef, { selector: 'table' })
+  // 预览容器用 state 记录：内容从空变非空时容器才出现，依赖它的监听要跟着挂上
+  const [previewNode, setPreviewNode] = useState(null)
+  const tableRootRef = useMemo(() => ({ current: previewNode }), [previewNode])
+  useFloatingTableScrollbar(tableRootRef, { selector: 'table' })
+  useEffect(() => { onContainerChange?.(previewNode) }, [previewNode, onContainerChange])
+  // 回调放进 ref：调用方每次传新函数也不会重建渲染器、重新解析全文
+  const handlersRef = useRef({})
+  handlersRef.current = { onWikiLinkClick, onTagClick }
+  const hasWikiHandler = Boolean(onWikiLinkClick)
+  const hasTagHandler = Boolean(onTagClick)
   const [previewImage, setPreviewImage] = useState(null)
   // 用一份按 lowercase title 索引的 set 来判断 wiki target 是否存在
   const titleById = useLinkGraph((state) => state.titleById)
@@ -49,11 +234,12 @@ const MarkdownPreview = ({
 
   // 创建 Markdown 渲染器实例（使用 useMemo 避免重复创建）
   const md = useMemo(() => {
-    return createMarkdownRenderer({
+    const renderer = createMarkdownRenderer({
       html: true,
       baseFileUrl,
-      onWikiLinkClick,
-      onTagClick,
+      // 插件只用回调的有无来决定是否打标记，点击由下面的事件委托处理
+      onWikiLinkClick: hasWikiHandler ? () => {} : undefined,
+      onTagClick: hasTagHandler ? () => {} : undefined,
       pluginOptions: {
         highlight: {
           className: 'markdown-highlight'
@@ -82,18 +268,27 @@ const MarkdownPreview = ({
         }
       }
     })
-  }, [onWikiLinkClick, onTagClick, noteTitleSet, baseFileUrl])
+    renderer.options.highlight = cacheHighlight(renderer.options.highlight)
+    return deferPreviewMath(renderer)
+  }, [hasWikiHandler, hasTagHandler, noteTitleSet, baseFileUrl])
 
   // 渲染 Markdown 内容
-  // 性能：长文档（>5000 字符）下用户连续打字会触发频繁全量 render；
-  // 加一个 80ms 防抖只对长文档生效，短笔记保持立即渲染（体验零变化）。
+  // 性能：见 previewRenderDelay。慢文档防抖，但连续输入时预览最多落后半秒左右。
+  const renderStateRef = useRef({ rendered: false, source: '', pendingSince: 0, cost: 0 })
   useEffect(() => {
+    const state = renderStateRef.current
     if (!content) {
+      state.rendered = false
+      state.pendingSince = 0
       setRenderedHTML('')
-      return
+      return undefined
     }
 
     const doRender = () => {
+      const started = performance.now()
+      state.rendered = true
+      state.source = content
+      state.pendingSince = 0
       try {
         const html = sanitizeMarkdownHtml(md.render(prepareMarkdownForDisplay(content)))
         // 将需要异步解析的相对路径 src 暂存到 data-original-src，避免浏览器先发起一次失败请求
@@ -115,22 +310,44 @@ const MarkdownPreview = ({
         console.error('Markdown 渲染失败:', error)
         setRenderedHTML('<div class="markdown-render-error">渲染失败</div>')
       }
+      state.cost = performance.now() - started
     }
 
-    // 短内容立即渲染；长内容稍作防抖
-    if (content.length <= 5000) {
+    // 第一次直接渲染，不出现空白帧
+    if (!state.rendered) {
       doRender()
-      return
+      return undefined
     }
-    const timer = setTimeout(doRender, 80)
+    const now = performance.now()
+    state.pendingSince ||= now
+    const timer = setTimeout(doRender, previewRenderDelay({
+      length: content.length,
+      lastCost: state.cost,
+      waited: now - state.pendingSince,
+      replaced: isReplacedContent(state.source, content)
+    }))
     return () => clearTimeout(timer)
   }, [content, md])
 
+  // 只把变化的段落换进 DOM
+  useLayoutEffect(() => {
+    if (!previewNode) return
+    const started = performance.now()
+    const { inserted, removed } = patchPreviewBlocks(previewNode, renderedHTML, lazyPreviewImages)
+    inserted.forEach(fillPreviewMath)
+    if (!inserted.length && !removed) return
+    // 保留下来的普通勾选框回到源码里的状态（关联任务由下面的实时状态管理）
+    previewNode.querySelectorAll('.task-list-item:not([data-todo-ref]) > .task-list-checkbox input').forEach((input) => {
+      input.checked = input.hasAttribute('checked')
+    })
+    renderStateRef.current.cost += performance.now() - started
+  }, [previewNode, renderedHTML])
+
   // 处理 wiki 嵌入 ![[Foo]] / ![[Foo#章节]]：把占位卡片填充为目标笔记内容
   useEffect(() => {
-    const previewElement = previewRef.current
+    const previewElement = previewNode
     if (!previewElement || !renderedHTML) return undefined
-    const embeds = previewElement.querySelectorAll('.markdown-wiki-link-embed[data-embed-target]:not([data-embed-rendered])')
+    const embeds = previewElement.querySelectorAll('.markdown-wiki-link-embed[data-embed-target]')
     if (embeds.length === 0) return undefined
 
     const escapeHtml = (s) => String(s)
@@ -171,9 +388,12 @@ const MarkdownPreview = ({
       try {
         const target = host.getAttribute('data-embed-target') || ''
         const section = host.getAttribute('data-embed-section') || ''
-        host.setAttribute('data-embed-rendered', '1')
         if (!target) return
         const note = allNotes.find((n) => n.title && n.title.toLowerCase() === target.toLowerCase())
+        // 段落节点会保留下来复用：目标笔记没变就不重画，变了（同步、独立窗口里改过）就换成新内容
+        const version = note ? `${note.id}:${note.updated_at}` : 'missing'
+        if (host.getAttribute('data-embed-rendered') === version) return
+        host.setAttribute('data-embed-rendered', version)
         if (!note) {
           host.innerHTML = `<div class="markdown-wiki-link-embed-placeholder markdown-wiki-link-not-found">
             <span class="markdown-wiki-link-embed-icon">📄</span>
@@ -214,18 +434,22 @@ const MarkdownPreview = ({
           </div>
           <div class="markdown-wiki-link-embed-body">${rendered}</div>
         `
+        lazyPreviewImages(host)
+        fillPreviewMath(host)
       } catch (err) {
         console.warn('[MarkdownPreview] wiki embed 渲染失败:', err)
       }
     })
 
     return undefined
-  }, [renderedHTML, md])
+  }, [previewNode, renderedHTML, md])
 
   // 处理点击事件（Wiki 链接、标签和外部链接）
   useEffect(() => {
     const handleClick = (e) => {
       const target = e.target
+
+      const { onWikiLinkClick, onTagClick } = handlersRef.current
 
       // 处理 Wiki 链接点击
       if (target.classList.contains('markdown-wiki-link')) {
@@ -292,149 +516,137 @@ const MarkdownPreview = ({
       }
     }
 
-    const previewElement = previewRef.current
+    const previewElement = previewNode
     if (previewElement) {
       previewElement.addEventListener('click', handleClick)
       return () => {
         previewElement.removeEventListener('click', handleClick)
       }
     }
-  }, [onWikiLinkClick, onTagClick])
+  }, [previewNode])
 
-  // 处理图片加载
+  // 录音播放器：节点还在预览里就一直保留（打字时播放不中断）
+  const playersRef = useRef(new Map())
+  const playerPropsRef = useRef({})
+  playerPropsRef.current = { previewTheme, showAudioTranscription }
   useEffect(() => {
-    const previewElement = previewRef.current
-    if (!previewElement) return undefined
-
-    const players = []
-    let disposed = false
-    const loadImages = async () => {
-      const images = previewElement.querySelectorAll('img')
-      const resolver = getImageResolver()
-
-      logger.log(`[MarkdownPreview] 开始加载 ${images.length} 张图片`)
-
-      // 音频扩展名集合
-      const audioExts = new Set(['.m4a', '.mp3', '.ogg', '.wav', '.aac', '.opus', '.flac', '.webm'])
-      const imageExts = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg', '.avif', '.ico'])
-
-      for (const img of images) {
-        // 优先使用暂存的原始 src（相对路径已被前置处理移到 data-original-src 以避免浏览器预先请求失败）
-        const originalSrc = img.getAttribute('data-original-src') || img.getAttribute('src')
-
-        logger.log(`[MarkdownPreview] 图片原始路径:`, originalSrc)
-
-        // ── 附件文件（attachments/xxx.pdf 等非图片非音频）：替换为附件卡片 ──
-        if (originalSrc) {
-          const srcLower2 = originalSrc.toLowerCase()
-          const ext2Match = srcLower2.match(/\.([a-z0-9]+)(?:\?|$)/)
-          const ext2 = ext2Match ? '.' + ext2Match[1] : ''
-          const isInAttachments = /^(?:attachments|app:\/\/attachments)\//.test(originalSrc)
-          const isAttachmentFile = isInAttachments
-            && !audioExts.has(ext2)
-            && !imageExts.has(ext2)
-          if (isAttachmentFile) {
-            const filename = (img.getAttribute('alt') || '').trim()
-              || (originalSrc.split('/').pop() || '附件').replace(/^[a-f0-9]{40}\.?/, '')
-            const extLabel = (ext2.replace('.', '').toUpperCase() || '文件').slice(0, 4)
-            const card = document.createElement('span')
-            card.style.cssText = 'display:inline-flex;align-items:center;gap:8px;margin:6px 0;padding:8px 12px;border-radius:10px;background:var(--md-audio-bg,rgba(0,0,0,.04));cursor:pointer;max-width:100%;overflow:hidden;'
-            card.title = `打开 ${filename}`
-            const icon = document.createElement('span')
-            icon.style.cssText = 'flex-shrink:0;width:32px;height:32px;border-radius:6px;background:var(--flota-primary,#1976d2);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;letter-spacing:.5px;'
-            icon.textContent = extLabel
-            const name = document.createElement('span')
-            name.style.cssText = 'font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
-            name.textContent = filename
-            card.appendChild(icon)
-            card.appendChild(name)
-            card.onclick = async (e) => {
-              e.preventDefault(); e.stopPropagation()
-              try {
-                const result = await window.electronAPI?.attachments?.open?.(originalSrc)
-                if (result && result.success === false) {
-                  notifyError(`打开附件失败：${result.error || '未知原因'}`)
-                }
-              } catch (err) {
-                notifyError(`打开附件失败：${err?.message || err}`)
-              }
-            }
-            if (img.parentNode) img.parentNode.replaceChild(card, img)
-            logger.log(`[MarkdownPreview] 附件已替换为卡片:`, originalSrc)
-            continue
-          }
-        }
-
-        // ── 音频文件：替换为 <audio> 播放器 ──
-        if (originalSrc) {
-          const srcLower = originalSrc.toLowerCase()
-          const extMatch = srcLower.match(/\.([a-z0-9]+)(?:\?|$)/)
-          const ext = extMatch ? '.' + extMatch[1] : ''
-          // markdown-it 已将 "audio/xxx" 转为 "app://audio/xxx"，需同时检查两种前缀
-          const isAudio = audioExts.has(ext) || originalSrc.startsWith('audio/') || originalSrc.startsWith('app://audio/')
-
-          if (isAudio) {
-            // 构造 app:// URL：audio/file.m4a → app://audio/file.m4a
-            let appSrc = originalSrc
-            if (!originalSrc.startsWith('app://') && !originalSrc.startsWith('http')) {
-              appSrc = `app://${originalSrc.replace(/^\/+/, '')}`
-            }
-
-            if (disposed) return
-            const wrapper = document.createElement('div')
-            const player = createRoot(wrapper)
-            players.push([player, wrapper, img])
-            player.render(<AudioPlayerWidget previewTheme={previewTheme} src={appSrc} originalSrc={originalSrc} showAudioTranscription={showAudioTranscription}/>)
-            if (img.parentNode) {
-              img.parentNode.replaceChild(wrapper, img)
-            }
-            logger.log(`[MarkdownPreview] 音频文件已替换为播放器:`, appSrc)
-            continue
-          }
-        }
-
-        // 跳过已经是 data:、file:// 或 http(s) 的图片
-        if (!originalSrc || originalSrc.startsWith('data:') || originalSrc.startsWith('file://') || originalSrc.startsWith('http://') || originalSrc.startsWith('https://')) {
-          logger.log(`[MarkdownPreview] 跳过已处理的图片:`, originalSrc)
-          continue
-        }
-
-        try {
-          // 使用协议解析器加载图片
-          logger.log(`[MarkdownPreview] 解析图片路径:`, originalSrc)
-          const resolvedSrc = await resolver.resolve(originalSrc)
-          logger.log(`[MarkdownPreview] 解析结果:`, resolvedSrc)
-
-          if (resolvedSrc) {
-            img.src = resolvedSrc
-            logger.log(`[MarkdownPreview] 图片加载成功:`, originalSrc)
-          } else {
-            throw new Error('图片解析失败')
-          }
-        } catch (error) {
-          console.error('[MarkdownPreview] 加载图片失败:', originalSrc, error)
-          img.style.border = '1px solid #f44336'
-          img.style.padding = '4px'
-          img.alt = `❌ 图片加载失败`
-          // 隐藏破损的图片，只显示错误消息
-          img.style.display = 'inline-block'
-          img.style.width = 'auto'
-          img.style.height = 'auto'
-        }
-      }
-    }
-
-    if (renderedHTML) {
-      loadImages()
-    }
+    const players = playersRef.current
     return () => {
-      disposed = true
-      for (const [player, wrapper, img] of players) {
+      for (const [wrapper, { player, img }] of players) {
+        transferPreviewBlock(wrapper, img)
         wrapper.replaceWith(img)
         queueMicrotask(() => player.unmount())
       }
+      players.clear()
     }
-  }, [renderedHTML, showAudioTranscription, previewTheme])
+  }, [previewNode])
+  useEffect(() => {
+    for (const { player, props } of playersRef.current.values()) {
+      player.render(<AudioPlayerWidget {...props} previewTheme={previewTheme} showAudioTranscription={showAudioTranscription} />)
+    }
+  }, [previewTheme, showAudioTranscription])
+
+  // 处理图片加载
+  useEffect(() => {
+    const previewElement = previewNode
+    if (!previewElement) return
+
+    const players = playersRef.current
+    for (const [wrapper, { player }] of players) {
+      if (previewElement.contains(wrapper)) continue
+      players.delete(wrapper)
+      queueMicrotask(() => player.unmount())
+    }
+    if (!renderedHTML) return
+
+    const resolver = getImageResolver()
+    const replaceImage = (img, node) => {
+      if (!img.parentNode) return
+      transferPreviewBlock(img, node)
+      img.parentNode.replaceChild(node, img)
+    }
+
+    previewElement.querySelectorAll('img:not([data-preview-done])').forEach(async (img) => {
+      // 优先使用暂存的原始 src（相对路径已被前置处理移到 data-original-src 以避免浏览器预先请求失败）
+      const originalSrc = img.getAttribute('data-original-src') || img.getAttribute('src')
+      if (!originalSrc) return
+
+      const srcLower = originalSrc.toLowerCase()
+      const extMatch = srcLower.match(/\.([a-z0-9]+)(?:\?|$)/)
+      const ext = extMatch ? '.' + extMatch[1] : ''
+
+      // ── 附件文件（attachments/xxx.pdf 等非图片非音频）：替换为附件卡片 ──
+      const isInAttachments = /^(?:attachments|app:\/\/attachments)\//.test(originalSrc)
+      if (isInAttachments && !AUDIO_EXTS.has(ext) && !IMAGE_EXTS.has(ext)) {
+        const filename = (img.getAttribute('alt') || '').trim()
+          || (originalSrc.split('/').pop() || '附件').replace(/^[a-f0-9]{40}\.?/, '')
+        const extLabel = (ext.replace('.', '').toUpperCase() || '文件').slice(0, 4)
+        const card = document.createElement('span')
+        card.style.cssText = 'display:inline-flex;align-items:center;gap:8px;margin:6px 0;padding:8px 12px;border-radius:10px;background:var(--md-audio-bg,rgba(0,0,0,.04));cursor:pointer;max-width:100%;overflow:hidden;'
+        card.title = `打开 ${filename}`
+        const icon = document.createElement('span')
+        icon.style.cssText = 'flex-shrink:0;width:32px;height:32px;border-radius:6px;background:var(--flota-primary,#1976d2);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;letter-spacing:.5px;'
+        icon.textContent = extLabel
+        const name = document.createElement('span')
+        name.style.cssText = 'font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
+        name.textContent = filename
+        card.appendChild(icon)
+        card.appendChild(name)
+        card.onclick = async (e) => {
+          e.preventDefault(); e.stopPropagation()
+          try {
+            const result = await window.electronAPI?.attachments?.open?.(originalSrc)
+            if (result && result.success === false) {
+              notifyError(`打开附件失败：${result.error || '未知原因'}`)
+            }
+          } catch (err) {
+            notifyError(`打开附件失败：${err?.message || err}`)
+          }
+        }
+        replaceImage(img, card)
+        return
+      }
+
+      // ── 音频文件：替换为 <audio> 播放器 ──
+      // markdown-it 已将 "audio/xxx" 转为 "app://audio/xxx"，需同时检查两种前缀
+      if (AUDIO_EXTS.has(ext) || originalSrc.startsWith('audio/') || originalSrc.startsWith('app://audio/')) {
+        // 构造 app:// URL：audio/file.m4a → app://audio/file.m4a
+        let appSrc = originalSrc
+        if (!originalSrc.startsWith('app://') && !originalSrc.startsWith('http')) {
+          appSrc = `app://${originalSrc.replace(/^\/+/, '')}`
+        }
+        const wrapper = document.createElement('div')
+        const player = createRoot(wrapper)
+        const props = { src: appSrc, originalSrc }
+        players.set(wrapper, { player, img, props })
+        player.render(<AudioPlayerWidget {...props} {...playerPropsRef.current} />)
+        replaceImage(img, wrapper)
+        return
+      }
+
+      // 跳过已经是 data:、file:// 或 http(s) 的图片
+      if (originalSrc.startsWith('data:') || originalSrc.startsWith('file://') || originalSrc.startsWith('http://') || originalSrc.startsWith('https://')) return
+
+      // 先打标记：解析是异步的，期间的下一次更新不要重复处理同一张图
+      img.setAttribute('data-preview-done', '')
+      try {
+        const resolvedSrc = await resolver.resolve(originalSrc)
+        if (!resolvedSrc) throw new Error('图片解析失败')
+        img.src = resolvedSrc
+      } catch (error) {
+        console.error('[MarkdownPreview] 加载图片失败:', originalSrc, error)
+        // 失败的图片下次更新时再试一次（可能刚同步下来）
+        img.removeAttribute('data-preview-done')
+        img.style.border = '1px solid #f44336'
+        img.style.padding = '4px'
+        img.alt = `❌ 图片加载失败`
+        // 隐藏破损的图片，只显示错误消息
+        img.style.display = 'inline-block'
+        img.style.width = 'auto'
+        img.style.height = 'auto'
+      }
+    })
+  }, [previewNode, renderedHTML])
 
   // 处理图片右键复制
   useEffect(() => {
@@ -493,20 +705,20 @@ const MarkdownPreview = ({
       }
     }
 
-    const previewElement = previewRef.current
+    const previewElement = previewNode
     if (previewElement) {
       previewElement.addEventListener('contextmenu', handleImageContextMenu)
       return () => {
         previewElement.removeEventListener('contextmenu', handleImageContextMenu)
       }
     }
-  }, [renderedHTML, showSuccess, showError])
+  }, [previewNode, showSuccess, showError])
 
   // 关联任务：勾选状态按待办的实时状态显示，点勾写回待办
-  const hasLinkedTasks = /\]\(<?app:\/\/todo\//.test(content || '')
+  const hasLinkedTasks = useMemo(() => /\]\(<?app:\/\/todo\//.test(content || ''), [content])
   const { todos: referencedTodos } = useTodoReferences({ enabled: hasLinkedTasks })
   useEffect(() => {
-    const root = previewRef.current
+    const root = previewNode
     if (!root || !hasLinkedTasks) return
     root.querySelectorAll('.task-list-item[data-todo-ref]').forEach((item) => {
       const todo = findTodoByReference(referencedTodos, item.getAttribute('data-todo-ref'))
@@ -517,9 +729,9 @@ const MarkdownPreview = ({
       input.disabled = !done && isFutureRecurringTodo(todo)
       item.setAttribute('data-checked', String(done))
     })
-  }, [renderedHTML, referencedTodos, hasLinkedTasks])
+  }, [previewNode, renderedHTML, referencedTodos, hasLinkedTasks])
   useEffect(() => {
-    const root = previewRef.current
+    const root = previewNode
     if (!root || !hasLinkedTasks) return undefined
     const onChange = async (event) => {
       const input = event.target
@@ -538,7 +750,7 @@ const MarkdownPreview = ({
     }
     root.addEventListener('change', onChange)
     return () => root.removeEventListener('change', onChange)
-  }, [referencedTodos, hasLinkedTasks, renderedHTML])
+  }, [previewNode, referencedTodos, hasLinkedTasks])
 
   // 处理图片双击预览
   useEffect(() => {
@@ -551,14 +763,24 @@ const MarkdownPreview = ({
       }
     }
 
-    const previewElement = previewRef.current
+    const previewElement = previewNode
     if (previewElement) {
       previewElement.addEventListener('dblclick', handleImageDoubleClick)
       return () => {
         previewElement.removeEventListener('dblclick', handleImageDoubleClick)
       }
     }
-  }, [renderedHTML])
+  }, [previewNode])
+
+  // 容器的子节点由上面的增量更新维护，React 只在样式变化时重画外壳
+  const container = useMemo(() => (
+    <Box
+      ref={setPreviewNode}
+      className="markdown-preview-content"
+      data-flota-scroll-source="true"
+      sx={{ ...PREVIEW_SX, ...sx }}
+    />
+  ), [sx])
 
   if (!content || content.trim() === '') {
     return (
@@ -580,180 +802,11 @@ const MarkdownPreview = ({
   }
 
   return (
-  <>
-    <Box
-      ref={previewRef}
-      className="markdown-preview-content"
-      data-flota-scroll-source="true"
-      sx={{
-        height: '100%',
-        overflow: 'auto',
-        overflowX: 'hidden',
-        p: 2,
-        minHeight: 0,
-        maxWidth: '100%',
-        width: '100%',
-        boxSizing: 'border-box',
-        wordBreak: 'break-word',
-        userSelect: 'text',
-        WebkitUserSelect: 'text',
-        MozUserSelect: 'text',
-        msUserSelect: 'text',
-        fontFamily: '"OPPOSans R", "OPPOSans", system-ui, -apple-system, sans-serif',
-        ...editorScrollbarSx,
-        '& h1, & h2, & h3, & h4, & h5, & h6': {
-          marginTop: 2,
-          marginBottom: 1,
-          fontWeight: 600
-        },
-        '& h1': {
-          fontSize: '2rem',
-          borderBottom: '2px solid',
-          borderColor: 'divider',
-          paddingBottom: 1
-        },
-        '& h2': {
-          fontSize: '1.5rem',
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-          paddingBottom: 0.5
-        },
-        '& h3': {
-          fontSize: '1.25rem'
-        },
-        '& p': {
-          marginBottom: 1,
-          lineHeight: 1.6
-        },
-        '& a': {
-          color: (theme) => (theme.palette.mode === 'dark' ? theme.palette.primary.light : theme.palette.primary.main),
-          textDecoration: 'underline',
-          textUnderlineOffset: '2px',
-          textDecorationThickness: 'from-font',
-          wordBreak: 'break-all',
-        },
-        '& a:visited': {
-          color: (theme) => (theme.palette.mode === 'dark' ? theme.palette.primary.light : theme.palette.primary.main),
-        },
-        '& a:hover': {
-          textDecorationThickness: '2px',
-        },
-        '& a[href^="file://"], & a[href^="app://attachments/"], & a[href^="attachments/"]': {
-          display: 'inline-flex',
-          alignItems: 'center',
-          maxWidth: '100%',
-          px: 1,
-          py: 0.4,
-          borderRadius: 1,
-          bgcolor: 'action.hover',
-          color: 'text.primary',
-          textDecoration: 'none',
-          verticalAlign: 'middle',
-          '&::before': {
-            content: '"📎"',
-            mr: 0.5,
-            fontSize: '0.9em'
-          },
-          '&:hover': {
-            bgcolor: 'action.selected',
-            textDecoration: 'none'
-          }
-        },
-        '& ul, & ol': {
-          paddingLeft: 2,
-          marginBottom: 1
-        },
-        '& li': {
-          marginBottom: 0.5
-        },
-        // 任务列表（勾选框外观与全应用一致）
-        '&': previewTaskListSx,
-        '& blockquote': {
-          borderLeft: '4px solid',
-          borderColor: 'primary.main',
-          paddingLeft: 2,
-          marginLeft: 0,
-          marginRight: 0,
-          marginBottom: 1,
-          fontStyle: 'italic',
-          backgroundColor: 'action.hover'
-        },
-        '& code': {
-          backgroundColor: 'action.hover',
-          padding: '2px 4px',
-          borderRadius: 1,
-          fontSize: '0.875rem',
-          fontFamily: 'monospace'
-        },
-        '& pre': {
-          backgroundColor: 'action.hover',
-          padding: 2,
-          borderRadius: 1,
-          overflow: 'auto',
-          marginBottom: 1,
-          maxWidth: '100%',
-          width: '100%',
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-all',
-          boxSizing: 'border-box',
-          '& code': {
-            backgroundColor: 'transparent',
-            padding: 0,
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-all',
-            overflowWrap: 'break-word',
-            display: 'block',
-            maxWidth: '100%'
-          }
-        },
-        '& table': {
-          width: '100%',
-          borderCollapse: 'collapse',
-          marginBottom: 1,
-          tableLayout: 'auto',
-          overflowX: 'auto',
-          display: 'block',
-          whiteSpace: 'nowrap'
-        },
-        '& th, & td': {
-          border: '1px solid',
-          borderColor: 'divider',
-          padding: 1,
-          textAlign: 'left'
-        },
-        '& th': {
-          backgroundColor: 'action.hover',
-          fontWeight: 600
-        },
-        '& img': {
-          maxWidth: '100%',
-          maxHeight: '400px',
-          width: 'auto',
-          height: 'auto',
-          borderRadius: 1,
-          cursor: 'zoom-in',
-          objectFit: 'contain',
-          display: 'block',
-          margin: '8px auto',
-          transition: 'opacity 180ms cubic-bezier(0.32, 0.72, 0, 1)',
-          '&:hover': {
-            opacity: 0.9
-          }
-        },
-        '& hr': {
-          border: 'none',
-          borderTop: '1px solid',
-          borderColor: 'divider',
-          margin: '2rem 0'
-        },
-        ...sx
-      }}
-      dangerouslySetInnerHTML={{ __html: renderedHTML }}
-    />
-
-    <ImagePreviewModal src={previewImage} onClose={() => setPreviewImage(null)} />
+    <>
+      {container}
+      <ImagePreviewModal src={previewImage} onClose={() => setPreviewImage(null)} />
     </>
   )
 }
 
-export default MarkdownPreview
+export default memo(MarkdownPreview)

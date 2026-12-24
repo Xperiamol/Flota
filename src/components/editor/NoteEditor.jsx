@@ -42,7 +42,8 @@ import {
   Close as CloseIcon,
   KeyboardArrowUp as CollapseToolbarIcon,
   KeyboardArrowDown as ExpandToolbarIcon,
-  MoreHoriz as MoreIcon
+  MoreHoriz as MoreIcon,
+  SwapVert as ScrollSyncIcon
 } from '@mui/icons-material'
 import { FlotaNoteIcon as ArticleIcon, FlotaWhiteboardIcon as WhiteboardIcon } from '../common/FlotaIcons'
 import { useStore } from '../../store/useStore'
@@ -61,6 +62,7 @@ import shortcutManager from '../../utils/ShortcutManager'
 import TagEditorPopover from '../common/TagEditorPopover'
 import useAIAutoAnnotate from '../../hooks/useAIAutoAnnotate'
 import MarkdownPreview from './MarkdownPreview'
+import { linkScroll } from '../../utils/previewScrollSync.mjs'
 import RelatedTodos from '../todos/RelatedTodos'
 import useTodoReferences from '../../hooks/useTodoReferences'
 import { noteTodoReferences } from '../../utils/todoReferences'
@@ -111,6 +113,21 @@ const EditorFallback = ({ fullSize = false }) => (
     }}
   />
 )
+
+// 放在组件外：引用稳定，预览才能跳过与它无关的重渲染
+const PREVIEW_PANE_SX = {
+  flex: 1,
+  minHeight: 0,
+  maxWidth: '100%',
+  width: '100%',
+  boxSizing: 'border-box',
+}
+// 切换编辑 / 预览 / 分屏时，新出现的那一栏短暂淡入（关键帧见 styles/motion.js）
+const paneEnterSx = {
+  animation: 'flota-fade-in 140ms ease backwards',
+  '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+}
+const SCROLL_SYNC_KEY = 'flota.splitScrollSync'
 
 const getPlainTextForWordStats = (content = '') => String(content || '')
   // wiki link 按可见文本统计：[[Title|Alias]] 计 Alias，[[Title#A]] 计 Title。
@@ -1026,6 +1043,26 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     // 设置搜索查询来过滤显示该标签的笔记
     store.setSearchQuery(`tag:${tag}`)
   }
+
+  // 给预览的回调保持同一个引用（内部总是调最新的实现），否则每次击键预览都要重渲染
+  const previewHandlersRef = useRef({})
+  previewHandlersRef.current = { wiki: handleWikiLinkClick, tag: handleTagClick }
+  const handlePreviewWikiLink = useCallback((...args) => previewHandlersRef.current.wiki(...args), [])
+  const handlePreviewTag = useCallback((tag) => previewHandlersRef.current.tag(tag), [])
+
+  // 分屏同步滚动（默认开，可在「更多」菜单里关掉）
+  const [previewContainer, setPreviewContainer] = useState(null)
+  const [splitScrollSync, setSplitScrollSync] = useState(() => localStorage.getItem(SCROLL_SYNC_KEY) !== 'off')
+  const toggleSplitScrollSync = () => {
+    localStorage.setItem(SCROLL_SYNC_KEY, splitScrollSync ? 'off' : 'on')
+    setSplitScrollSync(!splitScrollSync)
+  }
+  const splitSourceMode = noteType === 'markdown' && editorMode === 'markdown' && viewMode === 'split'
+  useEffect(() => {
+    if (!splitScrollSync || !splitSourceMode || !previewContainer) return undefined
+    const textarea = contentRef.current?.querySelector('textarea')
+    return textarea ? linkScroll(textarea, previewContainer) : undefined
+  }, [splitScrollSync, splitSourceMode, previewContainer])
 
   // 处理在独立窗口打开
   const handleOpenStandalone = async () => {
@@ -2563,6 +2600,12 @@ const NoteEditor = ({ onCollapseSidebar }) => {
               try { await saveNow(); await flushEditorSaves(); setHistoryOpen(true) }
               catch (e) { notifyError(e.message || '请先保存当前内容') }
             }}><ListItemIcon><HistoryOutlined fontSize="small" /></ListItemIcon><ListItemText>历史版本</ListItemText></MenuItem>
+            {splitSourceMode && (
+              <MenuItem onClick={() => { setActionMenuAnchor(null); toggleSplitScrollSync() }}>
+                <ListItemIcon><ScrollSyncIcon fontSize="small" /></ListItemIcon>
+                <ListItemText>{splitScrollSync ? '关闭分屏同步滚动' : '开启分屏同步滚动'}</ListItemText>
+              </MenuItem>
+            )}
             {noteType === 'markdown' && (
               <MenuItem onClick={handlePromoteAllTasks}>
                 <ListItemIcon><PromoteTasksIcon fontSize="small" /></ListItemIcon>
@@ -2885,7 +2928,8 @@ const NoteEditor = ({ onCollapseSidebar }) => {
                     display: 'flex',
                     flexDirection: 'column',
                     position: 'relative',
-                    overflow: 'hidden'
+                    overflow: 'hidden',
+                    ...paneEnterSx
                   }}
                   onDragOver={handleDragOver}
                   onDrop={handleDrop}
@@ -2895,6 +2939,8 @@ const NoteEditor = ({ onCollapseSidebar }) => {
                     ref={contentRef}
                     fullWidth
                     multiline
+                    // 高度由下面的 CSS 撑满；给定 rows 用原生 textarea，长文打字时不再逐字量全文高度
+                    rows={1}
                     variant="standard"
                     placeholder={t('common.startWritingMarkdown')}
                     value={content}
@@ -2945,18 +2991,14 @@ const NoteEditor = ({ onCollapseSidebar }) => {
                   display: 'flex',
                   flexDirection: 'column',
                   minHeight: 0,
+                  ...paneEnterSx,
                 }}>
                   <MarkdownPreview
                     content={content}
-                    onWikiLinkClick={handleWikiLinkClick}
-                    onTagClick={handleTagClick}
-                    sx={{
-                      flex: 1,
-                      minHeight: 0,
-                      maxWidth: '100%',
-                      width: '100%',
-                      boxSizing: 'border-box',
-                    }}
+                    onWikiLinkClick={handlePreviewWikiLink}
+                    onTagClick={handlePreviewTag}
+                    onContainerChange={setPreviewContainer}
+                    sx={PREVIEW_PANE_SX}
                   />
                   {viewMode === 'preview' && wordStatsBadge}
                 </Box>

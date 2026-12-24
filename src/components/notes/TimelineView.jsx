@@ -6,16 +6,19 @@ import {
   Chip,
   ClickAwayListener,
   Divider,
+  Fade,
   IconButton,
   InputBase,
   ListItemIcon,
   ListItemText,
   Menu,
   MenuItem,
-  Popover,
+  Paper,
+  Popper,
   Stack,
   Typography,
   alpha,
+  useMediaQuery,
   useTheme
 } from '@mui/material'
 import {
@@ -54,6 +57,7 @@ import { openNoteLink } from '../../utils/linkUtils'
 import { toListResult } from '../../utils/todoDisplayUtils'
 import { getWhiteboardPreviewUrl } from '../../utils/whiteboardPreview'
 import MarkdownPreview from '../editor/MarkdownPreview'
+import { detailPopoverModifiers, placeDetailPopover } from '../../utils/detailPopoverPlacement.mjs'
 import TodoEditDialog from '../todos/TodoEditDialog'
 import TimelineComposer from './timeline/TimelineComposer'
 import TimelineDayPicker from './timeline/TimelineDayPicker'
@@ -68,6 +72,7 @@ const RENDER_BATCH = 120
 const TIMELINE_IMAGE_LIMIT = 4
 const TIMELINE_AUDIO_LIMIT = 2
 const TIMELINE_FILE_LIMIT = 2
+const AUDIO_PREVIEW_SX = { height: 'auto', overflow: 'visible', p: 0 }
 
 const parseTimelineDate = (value) => {
   if (!value && value !== 0) return null
@@ -861,6 +866,43 @@ const TimelineView = ({ onTodoUpdated }) => {
     handleOpenItem(item)
   }
 
+  // 详情放在气泡左侧，放不下时放下方 / 上方并限高（见 placeDetailPopover），不盖住气泡
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const detailAnchor = detailPopover?.anchorEl || null
+  const [viewportVersion, setViewportVersion] = useState(0)
+  useEffect(() => {
+    if (!detailOpen) return undefined
+    const handleResize = () => setViewportVersion((version) => version + 1)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [detailOpen])
+  const detailPlacement = useMemo(() => detailAnchor && placeDetailPopover({
+    anchor: detailAnchor.getBoundingClientRect(),
+    viewport: { width: window.innerWidth, height: window.innerHeight }
+  }), [detailAnchor, viewportVersion])
+  // 列表重建（同步、编辑后换了分组）会换掉气泡节点，这时停在原位，别跳到左上角
+  const detailVirtualAnchor = useMemo(() => {
+    if (!detailAnchor) return null
+    let rect = detailAnchor.getBoundingClientRect()
+    return {
+      contextElement: detailAnchor,
+      getBoundingClientRect: () => {
+        if (detailAnchor.isConnected) rect = detailAnchor.getBoundingClientRect()
+        return rect
+      }
+    }
+  }, [detailAnchor])
+  const detailModifiers = useMemo(() => detailPopoverModifiers(detailPlacement?.overlap), [detailPlacement?.overlap])
+  // Popper 不会自己发现内容高度变了（进入编辑、图片和录音加载完）
+  const detailPopperRef = useRef(null)
+  const [detailPaper, setDetailPaper] = useState(null)
+  useEffect(() => {
+    if (!detailPaper) return undefined
+    const observer = new ResizeObserver(() => detailPopperRef.current?.update())
+    observer.observe(detailPaper)
+    return () => observer.disconnect()
+  }, [detailPaper])
+
   // 列表重新生成后（编辑保存、同步），详情里显示的条目跟着换成最新的
   const detailItemId = detailPopover?.item?.id
   useEffect(() => {
@@ -870,11 +912,11 @@ const TimelineView = ({ onTodoUpdated }) => {
     else setDetailPopover((current) => (current && current.item !== latest ? { ...current, item: latest } : current))
   }, [allItems, closeDetail, detailItemId])
 
-  // 焦点不在详情里（比如刚点完气泡）时的 Esc
+  // Esc：编辑中先退出编辑，再按一次才关闭。详情上面开着菜单 / 大图时，它们会自己拦下按键
   useEffect(() => {
     if (!detailOpen) return undefined
     const handleKey = (event) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || event.isComposing) return
       if (detailEdit) setDetailEdit(null)
       else closeDetail()
     }
@@ -1112,7 +1154,7 @@ const TimelineView = ({ onTodoUpdated }) => {
               <MarkdownPreview
                 content={`![录音](${resolved.url})`}
                 showAudioTranscription={false}
-                sx={{ height: 'auto', overflow: 'visible', p: 0 }}
+                sx={AUDIO_PREVIEW_SX}
               />
             </Box>
           )
@@ -1476,52 +1518,48 @@ const TimelineView = ({ onTodoUpdated }) => {
         }}
       />
 
-      <Popover
+      {/* 非模态：不挡住时间轴的点击，点另一条记录直接换详情、双击直接打开 */}
+      <Popper
         open={detailOpen}
-        anchorEl={detailPopover?.anchorEl || null}
-        // 焦点在详情里时 Esc 由这里处理（Modal 会拦下按键）：编辑中先退出编辑，再按一次才关闭
-        onClose={(_event, reason) => {
-          if (reason === 'escapeKeyDown' && detailEdit) setDetailEdit(null)
-          else closeDetail()
-        }}
-        // 非模态：不挡住时间轴的点击，点另一条记录直接换详情、双击直接打开
-        hideBackdrop
-        disableAutoFocus
-        disableEnforceFocus
-        disableRestoreFocus
-        disableScrollLock
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        transitionDuration={{ enter: 140, exit: 160 }}
-        slotProps={{
-          root: { sx: { pointerEvents: 'none' } },
-          transition: {
-            onExited: () => setDetailPopover(null)
-          },
-          paper: {
-            sx: {
-              pointerEvents: 'auto',
-              mt: 1,
-              width: 'min(520px, calc(100vw - 24px))',
-              borderRadius: 1.5,
-              p: 1.25,
-              position: 'relative',
-              ...glassPanel,
-              boxShadow: theme.palette.mode === 'dark'
-                ? '0 12px 32px rgba(0,0,0,0.28)'
-                : '0 12px 32px rgba(22,22,24,0.11)',
-              maxHeight: 'min(560px, 74vh)',
-              overflowY: 'auto',
-              overscrollBehavior: 'contain'
-            }
-          }
-        }}
+        anchorEl={detailVirtualAnchor}
+        placement={detailPlacement?.placement}
+        modifiers={detailModifiers}
+        popperRef={detailPopperRef}
+        transition
+        sx={{ zIndex: theme.zIndex.modal }}
       >
+        {({ TransitionProps }) => (
+        <Fade
+          {...TransitionProps}
+          timeout={reducedMotion ? 0 : { enter: 140, exit: 100 }}
+          onExited={() => {
+            TransitionProps.onExited()
+            setDetailPopover(null)
+          }}
+        >
+        <Paper
+          ref={setDetailPaper}
+          elevation={0}
+          sx={{
+            width: detailPlacement?.width,
+            borderRadius: 1.5,
+            p: 1.25,
+            position: 'relative',
+            ...glassPanel,
+            boxShadow: theme.palette.mode === 'dark'
+              ? '0 12px 32px rgba(0,0,0,0.28)'
+              : '0 12px 32px rgba(22,22,24,0.11)',
+            maxHeight: detailPlacement?.maxHeight,
+            overflowY: 'auto',
+            overscrollBehavior: 'contain'
+          }}
+        >
         {detailPopover?.item && (
           <ClickAwayListener
             onClickAway={(event) => {
-              // 点记录气泡由气泡自己处理（换详情 / 双击打开）；编辑中点外面不丢内容
-              if (event.target?.closest?.('[data-timeline-bubble]') || detailEdit) return
+              // 点记录气泡由气泡自己处理（换详情 / 双击打开）；编辑中点外面不丢内容。
+              // 点在弹层自己的留白上不算“外面”
+              if (detailPaper?.contains(event.target) || event.target?.closest?.('[data-timeline-bubble]') || detailEdit) return
               closeDetail()
             }}
           >
@@ -1800,7 +1838,10 @@ const TimelineView = ({ onTodoUpdated }) => {
           </Stack>
           </ClickAwayListener>
         )}
-      </Popover>
+        </Paper>
+        </Fade>
+        )}
+      </Popper>
       {previewImage && (
         <ImagePreviewModal
           src={previewImage}
