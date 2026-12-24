@@ -1355,6 +1355,7 @@ window.mountWhiteboard = async () => {
     rectangle: { x: canvas.left + 130, y: canvas.top + 190 },
     svg: { x: canvas.left + 410, y: canvas.top + 180 },
     mermaid: { x: canvas.left + 670, y: canvas.top + 180 },
+    blank: { x: canvas.left + canvas.width / 2, y: canvas.top + canvas.height / 2 },
   }
 }
 window.checkWhiteboardToolbar = async () => {

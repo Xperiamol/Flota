@@ -16,18 +16,19 @@ const waitFor = async (fn, label, timeout = 120000) => {
 }
 let server, browser, socket, profile
 ;(async () => {
-  const electronEngine = process.env.EDITOR_ENGINE === 'electron'
-  const candidates = [electronEngine ? require('electron') : null, process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/chromium', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean)
+  // Feature checks exercise real SQLite storage through the Electron preload.
+  const electronEngine = process.env.EDITOR_ENGINE === 'electron' || process.env.EDITOR_SURFACE === 'features'
+  const candidates = electronEngine ? [require('electron')] : [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/chromium', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean)
   let executable
   for (const candidate of candidates) { if (await fs.access(candidate).then(() => true, () => false)) { executable = candidate; break } }
-  if (!executable) throw new Error('Set CHROME_PATH to a local Chromium browser executable')
+  if (!executable) throw new Error(electronEngine ? 'Electron executable is unavailable' : 'Set CHROME_PATH to a local Chromium browser executable')
   server = await createServer({ root, server: { host: '127.0.0.1', port: 0, strictPort: false }, optimizeDeps: { entries: ['scripts/tests/editor-regression.html'] }, logLevel: 'error' })
   await server.listen()
   const port = server.httpServer.address().port
   profile = await fs.mkdtemp(path.join(os.tmpdir(), 'flota-editor-test-'))
   const browserEnv = { ...process.env }
   delete browserEnv.ELECTRON_RUN_AS_NODE
-  const browserArgs = electronEngine ? [path.join(__dirname, 'editor-electron-host.cjs'), `--acceptance-profile=${profile}`] : ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1280,850', 'about:blank']
+  const browserArgs = electronEngine ? [path.join(__dirname, 'editor-electron-host.cjs'), `--acceptance-profile=${profile}`, `--user-data-dir=${profile}`] : ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1280,850', 'about:blank']
   browser = spawn(executable, browserArgs, { windowsHide: true, stdio: 'ignore', env: browserEnv })
   browser.on('error', error => { console.error(error); process.exitCode = 1 })
   const debugPort = await waitFor(() => fs.readFile(path.join(profile, 'DevToolsActivePort'), 'utf8').then(value => value.split('\n')[0], () => null), 'Chrome startup', 20000)
@@ -218,12 +219,14 @@ let server, browser, socket, profile
   const toolbarCenterAfter = await evaluate('(() => { const rect = document.querySelector(".flota-whiteboard-toolbar").getBoundingClientRect(); return rect.left + rect.width / 2 })()')
   await evaluate(`window.toolbarCenterCheck = ${JSON.stringify({ before: toolbarCenterBefore, after: toolbarCenterAfter })}`)
   await evaluate('document.querySelector(\'button[aria-label="选择"]\').click()')
-  await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'r', code: 'KeyR', windowsVirtualKeyCode: 82, nativeVirtualKeyCode: 82 })
-  await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'r', code: 'KeyR', windowsVirtualKeyCode: 82, nativeVirtualKeyCode: 82 })
+  // Let CDP map the key to the platform. A Windows code in nativeVirtualKeyCode
+  // can open Chrome Help on macOS and background the test tab.
+  await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'r', code: 'KeyR', windowsVirtualKeyCode: 82 })
+  await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'r', code: 'KeyR', windowsVirtualKeyCode: 82 })
   await sleep(80)
   const rectangleShortcut = await evaluate('document.querySelector(\'button[aria-label="矩形"]\').getAttribute("aria-pressed") === "true"')
-  await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'v', code: 'KeyV', windowsVirtualKeyCode: 86, nativeVirtualKeyCode: 86 })
-  await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'v', code: 'KeyV', windowsVirtualKeyCode: 86, nativeVirtualKeyCode: 86 })
+  await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'v', code: 'KeyV', windowsVirtualKeyCode: 86 })
+  await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'v', code: 'KeyV', windowsVirtualKeyCode: 86 })
   await sleep(80)
   const selectionShortcut = await evaluate('document.querySelector(\'button[aria-label="选择"]\').getAttribute("aria-pressed") === "true"')
   await evaluate(`window.toolbarShortcutCheck = ${JSON.stringify({ rectangle: rectangleShortcut, selection: selectionShortcut })}`)
@@ -242,6 +245,9 @@ let server, browser, socket, profile
     await screenshot(`whiteboard-${kind}-context-menu.png`)
     await evaluate(`window.checkEditableContextMenu(${JSON.stringify(kind)})`)
   }
+  // Clear the image selection first so its properties panel cannot cover the rectangle.
+  await call('Input.dispatchMouseEvent', { type: 'mousePressed', ...points.blank, button: 'left', clickCount: 1 })
+  await call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...points.blank, button: 'left', clickCount: 1 })
   await call('Input.dispatchMouseEvent', { type: 'mousePressed', ...points.rectangle, button: 'left', clickCount: 1 })
   await call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...points.rectangle, button: 'left', clickCount: 1 })
   await evaluate('window.checkWhiteboard()')

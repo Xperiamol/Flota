@@ -81,7 +81,14 @@ function PatternPreview() {
 
 const root = createRoot(document.getElementById('root'))
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-const waitFor = async fn => { for (let i = 0; i < 100; i++) { if (fn()) return; await sleep(30) } throw new Error('UI timeout') }
+const waitFor = async fn => {
+  for (let i = 0; i < 100; i++) {
+    const value = fn()
+    if (value) return value
+    await sleep(30)
+  }
+  throw new Error('UI timeout')
+}
 const assert = (value, text) => { if (!value) throw new Error(text) }
 const button = text => [...document.querySelectorAll('button')].find(node => node.textContent.includes(text))
 let noteId, restored, serial = 0
