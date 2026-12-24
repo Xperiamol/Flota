@@ -6,7 +6,6 @@ import {
   Paper,
   Chip,
   Tooltip,
-  Fade,
   IconButton,
   alpha
 } from '@mui/material';
@@ -26,12 +25,13 @@ import {
   Button
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { ANIMATIONS, createAnimationString, createTransitionString, GREEN_SWEEP_KEYFRAMES } from '../../utils/animationConfig';
+import { ANIMATIONS, createTransitionString } from '../../utils/animationConfig';
 import { fetchTodos, toggleTodoComplete } from '../../api/todoAPI';
 import { useStore } from '../../store/useStore';
 import useTodoDrag, { formatDateOnly } from '../../hooks/useTodoDrag';
 import { parseISO } from 'date-fns';
 import MarkdownPreview from '../editor/MarkdownPreview';
+import CalendarTodoChip from './CalendarTodoChip';
 import { Excalidraw } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import { useError } from '../common/ErrorProvider';
@@ -753,136 +753,20 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                     >
                       {/* 待办视图 */}
                       {viewMode === 'todos' && itemsToDisplay.map((todo) => (
-                        <Fade key={todo.id} in timeout={200}>
-                          <Tooltip title={draggedTodo ? '' : todo.content} placement="top">
-                            <Box
-                              draggable
-                              onDragStart={(e) => handleDragStart(e, todo, dayInfo.date)}
-                              onDragEnd={handleDragEnd}
-                              sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                p: 0.5,
-                                borderRadius: 1,
-                                backgroundColor: `${getTodoPriorityColor(todo)}15`,
-                                border: `1px solid ${getTodoPriorityColor(todo)}30`,
-                                cursor: 'grab',
-                                position: 'relative',
-                                overflow: 'hidden',
-                                transition: createTransitionString(ANIMATIONS.listItem),
-                                minHeight: '22px', // 固定最小高度
-                                '&:hover': {
-                                  backgroundColor: `${getTodoPriorityColor(todo)}40`, // 颜色变暗
-                                },
-                                '&:active': {
-                                  cursor: 'grabbing',
-                                  backgroundColor: `${getTodoPriorityColor(todo)}50`, // 点击时更暗
-                                },
-                                ...(celebratingTodos.has(todo.id) && {
-                                  '&::before': {
-                                    content: '""',
-                                    position: 'absolute',
-                                    top: 0,
-                                    left: 0,
-                                    right: 0,
-                                    bottom: 0,
-                                    background: 'rgba(76, 175, 80, 0.4)',
-                                    transform: 'translateX(-100%)',
-                                    animation: createAnimationString(ANIMATIONS.completion),
-                                    zIndex: 1,
-                                    pointerEvents: 'none'
-                                  },
-                                  ...GREEN_SWEEP_KEYFRAMES
-                                })
-                              }}
-                            >
-                              {/* 完成状态按钮 */}
-                              {(isFutureRecurringTodo(todo) && !todo._completedOnDate) ? (
-                                <ScheduleIcon sx={{ color: 'text.disabled', fontSize: 16, mr: 0.5, opacity: 0.35 }} />
-                              ) : (
-                              <IconButton
-                                size="small"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleComplete(todo);
-                                }}
-                                aria-label="切换完成状态"
-                                sx={{
-                                  minWidth: 20,
-                                  width: 20,
-                                  height: 20,
-                                  mr: 0.5,
-                                  p: 0,
-                                  position: 'relative',
-                                  transition: createTransitionString(ANIMATIONS.stateChange),
-                                  zIndex: 2,
-                                  ...(pendingComplete.has(todo.id) && {
-                                    backgroundColor: 'warning.light',
-                                    '&:hover': {
-                                      backgroundColor: 'warning.main'
-                                    }
-                                  })
-                                }}
-                              >
-                                {(todo._completedOnDate ?? todo.completed) ? (
-                                  <CheckCircleIcon sx={{ color: 'success.main', fontSize: 16 }} />
-                                ) : pendingComplete.has(todo.id) ? (
-                                  <RadioButtonUncheckedIcon
-                                    sx={{
-                                      color: 'warning.main',
-                                      fontSize: 16,
-                                      animation: createAnimationString(ANIMATIONS.pulse)
-                                    }}
-                                  />
-                                ) : celebratingTodos.has(todo.id) ? (
-                                  <CheckCircleIcon
-                                    sx={{
-                                      color: 'success.main',
-                                      fontSize: 16,
-                                      filter: 'drop-shadow(0 0 8px rgba(76, 175, 80, 0.6))'
-                                    }}
-                                  />
-                                ) : (
-                                  <RadioButtonUncheckedIcon sx={{ color: 'text.secondary', fontSize: 16 }} />
-                                )}
-                              </IconButton>
-                              )}
-
-                              {/* Todo内容 */}
-                              <Box
-                                onClick={() => {
-                                  if (onTodoSelect) {
-                                    onTodoSelect(todo);
-                                  }
-                                }}
-                                sx={{
-                                  flex: 1,
-                                  minWidth: 0,
-                                  zIndex: 2
-                                }}
-                              >
-                                <Typography
-                                  variant="caption"
-                                  sx={{
-                                    // 格子窄，一行只放得下两三个字，允许折成两行
-                                    display: '-webkit-box',
-                                    WebkitBoxOrient: 'vertical',
-                                    WebkitLineClamp: 2,
-                                    overflow: 'hidden',
-                                    wordBreak: 'break-all',
-                                    fontSize: '0.68rem',
-                                    lineHeight: 1.25,
-                                    textDecoration: (todo._completedOnDate ?? todo.completed) ? 'line-through' : 'none',
-                                    opacity: (todo._completedOnDate ?? todo.completed) ? 0.6 : 1,
-                                    color: theme.palette.text.primary
-                                  }}
-                                >
-                                  {todo.content}
-                                </Typography>
-                              </Box>
-                            </Box>
-                          </Tooltip>
-                        </Fade>
+                        <CalendarTodoChip
+                          key={todo.id}
+                          content={todo.content}
+                          color={getTodoPriorityColor(todo)}
+                          done={Boolean(todo._completedOnDate ?? todo.completed)}
+                          future={isFutureRecurringTodo(todo)}
+                          pending={pendingComplete.has(todo.id)}
+                          celebrating={celebratingTodos.has(todo.id)}
+                          tooltip={draggedTodo ? '' : todo.content}
+                          onToggle={() => handleToggleComplete(todo)}
+                          onSelect={() => onTodoSelect?.(todo)}
+                          onDragStart={(e) => handleDragStart(e, todo, dayInfo.date)}
+                          onDragEnd={handleDragEnd}
+                        />
                       ))}
 
                       {/* 笔记视图：只放标题——这天写的最多两条（可拖到别的日子改创建日期），其余与「改过的」汇成一行小字；
