@@ -2830,8 +2830,8 @@ const NoteEditor = ({ onCollapseSidebar }) => {
             {t('common.noteOpenInStandalone')}
           </Alert>
         )}
-        {/* Markdown 编辑器 */}
-        {noteType === 'markdown' && (
+        {/* Markdown 编辑器。noteType 在加载笔记的 effect 里才跟上，打开画布的第一帧不要闪出空编辑器 */}
+        {noteType === 'markdown' && persistedNoteType !== 'whiteboard' && (
           <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
             <Box
               sx={{

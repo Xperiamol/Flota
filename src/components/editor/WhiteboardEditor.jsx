@@ -1590,7 +1590,9 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        height: '100%'
+        height: '100%',
+        // 大多数画布一眨眼就好，转圈只在确实要等时出现
+        animation: 'flota-fade-in 200ms ease 350ms backwards'
       }}>
         <CircularProgress />
       </Box>
@@ -1605,7 +1607,11 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       height: '100%',
       display: 'flex',
       flexDirection: 'column',
-      overflow: 'hidden'
+      overflow: 'hidden',
+      animation: 'flota-fade-in 160ms ease backwards',
+      // 自带的“正在加载绘图”同样延后出现；工具栏是后挂上去的，淡入而不是跳出来
+      '& .LoadingMessage': { animation: 'flota-fade-in 200ms ease 350ms backwards' },
+      '& .flota-whiteboard-toolbar': { animation: 'flota-fade-in 160ms ease backwards' }
     }}>
       {/* Excalidraw 画布 */}
       <Box ref={setWhiteboardContainer} sx={{
