@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import ProgressiveItems from '../common/ProgressiveItems';
 import {
   Box,
   List,
@@ -933,7 +934,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
           renderEmptyState()
         ) : (
           <List sx={{ py: 0, px: TODO_LIST_GUTTER, overflow: 'visible' }}>
-            {todos.map((todo) => (
+            <ProgressiveItems component="li" items={todos} renderItem={(todo) => (
               <Fade key={todo.id} in timeout={200}>
                 <ListItem
                   data-todo-id={todo.id}
@@ -1205,7 +1206,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                   </Collapse>
                 </ListItem>
               </Fade>
-            ))}
+            )} />
           </List>
         )}
       </Box>

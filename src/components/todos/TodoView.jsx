@@ -20,6 +20,7 @@ import {
   Delete as DeleteIcon
 } from '../common/AppIcons';
 import { isToday, parseISO } from 'date-fns';
+import ProgressiveItems from '../common/ProgressiveItems';
 import TodoItem from './TodoItem';
 import FocusModeView from './FocusModeView';
 import {
@@ -605,7 +606,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
                         }}
                       >
                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.625 }}>
-                          {quadrant.todos.map(renderTodoItem)}
+                          <ProgressiveItems items={quadrant.todos} renderItem={renderTodoItem} />
                         </Box>
                       </Box>
                     )}
