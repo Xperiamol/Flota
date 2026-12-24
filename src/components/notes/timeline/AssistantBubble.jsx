@@ -22,7 +22,7 @@ const quietActionSx = { ...actionSx, color: 'text.secondary' }
 const motionQuery = '@media (prefers-reduced-motion: no-preference)'
 
 export default function AssistantBubble({ item, glassCard, clock, actions, onOpenNote }) {
-  const canDismiss = item.kind === 'reply' || item.kind === 'followup'
+  const canDismiss = item.kind === 'reply' || item.kind === 'followup' || item.kind === 'week'
   const animate = item.fresh && Date.now() - item.at < 1000
 
   return (
@@ -106,6 +106,16 @@ export default function AssistantBubble({ item, glassCard, clock, actions, onOpe
                     )}
                   </Stack>
                 </Box>
+              ))}
+              {item.more > 0 && <Typography sx={labelSx}>还有 {item.more} 件</Typography>}
+            </>
+          )}
+
+          {item.kind === 'week' && (
+            <>
+              <Typography sx={textSx}>上周记了 {item.written} 条笔记，办完 {item.done} 件待办</Typography>
+              {item.titles.map((title, index) => (
+                <Typography key={index} sx={labelSx} noWrap>✓ {title}</Typography>
               ))}
               {item.more > 0 && <Typography sx={labelSx}>还有 {item.more} 件</Typography>}
             </>

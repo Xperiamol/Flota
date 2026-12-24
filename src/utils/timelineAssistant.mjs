@@ -1,13 +1,15 @@
 import { isLockedContent } from '../../electron/utils/notePrivacy.mjs'
 import { extractFollowUps } from './followUps.mjs'
-import { isTodoCompletedOnDate, toDateKey } from './todoDisplayUtils.js'
+import { isTodoCompletedOnDate, parseCompletions, toDateKey } from './todoDisplayUtils.js'
+import { parseNoteDate } from './noteDateUtils.js'
 import TimeZoneUtils from './timeZoneUtils.js'
 
 export const PREFS_KEY = 'flota.timeline.assistant'
 export const REPLIES_KEY = 'flota.timeline.replies'
 export const DIGEST_KEY = 'flota.timeline.digest'
+export const WEEK_KEY = 'flota.timeline.week'
 
-const DEFAULT_PREFS = { reply: false, followUps: true, due: true, replyAsked: false }
+const DEFAULT_PREFS = { reply: false, followUps: true, due: true, weekly: true, replyAsked: false }
 
 function readObject(storage, key) {
   try {
@@ -53,6 +55,38 @@ export function digestAt(storage, now) {
   return writeObject(storage, DIGEST_KEY, { day, at: date.getTime() }).at
 }
 
+const mondayOf = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7))
+
+// 小结固定在本周第一次打开时间轴的位置，之后像聊天记录一样往上走
+export function weekAt(storage, now) {
+  const date = new Date(now)
+  const week = toDateKey(mondayOf(date))
+  const stored = readObject(storage, WEEK_KEY)
+  if (stored.week === week && Number.isFinite(stored.at)) return stored.at
+  return writeObject(storage, WEEK_KEY, { week, at: date.getTime() }).at
+}
+
+/** 上周写了几条、办完哪些。只在本机数，不经过 AI。 */
+function lastWeek(notes, todos, date) {
+  const monday = mondayOf(date)
+  const from = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 7)
+  const inWeek = (value) => {
+    const at = parseNoteDate(value)
+    return Boolean(at) && at >= from && at < monday
+  }
+  const fromDay = toDateKey(from)
+  const toDay = toDateKey(monday)
+  const written = notes.filter((note) => !note.is_deleted && inWeek(note.created_at)).length
+  const done = todos.filter((todo) => {
+    if (todo.is_deleted) return false
+    if (todo.repeat_type && todo.repeat_type !== 'none') {
+      return parseCompletions(todo.completions).some((day) => day >= fromDay && day < toDay)
+    }
+    return Boolean(todo.is_completed || todo.completed) && inWeek(todo.completed_at)
+  })
+  return { key: toDay, written, done }
+}
+
 export function sourceKeyOf(item) {
   const id = item.raw?.sync_id || (item.rawId ?? item.raw?.id)
   if (id == null || id === '' || item.type === 'assistant') return null
@@ -63,7 +97,7 @@ const assistantItem = (kind, key, time, fields = {}) => ({
   id: `assistant:${kind}:${key}`, type: 'assistant', kind, time, ...fields,
 })
 
-export function buildAssistantItems({ items, notes, todos, handled, replies, prefs, now, digestTime, aiReady }) {
+export function buildAssistantItems({ items, notes, todos, handled, replies, prefs, now, digestTime, weekTime, aiReady }) {
   const date = new Date(now)
   const result = []
   const sources = new Map(items.map((item) => [sourceKeyOf(item), item]))
@@ -99,6 +133,17 @@ export function buildAssistantItems({ items, notes, todos, handled, replies, pre
     }).sort((a, b) => a.due - b.due).map(({ todo }) => todo)
     if (entries.length) {
       result.push(assistantItem('due', today, digestTime, { entries: entries.slice(0, 5), more: Math.max(0, entries.length - 5) }))
+    }
+  }
+
+  if (prefs.weekly) {
+    const { key, written, done } = lastWeek(notes, todos, date)
+    // 记录太少时不打扰
+    if (written + done.length >= 3 && !handled.has(`week:${key}`)) {
+      result.push(assistantItem('week', key, weekTime, {
+        key: `week:${key}`, written, done: done.length,
+        titles: done.slice(0, 3).map((todo) => todo.content), more: Math.max(0, done.length - 3),
+      }))
     }
   }
 

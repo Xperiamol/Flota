@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   DIGEST_KEY, PREFS_KEY, REPLIES_KEY, buildAssistantItems, buildReplyMessages,
-  digestAt, parseReply, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, writePrefs,
+  digestAt, parseReply, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
 } from '../../src/utils/timelineAssistant.mjs'
 
 const now = new Date(2026, 11, 24, 10)
@@ -96,10 +96,10 @@ test('stores preferences, caps replies, and keeps one digest timestamp per local
   storage.setItem(PREFS_KEY, '{bad')
   storage.setItem(REPLIES_KEY, '[]')
   storage.setItem(DIGEST_KEY, 'null')
-  assert.deepEqual(readPrefs(storage), { reply: false, followUps: true, due: true, replyAsked: false })
+  assert.deepEqual(readPrefs(storage), { reply: false, followUps: true, due: true, weekly: true, replyAsked: false })
   writePrefs(storage, { reply: true })
   writePrefs(storage, { due: false })
-  assert.deepEqual(readPrefs(storage), { reply: true, followUps: true, due: false, replyAsked: false })
+  assert.deepEqual(readPrefs(storage), { reply: true, followUps: true, due: false, weekly: true, replyAsked: false })
   assert.deepEqual(readReplies(storage), {})
   assert.equal(sourceKeyOf({ type: 'todo', raw: { sync_id: 't1' }, rawId: 1 }), 'todo:t1')
   assert.equal(sourceKeyOf({ type: 'note', rawId: 1 }), 'note:1')
@@ -112,4 +112,26 @@ test('stores preferences, caps replies, and keeps one digest timestamp per local
   assert.equal(digestAt(storage, digestTime + 1000), digestTime)
   const tomorrow = new Date(2026, 11, 25, 10)
   assert.equal(digestAt(storage, tomorrow), tomorrow.getTime())
+})
+
+test('summarizes last week locally, once enough was recorded, until dismissed', () => {
+  // 2026-12-24 是周四：上周为 12-14 到 12-20
+  const notes = [note(1, '周一记的', 14), note(2, '周日记的', 20), note(3, '本周记的', 21), note(4, '更早记的', 13)]
+  const done = (id, fields) => ({ id, content: `待办${id}`, is_completed: 1, ...fields })
+  const todos = [
+    done(1, { completed_at: new Date(2026, 11, 18, 9).toISOString() }),
+    done(2, { completed_at: new Date(2026, 11, 22, 9).toISOString() }),
+    done(3, { is_completed: 0, repeat_type: 'daily', completions: '["2026-12-19","2026-12-22"]' }),
+    done(4, { completed_at: new Date(2026, 11, 18, 9).toISOString(), is_deleted: 1 }),
+  ]
+  const weekTime = now.getTime() - 1000
+  const [card] = build({ notes, todos, weekTime, items: [] })
+  assert.deepEqual([card.kind, card.time, card.written, card.done, card.titles], ['week', weekTime, 2, 2, ['待办1', '待办3']])
+  assert.deepEqual(build({ notes, todos, weekTime, items: [], handled: new Set([card.key]) }), [])
+  assert.deepEqual(build({ notes: notes.slice(0, 2), weekTime, items: [] }), [])
+
+  const storage = memoryStorage()
+  assert.equal(weekAt(storage, new Date(2026, 11, 21, 8)), new Date(2026, 11, 21, 8).getTime())
+  assert.equal(weekAt(storage, new Date(2026, 11, 27, 22)), new Date(2026, 11, 21, 8).getTime())
+  assert.equal(weekAt(storage, new Date(2026, 11, 28, 7)), new Date(2026, 11, 28, 7).getTime())
 })

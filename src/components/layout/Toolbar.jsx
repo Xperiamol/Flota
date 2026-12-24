@@ -53,6 +53,7 @@ const ASSISTANT_OPTIONS = [
   ['reply', '记完回一句（用 AI）'],
   ['followUps', '待跟进提醒'],
   ['due', '今天到期'],
+  ['weekly', '每周小结'],
 ]
 
 const TOOLBAR_PILL_SX = {

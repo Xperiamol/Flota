@@ -7,7 +7,7 @@ import { toDateKey } from '../../../utils/todoDisplayUtils'
 import TimeZoneUtils from '../../../utils/timeZoneUtils'
 import {
   PREFS_KEY, REPLIES_KEY, buildAssistantItems, buildReplyMessages, digestAt,
-  parseReply, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, writePrefs,
+  parseReply, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
 } from '../../../utils/timelineAssistant.mjs'
 
 const HANDLED_KEY = 'flota.followups.handled'
@@ -28,7 +28,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
   const [pending, setPending] = useState(() => new Set(inFlight))
   const [clock, setClock] = useState(() => {
     const now = new Date()
-    return { now, digestTime: digestAt(localStorage, now) }
+    return { now, digestTime: digestAt(localStorage, now), weekTime: weekAt(localStorage, now) }
   })
   const freshReplies = useRef(new Map())
   const updatingTodos = useRef(new Set())
@@ -85,7 +85,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     const tomorrow = new Date(clock.now.getFullYear(), clock.now.getMonth(), clock.now.getDate() + 1)
     const timer = window.setTimeout(() => {
       const now = new Date()
-      setClock({ now, digestTime: digestAt(localStorage, now) })
+      setClock({ now, digestTime: digestAt(localStorage, now), weekTime: weekAt(localStorage, now) })
     }, Math.max(0, tomorrow.getTime() - Date.now()))
     return () => window.clearTimeout(timer)
   }, [clock])
@@ -168,6 +168,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
   function dismiss(item) {
     if (item.kind === 'reply') setReplies(saveReply(localStorage, item.sourceKey, null))
     if (item.kind === 'followup') markHandled(item.entries)
+    if (item.kind === 'week') markHandled([item])
   }
 
   const requestReply = useCallback(async ({ sourceKey, text }) => {
