@@ -631,7 +631,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                     sx={{
                       height: index < calendarDays.length - 7 ? 'calc(100% - 1px)' : '100%',
                       minHeight: index < calendarDays.length - 7 ? 'calc(100px - 1px)' : '100px',
-                      p: 1.5,
+                      p: 0.75,
                       backgroundColor: isSelectedDay
                         ? theme.palette.primary.light + '18'
                         : (dayInfo.isToday
@@ -665,7 +665,8 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        mb: 1
+                        mb: 0.5,
+                        px: 0.5
                       }}
                     >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, position: 'relative' }}>
@@ -745,8 +746,9 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                         display: 'flex',
                         flexDirection: 'column',
                         gap: viewMode === 'notes' ? 0.375 : 0.5,
-                        maxHeight: '72px', // 3行 * 24px高度
-                        pr: 0.5
+                        // 用掉格子剩下的高度，放不下再滚动
+                        minHeight: 0,
+                        '& > *': { flexShrink: 0 }
                       }}
                     >
                       {/* 待办视图 */}
@@ -862,12 +864,14 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                                 <Typography
                                   variant="caption"
                                   sx={{
-                                    display: 'block',
-                                    whiteSpace: 'nowrap',
+                                    // 格子窄，一行只放得下两三个字，允许折成两行
+                                    display: '-webkit-box',
+                                    WebkitBoxOrient: 'vertical',
+                                    WebkitLineClamp: 2,
                                     overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    fontSize: '0.65rem', // 更小的字体
-                                    lineHeight: 1.1,
+                                    wordBreak: 'break-all',
+                                    fontSize: '0.68rem',
+                                    lineHeight: 1.25,
                                     textDecoration: (todo._completedOnDate ?? todo.completed) ? 'line-through' : 'none',
                                     opacity: (todo._completedOnDate ?? todo.completed) ? 0.6 : 1,
                                     color: theme.palette.text.primary
