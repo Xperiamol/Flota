@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -56,6 +56,22 @@ for (const native of [false, true]) {
     assert.equal(existsSync(join(out, 'bytes.bin')), false)
     await extractZip(zip, ['bytes.bin'], out)
     assert.deepEqual(await readFile(join(out, 'bytes.bin')), data)
+  })
+
+  test(`${backend} overwrites a leftover partial file and follows a linked folder`, options, async t => {
+    const { writeZip, extractZip } = loadArchive(!native)
+    const dir = await tempDir(t)
+    const zip = join(dir, 'test.zip')
+    await writeFile(zip + '.part', '上次崩溃留下的半截文件')
+    await writeZip(zip, [{ name: 'images/a.txt', data: Buffer.from('a') }])
+    assert.equal(existsSync(zip + '.part'), false)
+    const out = join(dir, 'output')
+    const elsewhere = join(dir, 'elsewhere')
+    await mkdir(out)
+    await mkdir(elsewhere)
+    await symlink(elsewhere, join(out, 'images'), 'junction')
+    await extractZip(zip, ['images/a.txt'], out)
+    assert.equal(await readFile(join(elsewhere, 'a.txt'), 'utf8'), 'a')
   })
 
   test(`${backend} rejects traversal names on write and extract`, options, async t => {

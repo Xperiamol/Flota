@@ -49,7 +49,8 @@ pub fn write(dest: &Path, entries: Vec<Entry>) -> io::Result<()> {
     let mut part = dest.as_os_str().to_os_string();
     part.push(".part");
     let part = PathBuf::from(part);
-    let file = File::create_new(&part)?;
+    // 上次崩溃可能留下半截文件，直接覆盖，不能因此一直失败
+    let file = File::create(&part)?;
     let result = write_entries(file, entries).and_then(|()| fs::rename(&part, dest));
     if result.is_err() {
         let _ = fs::remove_file(&part);
@@ -104,7 +105,8 @@ fn write_entries(file: File, entries: Vec<Entry>) -> io::Result<()> {
             }
         }
     }
-    zip.finish()?.flush()
+    // 落盘后才改名，断电时不会用一个空文件顶掉原来的备份
+    zip.finish()?.sync_all()
 }
 
 fn decoded_name(entry: &zip::read::ZipFileEntry<'_>) -> io::Result<String> {
@@ -147,27 +149,9 @@ pub fn extract(archive: &Path, names: &[String], into: &Path) -> io::Result<()> 
         })?;
         let mut entry = zip.by_index(*index)?;
         let target = into.join(name);
-        fs::create_dir_all(into)?;
-        if let Some((parents, _)) = name.rsplit_once('/') {
-            let ancestors: Vec<_> = Path::new(parents)
-                .ancestors()
-                .filter(|path| !path.as_os_str().is_empty())
-                .collect();
-            for ancestor in ancestors.into_iter().rev() {
-                let parent = into.join(ancestor);
-                match fs::create_dir(&parent) {
-                    Ok(()) => (),
-                    Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                        if !fs::symlink_metadata(&parent)?.is_dir() {
-                            return Err(io::Error::new(
-                                ErrorKind::InvalidData,
-                                format!("Invalid ZIP extraction directory: {}", parent.display()),
-                            ));
-                        }
-                    }
-                    Err(error) => return Err(error),
-                }
-            }
+        // 用户可能把图片等目录链接到别处，照链接写进去（压缩包本身造不出链接）
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
         }
         match fs::symlink_metadata(&target) {
             Ok(metadata) if metadata.is_symlink() => fs::remove_file(&target)?,

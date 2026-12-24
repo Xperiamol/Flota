@@ -27,9 +27,8 @@ async function writeZip(dest, entries) {
   if (nativeAvailable) return native.zipWrite(dest, entries)
 
   const part = `${dest}.part`
-  const reservation = await fs.open(part, 'wx')
+  await fs.rm(part, { force: true })
   try {
-    await reservation.close()
     const zip = new AdmZip({ noSort: true })
     const names = new Set()
     for (const { name, path: source, data } of entries) {
@@ -81,26 +80,15 @@ async function extractZip(file, names, into) {
     if (!entry || entry.isDirectory) {
       throw Object.assign(new Error(`ZIP entry not found: ${name}`), { code: 'ENOENT' })
     }
-    let parent = into
-    const parts = name.split('/')
-    for (const part of parts.slice(0, -1)) {
-      parent = path.join(parent, part)
-      try {
-        if (!(await fs.lstat(parent)).isDirectory()) {
-          throw new Error(`Invalid ZIP extraction directory: ${parent}`)
-        }
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error
-        break
-      }
-    }
     const target = path.join(into, name)
     try {
       if ((await fs.lstat(target)).isSymbolicLink()) await fs.unlink(target)
     } catch (error) {
       if (error.code !== 'ENOENT') throw error
     }
-    zip.extractEntryTo(name, into, true, true)
+    // adm-zip 的 extractEntryTo 不接受链接目录，自己写
+    await fs.mkdir(path.dirname(target), { recursive: true })
+    await fs.writeFile(target, entry.getData())
     const modified = entry.header.time
     if (Number.isFinite(modified.getTime())) await fs.utimes(target, modified, modified)
   }
