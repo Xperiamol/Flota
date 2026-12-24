@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Box, ButtonBase, useTheme } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
+import HideIcon from '@mui/icons-material/VisibilityOffOutlined';
 import { useStore } from '../../store/useStore';
 import { keepUserChoice } from '../../utils/holiday.mjs';
 import { notifyInfo } from '../../utils/notify';
@@ -195,8 +195,12 @@ function Trim() {
           position: 'absolute', top: -23, right: 4, width: 20, height: 20, borderRadius: '50%', pointerEvents: 'auto',
           bgcolor: 'background.paper', border: 1, borderColor: 'divider', color: 'text.secondary',
           '&:hover': { color: 'text.primary' },
+          // 平时不露出来：输入框自己常有一个 ×，两个叠在一起分不清点哪个。
+          // 悬停或键盘聚焦到输入框时才出现；延迟隐藏，鼠标才来得及移上来。
+          opacity: 0, transition: 'opacity 150ms ease 600ms',
+          '*:hover > [data-winter-trim] > &, *:focus-within > [data-winter-trim] > &': { opacity: 1, transitionDelay: '0ms' },
         }}>
-        <CloseIcon sx={{ fontSize: 12 }} />
+        <HideIcon sx={{ fontSize: 12 }} />
       </ButtonBase>
     </Box>
   );

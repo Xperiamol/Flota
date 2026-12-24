@@ -32,7 +32,7 @@ import {
 } from '../../utils/priorityUtils';
 import { ANIMATIONS, createAnimationString, createTransitionString, GREEN_SWEEP_KEYFRAMES } from '../../utils/animationConfig';
 import { t } from '../../utils/i18n';
-import { isRecurringTodo, isTodoCompleted, isTodoOverdue, isTodoDueToday, isFutureRecurringTodo } from '../../utils/todoDisplayUtils';
+import { isRecurringTodo, isTodoCompleted, isTodoOverdue, isTodoDueToday, isFutureRecurringTodo, shortDueLabel } from '../../utils/todoDisplayUtils';
 import InlineSubtaskList, { SubtaskExpandButton } from './InlineSubtaskList';
 import { rowActionRevealSx } from '../../styles/commonStyles';
 
@@ -435,6 +435,7 @@ const TodoItem = ({
     // 四象限视图的精致卡片
     const isOverdue = isTodoOverdue(todo);
     const isDueToday = isTodoDueToday(todo);
+    const dueLabel = shortDueLabel(todo);
     const dark = theme.palette.mode === 'dark';
 
     return (
@@ -482,7 +483,7 @@ const TodoItem = ({
               {todo.content}
             </Typography>
           </Box>
-          {showSecondaryInfo && dueTime && (
+          {showSecondaryInfo && dueLabel && (
             <Typography variant="caption" sx={{
               color: isOverdue ? 'error.main' : (isDueToday ? 'warning.main' : 'text.secondary'),
               fontSize: '0.68rem',
@@ -490,8 +491,9 @@ const TodoItem = ({
               whiteSpace: 'nowrap',
               flexShrink: 0,
               opacity: isOverdue || isDueToday ? 0.9 : 0.72,
+              fontVariantNumeric: 'tabular-nums',
             }}>
-              {dueTime}
+              {dueLabel}
             </Typography>
           )}
         </Box>
