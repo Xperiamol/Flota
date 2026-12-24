@@ -578,3 +578,19 @@ test('跳出数据目录的资源引用不参与同步', () => {
   const board = JSON.stringify({ fileMap: { a: 'ok.png', b: '../secret.png', c: { fileName: '..' } } })
   assert.deepEqual([...e.extractImageReferences(board, 'whiteboard')], ['images/whiteboard/ok.png'])
 })
+
+test('上传期间用户刚改的标题不会被合并结果写回旧值', async () => {
+  const e = engine()
+  const snapshot = { title: 'base', tags: 'local', category: 'default', is_pinned: 0, is_favorite: 0, content: '正文', note_type: 'markdown' }
+  let current = { ...snapshot }
+  e.client = { uploadText: async () => { current = { ...current, title: '新标题' } } }
+  e.storage = {
+    getNoteById: async () => current,
+    updateNoteMeta: async (_id, patch) => { current = { ...current, ...patch } },
+  }
+  const task = { fileId: 'note', operation: 'upload', remotePath: 'note.md', data: snapshot, localEntry: metaEntry({ title: 'base', tags: 'local' }),
+    adoptRemoteMeta: { title: 'base', tags: 'local', category: 'remote', is_pinned: 0, is_favorite: 0 } }
+  await e.executeUpload(task)
+  assert.equal(current.title, '新标题')
+  assert.equal(current.category, 'remote')
+})

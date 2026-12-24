@@ -1561,13 +1561,21 @@ class SyncEngine extends EventEmitter {
         if (task.adoptRemoteMeta) {
           // 本地笔记换成远端的元数据；task.localEntry 就是 commit 要写进 manifest 的条目
           const remoteMeta = task.adoptRemoteMeta;
-          await this.storage.updateNoteMeta(task.fileId, {
+          const adopted = {
             title: typeof remoteMeta.title === 'string' ? remoteMeta.title : note.title,
             tags: remoteMeta.tags || '',
             category: remoteMeta.category || '',
             is_pinned: remoteMeta.is_pinned || 0,
             is_favorite: remoteMeta.is_favorite || 0,
-          });
+          };
+          // 上传要等网络，期间用户又改过的字段以本机为准（下一轮再推上去），不能用快照时的合并结果盖掉
+          const current = await this.storage.getNoteById(task.fileId, true);
+          if (current) {
+            for (const key of Object.keys(adopted)) {
+              if ((current[key] || '') !== (note[key] || '')) delete adopted[key];
+            }
+          }
+          if (Object.keys(adopted).length) await this.storage.updateNoteMeta(task.fileId, adopted);
           task.localEntry.meta = { ...task.localEntry.meta, ...remoteMeta };
         }
 
