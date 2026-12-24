@@ -77,3 +77,12 @@ test('caps each note and links the todo back to its source', () => {
   assert.equal(items.length, 3)
   assert.deepEqual(followUpToTodo(items[0]), { content: '甲事', description: '[笔记1](app://note/n1)', due_date: null })
 })
+
+test('reads screenshot style dates and pickup codes', () => {
+  assert.equal(detectTaskHint('复查时间：2026-12-30 14:00', now).dueDate, '2026-12-30 14:00:00')
+  assert.equal(detectTaskHint('复查时间:2026-12-3014:00', now).dueDate, '2026-12-30 14:00:00')
+  assert.equal(detectTaskHint('2026.11.02 体检', now), null)
+  const items = extractFollowUps([note(1, '【驿站】您的快递已到，取件码：5-2-1024，请及时领取')], { now })
+  assert.deepEqual(items.map((item) => [item.kind, item.text, item.dueDate]), [['pickup', '取件码 5-2-1024', null]])
+  assert.deepEqual(extractFollowUps([note(2, '取件码 8812', { created_at: iso(18), updated_at: iso(18) })], { now }), [])
+})

@@ -2,13 +2,19 @@
 // 宁可漏掉也不误报：必须同时有「要做的事」（提醒语气或动作词）和「将来的时间」。
 
 const CUE = /记得|别忘|提醒我|记一下要|需要|要去|得去|待办/
-const ACTION = /交|开会|会议|发给|发送|回复|打电话|联系|约|买|取|还款|还给|缴|付款|续费|预约|出发|面试|考试|答辩|截止|[Dd][Dd][Ll]|汇报|评审|上线|复查|接|送|寄|订票|报名|体检/
+const ACTION = /交|开会|会议|发给|发送|回复|打电话|联系|约|买|取|还款|还给|缴|付款|续费|预约|出发|面试|考试|答辩|截止|[Dd][Dd][Ll]|汇报|评审|上线|复查|接|送|寄|订票|报名|体检|就诊|挂号|登机|起飞|发车|检票|开演|入住/
 const PAST = /昨天|昨晚|前天|上周|上星期|上个月|去年|刚才|刚刚/
 const QUESTION = /(吗|呢|[?？])\s*$/
 
 const RELATIVE_DAY = /大后天|后天|明天|明早|明晚|今天|今晚|今早/
 const WEEKDAY = /(下下|下个|下|本|这个|这)?(?:周|星期|礼拜)([一二三四五六日天末])/
-export const MONTH_DAY = /(?<!\d)(\d{1,2})月(\d{1,2})[日号]/
+const MONTH_DAY = /(?<!\d)(\d{1,2})月(\d{1,2})[日号]/
+// 截图、短信里常见的写法：2026-12-30
+const FULL_DATE = /(?<!\d)(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/
+// 图片识别常把日期和时间之间的空格吃掉：2026-12-3014:00
+const GLUED_TIME = /(20\d{2}[-/.]\d{1,2}[-/.](?:3[01]|[12]\d|0?[1-9]))(?=(?:[01]\d|2[0-3])[:：]\d{2})/g
+/** 写明了哪一天，不依赖「今天是几号」 */
+export const hasAbsoluteDate = (text) => MONTH_DAY.test(text) || FULL_DATE.test(text)
 const DAY_OF_MONTH = /(?<![月\d])(\d{1,2})号(?![楼线门房院厅机店桌位])/
 
 const PERIOD = '凌晨|早上|早晨|今早|明早|上午|中午|下午|傍晚|晚上|今晚|明晚'
@@ -29,6 +35,11 @@ const dateOf = (year, month, day) => {
 }
 
 function dateIn(line, today) {
+  const full = FULL_DATE.exec(line)
+  if (full) {
+    const date = dateOf(Number(full[1]), Number(full[2]), Number(full[3]))
+    return date && date >= today ? date : null
+  }
   const relative = RELATIVE_DAY.exec(line)
   if (relative) {
     const offset = relative[0] === '大后天' ? 3 : relative[0] === '后天' ? 2 : relative[0].startsWith('明') ? 1 : 0
@@ -114,7 +125,7 @@ export function dayLabel(day, today) {
 
 /** @returns {{ dueDate: string, hasTime: boolean, label: string } | null} */
 export function detectTaskHint(text, now = new Date()) {
-  const line = String(text || '').trim()
+  const line = String(text || '').trim().replace(GLUED_TIME, '$1 ')
   if (line.length < 4 || line.length > 80 || line.includes('\n')) return null
   if (PAST.test(line) || QUESTION.test(line)) return null
   const reminding = CUE.test(line)

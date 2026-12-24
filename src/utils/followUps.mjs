@@ -1,7 +1,7 @@
 // 「待跟进」：从最近的笔记里找出写了要做、但还没建成待办的事。纯本地，不联网、不改动笔记。
 // 手机端同一套规则在 data/util/FollowUps.kt。
 import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
-import { MONTH_DAY, dateKey, dayDiff, dayLabel, detectTaskHint } from './taskHint.mjs'
+import { dateKey, dayDiff, dayLabel, detectTaskHint, hasAbsoluteDate } from './taskHint.mjs'
 
 const RECENT_DAYS = 14
 const EXPIRED_DAYS = 7
@@ -9,6 +9,9 @@ const PER_NOTE = 3
 const FENCE = /^\s*(```|~~~)/
 const TASK = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(.*)$/
 const SKIPPED_LINE = /^\s*(>|\||<)/
+// 快递、外卖的取件短信或截图：过几天就没用了，只在刚记下时提醒
+const PICKUP = /(取件码|取货码|提货码|取餐码)\s*[:：为是]?\s*([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)/
+const PICKUP_DAYS = 3
 
 const parseTime = (value) => {
   if (value == null || value === '') return null
@@ -50,12 +53,12 @@ const eligible = (note, now) => {
 }
 
 /** 一篇笔记里的候选：没勾的清单项，和带将来时间的句子 */
-function candidatesIn(note) {
+function candidatesIn(note, now) {
   const created = parseTime(note.created_at || note.updated_at)
   const updated = parseTime(note.updated_at || note.created_at) || created
   // 隔天又改过的笔记，「明天」「周五」说的是哪天已经说不准了，只认写明月日的
   const editedLater = updated - created > 86400000
-  const hintFor = (text) => (editedLater && !MONTH_DAY.test(text) ? null : detectTaskHint(text, created))
+  const hintFor = (text) => (editedLater && !hasAbsoluteDate(text) ? null : detectTaskHint(text, created))
   const found = []
   let fence = null
   for (const line of String(note.content || '').split('\n')) {
@@ -75,6 +78,11 @@ function candidatesIn(note) {
       continue
     }
     if (SKIPPED_LINE.test(line)) continue
+    const pickup = PICKUP.exec(line)
+    if (pickup && pickup[2].length >= 3) {
+      if (dayDiff(created, now) <= PICKUP_DAYS) found.push({ kind: 'pickup', text: `${pickup[1]} ${pickup[2]}`, hint: null })
+      continue
+    }
     // 问号留在句子里，问句才能被识别规则排除
     for (const sentence of plainLine(line).split(/[。！!；;]|(?<=[?？])/)) {
       const text = sentence.trim()
@@ -103,7 +111,7 @@ export function extractFollowUps(notes, { todos = [], handled = new Set(), now =
     const noteRef = String(note.sync_id || note.id)
     const updated = parseTime(note.updated_at || note.created_at).getTime()
     let count = 0
-    for (const candidate of candidatesIn(note)) {
+    for (const candidate of candidatesIn(note, now)) {
       if (count >= PER_NOTE) break
       const normalized = normalizeText(candidate.text)
       const key = `${noteRef}|${normalized}`
