@@ -44,6 +44,7 @@ import {
 import { useStore } from '../../store/useStore'
 import { createTodo, fetchTodos, getTodoTagSuggestions, toggleTodoComplete, updateTodo } from '../../api/todoAPI'
 import { formatTags, parseTags } from '../../utils/tagUtils'
+import TimeZoneUtils from '../../utils/timeZoneUtils'
 import TagEditorPopover from '../common/TagEditorPopover'
 import ImagePreviewModal, { canvasToPngBlob } from '../common/ImagePreviewModal'
 import { getImageResolver } from '../../utils/ImageProtocolResolver'
@@ -78,6 +79,8 @@ const parseTimelineDate = (value) => {
 
   const text = String(value).trim()
   if (!text) return null
+  // 全天待办的纯日期按本地日期解析，否则会落在 UTC 零点（东八区显示成 08:00）
+  if (TimeZoneUtils.isDateOnly(text)) return TimeZoneUtils.toDate(text)
 
   // SQLite `CURRENT_TIMESTAMP` is UTC but omits the timezone suffix.
   if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(text)) {
@@ -472,6 +475,8 @@ const buildTimelineItems = (notes, todos) => {
       files: [],
       badges: [],
       time,
+      // 只定了日期、还没完成的待办没有时刻可显示
+      dateOnly: !(todo.completed_at || todo.completedAt) && TimeZoneUtils.isDateOnly(todo.due_date),
       tags: parseTags(todo.tags),
       dueDate: todo.due_date,
       done: isTodoDone(todo),
@@ -1346,7 +1351,7 @@ const TimelineView = ({ onTodoUpdated }) => {
               </Typography>
             )}
             <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.8, color: 'text.secondary', opacity: 0.78 }}>
-              <Typography sx={{ fontSize: 11 }}>{formatClock(item.time)}</Typography>
+              {!item.dateOnly && <Typography sx={{ fontSize: 11 }}>{formatClock(item.time)}</Typography>}
               {item.pinned && <Typography sx={{ fontSize: 11 }}>置顶</Typography>}
               {item.tags?.slice(0, 2).map((tag) => (
                 <Typography key={tag} sx={{ fontSize: 11 }}>#{tag}</Typography>
@@ -1564,7 +1569,7 @@ const TimelineView = ({ onTodoUpdated }) => {
               )}
             </Stack>
             <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: -0.15, pr: 3.5 }}>
-              {formatDay(detailPopover.item.time)} {formatClock(detailPopover.item.time)}
+              {formatDay(detailPopover.item.time)} {detailPopover.item.dateOnly ? '' : formatClock(detailPopover.item.time)}
             </Typography>
             {(detailPopover.item.badges || []).length > 0 && (
               <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>

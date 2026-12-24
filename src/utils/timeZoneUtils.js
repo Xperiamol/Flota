@@ -18,6 +18,11 @@ class TimeZoneUtils {
     return isDateOnly(value);
   }
 
+  /** 纯日期按本地零点解析，其余同 new Date */
+  static toDate(value) {
+    return toDate(value);
+  }
+
   /**
    * 将本地日期时间转换为UTC ISO字符串（发送给后端）
    * @param {string} dateString - 日期字符串，格式如 '2024-01-15'
