@@ -715,6 +715,7 @@ const Toolbar = ({
         ml: currentView === 'calendar' ? 0 : 'auto',
         pl: 0.875,
         position: 'relative',
+        '&:empty::before': { display: 'none' },
         '&::before': {
           content: '""',
           position: 'absolute',

@@ -591,6 +591,8 @@ export const createAppTheme = (mode = 'light', primaryColor = '#1976d2', { onWal
                         marginRight: 6,
                         marginTop: 2,
                         marginBottom: 2,
+                        // 菜单打开时第一项会自动获得焦点：用底色表示即可，再描蓝框像是已经选中
+                        '&.Mui-focusVisible': { outline: 'none' },
                     }
                 }
             },
