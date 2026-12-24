@@ -22,6 +22,7 @@ import {
   Close as CloseIcon
 } from './components/common/AppIcons'
 import { useStore } from './store/useStore'
+import { applyHoliday } from './utils/holiday.mjs'
 import { getVisibleNoteId } from './utils/aiCore/uiLocation'
 import { useShallow } from 'zustand/react/shallow'
 import { usePluginViewByNavId } from './store/usePluginViews'
@@ -745,6 +746,14 @@ function App() {
     const initApp = async () => {
       await initializeSettings()
       setAppReady(true)
+      // 节日期间自动挂上圣诞装饰（用户关掉就不再开）
+      applyHoliday({
+        enabled: useStore.getState().christmasMode,
+        apply: async (value) => {
+          await window.electronAPI?.settings?.set('christmasMode', value)
+          useStore.getState().setChristmasMode(value)
+        }
+      }).catch((error) => console.error('Failed to apply holiday mode:', error))
 
       // 初始化i18n系统
       const { language } = useStore.getState()

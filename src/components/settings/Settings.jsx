@@ -86,6 +86,7 @@ import { TEXTURE_STYLES, getPatternBackgroundStyle, normalizeTextureId } from '.
 import { sectionTitleSx, settingsSectionSx, colorPresetSwatchSx } from '../../styles/commonStyles';
 import logger from '../../utils/logger';
 import { useHomeStore, STARTUP_VIEWS } from '../../store/useHomeStore';
+import { keepUserChoice } from '../../utils/holiday.mjs';
 
 function TabPanel({ children, value, index, ...other }) {
     return (
@@ -819,7 +820,7 @@ const Settings = () => {
             syncGlobalState: setMaskOpacity
         },
         christmasMode: {
-            syncGlobalState: setChristmasMode
+            syncGlobalState: (value) => { keepUserChoice(); setChristmasMode(value); }
         },
         whiteboardStyle: {
             syncGlobalState: setWhiteboardStyle
