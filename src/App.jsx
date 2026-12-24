@@ -153,6 +153,9 @@ function App() {
   const [todoShowCompleted, setTodoShowCompleted] = useState(() => Boolean(usePrefsStore.getState().todoShowCompleted))
   const [selectedTodo, setSelectedTodo] = useState(null)
   const [showTodoCreateForm, setShowTodoCreateForm] = useState(false)
+  // 关闭时先让弹窗淡出，退场结束再卸载
+  const [createTodoMounted, setCreateTodoMounted] = useState(false)
+  if (showTodoCreateForm && !createTodoMounted) setCreateTodoMounted(true)
   const [todoSortBy, setTodoSortBy] = useState(() => usePrefsStore.getState().todoSortBy || 'priority')
   const [initialTodoData, setInitialTodoData] = useState(null) // 用于预设初始todo数据
 
@@ -1419,8 +1422,10 @@ function App() {
         />
 
         {/* 创建Todo对话框 */}
-        {showTodoCreateForm && (
+        {createTodoMounted && (
           <CreateTodoModal
+            open={showTodoCreateForm}
+            onExited={() => setCreateTodoMounted(false)}
             todo={newTodo}
             onChange={setNewTodo}
             onSubmit={handleCreateTodo}

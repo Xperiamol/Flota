@@ -273,7 +273,14 @@ const MarkdownToolbar = ({
   const [visibleCount, setVisibleCount] = React.useState(effectiveOrder.length)
   const [overflowAnchor, setOverflowAnchor] = React.useState(null)
 
+  // 首次量完宽度之前不做过渡：否则打开笔记时会看到按钮先铺满、再一个个收进「更多」
+  const [animateOverflow, setAnimateOverflow] = React.useState(false)
   React.useEffect(() => {
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setAnimateOverflow(true)) })
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
+  React.useLayoutEffect(() => {
     const el = containerRef.current
     if (!el) return
     const VIEW_MODE_RESERVE = (viewMode && onViewModeChange) ? 130 : 0
@@ -616,7 +623,7 @@ const MarkdownToolbar = ({
               transformOrigin: 'right center',
               overflow: 'hidden',
               pointerEvents: hidden ? 'none' : 'auto',
-              transition: 'max-width 160ms ease, margin-right 160ms ease, opacity 140ms ease, transform 160ms ease'
+              transition: animateOverflow ? 'max-width 160ms ease, margin-right 160ms ease, opacity 140ms ease, transform 160ms ease' : 'none'
             }}
           >
             {renderItem(id, index)}

@@ -12,7 +12,10 @@ import { todoSchema, extractValidationErrors } from '../../validators/todoValida
 import { getTodoTagSuggestions } from '../../api/todoAPI';
 import zhCN from '../../locales/zh-CN';
 
-const CreateTodoModal = ({ todo, onChange, onSubmit, onCancel }) => {
+const CreateTodoModal = ({ open, onExited, todo, onChange, onSubmit, onCancel }) => {
+  // 提交成功后父组件会立刻清空草稿，淡出的这一小段继续显示关掉前的内容
+  const shownTodo = useRef(todo);
+  if (open) shownTodo.current = todo;
   const formRef = useRef(null);
   const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -57,12 +60,12 @@ const CreateTodoModal = ({ todo, onChange, onSubmit, onCancel }) => {
   };
 
   return (
-    <Dialog open={true} onClose={saving ? undefined : handleCancel} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={saving ? undefined : handleCancel} TransitionProps={{ onExited }} maxWidth="sm" fullWidth>
       <DialogTitle>{todoDialog.createTitle}</DialogTitle>
       <DialogContent>
         <TodoFormFields
           ref={formRef}
-          value={todo}
+          value={shownTodo.current}
           onChange={handleFieldChange}
           mode="create"
           errors={errors}

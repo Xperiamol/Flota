@@ -5,7 +5,10 @@ import { Add, FormatBold, FormatListBulleted, Link as LinkIcon } from '../common
 import { referencesIn } from '../../utils/todoReferences'
 import NoteReferencePicker from '../editor/NoteReferencePicker'
 import { isLockedNote } from '../../../electron/utils/notePrivacy.mjs'
-const WYSIWYGEditor = lazy(() => import('../editor/WYSIWYGEditor'))
+const loadEditor = () => import('../editor/WYSIWYGEditor')
+const WYSIWYGEditor = lazy(loadEditor)
+// 空闲时先把编辑器拉下来，第一次打开待办弹窗不闪「加载编辑器」
+if (typeof window !== 'undefined') window.requestIdleCallback?.(() => loadEditor().catch(() => {}), { timeout: 5000 })
 
 const TodoDescription = forwardRef(({ value, onChange, identity }, ref) => {
   const editorRef = useRef(null)

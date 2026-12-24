@@ -111,7 +111,7 @@ const mapTodoToForm = (todo) => {
   };
 };
 
-const TodoEditDialog = ({ todo, open, onClose, onUpdated }) => {
+const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
   const formRef = useRef(null);
   const submitting = useRef(false);
   const [formData, setFormData] = useState(mapTodoToForm(todo));
@@ -140,6 +140,8 @@ const TodoEditDialog = ({ todo, open, onClose, onUpdated }) => {
   }, [todo?.sync_id]);
 
   useEffect(() => {
+    // 每次打开都从头来；关闭途中不动，淡出时内容不闪空
+    if (!open) return;
     setFormData(mapTodoToForm(todo));
     setErrors({});
     setNewSubtask('');
@@ -150,7 +152,7 @@ const TodoEditDialog = ({ todo, open, onClose, onUpdated }) => {
     setParentCompletedOverride(null);
     if (todo?.sync_id) loadSubtasks();
     else setSubtasks([]);
-  }, [todo, loadSubtasks]);
+  }, [todo, open, loadSubtasks]);
 
   const completedSubtaskCount = useMemo(
     () => subtasks.filter((subtask) => Boolean(subtask.is_completed)).length,
@@ -616,6 +618,13 @@ const TodoEditDialog = ({ todo, open, onClose, onUpdated }) => {
       </Dialog>
     </Dialog>
   );
+};
+
+// 关闭时父组件会立刻把 todo 置空；留着上一份，让弹窗淡出而不是瞬间消失
+const TodoEditDialog = ({ todo, ...props }) => {
+  const lastTodo = useRef(todo);
+  if (todo) lastTodo.current = todo;
+  return <TodoEditDialogBody todo={lastTodo.current} {...props} />;
 };
 
 export default TodoEditDialog;
