@@ -479,3 +479,75 @@ test('置顶、改标签和重复保存保留笔记时间，正文修改才更�
     db.close()
   }
 })
+
+const metaEntry = (meta, extra = {}) => ({ h: 'same', t: 1000, d: 0, ext: '.md', ...extra,
+  meta: { title: '旧标题', tags: '', category: 'default', is_pinned: 0, is_favorite: 0, note_type: 'markdown', ...meta } })
+const decide = (local, remote, cached) => {
+  const e = engine()
+  e.getLocalData = () => ({ content: '正文' })
+  e.getRemotePath = () => 'note.md'
+  e.storage = { noteDAO: { protectConflict() {} } }
+  e.client = { downloadText: async () => '远端正文' }
+  e.matchesNoteHash = () => true
+  return e.decideOperation('note', remote, local, cached, { localNotes: {} })
+}
+const fields = meta => [meta.title, meta.tags]
+
+test('两端分别改标题和标签时按字段合并，不整体覆盖', async () => {
+  const cached = metaEntry({})
+  for (const [localT, remoteT] of [[2000, 3000], [3000, 2000]]) {
+    const local = metaEntry({ tags: '本机标签' }, { t: localT })
+    const remote = metaEntry({ title: '远端标题' }, { t: remoteT })
+    const task = await decide(local, remote, cached)
+    assert.equal(task.operation, 'upload')
+    assert.deepEqual(fields(task.adoptRemoteMeta), ['远端标题', '本机标签'])
+  }
+})
+
+test('远端改了正文和标题、本机只改标签时下载正文并保留本机标签', async () => {
+  const task = await decide(metaEntry({ tags: '本机标签' }, { t: 2000 }),
+    metaEntry({ title: '远端标题' }, { h: 'remote', t: 3000 }), metaEntry({}))
+  assert.equal(task.operation, 'download')
+  assert.deepEqual(fields(task.mergedMeta), ['远端标题', '本机标签'])
+})
+
+test('本机改了正文和标签、远端只改标题时上传正文并沿用远端标题', async () => {
+  const task = await decide(metaEntry({ tags: '本机标签' }, { h: 'local', t: 3000 }),
+    metaEntry({ title: '远端标题' }, { t: 2000 }), metaEntry({}))
+  assert.equal(task.operation, 'upload')
+  assert.deepEqual(fields(task.adoptRemoteMeta), ['远端标题', '本机标签'])
+})
+
+test('两端正文都改了时，元数据仍按字段合并', async () => {
+  const task = await decide(metaEntry({ tags: '本机标签' }, { h: 'local', t: 2000 }),
+    metaEntry({ title: '远端标题' }, { h: 'remote', t: 3000 }), metaEntry({}))
+  assert.equal(task.operation, 'download')
+  assert.deepEqual(fields(task.mergedMeta), ['远端标题', '本机标签'])
+})
+
+test('旧格式设置整体写入时，值没变的键保留原时间戳', async () => {
+  const { DatabaseSync } = require('node:sqlite')
+  const adapterContext = { module: { exports: {} }, Buffer, console, process,
+    require(name) {
+      if (name === './syncSettingsPolicy' || name.endsWith('syncSettingsPolicy')) return require('../../electron/services/sync/syncSettingsPolicy')
+      if (name.startsWith('.')) return {}
+      return require(name)
+    },
+  }
+  vm.runInNewContext(fs.readFileSync('electron/services/sync/StorageAdapter.js', 'utf8'), adapterContext)
+  const db = new DatabaseSync(':memory:')
+  try {
+    db.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT, type TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      INSERT INTO settings VALUES ('theme', 'dark', 'string', '2021-02-03 00:00:00'), ('language', 'zh-CN', 'string', '2021-02-03 00:00:00')`)
+    const adapter = Object.assign(Object.create(adapterContext.module.exports.prototype), {
+      db: { prepare: sql => db.prepare(sql), transaction: fn => fn },
+      serializeSettingValue: value => ({ serialized: String(value), type: 'string' }),
+    })
+    await adapter.updateSettings({ theme: 'dark', language: 'en-US' })
+    const at = key => db.prepare('SELECT updated_at FROM settings WHERE key = ?').get(key).updated_at
+    assert.equal(at('theme'), '2021-02-03 00:00:00')
+    assert.notEqual(at('language'), '2021-02-03 00:00:00')
+  } finally {
+    db.close()
+  }
+})

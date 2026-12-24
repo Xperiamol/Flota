@@ -1154,6 +1154,18 @@ class SyncEngine extends EventEmitter {
       };
     }
 
+    // 有共同基线时，笔记元数据按字段合并。整体按时间戳取一端，会丢掉另一端改的标题或标签。
+    // 画布的 hash 含标题，只在内容一致时合并。
+    const merged = fileId !== 'global_todos' && fileId !== 'global_settings'
+      && localEntry.meta && remoteEntry.meta && cachedEntry?.meta && localEntry.ext === remoteEntry.ext
+      && (localEntry.ext === '.md' || localEntry.h === remoteEntry.h)
+      ? this.mergeNoteMeta(localEntry, remoteEntry, cachedEntry)
+      : null;
+    const differsFrom = (entry) => merged && this.noteMetaSignature({ meta: { ...entry.meta, ...merged } }) !== this.noteMetaSignature(entry);
+    // 下载时把合并结果写到本地（下一轮再推上去）；上传时让本地笔记沿用合并结果
+    const downloadMeta = () => (differsFrom(remoteEntry) ? { mergedMeta: merged } : {});
+    const uploadMeta = () => (differsFrom(localEntry) ? { adoptRemoteMeta: merged } : {});
+
     // 两边都未删除，比较 hash
     if (remoteEntry.h === localEntry.h) {
       // Hash 相同 —— 但还需检查 meta（title/tags/category/is_pinned/is_favorite）是否变化。
@@ -1167,6 +1179,16 @@ class SyncEngine extends EventEmitter {
         const remoteMetaSig = metaSig(remoteEntry);
         const cachedMetaSig = metaSig(cachedEntry);
         if (localMetaSig !== remoteMetaSig) {
+          if (merged) {
+            if (!differsFrom(remoteEntry)) return { operation: 'download', fileId, remotePath, remoteEntry };
+            this.log(`[Decide] ${fileId}: meta 按字段合并 → upload`);
+            return {
+              operation: 'upload', fileId,
+              remotePath: this.getRemotePath(fileId, localEntry.ext),
+              localEntry, data: this.getLocalData(fileId, localData),
+              ...uploadMeta(),
+            };
+          }
           // 本地 meta 与远端不同 → 用"本地未改但远端改"还是"本地改但远端未改"判断方向
           const localMetaChanged = !cachedEntry || cachedMetaSig !== localMetaSig;
           const remoteMetaChanged = !cachedEntry || cachedMetaSig !== remoteMetaSig;
@@ -1237,7 +1259,7 @@ class SyncEngine extends EventEmitter {
         const keepLocalMeta = this.noteMetaSignature(localEntry) !== this.noteMetaSignature(cachedEntry)
           && this.noteMetaSignature(remoteEntry) === this.noteMetaSignature(cachedEntry);
         this.log(`[Decide] ${fileId}: 只有远端改了内容 → download${keepLocalMeta ? '（保留本地元数据）' : ''}`);
-        return { operation: 'download', fileId, remotePath, remoteEntry, ...(keepLocalMeta ? { keepLocalMeta: true } : {}) };
+        return { operation: 'download', fileId, remotePath, remoteEntry, ...(merged ? downloadMeta() : keepLocalMeta ? { keepLocalMeta: true } : {}) };
       }
       if (localChanged && !remoteChanged) {
         // 反过来：另一台只改了标题/置顶等元数据 → 上传本机正文时沿用远端元数据
@@ -1247,7 +1269,7 @@ class SyncEngine extends EventEmitter {
         return {
           operation: 'upload', fileId, remotePath, localEntry,
           data: this.getLocalData(fileId, localData),
-          ...(adoptRemoteMeta ? { adoptRemoteMeta: remoteEntry.meta } : {}),
+          ...(merged ? uploadMeta() : adoptRemoteMeta ? { adoptRemoteMeta: remoteEntry.meta } : {}),
         };
       }
     }
@@ -1307,6 +1329,7 @@ class SyncEngine extends EventEmitter {
         fileId,
         remotePath,
         remoteEntry,
+        ...downloadMeta(),
       };
     } else {
       // 本地更新
@@ -1316,11 +1339,26 @@ class SyncEngine extends EventEmitter {
         remotePath,
         localEntry,
         data: this.getLocalData(fileId, localData),
+        ...uploadMeta(),
       };
     }
   }
 
   /** 笔记元数据签名（标题/标签/分类/置顶/收藏/类型），用于判断元数据是哪一端改的 */
+  // 与手机端 mergeNoteMeta 同一规则：只有一端改过的字段取改过的那端，两端都改了的字段按时间戳
+  mergeNoteMeta(localEntry, remoteEntry, cachedEntry) {
+    const preferLocal = localEntry.t > remoteEntry.t
+      || (localEntry.t === remoteEntry.t && (this.deviceId || '') >= (remoteEntry.dev || ''));
+    const merged = {};
+    for (const [key, empty] of [['title', ''], ['tags', ''], ['category', ''], ['is_pinned', 0], ['is_favorite', 0]]) {
+      const local = localEntry.meta[key] || empty;
+      const remote = remoteEntry.meta[key] || empty;
+      const base = cachedEntry.meta[key] || empty;
+      merged[key] = local === base ? remote : (remote === base || preferLocal) ? local : remote;
+    }
+    return merged;
+  }
+
   noteMetaSignature(entry) {
     if (!entry || !entry.meta) return '';
     const m = entry.meta;
@@ -1813,6 +1851,8 @@ class SyncEngine extends EventEmitter {
         }
         throw new Error('云端正文与同步索引不一致，保留本地内容并等待重试');
       }
+
+      if (task.mergedMeta) Object.assign(noteData, task.mergedMeta);
 
       if (task.keepLocalMeta) {
         const localNote = await this.storage.getNoteById(task.fileId, true);

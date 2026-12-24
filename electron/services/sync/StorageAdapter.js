@@ -472,6 +472,7 @@ class StorageAdapter {
       INSERT INTO settings (key, value, type)
       VALUES (?, ?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, type = excluded.type, updated_at = CURRENT_TIMESTAMP
+      WHERE settings.value IS NOT excluded.value OR settings.type IS NOT excluded.type
     `);
 
     const transaction = this.db.transaction((entries) => {
