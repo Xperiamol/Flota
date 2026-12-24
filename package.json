@@ -467,7 +467,7 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": false,
+      "allowToChangeInstallationDirectory": true,
       "shortcutName": "Flota",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
