@@ -1,9 +1,12 @@
 const { isLockedNote, isLockedContent, vaultPrefix } = require('../../utils/notePrivacy.mjs');
 
+// 上锁或进了回收站的笔记，正文都不能再发给模型
+const isHiddenRow = note => Boolean(note && (note.is_deleted || isLockedNote(note)));
+
 function filterNoteContext(context, findById) {
   if (!context) return context;
   const visible = note => note && !isLockedNote(note) && !isLockedContent(note.excerpt)
-    && !(note.id != null && isLockedNote(findById?.(note.id)));
+    && !(note.id != null && isHiddenRow(findById?.(note.id)));
   const safe = { ...context };
   if (safe.currentNote && !visible(safe.currentNote)) {
     delete safe.currentNote;
@@ -19,23 +22,26 @@ const noteTools = new Set([
 ]);
 
 function hasLockedNoteHistory(transcript, noteIds, findById) {
-  const checked = new Map();
-  const locked = id => {
+  const rows = new Map();
+  // missingHides：曾经读到过正文、现在库里没有这一行，说明已从回收站清掉
+  const hidden = (id, missingHides = false) => {
     if (id == null) return false;
     const key = String(id);
-    if (!checked.has(key)) checked.set(key, isLockedNote(findById(id)));
-    return checked.get(key);
+    if (!rows.has(key)) rows.set(key, findById(id) || null);
+    const note = rows.get(key);
+    return note ? isHiddenRow(note) : missingHides;
   };
-  if (noteIds.some(locked)) return true;
+  if (noteIds.some(id => hidden(id))) return true;
   return transcript.some(message => message.content?.some?.(block => {
     if (block.type === 'toolCall' && noteTools.has(block.name)) {
       const { id, note_id, edits } = block.arguments || {};
-      return locked(id) || locked(note_id) || (Array.isArray(edits) && edits.some(edit => locked(edit?.id)));
+      return hidden(id) || hidden(note_id) || (Array.isArray(edits) && edits.some(edit => hidden(edit?.id)));
     }
     if (message.role !== 'toolResult' || !noteTools.has(message.toolName) || block.type !== 'text') return false;
     if (block.text.includes(vaultPrefix)) return true;
     // Note IDs precede note text, including in older tool results truncated during persistence.
-    return [...block.text.matchAll(/"(?:id|note_id)"\s*:\s*(\d+)/g)].some(match => locked(match[1]));
+    const succeeded = !block.text.includes('"success":false');
+    return [...block.text.matchAll(/"(?:id|note_id)"\s*:\s*(\d+)/g)].some(match => hidden(match[1], succeeded));
   }));
 }
 

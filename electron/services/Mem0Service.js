@@ -149,7 +149,7 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const visibleMemorySql = `NOT EXISTS (
   SELECT 1 FROM notes
   WHERE notes.id = (${memoryNoteIdSql('mem0_memories')})
-    AND NOT (${unlockedNoteSql})
+    AND (notes.is_deleted = 1 OR NOT (${unlockedNoteSql}))
 )`;
 
 const safeParse = (json, fallback = {}) => {

@@ -224,6 +224,10 @@ class NoteDAO {
     return stmt.get(id);
   }
 
+  findByIdIncludeDeleted(id) {
+    return this.getDB().prepare('SELECT * FROM notes WHERE id = ?').get(id);
+  }
+
   /**
    * 根据 sync_id 查找笔记
    * @param {string} syncId - 同步 ID

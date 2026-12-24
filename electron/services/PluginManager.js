@@ -1246,7 +1246,7 @@ class PluginManager extends EventEmitter {
 				case 'notes': {
 					if (action === 'list') {
 						this.assertPermission(pluginId, 'notes:read')
-						const response = await this.services.noteService.getNotes({ ...payload, includeLocked: false })
+						const response = await this.services.noteService.getNotes({ ...payload, includeLocked: false, includeDeleted: false })
 						const data = this.unwrapServiceResponse(response, '获取笔记列表失败')
 						const notes = Array.isArray(data?.notes) ? data.notes.map((note) => this.sanitizeNote(note, pluginId)) : []
 						result = {
@@ -1628,7 +1628,7 @@ class PluginManager extends EventEmitter {
 						throw new Error('NoteService 服务不可用')
 					}
 					if (action === 'fullText') {
-						const searchResult = await noteService.searchNotes(payload?.query, { ...payload?.options, includeLocked: false })
+						const searchResult = await noteService.searchNotes(payload?.query, { ...payload?.options, includeLocked: false, includeDeleted: false })
 						if (!searchResult.success) {
 							throw new Error(searchResult.error || '搜索失败')
 						}
@@ -1644,7 +1644,7 @@ class PluginManager extends EventEmitter {
 						}
 					} else if (action === 'filter') {
 						// 高级过滤逻辑
-						const options = { ...payload?.conditions, includeLocked: false }
+						const options = { ...payload?.conditions, includeLocked: false, includeDeleted: false }
 						const notesResult = await noteService.getNotes(options)
 						if (!notesResult.success) {
 							throw new Error(notesResult.error || '过滤失败')

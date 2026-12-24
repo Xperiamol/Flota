@@ -239,6 +239,29 @@ async function main() {
       if (mem0.db) mem0.close()
     }
   })
+  await check('trashed and purged notes stay out of AI history, memories and plugins', async () => {
+    const trash = (await noteService.createNote({ title: 'trashed title', content: 'body in Trash' })).data
+    const mem0 = new Mem0Service(dbPath, process.env.HOME)
+    await mem0.initDatabase()
+    mem0.initialized = true
+    try {
+      manager.getDatabase().prepare(`INSERT INTO mem0_memories (user_id, content, metadata, source_key, memory_layer, created_at, updated_at)
+        VALUES ('trashcase', 'memory from Trash', '{}', ?, 'artifact', ?, ?)`).run(`note:${trash.id}`, Date.now(), Date.now())
+      noteDAO.softDelete(trash.id)
+      assert.deepEqual(await mem0.getMemories('trashcase'), [], 'memories of a trashed note')
+      const result = text => [{ role: 'toolResult', toolName: 'read_note', content: [{ type: 'text', text }] }]
+      const lookup = noteId => noteDAO.findByIdIncludeDeleted(noteId)
+      assert.equal(hasLockedNoteHistory(result(JSON.stringify({ id: trash.id, content: 'body in Trash' })), [], lookup), true, 'trashed')
+      assert.equal(hasLockedNoteHistory(result('{"id":987654,"content":"purged"}'), [], lookup), true, 'purged')
+      assert.equal(hasLockedNoteHistory(result('{"results":[{"id":987654,"success":false}]}'), [], lookup), false, 'failed lookup')
+      assert.equal(hasLockedNoteHistory(result(JSON.stringify({ id: normal.id })), [], lookup), false, 'live note')
+      for (const [action, scope, payload] of [['list', 'notes', { includeDeleted: true }], ['filter', 'search', { conditions: { includeDeleted: true } }]]) {
+        assert.doesNotMatch(JSON.stringify(await plug(scope, action, payload)), new RegExp(`trashed title|"noteIds":\\[[^\\]]*\\b${trash.id}\\b`), action)
+      }
+    } finally {
+      mem0.close()
+    }
+  })
   if (failures.length) throw Error(failures.join('\n'))
   console.log('RESULT locked note boundaries passed')
 }

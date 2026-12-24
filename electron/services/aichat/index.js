@@ -587,7 +587,8 @@ class AIChatService {
         ? options.maxTokens
         : (limitMaxTokensEnabled ? config.maxTokens : undefined);
 
-      const findNote = id => this.noteDAO?.findById?.(id);
+      // 要连回收站一起查：只查未删除的行，移进密码箱或删掉的笔记会被当成“没锁”
+      const findNote = id => this.noteDAO?.findByIdIncludeDeleted?.(id);
       let enrichedPackage = await enrichContextPackageWithMemories(
         filterNoteContext(options.contextPackage, findNote),
         this.mem0Service,
