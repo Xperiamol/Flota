@@ -123,11 +123,13 @@ let server, browser, socket, profile
       }
       if (view === 'onboarding') {
         await evaluate("(async () => { for (let i = 0; i < 4; i++) { [...document.querySelectorAll('button')].find(button => button.textContent.includes('下一步')).click(); await new Promise(resolve => setTimeout(resolve, 50)); } })()")
+        await sleep(400)
         await screenshot(`feature-onboarding-ai-${mode}-${width}-${height}.png`)
         await evaluate("(async () => { for (let i = 0; i < 2; i++) { [...document.querySelectorAll('button')].find(button => button.textContent.includes('下一步')).click(); await new Promise(resolve => setTimeout(resolve, 50)); } })()")
+        await sleep(400)
         await screenshot(`feature-onboarding-canvas-${mode}-${width}-${height}.png`)
         await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent.includes('下一步')).click()")
-        await sleep(100)
+        await sleep(400)
         await screenshot(`feature-onboarding-special-${mode}-${width}-${height}.png`)
       }
       noteResults.push({ name: `${view} ${mode} ${width}px 无页面横向溢出`, ok: await evaluate('document.documentElement.scrollWidth <= innerWidth') })

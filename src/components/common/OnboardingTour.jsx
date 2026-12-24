@@ -1,21 +1,22 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Box, Button, Modal, Typography, useTheme } from '@mui/material'
-import { VisibilityOffOutlined, MicNoneRounded, HistoryRounded, BackupOutlined, AccountTreeRounded } from '@mui/icons-material'
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Box, Button, ButtonBase, Modal, Typography, useMediaQuery, useTheme } from '@mui/material'
+import { alpha } from '@mui/material/styles'
+import { VisibilityOffOutlined, MicNoneRounded, HistoryRounded, BackupOutlined } from '@mui/icons-material'
+import {
+  FlotaCalendarIcon,
+  FlotaNoteIcon,
+  FlotaSettingsIcon,
+  FlotaSparkleIcon,
+  FlotaTimelineIcon,
+  FlotaTodoIcon,
+} from './FlotaIcons'
+import { glassSx } from '../../styles/materials'
+import { DURATION, DURATION_MS, EASING } from '../../utils/animationConfig'
+import { reportResult } from '../../utils/notify'
+import { computeTourLayout } from '../../utils/onboardingLayout'
 import { WHITEBOARD_AI_EXAMPLES } from '../../utils/whiteboardAIPrompts'
 import { usePrefsStore } from '../../store/usePrefsStore'
-
-const steps = [
-  { title: '你好，欢迎来到 Flota', text: '几步认识你的记录空间。随时可以跳过，之后也能在设置里重新打开。', note: '先记下来，再慢慢整理。' },
-  { target: 'notes', title: '先把灵感记下来', text: '笔记支持 Markdown、图片和录音，也可以切换到画布，让想法自由展开。', note: '一句话，也值得被留下。' },
-  { target: 'todo', title: '给下一步留个位置', text: '把要做的事放进待办，按优先级整理，再用专注计时开始。', note: '一次只做一件小事。' },
-  { target: 'calendar', title: '让安排落在日历上', text: '按日期查看笔记和待办，把计划与当天的记录放在一起。', note: '为重要的事情留出时间。' },
-  { target: 'timeline', title: '所有记录，一条时间线', text: '在时间轴里回看笔记、画布和待办，再用搜索、标签和时间筛选找到它们。', note: '不用记住放在哪一天。' },
-  { target: 'ai-quick', title: '右上角，随时问 AI', text: '点右上角星光按钮，不离开当前页面就能问 AI：做组件、分章节写长文、记住偏好。左侧可进入完整对话，服务与记忆需要先在设置里配置。', note: '帮手就在手边，不必打断思路。' },
-  { target: 'settings', title: '把这里变成你的样子', text: '挑选主题和材质纹理，调整编辑习惯，或设置同步、备份与历史版本。', note: '舒服的工具，才会常常打开。' },
-  { canvas: true, features: true, target: 'ai-quick', title: '画布 AI，能做这些', text: '打开一篇画布笔记，再点右上角 AI。选个示例，改好描述后发送。' },
-  { features: true, title: '还有几件，可能正合你意', text: '需要时，到设置里开启或调整。' },
-  { title: '现在，写下第一句话', text: '不必一次学会全部功能。从一篇笔记、一个待办，或今天的灵感开始就好。', note: '很高兴，在这里遇见你。' },
-]
+import { useStore } from '../../store/useStore'
 
 const features = [
   { title: '隐藏模式', text: '设置 → 通用，为窗口开启系统级内容保护。', Icon: VisibilityOffOutlined },
@@ -24,93 +25,226 @@ const features = [
   { title: '多网盘备份', text: '给笔记、历史和附件多留几份副本。', Icon: BackupOutlined },
 ]
 
-export default function OnboardingTour({ ready = true }) {
+const steps = [
+  { title: '你好，欢迎来到 Flota', text: '几步认识你的记录空间。随时可以跳过，之后也能在设置里重新打开。' },
+  { target: 'notes', Icon: FlotaNoteIcon, title: '先把灵感记下来', text: '笔记支持 Markdown、图片和录音，也可以切换到画布，让想法自由展开。' },
+  { target: 'todo', Icon: FlotaTodoIcon, title: '给下一步留个位置', text: '把要做的事放进待办，按优先级整理，再用专注计时开始。' },
+  { target: 'calendar', Icon: FlotaCalendarIcon, title: '让安排落在日历上', text: '按日期查看笔记和待办，把计划与当天的记录放在一起。' },
+  { target: 'timeline', Icon: FlotaTimelineIcon, title: '所有记录，一条时间线', text: '在时间轴里回看笔记、画布和待办，再用搜索、标签和时间筛选找到它们。' },
+  { target: 'ai-quick', Icon: FlotaSparkleIcon, title: '右上角，随时问 AI', text: '点右上角星光按钮，不离开当前页面就能问 AI：做组件、分章节写长文、记住偏好。左侧可进入完整对话，服务与记忆需要先在设置里配置。' },
+  { target: 'settings', Icon: FlotaSettingsIcon, title: '把这里变成你的样子', text: '挑选主题和材质纹理，调整编辑习惯，或设置同步、备份与历史版本。' },
+  { target: 'ai-quick', title: '画布 AI，能做这些', text: '打开一篇画布笔记，再点右上角 AI。选个示例，改好描述后发送。', cards: WHITEBOARD_AI_EXAMPLES.map(({ label, description }) => ({ title: label, text: description })) },
+  { title: '还有几件，可能正合你意', text: '需要时，到设置里开启或调整。', cards: features },
+  { title: '现在，写下第一句话', text: '不必一次学会全部功能。从一篇笔记、一个待办，或今天的灵感开始就好。' },
+]
+
+const LAST = steps.length - 1
+
+const glide = properties => properties.map(name => `${name} ${DURATION.verySlow} ${EASING.standard}`).join(', ')
+const fade = properties => properties.map(name => `${name} ${DURATION.normal} ${EASING.standard}`).join(', ')
+
+const TourStage = forwardRef(function TourStage({ step, leaving, reducedMotion, onStep, onFinish, onStartNote, ...rest }, ref) {
   const theme = useTheme()
-  const seen = usePrefsStore(state => state.onboardingSeen)
-  const [open, setOpen] = useState(false)
-  const [step, setStep] = useState(0)
-  const [layout, setLayout] = useState(null)
-  const card = useRef(null)
   const item = steps[step]
-  const finish = useCallback(() => {
-    usePrefsStore.getState().setPref('onboardingSeen', true)
-    setOpen(false)
-  }, [])
+  const [layout, setLayout] = useState(null)
+  // 第一次定位直接到位，之后的移动才做过渡
+  const [settled, setSettled] = useState(false)
+  const header = useRef(null)
+  const content = useRef(null)
+  const footer = useRef(null)
+  const card = useRef(null)
+  const primaryButton = useRef(null)
+
   useEffect(() => {
-    if (!ready || seen) return
-    const timer = setTimeout(() => { setStep(0); setOpen(true) }, 700)
+    const timer = setTimeout(() => setSettled(true), 50)
     return () => clearTimeout(timer)
-  }, [ready, seen])
-  useEffect(() => {
-    const replay = () => { setStep(0); setOpen(true) }
-    window.addEventListener('flota:show-onboarding', replay)
-    return () => window.removeEventListener('flota:show-onboarding', replay)
   }, [])
+
+  // 点过的按钮可能在换步后消失（第一步没有「上一步」），把焦点收回来，键盘操作不中断
+  useEffect(() => {
+    if (!card.current?.contains(document.activeElement)) primaryButton.current?.focus({ preventScroll: true })
+  }, [step])
+
   useLayoutEffect(() => {
-    if (!open) return
-    const target = item.target ? document.querySelector(`[data-tour="${item.target}"]`) : null
+    const find = () => item.target ? document.querySelector(`[data-tour="${item.target}"]`) : null
+    let target = find()
+    let frame = 0
     target?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     const measure = () => {
-      const rect = target?.getBoundingClientRect()
-      const visible = rect && rect.width > 0 && rect.bottom > 0 && rect.top < innerHeight
-      const maxWidth = Math.min(360, innerWidth - 32)
-      const rightWidth = visible ? Math.min(maxWidth, innerWidth - rect.right - 56) : 0
-      const leftWidth = visible ? Math.min(maxWidth, rect.left - 56) : 0
-      const side = Math.max(leftWidth, rightWidth) >= 240 ? (rightWidth >= leftWidth ? 'right' : 'left') : null
-      const width = side ? (side === 'right' ? rightWidth : leftWidth) : maxWidth
-      const height = Math.min(card.current?.offsetHeight || 340, innerHeight - 32)
-      setLayout({
-        width, height, side,
-        left: side === 'right' ? rect.right + 40 : side === 'left' ? rect.left - width - 40 : (innerWidth - width) / 2,
-        top: side ? Math.max(16, Math.min(innerHeight - height - 16, rect.top - 56)) : Math.max(16, (innerHeight - height) / 2),
-        target: side ? { x: rect.x - 8, y: rect.y - 8, width: rect.width + 16, height: rect.height + 16 } : null,
+      frame = 0
+      target = find()
+      const shown = target && (target.checkVisibility?.({ visibilityProperty: true }) ?? true)
+      const cardHeight = header.current.offsetHeight + content.current.offsetHeight + footer.current.offsetHeight + 2
+      const next = computeTourLayout({
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        rect: shown ? target.getBoundingClientRect() : null,
+        cardHeight,
       })
+      // 只有窗口矮到装不下时才允许滚动，否则过渡途中会闪一下滚动条
+      next.scroll = next.height < cardHeight
+      const key = JSON.stringify([next, window.innerWidth, window.innerHeight])
+      setLayout(previous => previous?.key === key ? previous : { ...next, key, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight })
     }
+    const schedule = () => { frame ||= requestAnimationFrame(measure) }
+    // 只有包着目标的滚动容器会让它移位，卡片自己和无关列表的滚动不用重新测量
+    const onScroll = event => { if (target && event.target.contains?.(target)) schedule() }
     measure()
-    const observer = new ResizeObserver(measure)
-    if (target) observer.observe(target)
-    if (card.current) observer.observe(card.current)
-    window.addEventListener('resize', measure)
-    window.addEventListener('scroll', measure, true)
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true) }
-  }, [open, item])
-  const next = () => step === steps.length - 1 ? finish() : setStep(index => index + 1)
-  const dark = theme.palette.mode === 'dark'
-  const ink = dark ? '#aecfc8' : '#426d68'
-  const hole = layout?.target
-  return <Modal open={open} onClose={finish} hideBackdrop aria-labelledby="flota-tour-title" aria-describedby="flota-tour-description">
-    <Box role="dialog" aria-modal="true" tabIndex={-1} data-onboarding-tour sx={{ position: 'fixed', inset: 0, outline: 'none' }}
-      onKeyDown={event => {
-        if (event.key === 'ArrowRight') { event.preventDefault(); next() }
-        if (event.key === 'ArrowLeft') { event.preventDefault(); setStep(index => Math.max(0, index - 1)) }
+    const observer = new ResizeObserver(schedule)
+    for (const node of [content.current, footer.current, target]) if (node) observer.observe(node)
+    window.addEventListener('resize', schedule)
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      window.removeEventListener('resize', schedule)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+    // 卡片宽度变了，内容高度跟着变，需要在绘制前再量一次
+  }, [item, layout?.width])
+
+  const primary = step === 0 ? '带我看看' : step === LAST ? '写一篇笔记' : '下一步'
+  const advance = () => step === LAST ? onStartNote() : onStep(step + 1)
+  const handleKeyDown = event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); onStep(step + 1) }
+    else if (event.key === 'ArrowLeft') { event.preventDefault(); onStep(step - 1) }
+    else if (event.key === 'Enter') {
+      // 长按回车不连续翻页；焦点在按钮上时交给按钮自己处理
+      if (event.repeat) event.preventDefault()
+      else if (!event.target.closest('button')) { event.preventDefault(); advance() }
+    }
+  }
+
+  const accent = theme.palette.primary.main
+  const surface = theme.custom?.surface
+  const glass = glassSx(theme, 'popover', { radius: 'lg', shadow: 'menu' })
+  const scrim = glassSx(theme, 'scrim').backgroundColor
+  const hole = layout?.hole
+  const spot = hole || { x: (layout?.viewportWidth || 0) / 2, y: (layout?.viewportHeight || 0) / 2, width: 0, height: 0 }
+  const animate = settled && !reducedMotion
+
+  return <Box ref={ref} {...rest} role="dialog" aria-modal="true" aria-labelledby="flota-tour-title" aria-describedby="flota-tour-description" tabIndex={-1} data-onboarding-tour onKeyDown={handleKeyDown}
+    sx={{
+      position: 'fixed', inset: 0, overflow: 'hidden', outline: 'none', pointerEvents: leaving ? 'none' : 'auto',
+      '@keyframes flota-tour-scrim-in': { from: { opacity: 0 } },
+      '@keyframes flota-tour-card-in': { from: { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.97)' } },
+      '@keyframes flota-tour-content-in': { from: { opacity: 0, transform: 'translate3d(0, 4px, 0)' } },
+    }}>
+    <Box aria-hidden="true" data-onboarding-highlight={hole ? '' : undefined}
+      style={{ left: spot.x, top: spot.y, width: spot.width, height: spot.height }}
+      sx={{
+        position: 'absolute', borderRadius: '14px', pointerEvents: 'none', opacity: leaving ? 0 : 1,
+        boxShadow: `0 0 0 1.5px ${hole ? accent : 'transparent'}, 0 0 0 5px ${hole ? alpha(accent, 0.22) : 'transparent'}, 0 0 0 200vmax ${scrim}`,
+        animation: reducedMotion ? 'none' : `flota-tour-scrim-in ${DURATION.verySlow} ${EASING.standard} backwards`,
+        transition: animate ? `${glide(['left', 'top', 'width', 'height', 'box-shadow'])}, ${fade(['opacity'])}` : 'none',
+      }} />
+    <Box ref={card} data-onboarding-card
+      style={layout ? { width: layout.width, height: layout.height, translate: `${layout.left}px ${layout.top}px` } : undefined}
+      sx={{
+        ...glass,
+        // clip 而不是 hidden：过渡途中聚焦按钮也不会把卡片内容滚走
+        position: 'absolute', left: 0, top: 0, boxSizing: 'border-box', overflow: 'clip', color: 'text.primary',
+        // 卡片可能盖在标题栏上，不排除拖拽区域按钮会点不动
+        WebkitAppRegion: 'no-drag',
+        opacity: leaving ? 0 : 1,
+        transform: leaving && !reducedMotion ? 'translate3d(0, 6px, 0) scale(0.98)' : 'none',
+        animation: reducedMotion ? 'none' : `flota-tour-card-in ${DURATION.verySlow} ${EASING.standard} backwards`,
+        transition: animate ? `${glide(['translate', 'width', 'height'])}, ${fade(['opacity', 'transform'])}` : 'none',
       }}>
-      <svg aria-hidden="true" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-        <defs><mask id="flota-tour-mask"><rect width="100%" height="100%" fill="white" />{hole && <rect x={hole.x} y={hole.y} width={hole.width} height={hole.height} rx="16" fill="black" />}</mask><marker id="flota-tour-arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="10" markerHeight="10" orient="auto"><path d="M2 2 L10 6 L2 10" fill="none" stroke={ink} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></marker></defs>
-        <rect width="100%" height="100%" fill={dark ? 'rgba(7,12,16,.7)' : 'rgba(32,43,48,.42)'} mask="url(#flota-tour-mask)" />
-        {hole && <><rect data-onboarding-highlight x={hole.x - 3} y={hole.y - 2} width={hole.width + 5} height={hole.height + 4} rx="18" fill="none" stroke="#e9c66f" strokeWidth="2" strokeDasharray="5 4" />
-          <path d={`M${layout.side === 'right' ? layout.left - 7 : layout.left + layout.width + 7},${layout.top + Math.min(layout.height * .5, 120)} Q${layout.side === 'right' ? hole.x + hole.width + 70 : hole.x - 70},${Math.max(20, hole.y - 24)} ${layout.side === 'right' ? hole.x + hole.width + 8 : hole.x - 8},${hole.y + hole.height / 2}`} fill="none" stroke={ink} strokeWidth="2" strokeLinecap="round" markerEnd="url(#flota-tour-arrow)" />
-        </>}
-      </svg>
-      <Box ref={card} data-onboarding-card sx={{ position: 'absolute', width: layout?.width || 'min(360px, calc(100vw - 32px))', left: layout?.left ?? '50%', top: layout?.top ?? '50%', transform: layout ? 'none' : 'translate(-50%,-50%)', maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', p: item.features ? 2 : 3, boxSizing: 'border-box', bgcolor: dark ? '#282d2d' : '#fffdf6', color: dark ? '#f1ede3' : '#343e3c', border: `1.5px solid ${dark ? '#71766a' : '#b8bba9'}`, borderRadius: '22px 16px 24px 18px / 18px 24px 16px 22px', boxShadow: '0 24px 80px rgba(10,25,20,.25), inset 0 0 0 4px rgba(170,172,145,.07)', outline: 'none' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: item.features ? 1 : 2 }}><Typography variant="caption" sx={{ color: ink, fontWeight: 650, letterSpacing: 1 }}>FLOTA / 初次见面</Typography><Button size="small" onClick={finish} sx={{ color: 'inherit', opacity: .65, minWidth: 0, fontSize: 11 }}>跳过</Button></Box>
-        {!item.features && <Box aria-hidden="true" component="svg" viewBox="0 0 104 60" sx={{ width: 90, height: 52, color: ink, mb: 1 }}>
-          <path d="M16 10 Q40 4 63 12 L60 49 Q38 44 14 48 Z M22 19 L51 22 M21 28 L47 30 M21 37 L40 38 M16 10 L11 12 L9 51 L60 53" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M78 7 L81 17 L91 20 L81 23 L78 33 L75 23 L65 20 L75 17 Z" fill="#edcf7d" fillOpacity=".65" stroke="currentColor" strokeWidth="1.2" /><path d="M86 40 Q99 39 94 48 Q88 53 84 47" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </Box>}
-        <Typography id="flota-tour-title" sx={{ fontSize: item.features ? 20 : 23, lineHeight: 1.4, fontWeight: 700, letterSpacing: '-.03em', mb: 1.5 }}>{item.title}</Typography>
-        <Typography id="flota-tour-description" sx={{ fontSize: 13, lineHeight: 1.9, opacity: .75 }}>{item.text}</Typography>
-        {item.features && <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mt: 1.5, mb: 2 }}>
-          {(item.canvas ? WHITEBOARD_AI_EXAMPLES.map(example => ({ title: example.label, text: example.description, Icon: AccountTreeRounded })) : features).map(({ title, text, Icon }) => <Box key={title} sx={{ p: 1, border: `1px dashed ${dark ? '#59675e' : '#c8cebf'}`, borderRadius: '12px 8px 10px 9px', bgcolor: dark ? 'rgba(174,207,200,.035)' : 'rgba(66,109,104,.025)' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: .5, mb: .5 }}><Icon sx={{ fontSize: 17, color: ink }} /><Typography sx={{ fontSize: 13, fontWeight: 650 }}>{title}</Typography></Box><Typography sx={{ fontSize: 11, lineHeight: 1.55, opacity: .7 }}>{text}</Typography>
-          </Box>)}
-        </Box>}
-        {item.note && <Typography sx={{ display: 'inline-block', fontFamily: '"Kaiti SC", "STKaiti", serif', fontSize: 15, mt: 2, mb: 2.5, color: ink, backgroundImage: 'linear-gradient(transparent 65%, rgba(233,198,111,.22) 65%)' }}>{item.note}</Typography>}
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-          <Typography variant="caption" sx={{ opacity: .5, fontVariantNumeric: 'tabular-nums' }}>{String(step + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}</Typography>
-          <Box sx={{ display: 'flex', gap: 1 }}>{step > 0 && <Button size="small" onClick={() => setStep(index => index - 1)} sx={{ color: 'inherit', opacity: .7 }}>上一步</Button>}<Button autoFocus size="small" variant="contained" disableElevation onClick={next} sx={{ bgcolor: '#426d68', color: '#fffdf6', borderRadius: '10px 8px 11px 9px', '&:hover': { bgcolor: '#355e59' } }}>{step === 0 ? '带我看看' : step === steps.length - 1 ? '开始使用' : '下一步'}</Button></Box>
+      {/* 内层直接用最终宽度排版，卡片过渡时只裁切、不反复换行 */}
+      <Box style={layout ? { width: layout.width - 2 } : undefined} sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+        <Box ref={header} sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1, px: 2.5, pt: 1.5, pb: 1 }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>初次见面</Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary', opacity: 0.7, fontVariantNumeric: 'tabular-nums' }}>{step + 1} / {steps.length}</Typography>
+          <Button size="small" onClick={onFinish} sx={{ ml: 'auto', mr: -0.75, minWidth: 0, px: 0.75, py: 0.25, fontSize: 12, color: 'text.secondary' }}>跳过</Button>
         </Box>
-        <Box aria-hidden="true" sx={{ display: 'flex', gap: .5, mt: 2 }}>{steps.map((_, index) => <Box key={index} sx={{ flex: 1, height: 2, borderRadius: 1, bgcolor: index <= step ? ink : dark ? '#464b47' : '#e5e4d8' }} />)}</Box>
+        <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: layout?.scroll ? 'auto' : 'hidden', overflowX: 'hidden' }}>
+          <Box key={step} ref={content} sx={{ px: 2.5, pt: 0.5, pb: 2, animation: reducedMotion ? 'none' : `flota-tour-content-in ${DURATION.slow} ${EASING.standard} backwards` }}>
+            {item.Icon && <Box aria-hidden="true" sx={{ width: 36, height: 36, mb: 1.5, borderRadius: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: accent, bgcolor: alpha(accent, theme.palette.mode === 'dark' ? 0.18 : 0.1) }}><item.Icon sx={{ fontSize: 20 }} /></Box>}
+            <Typography id="flota-tour-title" component="h2" sx={{ fontSize: step === 0 || step === LAST ? 21 : 18, lineHeight: 1.4, fontWeight: 650, letterSpacing: '-0.01em', mb: 0.75 }}>{item.title}</Typography>
+            <Typography id="flota-tour-description" sx={{ fontSize: 13, lineHeight: 1.75, color: 'text.secondary' }}>{item.text}</Typography>
+            {item.cards && <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 0.75, mt: 1.5 }}>
+              {item.cards.map(({ title, text, Icon }) => <Box key={title} sx={{ px: 1.25, py: 1, borderRadius: 1, bgcolor: surface?.inset || 'action.hover' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.25 }}>
+                  {Icon && <Icon sx={{ fontSize: 15, color: accent }} />}
+                  <Typography sx={{ fontSize: 12.5, fontWeight: 650 }}>{title}</Typography>
+                </Box>
+                <Typography sx={{ fontSize: 11.5, lineHeight: 1.55, color: 'text.secondary' }}>{text}</Typography>
+              </Box>)}
+            </Box>}
+          </Box>
+        </Box>
+        <Box ref={footer} sx={{ flexShrink: 0, px: 2.5, pb: 2 }}>
+          <Box role="group" aria-label="引导进度" sx={{ display: 'flex', gap: 0.5, mb: 1 }}>
+            {steps.map(({ title }, index) => <ButtonBase key={title} disableRipple aria-label={`第 ${index + 1} 步：${title}`} aria-current={index === step ? 'step' : undefined} onClick={() => onStep(index)}
+              sx={{
+                flex: 1, height: 14, borderRadius: '4px',
+                '&::before': { content: '""', width: '100%', height: 3, borderRadius: 999, backgroundColor: index === step ? accent : index < step ? alpha(accent, 0.4) : surface?.strongBorder || 'divider', transition: reducedMotion ? 'none' : fade(['background-color', 'height']) },
+                '&:hover::before': { height: 5 },
+                '&.Mui-focusVisible': { outline: `2px solid ${alpha(accent, 0.6)}` },
+              }} />)}
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1 }}>
+            {step > 0 && <Button size="small" onClick={() => onStep(step - 1)} sx={{ mr: 'auto', ml: -0.75, color: 'text.secondary' }}>上一步</Button>}
+            {step === LAST && <Button size="small" onClick={onFinish} sx={{ color: 'text.secondary' }}>开始使用</Button>}
+            <Button ref={primaryButton} autoFocus disableFocusRipple size="small" variant="contained" disableElevation onClick={advance} sx={{ px: 2 }}>{primary}</Button>
+          </Box>
+        </Box>
       </Box>
     </Box>
+  </Box>
+})
+
+export default function OnboardingTour({ ready = true }) {
+  const seen = usePrefsStore(state => state.onboardingSeen)
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
+  const [open, setOpen] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [restoreFocus, setRestoreFocus] = useState(true)
+  const [step, setStep] = useState(0)
+  const exitTimer = useRef(0)
+  const closing = useRef(false)
+
+  const show = useCallback(() => {
+    clearTimeout(exitTimer.current)
+    closing.current = false
+    setLeaving(false)
+    setRestoreFocus(true)
+    setStep(0)
+    setOpen(true)
+  }, [])
+  // 返回 false 表示已经在退场，避免连点触发两次后续动作
+  const finish = useCallback(() => {
+    if (closing.current) return false
+    closing.current = true
+    usePrefsStore.getState().setPref('onboardingSeen', true)
+    setLeaving(true)
+    exitTimer.current = setTimeout(() => setOpen(false), reducedMotion ? 0 : DURATION_MS.normal)
+    return true
+  }, [reducedMotion])
+  const startNote = useCallback(async () => {
+    if (!finish()) return
+    // 焦点不还给引导打开前的按钮，留给新笔记
+    setRestoreFocus(false)
+    const { createNote, setCurrentView, setNoteTrashOpen } = useStore.getState()
+    setNoteTrashOpen(false)
+    if (reportResult(await createNote(), '新建笔记')) setCurrentView('notes')
+  }, [finish])
+  const goTo = useCallback(index => setStep(Math.max(0, Math.min(LAST, index))), [])
+
+  useEffect(() => () => clearTimeout(exitTimer.current), [])
+  useEffect(() => {
+    if (!ready || seen) return
+    const timer = setTimeout(show, 700)
+    return () => clearTimeout(timer)
+  }, [ready, seen, show])
+  useEffect(() => {
+    window.addEventListener('flota:show-onboarding', show)
+    return () => window.removeEventListener('flota:show-onboarding', show)
+  }, [show])
+
+  return <Modal open={open} onClose={finish} hideBackdrop disableRestoreFocus={!restoreFocus}>
+    <TourStage step={step} leaving={leaving} reducedMotion={reducedMotion} onStep={goTo} onFinish={finish} onStartNote={startNote} />
   </Modal>
 }

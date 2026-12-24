@@ -223,12 +223,14 @@ window.runEditorTests = async () => {
     button('带我看看').click()
     await waitFor(() => button('下一步'))
     for (let i = 0; i < 4; i++) { button('下一步').click(); await sleep(40) }
+    await sleep(400)
     assert(document.getElementById('flota-tour-title').textContent.includes('右上角'), 'quick AI step missing')
     const aiTarget = document.querySelector('[data-tour="ai-quick"]').getBoundingClientRect()
     const highlight = document.querySelector('[data-onboarding-highlight]').getBoundingClientRect()
     assert(Math.abs(highlight.right - aiTarget.right) < 16, 'quick AI entry not highlighted')
     assert(document.querySelector('[data-onboarding-card]').getBoundingClientRect().right < aiTarget.left, 'AI card should sit left of target')
     for (let i = 0; i < 2; i++) { button('下一步').click(); await sleep(40) }
+    await sleep(400)
     assert(document.querySelector('[data-onboarding-card]').textContent.includes('画布 AI'), 'canvas AI introduction missing')
     assert(['流程图', '思维导图', '架构图', '文字成图', '局部改图', '读图总结'].every(text => document.querySelector('[data-onboarding-card]').textContent.includes(text)), 'canvas abilities missing')
     button('下一步').click()
