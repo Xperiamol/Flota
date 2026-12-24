@@ -317,6 +317,45 @@ test('损坏组件索引不能按空云端处理', async () => {
 })
 
 
+const widgetDataSync = records => {
+  const files = new Map()
+  const e = Object.create(widgetContext.module.exports.prototype)
+  e.dir = 'widgets/v2/'
+  e.hash = value => require('node:crypto').createHash('md5').update(JSON.stringify(value)).digest('hex')
+  e.prepareUpload = async () => {}
+  e.dao = { exportForSync: () => records, mergeFromSync: () => 0 }
+  e.client = {
+    uploadJson: async (path, value) => { files.set(path, JSON.parse(JSON.stringify(value))) },
+    downloadJson: async path => {
+      if (!files.has(path)) throw new Error('404 Not Found')
+      return files.get(path)
+    },
+  }
+  return { e, files }
+}
+const widgetRecord = { id: 'r1', collection: 'habits', fields: { n: 1 }, updated_at: 1 }
+
+test('组件数据为空时也要上传数据文件，索引里的指纹必须有对应文件', async () => {
+  const records = []
+  const { e, files } = widgetDataSync(records)
+  const dh = await e.syncData('a', undefined, { uploaded: 0 })
+  assert.equal(files.get('widgets/v2/data/a.json')?.records.length, 0)
+  records.push(widgetRecord)
+  await e.syncData('a', { dh }, { uploaded: 0 })
+  assert.equal(files.get('widgets/v2/data/a.json').records.length, 1)
+})
+
+test('旧版本留下的“空指纹但没有数据文件”索引可以继续同步', async () => {
+  const records = []
+  const { e, files } = widgetDataSync(records)
+  const emptyHash = e.hash([])
+  assert.equal(await e.syncData('a', { dh: emptyHash }, { uploaded: 0 }), emptyHash)
+  records.push(widgetRecord)
+  const dh = await e.syncData('a', { dh: emptyHash }, { uploaded: 0 })
+  assert.equal(dh, e.hash(records))
+  assert.equal(files.get('widgets/v2/data/a.json').records.length, 1)
+})
+
 test('待办合并索引使用实际上传快照，不读取上传后的新编辑', async () => {
   const e = engine()
   const uploaded = [{ id: 'todo', content: 'uploaded', updated_at: 1000 }]

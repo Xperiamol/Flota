@@ -186,7 +186,8 @@ class WidgetSync {
     let localHash = this.hash(local);
     const remoteHash = remoteEntry?.dh || null;
     if (remoteHash === localHash) return localHash;
-    if (remoteHash) {
+    // 旧版本在数据为空时只记了指纹、没传数据文件。指纹为“空”时没有内容可合并，不能要求文件存在。
+    if (remoteHash && remoteHash !== this.hash([])) {
       const remote = await this.client.downloadJson(`${this.dir}data/${id}.json`);
       const records = validateWidgetData(remote);
       if (this.hash(records) !== remoteHash) throw new Error(`云端组件数据与索引不一致：${id}`);
@@ -197,7 +198,8 @@ class WidgetSync {
         localHash = this.hash(local);
       }
     }
-    if (localHash !== remoteHash && local.length > 0) {
+    // 索引里还没有指纹时，空数据也要传一次：指纹总有对应文件，其他设备下载时不会缺失。
+    if (localHash !== remoteHash && (local.length > 0 || !remoteHash)) {
       await this.prepareUpload();
       await this.client.uploadJson(`${this.dir}data/${id}.json`, { version: MANIFEST_VERSION, records: local });
       stats.uploaded++;
