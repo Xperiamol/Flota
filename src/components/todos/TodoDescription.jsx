@@ -1,4 +1,5 @@
 import { forwardRef, lazy, Suspense, useImperativeHandle, useRef, useState } from 'react'
+import { noteLabel } from '../../utils/markdownTextUtils'
 import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material'
 import { Add, FormatBold, FormatListBulleted, Link as LinkIcon } from '../common/AppIcons'
 import { referencesIn } from '../../utils/todoReferences'
@@ -29,7 +30,7 @@ const TodoDescription = forwardRef(({ value, onChange, identity }, ref) => {
     {pickerOpen && <NoteReferencePicker open onClose={() => setPickerOpen(false)} allowCreate title="关联笔记" confirmText="关联" onSelect={note => {
       if (!editor || editor.isDestroyed) throw new Error('编辑器已关闭')
       if (referencesIn(editor.storage.markdown.getMarkdown(), 'note').has(String(note.sync_id || note.id))) return
-      const title = isLockedNote(note) ? '来源笔记' : note.title || '未命名'
+      const title = isLockedNote(note) ? '来源笔记' : noteLabel(note)
       editor.chain().focus().insertContentAt(editor.state.doc.content.size, [{ type: 'paragraph', content: [{ type: 'text', text: title, marks: [{ type: 'link', attrs: { href: `app://note/${encodeURIComponent(note.sync_id || note.id)}` } }] }] }, { type: 'paragraph' }]).scrollIntoView().run()
     }} />}
   </Box>

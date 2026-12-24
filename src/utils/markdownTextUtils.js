@@ -55,3 +55,10 @@ export const stripMarkdownToPreviewText = (content = '') => String(content).star
   .replace(/\n{2,}/g, '\n')
   .trim()
   .replace(/\s*\n\s*/g, ' ')
+
+/** 引用处显示的笔记名：随手记多半没有标题，用正文开头代替 */
+export const noteLabel = (note, length = 24) => {
+  const title = String(note?.title || '').trim()
+  if (title && title !== '无标题' && title !== 'Untitled') return title
+  return stripMarkdownToPreviewText(note?.content || '').trim().slice(0, length) || '未命名'
+}
