@@ -116,11 +116,13 @@ class FolderDav {
         const first = await engine.storage.getAllNotes()
         const oldHash = engine.storage.calculateNoteHash(first[key])
         db.prepare('UPDATE notes SET content = ? WHERE id = ?').run('same timestamp changed body', row.id)
-        const second = await engine.storage.getAllNotes()
+        let staleError = null
+        try { void first[key].content } catch (error) { staleError = error.code }
+        const second = await engine.storage.getAllNotes(true, { withContent: true })
         const newHash = engine.storage.calculateNoteHash(second[key])
         db.prepare('DELETE FROM notes WHERE id = ?').run(row.id)
         const third = await engine.storage.getAllNotes()
-        outputs.push({ oldHash, newHash, content: second[key].content, oldContent: first[key].content, deleted: !third[key] })
+        outputs.push({ oldHash, newHash, content: second[key].content, staleError, deleted: !third[key] })
         break
       }
       case 'create':
@@ -129,6 +131,15 @@ class FolderDav {
       case 'edit': // 编辑器自动保存：标题、正文、标签一起提交
         expectOk(await notes.updateNote(byTitle(op.title).id, { title: op.title, content: op.content, tags: '' }), 'edit')
         break
+      case 'editDuringNextSync': { // 扫描完、排任务之前用户又改了一笔
+        const compute = engine.computeSyncTasks.bind(engine)
+        engine.computeSyncTasks = async (...args) => {
+          delete engine.computeSyncTasks
+          expectOk(await notes.updateNote(byTitle(op.title).id, { content: op.content }), 'editDuringNextSync')
+          return compute(...args)
+        }
+        break
+      }
       case 'touch': { // 没有改动的保存（切换笔记、失焦时的自动保存也会走这里）
         const row = byTitle(op.title)
         expectOk(await notes.updateNote(row.id, { title: row.title, content: row.content, tags: row.tags || '' }), 'touch')

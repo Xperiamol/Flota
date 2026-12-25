@@ -49,13 +49,13 @@ test('草稿崩溃恢复保留副本，新草稿不被旧保存清除，重复�
   } finally { cloud.cleanup() }
 })
 
-test('增量扫描缓存不漏同时间戳的直接 SQL 修改及删除，旧快照保持不变', () => {
+test('增量扫描缓存不漏同时间戳的直接 SQL 修改及删除，旧快照不会混进新正文', () => {
   const cloud = createCloud()
   try {
     const [result] = cloud.run('A', [{ op: 'create', title: '修订', content: '旧正文' }, { op: 'revisionChecks', title: '修订' }])
     assert.notEqual(result.oldHash, result.newHash)
     assert.equal(result.content, 'same timestamp changed body')
-    assert.equal(result.oldContent, '旧正文')
+    assert.equal(result.staleError, 'NOTE_CHANGED_DURING_SYNC')
     assert.equal(result.deleted, true)
   } finally { cloud.cleanup() }
 })
@@ -66,6 +66,36 @@ const startWithSharedNote = (cloud, title, content) => {
   cloud.sync('B')
   assert.equal(cloud.note('B', title)?.content, content)
 }
+
+test('同步途中又改了一篇：只推迟这一篇，其他照传，下一轮补上', () => {
+  const cloud = createCloud()
+  try {
+    startWithSharedNote(cloud, '在改', '一')
+    startWithSharedNote(cloud, '没动', '一')
+    const [first, second] = cloud.run('A', [laterSecond,
+      { op: 'edit', title: '在改', content: '二' }, { op: 'edit', title: '没动', content: '二' },
+      { op: 'editDuringNextSync', title: '在改', content: '三' }, { op: 'sync' }, { op: 'sync' }])
+    assert.deepEqual([first.uploaded, first.errors], [1, 1])
+    assert.deepEqual([second.uploaded, second.errors], [1, 0])
+    cloud.sync('B')
+    assert.equal(cloud.note('B', '在改').content, '三')
+    assert.equal(cloud.note('B', '没动').content, '二')
+  } finally { cloud.cleanup() }
+})
+
+test('两端都改过的笔记在同步途中又被改：下一轮仍按冲突处理，不会直接盖掉对方', () => {
+  const cloud = createCloud()
+  try {
+    startWithSharedNote(cloud, '冲突', '一')
+    cloud.run('B', [{ op: 'edit', title: '冲突', content: '对方写的' }, { op: 'sync' }])
+    const [first] = cloud.run('A', [laterSecond, { op: 'edit', title: '冲突', content: '我写的' },
+      { op: 'editDuringNextSync', title: '冲突', content: '我又写的' }, { op: 'sync' }])
+    assert.equal(first.errors, 1)
+    const [, versions] = cloud.run('A', [{ op: 'sync' }, { op: 'versions', title: '冲突' }])
+    assert.ok(versions.includes('对方写的'), JSON.stringify(versions))
+    assert.ok(versions.includes('我又写的') || cloud.note('A', '冲突').content === '我又写的')
+  } finally { cloud.cleanup() }
+})
 
 test('云端旧索引回退但正文仍等于已同步版本：修复索引、保留标题，双端再次同步收敛', () => {
   const cloud = createCloud()

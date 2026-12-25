@@ -99,8 +99,10 @@ class StorageAdapter {
         INSERT INTO sync_note_revisions VALUES (OLD.id, 1) ON CONFLICT(note_id) DO UPDATE SET revision = revision + 1;
       END;
     `);
+    // 数据库 id → { revision, meta, hash }。只留元数据和指纹：正文常驻内存的话，几千篇笔记就是几十到上百 MB
     this._notesCache = new Map();
-    this._hashCache = new Map();
+    // getAllNotes 交出去的笔记 → 它的缓存条目
+    this._entries = new WeakMap();
   }
 
   // 只锁住同步锁文件的短暂变更，网络请求不在 SQLite 事务内。
@@ -112,18 +114,73 @@ class StorageAdapter {
     return isSyncableSetting(key, value);
   }
 
+  /** 正文里提到录音的笔记，录音同步只需要这些 */
+  getContentsWithAudio() {
+    return this.db.prepare("SELECT content FROM notes WHERE is_deleted = 0 AND instr(content, 'audio/') > 0").pluck().all();
+  }
+
   invalidateNoteCache() {
     this._notesCache.clear();
-    this._hashCache.clear();
+  }
+
+  /** 没变过的笔记先不读正文，用到时才读。期间改过就不能再当成那次快照的内容 */
+  lazyNote(dbId, { revision, meta }) {
+    const load = () => {
+      const row = this.db.prepare(`SELECT n.content, COALESCE(r.revision, 0) AS revision
+        FROM notes n LEFT JOIN sync_note_revisions r ON n.id = r.note_id WHERE n.id = ?`).get(dbId);
+      if (!row || row.revision !== revision) {
+        throw Object.assign(new Error('同步期间本地笔记已修改，保留本地内容并在下次同步重新合并'), { code: 'NOTE_CHANGED_DURING_SYNC' });
+      }
+      return row.content || '';
+    };
+    const note = { ...meta };
+    Object.defineProperty(note, 'content', {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const value = load();
+        Object.defineProperty(note, 'content', { value, enumerable: true, configurable: true, writable: true });
+        return value;
+      },
+      set(value) {
+        Object.defineProperty(note, 'content', { value, enumerable: true, configurable: true, writable: true });
+      },
+    });
+    return note;
+  }
+
+  /** 分批读取新增或改过的笔记，在后台线程算指纹。首次同步要过一遍全部正文，一次读完会卡住界面 */
+  async warmNoteCache() {
+    const stale = this.db.prepare(`SELECT n.id, octet_length(n.content) AS bytes, COALESCE(r.revision, 0) AS revision
+      FROM notes n LEFT JOIN sync_note_revisions r ON n.id = r.note_id`).all()
+      .filter(({ id, revision }) => this._notesCache.get(id)?.revision !== revision);
+    const read = this.db.prepare(`SELECT n.*, COALESCE(r.revision, 0) AS revision
+      FROM notes n LEFT JOIN sync_note_revisions r ON n.id = r.note_id WHERE n.id = ?`);
+    while (stale.length) {
+      const batch = [];
+      for (let bytes = 0; stale.length && bytes < 1024 * 1024 && batch.length < 200;) {
+        const next = stale.pop();
+        bytes += next.bytes || 0;
+        const row = read.get(next.id);
+        if (row) batch.push({ id: row.id, revision: row.revision, note: this.normalizeNote(row) });
+      }
+      const hashes = await noteHashes(batch.map(({ note }) => ({ noteType: note.note_type, title: note.title, content: note.content })));
+      batch.forEach(({ id, revision, note: { content, ...meta } }, i) => {
+        this._notesCache.set(id, { revision, meta, hash: hashes[i] });
+      });
+    }
   }
 
   /**
    * 获取所有笔记（包括画布），按 sync_id 索引
    *
    * @param {boolean} [includeDeleted=true] - 是否包含已删除的项
+   * @param {{ withContent?: boolean }} [options] - withContent：立刻读出全部正文。
+   *   默认按需读；拿到之后还要长时间等网络的流程（首次初始化）要整份快照，不受期间编辑影响
    * @returns {Promise<Record<string, import('./types').NoteItem>>} sync_id -> NoteItem 映射
    */
-  async getAllNotes(includeDeleted = true) {
+  async getAllNotes(includeDeleted = true, { withContent = false } = {}) {
+    await this.warmNoteCache();
     // 元数据与变化正文必须来自同一事务快照。
     return this.db.transaction(() => {
       const rows = this.db.prepare(`SELECT n.id, n.is_deleted, COALESCE(r.revision, 0) AS revision
@@ -133,18 +190,22 @@ class StorageAdapter {
       const notesMap = {};
       for (const row of rows) {
         liveIds.add(row.id);
-        let cached = this._notesCache.get(row.id);
-        if (!cached || cached.revision !== row.revision) {
-          cached = { revision: row.revision, note: this.normalizeNote(getNote.get(row.id)) };
-          this._notesCache.set(row.id, cached);
+        let entry = this._notesCache.get(row.id);
+        let note;
+        if (entry?.revision !== row.revision) {
+          note = this.normalizeNote(getNote.get(row.id));
+          const { content, ...meta } = note;
+          entry = { revision: row.revision, meta, hash: null };
+          this._notesCache.set(row.id, entry);
         }
-        if (includeDeleted || !row.is_deleted) notesMap[cached.note.id] = { ...cached.note };
+        if (includeDeleted || !row.is_deleted) {
+          note ||= withContent ? this.normalizeNote(getNote.get(row.id)) : this.lazyNote(row.id, entry);
+          this._entries.set(note, entry);
+          notesMap[note.id] = note;
+        }
       }
       for (const id of this._notesCache.keys()) {
-        if (!liveIds.has(id)) {
-          this._hashCache.delete(this._notesCache.get(id).note.id);
-          this._notesCache.delete(id);
-        }
+        if (!liveIds.has(id)) this._notesCache.delete(id);
       }
       return notesMap;
     })();
@@ -548,44 +609,16 @@ class StorageAdapter {
     return { updated, skipped };
   }
 
-  cachedNoteHash(note) {
-    const cached = this._hashCache.get(note.id);
-    return cached && cached.content === note.content && cached.title === note.title && cached.type === note.note_type
-      ? cached.hash : null;
-  }
-
-  rememberNoteHash(note, hash) {
-    if (note.id != null) this._hashCache.set(note.id, { content: note.content, title: note.title, type: note.note_type, hash });
-    return hash;
-  }
-
   /**
-   * 笔记内容的指纹
+   * 笔记内容的指纹。getAllNotes 给出的笔记只算一次
    * @param {import('./types').NoteItem} note
    */
   calculateNoteHash(note) {
-    return this.cachedNoteHash(note)
-      || this.rememberNoteHash(note, noteHash(note.note_type || 'markdown', note.title || '', note.content || ''));
-  }
-
-  /** 一次算完所有还没算过的指纹。分批在后台线程算，之后逐条取都命中缓存 */
-  async prepareNoteHashes(notes) {
-    let batch = [];
-    let size = 0;
-    const flush = async () => {
-      const hashes = await noteHashes(batch.map(({ note_type: noteType, title, content }) =>
-        ({ noteType: noteType || 'markdown', title: title || '', content: content || '' })));
-      batch.forEach((note, i) => this.rememberNoteHash(note, hashes[i]));
-      batch = [];
-      size = 0;
-    };
-    for (const note of notes) {
-      if (this.cachedNoteHash(note)) continue;
-      batch.push(note);
-      size += note.content?.length || 0;
-      if (size >= 1024 * 1024) await flush();
-    }
-    if (batch.length) await flush();
+    const entry = this._entries.get(note);
+    if (entry?.hash) return entry.hash;
+    const hash = noteHash(note.note_type || 'markdown', note.title || '', note.content || '');
+    if (entry) entry.hash = hash;
+    return hash;
   }
 
   /**

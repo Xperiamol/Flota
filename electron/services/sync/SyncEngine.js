@@ -264,8 +264,7 @@ class SyncEngine extends EventEmitter {
   async syncRecordings(result) {
     if (!['notes', 'attachments'].every(c => this.config.syncCategories.includes(c))) return;
     try {
-      const notes = Object.values(await this.storage.getAllNotes(false));
-      const stats = await require('../recordings').store().sync(this.client, this.config.rootPath, notes.map(n => n.content));
+      const stats = await require('../recordings').store().sync(this.client, this.config.rootPath, this.storage.getContentsWithAudio());
       result.uploaded += stats.uploaded;
       result.downloaded += stats.downloaded;
     } catch (error) {
@@ -446,7 +445,7 @@ class SyncEngine extends EventEmitter {
 
     // 3. 获取本地数据（根据启用的类别过滤）
     const enabledCategories = this.config.syncCategories || [];
-    const localNotes = enabledCategories.includes('notes') ? await this.storage.getAllNotes(false) : {}; // 不包含已删除
+    const localNotes = enabledCategories.includes('notes') ? await this.storage.getAllNotes(false, { withContent: true }) : {}; // 不包含已删除
     let localTodos = enabledCategories.includes('todos') ? await this.storage.getAllTodos(true) : {};
     let localSettings = enabledCategories.includes('settings') ? await this.storage.getAllSettings() : {};
 
@@ -698,7 +697,6 @@ class SyncEngine extends EventEmitter {
     //       应继承 cachedManifest 中的 dev 值（保留对端写入者身份），否则才标记为本机 deviceId。
     //       否则会出现"字典序大的设备永远碾压字典序小设备的本地修改"的不对称 LWW 问题。
     const cachedManifestForDev = this.loadLocalManifest();
-    await this.storage.prepareNoteHashes(Object.values(notes));
     for (const [syncId, note] of Object.entries(notes)) {
       this.log(`[Manifest] 笔记 ${syncId}: is_deleted=${note.is_deleted}, note_type=${note.note_type}, updated_at=${note.updated_at}`);
       const noteHash = this.storage.calculateNoteHash(note);
@@ -962,28 +960,34 @@ class SyncEngine extends EventEmitter {
       const { op, reason, ext, oldExt, conflict, ...flags } = decision;
       this.log(`[Decide] ${fileId}: ${reason}`);
       const remotePath = this.getRemotePath(fileId, ext);
-      const resolution = conflict && await this.resolveConflict(fileId, remotePath, localEntry, remoteEntry, localData);
-      const operation = resolution?.operation ?? op;
-      const task = { operation, fileId, remotePath, ...(resolution ? {} : flags) };
-      if (operation === 'download' || operation === 'delete-local' || operation === 'merge-todos') {
-        task.remoteEntry = remoteEntry;
+      try {
+        const resolution = conflict && await this.resolveConflict(fileId, remotePath, localEntry, remoteEntry, localData);
+        const operation = resolution?.operation ?? op;
+        const task = { operation, fileId, remotePath, ...(resolution ? {} : flags) };
+        if (operation === 'download' || operation === 'delete-local' || operation === 'merge-todos') {
+          task.remoteEntry = remoteEntry;
+        }
+        if (operation === 'upload' || operation === 'merge-todos') {
+          task.localEntry = localEntry;
+          task.data = resolution ? resolution.data : this.getLocalData(fileId, localData);
+        }
+        if (operation === 'upload-delete' && decision.purged) {
+          task.tombstone = { ...remoteEntry, d: 1, t: Math.max(Date.now(), (remoteEntry.t || 0) + 1), dev: this.deviceId };
+        } else if (operation === 'upload-delete') {
+          task.localEntry = localEntry;
+        }
+        if (oldExt) task.oldRemotePath = this.getRemotePath(fileId, oldExt);
+        if (operation === 'download' && fileId !== 'global_todos' && fileId !== 'global_settings') {
+          task.expectedLocal = localData.localNotes[fileId] || null;
+          task.localEntry = localEntry;
+          task.cachedEntry = cachedEntry;
+        }
+        tasks.push(task);
+      } catch (error) {
+        // 等云端、等用户选冲突版本时，别的笔记可能又被改了：只推迟这一篇，其余照常同步
+        if (error?.code !== 'NOTE_CHANGED_DURING_SYNC') throw error;
+        tasks.push({ operation: 'postpone', fileId, remotePath, error });
       }
-      if (operation === 'upload' || operation === 'merge-todos') {
-        task.localEntry = localEntry;
-        task.data = resolution ? resolution.data : this.getLocalData(fileId, localData);
-      }
-      if (operation === 'upload-delete' && decision.purged) {
-        task.tombstone = { ...remoteEntry, d: 1, t: Math.max(Date.now(), (remoteEntry.t || 0) + 1), dev: this.deviceId };
-      } else if (operation === 'upload-delete') {
-        task.localEntry = localEntry;
-      }
-      if (oldExt) task.oldRemotePath = this.getRemotePath(fileId, oldExt);
-      if (operation === 'download' && fileId !== 'global_todos' && fileId !== 'global_settings') {
-        task.expectedLocal = localData.localNotes[fileId] || null;
-        task.localEntry = localEntry;
-        task.cachedEntry = cachedEntry;
-      }
-      tasks.push(task);
     }
     return tasks;
   }
@@ -1128,6 +1132,7 @@ class SyncEngine extends EventEmitter {
         await this.executeMergeTodos(task);
         return { downloaded: 1, uploaded: 1 };
       },
+      postpone: async (task) => { throw task.error; },
       skip: async () => ({ skipped: 1 }),
     };
 
@@ -2173,7 +2178,7 @@ class SyncEngine extends EventEmitter {
     // 否则下次会把本机旧内容误判为本地修改，推上去盖掉另一台设备的新版本
     const localCache = { ...newManifest, files: { ...newManifest.files } };
     for (const task of tasks || []) {
-      if ((task.operation === 'download' || task.operation === 'merge-todos') && !isSuccessfulTask(task)) {
+      if (['download', 'merge-todos', 'postpone'].includes(task.operation) && !isSuccessfulTask(task)) {
         if (previousCache?.files?.[task.fileId]) localCache.files[task.fileId] = previousCache.files[task.fileId];
         else delete localCache.files[task.fileId];
       }

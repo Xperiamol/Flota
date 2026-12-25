@@ -79,7 +79,7 @@ class NoteDAO {
     db.transaction(() => {
       const current = db.prepare('SELECT * FROM notes WHERE sync_id = ?').get(syncId);
       if (!current || current.is_deleted || historyRevision(current) !== historyRevision(local)) {
-        throw new Error('冲突处理期间笔记发生变化，请重新同步');
+        throw Object.assign(new Error('冲突处理期间笔记发生变化，请重新同步'), { code: 'NOTE_CHANGED_DURING_SYNC' });
       }
       const insert = db.prepare('INSERT INTO note_versions(note_id, snapshot, created_at) VALUES(?, ?, ?)');
       const recent = db.prepare('SELECT snapshot FROM note_versions WHERE note_id = ? ORDER BY id DESC LIMIT 2')
