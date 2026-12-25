@@ -8,7 +8,7 @@ const { performance } = require('node:perf_hooks')
 const { getInstance } = require('../../electron/dao/DatabaseManager')
 const { createRetrievalStore } = require('../../electron/services/retrieval/store')
 const { createIndexer } = require('../../electron/services/retrieval/indexer')
-const { indexField } = require('../../electron/services/retrieval/lexical')
+const { indexField } = require('../../electron/services/nativeCore')
 
 function fixtures(db) {
   const insert = db.prepare('INSERT INTO notes(title, content, sync_id) VALUES (?, ?, ?)')

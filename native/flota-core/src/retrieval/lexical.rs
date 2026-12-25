@@ -32,10 +32,8 @@ struct UnicodeData {
 fn unicode_data() -> &'static UnicodeData {
     static DATA: OnceLock<UnicodeData> = OnceLock::new();
     DATA.get_or_init(|| {
-        let table: UnicodeTable = serde_json::from_str(include_str!(
-            "../../../electron/services/retrieval/unicode-13.json"
-        ))
-        .expect("valid embedded Unicode table");
+        let table: UnicodeTable = serde_json::from_str(include_str!("unicode-13.json"))
+            .expect("valid embedded Unicode table");
         UnicodeData {
             combining: table.combining,
             decomposition: table.decomposition,
@@ -83,6 +81,9 @@ impl UnicodeData {
 }
 
 pub fn normalize(text: &str) -> String {
+    if text.is_ascii() && !text.contains('\r') {
+        return text.to_ascii_lowercase();
+    }
     let data = unicode_data();
     let mut decomposed = Vec::with_capacity(text.len());
     let mut marks_start = 0;
@@ -244,8 +245,22 @@ pub fn lex(normalized: &str) -> Vec<Option<String>> {
     tokens
 }
 
-pub fn index_field(text: &str) -> String {
+pub(super) fn encode(token: &str) -> String {
+    let mut output = String::with_capacity(token.len() * 2 + 1);
+    append_encoded(&mut output, token);
+    output
+}
+
+fn append_encoded(output: &mut String, token: &str) {
     const HEX: &[u8; 16] = b"0123456789abcdef";
+    output.push('t');
+    for byte in token.bytes() {
+        output.push(char::from(HEX[usize::from(byte >> 4)]));
+        output.push(char::from(HEX[usize::from(byte & 15)]));
+    }
+}
+
+pub fn index_field(text: &str) -> String {
     let normalized = normalize(text);
     let mut output = String::with_capacity(normalized.len().saturating_mul(3));
     scan_tokens(&normalized, |token| {
@@ -253,11 +268,7 @@ pub fn index_field(text: &str) -> String {
             output.push(' ');
         }
         if let Some(token) = token {
-            output.push('t');
-            for byte in token.bytes() {
-                output.push(char::from(HEX[usize::from(byte >> 4)]));
-                output.push(char::from(HEX[usize::from(byte & 15)]));
-            }
+            append_encoded(&mut output, token);
         } else {
             output.push('z');
         }
