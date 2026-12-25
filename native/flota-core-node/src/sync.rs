@@ -1,7 +1,7 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
-#[napi(js_name = "decideSync")]
+#[napi(catch_unwind, js_name = "decideSync")]
 pub fn decide_sync(
     files: Vec<serde_json::Value>,
     context: serde_json::Value,

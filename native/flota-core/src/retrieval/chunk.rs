@@ -71,19 +71,7 @@ fn string(value: Option<&Value>) -> Cow<'_, str> {
             .to_owned()
             .into(),
         Some(Value::Bool(value)) => if *value { "true" } else { "false" }.into(),
-        Some(Value::Array(items)) => items
-            .iter()
-            .map(|value| {
-                if value.is_null() {
-                    "".into()
-                } else {
-                    string(Some(value))
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(",")
-            .into(),
-        Some(Value::Object(_)) => "[object Object]".into(),
+        Some(Value::Array(_) | Value::Object(_)) => "".into(),
     }
 }
 
@@ -415,30 +403,6 @@ fn pieces(mut text: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-fn number(value: Option<&Value>) -> f64 {
-    match value {
-        None => f64::NAN,
-        Some(Value::Null) => 0.0,
-        Some(Value::Bool(v)) => f64::from(*v),
-        Some(Value::Number(v)) => v.as_f64().unwrap_or(f64::NAN),
-        _ => {
-            let value = string(value);
-            let text = value.trim_matches(js_space);
-            if text.is_empty() {
-                return 0.0;
-            }
-            let prefix = text.get(..2).map(str::to_ascii_lowercase);
-            let radix = match prefix.as_deref() {
-                Some("0x") => 16,
-                Some("0o") => 8,
-                Some("0b") => 2,
-                _ => return text.parse().unwrap_or(f64::NAN),
-            };
-            u64::from_str_radix(&text[2..], radix).map_or(f64::NAN, |n| n as f64)
-        }
-    }
-}
-
 fn time_value(end: f64) -> Value {
     if end.fract() == 0.0 && end.abs() <= 9_007_199_254_740_991.0 {
         Value::from(end as i64)
@@ -472,7 +436,7 @@ fn transcript_segments<'a>(
             text.push('\n');
             length += 1;
         }
-        let next = number(segment.get("endMs"));
+        let next = segment["endMs"].as_f64().unwrap_or(f64::NAN);
         end = if next.is_nan() {
             next
         } else if end.is_nan() {

@@ -4,19 +4,17 @@ use napi::{JsFunction, JsObject, JsUnknown, ValueType};
 use napi_derive::napi;
 use serde_json::{Map, Value};
 
-fn tokenize(text: &str) -> Result<String> {
-    std::panic::catch_unwind(|| lexical::index_field(text))
-        .map_err(|_| Error::from_reason("Native retrieval tokenizer failed"))
+#[napi(catch_unwind, js_name = "indexField")]
+pub fn index_field(text: String) -> String {
+    lexical::index_field(&text)
 }
 
-#[napi(js_name = "indexField")]
-pub fn index_field(text: String) -> Result<String> {
-    tokenize(&text)
-}
-
-#[napi(js_name = "indexFields")]
-pub fn index_fields(texts: Vec<String>) -> Result<Vec<String>> {
-    texts.iter().map(|text| tokenize(text)).collect()
+#[napi(catch_unwind, js_name = "indexFields")]
+pub fn index_fields(texts: Vec<String>) -> Vec<String> {
+    texts
+        .iter()
+        .map(|text| lexical::index_field(text))
+        .collect()
 }
 
 fn value(object: &JsObject, key: &str) -> Option<Value> {
@@ -75,7 +73,7 @@ fn json(value: impl serde::Serialize) -> Result<Value> {
 #[napi]
 pub const RULE_VERSION: u32 = chunk::RULE_VERSION;
 
-#[napi(js_name = "chunkNote")]
+#[napi(catch_unwind, js_name = "chunkNote")]
 pub fn chunk_note(env: Env, note: JsObject) -> Result<JsUnknown> {
     let mut input = fields(
         &note,
@@ -109,17 +107,17 @@ pub fn chunk_note(env: Env, note: JsObject) -> Result<JsUnknown> {
     parse.call(None, &[env.create_string(&output)?])
 }
 
-#[napi(js_name = "normalizeText")]
+#[napi(catch_unwind, js_name = "normalizeText")]
 pub fn normalize_text(text: String) -> String {
     lexical::normalize(&text)
 }
 
-#[napi(js_name = "buildQuery")]
+#[napi(catch_unwind, js_name = "buildQuery")]
 pub fn build_query(text: String) -> Result<Value> {
     json(query::build_query(&text))
 }
 
-#[napi(js_name = "chunkRange")]
+#[napi(catch_unwind, js_name = "chunkRange")]
 pub fn chunk_range(text: String, start_byte: f64, end_byte: f64) -> Result<Value> {
     let valid = |offset: f64| offset >= 0.0 && offset <= text.len() as f64 && offset.fract() == 0.0;
     json(if valid(start_byte) && valid(end_byte) {

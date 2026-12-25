@@ -41,7 +41,7 @@ impl<T: Send + ToNapiValue + TypeName + 'static> napi::Task for ZipTask<T> {
     }
 }
 
-#[napi(js_name = "zipWrite")]
+#[napi(catch_unwind, js_name = "zipWrite")]
 pub fn zip_write(dest: String, entries: Vec<ZipEntry>) -> AsyncTask<ZipTask<()>> {
     let entries: Result<Vec<_>> = entries
         .into_iter()
@@ -61,12 +61,12 @@ pub fn zip_write(dest: String, entries: Vec<ZipEntry>) -> AsyncTask<ZipTask<()>>
     ZipTask::new(move || archive::write(Path::new(&dest), entries?).map_err(Error::from))
 }
 
-#[napi(js_name = "zipList")]
+#[napi(catch_unwind, js_name = "zipList")]
 pub fn zip_list(file: String) -> AsyncTask<ZipTask<Vec<String>>> {
     ZipTask::new(move || archive::list(Path::new(&file)).map_err(Error::from))
 }
 
-#[napi(js_name = "zipExtract")]
+#[napi(catch_unwind, js_name = "zipExtract")]
 pub fn zip_extract(file: String, names: Vec<String>, into: String) -> AsyncTask<ZipTask<()>> {
     ZipTask::new(move || {
         archive::extract(Path::new(&file), &names, Path::new(&into)).map_err(Error::from)

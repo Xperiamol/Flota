@@ -162,7 +162,7 @@ pub(super) fn clean_line(text: &str) -> String {
     clean_inline(&quote().replace(&list().replace(text, ""), ""))
 }
 
-fn heading<'a>(row: &str, next: &str, in_table: bool) -> Option<(String, usize, bool)> {
+fn heading(row: &str, next: &str, in_table: bool) -> Option<(String, usize, bool)> {
     if let Some(atx) =
         pattern!(r"^ {0,3}(#{1,6})(?:[ \t]+|$)([^\r\n\u{2028}\u{2029}]*)$").captures(row)
     {
