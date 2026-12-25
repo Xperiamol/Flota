@@ -20,7 +20,7 @@ function createIndexer(store, {
       do {
         rerun = false
         try {
-          while (!stopped && store.drain({ limit: batch }).remaining > 0) {
+          while (!stopped && (await store.drain({ limit: batch })).remaining > 0) {
             await new Promise(resolve => setImmediate(resolve))
           }
         } catch (error) {

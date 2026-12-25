@@ -35,7 +35,7 @@
     "test:backup": "node scripts/tests/run-electron-node.cjs scripts/tests/backup-roundtrip.cjs",
     "check:startup": "node scripts/check-startup-budget.cjs",
     "test:attachments": "node --test scripts/tests/ai-attachments.test.mjs",
-    "test:images": "node --test scripts/tests/image-references.test.mjs",
+    "test:images": "node scripts/tests/run-electron-node.cjs scripts/tests/image-cleanup.cjs",
     "build:clipper": "node scripts/build-clipper-extension.js",
     "release:notes": "node scripts/extract-release-notes.js",
     "release:patch": "npm version patch -m \"chore: release v%s\"",

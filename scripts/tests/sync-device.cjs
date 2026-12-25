@@ -90,7 +90,7 @@ class FolderDav {
         const file = path.join(remoteDir, 'Flota', 'manifest.json')
         const manifest = JSON.parse(fs.readFileSync(file, 'utf8'))
         const entry = manifest.files[byTitle(op.title).sync_id]
-        entry.h = require('../../electron/services/sync/utils/hash').calculateMarkdownHash('')
+        entry.h = require('../../electron/services/nativeCore').noteHash('markdown', '', '')
         entry.t = entry.c
         entry.meta.title = ''
         fs.writeFileSync(file, JSON.stringify(manifest))
@@ -269,12 +269,12 @@ class FolderDav {
       case 'inspectTodoAssets': {
         const { getUserDataPath } = require('../../electron/utils/userDataPath')
         const ImageCleanupService = require('../../electron/services/ImageCleanupService')
-        const cleanup = new ImageCleanupService(); cleanup.initialize()
-        const { isImageReferenced } = require('../../electron/services/imageReferences')
+        db.prepare("INSERT OR REPLACE INTO settings(key, value) VALUES('vault_in_use', 'false')").run()
+        const unused = await new ImageCleanupService(db).findUnusedImages(0)
         const file = path.join(getUserDataPath(), op.path)
         outputs.push({ description: db.prepare('SELECT description FROM todos WHERE content = ?').get(op.content)?.description,
           text: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null,
-          referenced: isImageReferenced(path.basename(op.path), cleanup.getReferencedImages()) })
+          referenced: !unused.some(image => image.relativePath === op.path) })
         break
       }
       case 'deleteTodo': {

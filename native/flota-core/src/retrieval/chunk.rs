@@ -1,5 +1,7 @@
 use super::{
-    js_space, pattern,
+    js_space,
+    lexical::index_field,
+    pattern,
     structure::{
         clean_inline, clean_line, delimiter, parse_structures, positions, split_unit, Heading,
         Kind, Position, Unit, MAX, TARGET,
@@ -174,6 +176,46 @@ pub fn chunk_note(Note(note): &Note) -> Chunked {
         source_fingerprint: Some(chunker.fingerprint),
         chunks: chunker.chunks,
     }
+}
+
+pub struct IndexedNote {
+    pub fingerprint: Option<String>,
+    pub chunks: Vec<IndexedChunk>,
+}
+
+/// 直接可以写进索引表的一行
+pub struct IndexedChunk {
+    pub payload: String,
+    pub title_text: String,
+    pub body_text: String,
+    pub title_tokens: String,
+    pub body_tokens: String,
+}
+
+pub fn index_note(note: &Note) -> serde_json::Result<IndexedNote> {
+    let Chunked {
+        source_fingerprint,
+        chunks,
+        ..
+    } = chunk_note(note);
+    let chunks = chunks.into_iter().map(|chunk| {
+        let mut payload = serde_json::to_value(&chunk)?;
+        if let Some(fields) = payload.as_object_mut() {
+            fields.remove("titleText");
+            fields.remove("bodyText");
+        }
+        Ok(IndexedChunk {
+            payload: payload.to_string(),
+            title_tokens: index_field(&chunk.title_text),
+            body_tokens: index_field(&chunk.body_text),
+            title_text: chunk.title_text,
+            body_text: chunk.body_text,
+        })
+    });
+    Ok(IndexedNote {
+        fingerprint: source_fingerprint,
+        chunks: chunks.collect::<serde_json::Result<_>>()?,
+    })
 }
 
 impl Chunker<'_> {

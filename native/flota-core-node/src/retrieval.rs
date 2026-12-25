@@ -1,3 +1,4 @@
+use crate::task::Background;
 use flota_core::retrieval::{chunk, lexical, query};
 use napi::bindgen_prelude::*;
 use napi::{JsFunction, JsObject, JsUnknown, ValueType};
@@ -75,8 +76,62 @@ pub const RULE_VERSION: u32 = chunk::RULE_VERSION;
 
 #[napi(catch_unwind, js_name = "chunkNote")]
 pub fn chunk_note(env: Env, note: JsObject) -> Result<JsUnknown> {
+    let output = serde_json::to_string(&chunk::chunk_note(&note_input(&note)))
+        .map_err(|error| Error::from_reason(error.to_string()))?;
+    let json: JsObject = env.get_global()?.get_named_property("JSON")?;
+    let parse: JsFunction = json.get_named_property("parse")?;
+    parse.call(None, &[env.create_string(&output)?])
+}
+
+#[napi(object)]
+pub struct IndexedNote {
+    pub fingerprint: Option<String>,
+    pub chunks: Vec<IndexedChunk>,
+}
+
+#[napi(object)]
+pub struct IndexedChunk {
+    pub payload: String,
+    pub title_text: String,
+    pub body_text: String,
+    pub title_tokens: String,
+    pub body_tokens: String,
+}
+
+/// 某一篇出错时那一项是 null，不连累同批的其他笔记
+#[napi(
+    catch_unwind,
+    js_name = "indexNotes",
+    ts_return_type = "Promise<(IndexedNote | null)[]>"
+)]
+pub fn index_notes(notes: Vec<JsObject>) -> AsyncTask<Background<Vec<Option<IndexedNote>>>> {
+    let inputs: Vec<_> = notes.iter().map(note_input).collect();
+    Background::new(move || Ok(inputs.iter().map(index_one).collect()))
+}
+
+fn index_one(note: &chunk::Note) -> Option<IndexedNote> {
+    let indexed = std::panic::catch_unwind(|| chunk::index_note(note))
+        .ok()?
+        .ok()?;
+    Some(IndexedNote {
+        fingerprint: indexed.fingerprint,
+        chunks: indexed
+            .chunks
+            .into_iter()
+            .map(|chunk| IndexedChunk {
+                payload: chunk.payload,
+                title_text: chunk.title_text,
+                body_text: chunk.body_text,
+                title_tokens: chunk.title_tokens,
+                body_tokens: chunk.body_tokens,
+            })
+            .collect(),
+    })
+}
+
+fn note_input(note: &JsObject) -> chunk::Note {
     let mut input = fields(
-        &note,
+        note,
         &[
             "syncId",
             "localNoteId",
@@ -89,7 +144,7 @@ pub fn chunk_note(env: Env, note: JsObject) -> Result<JsUnknown> {
     );
     input.insert(
         "transcripts".into(),
-        documents(&note, "transcripts", |doc| {
+        documents(note, "transcripts", |doc| {
             let mut doc_fields = fields(doc, &["audio", "revision", "text"]);
             doc_fields.insert(
                 "segments".into(),
@@ -100,11 +155,7 @@ pub fn chunk_note(env: Env, note: JsObject) -> Result<JsUnknown> {
             doc_fields
         }),
     );
-    let output = serde_json::to_string(&chunk::chunk_note(&chunk::Note(Value::Object(input))))
-        .map_err(|error| Error::from_reason(error.to_string()))?;
-    let json: JsObject = env.get_global()?.get_named_property("JSON")?;
-    let parse: JsFunction = json.get_named_property("parse")?;
-    parse.call(None, &[env.create_string(&output)?])
+    chunk::Note(Value::Object(input))
 }
 
 #[napi(catch_unwind, js_name = "normalizeText")]

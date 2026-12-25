@@ -90,6 +90,7 @@ import themeManager from './utils/pluginThemeManager'
 import { PluginNotificationListener } from './utils/PluginNotificationListener'
 import shortcutManager from './utils/ShortcutManager'
 import { showOpenExternalFileDialog } from './utils/externalFiles'
+import { reportVaultInUse } from './utils/vaultPresence'
 import { notifyAINoteIdsUpdated } from './utils/aiCore/noteRefresh'
 
 function App() {
@@ -190,6 +191,8 @@ function App() {
 
   // 暴露正在显示的笔记给主进程（AI 工具兜底用）；不在笔记页时为 null
   const visibleNoteId = useStore(getVisibleNoteId)
+  useEffect(() => reportVaultInUse(), [])
+
   useEffect(() => { window.__flotaVisibleNoteId = visibleNoteId }, [visibleNoteId])
   // 桌面卡片被点击：打开对应页面（与首页卡片点击去往的地方一致）
   useEffect(() => window.electronAPI?.widgets?.onOpenView?.((target = {}) => {

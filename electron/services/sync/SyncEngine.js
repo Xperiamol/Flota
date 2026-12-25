@@ -1,4 +1,4 @@
-const { decideSync } = require('../nativeCore');
+const { decideSync, matchesNoteHash } = require('../nativeCore');
 const { validateTodos, validateSettings } = require('./payloadValidation');
 const RepeatUtils = require('../../utils/repeatUtils');
 const { writeFileAtomic, writeFileAtomicSync } = require('../../utils/atomicFile');
@@ -19,7 +19,7 @@ const WebDAVClient = require('./webdavClient');
 const StorageAdapter = require('./StorageAdapter');
 const WidgetSync = require('./WidgetSync');
 const { getInstance: getDeviceIdManager } = require('../../utils/DeviceIdManager');
-const { collectReferencedImageNames, isImageReferenced } = require('../imageReferences');
+const ImageCleanupService = require('../ImageCleanupService');
 
 // 笔记内容可能来自网页剪藏或别的设备；带 .. 或反斜杠的引用会读写到数据目录之外
 const isSafeAssetPath = (ref) => !/[\\\x00-\x1f]/.test(ref) && !ref.split('/').includes('..');
@@ -677,15 +677,7 @@ class SyncEngine extends EventEmitter {
   }
 
   matchesNoteHash(content, entry) {
-    if (entry.ext !== '.wb') {
-      return this.storage.calculateNoteHash({ content, note_type: 'markdown' }) === entry.h;
-    }
-    const title = entry.meta?.title || '';
-    if (this.storage.calculateNoteHash({ content, title, note_type: 'whiteboard' }) === entry.h) return true;
-    // 兼容旧 Android 的 Gson HTML 安全转义。
-    const legacy = JSON.stringify({ content, title }).replace(/[<>&='\u2028\u2029]/g,
-      char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
-    return crypto.createHash('md5').update(legacy, 'utf8').digest('hex') === entry.h;
+    return matchesNoteHash(entry.ext === '.wb', entry.meta?.title || '', content, entry.h);
   }
 
   /**
@@ -706,6 +698,7 @@ class SyncEngine extends EventEmitter {
     //       应继承 cachedManifest 中的 dev 值（保留对端写入者身份），否则才标记为本机 deviceId。
     //       否则会出现"字典序大的设备永远碾压字典序小设备的本地修改"的不对称 LWW 问题。
     const cachedManifestForDev = this.loadLocalManifest();
+    await this.storage.prepareNoteHashes(Object.values(notes));
     for (const [syncId, note] of Object.entries(notes)) {
       this.log(`[Manifest] 笔记 ${syncId}: is_deleted=${note.is_deleted}, note_type=${note.note_type}, updated_at=${note.updated_at}`);
       const noteHash = this.storage.calculateNoteHash(note);
@@ -847,7 +840,7 @@ class SyncEngine extends EventEmitter {
         for (const [fileId, entry] of Object.entries(recovery.files)) {
           if (entry.d === 1 || entry.ext !== '.md' || entry.h === _pendingBase.files[fileId]?.h) continue;
           const content = await this.client.downloadText(this.getRemotePath(fileId, entry.ext));
-          if (this.storage.calculateNoteHash({ content, note_type: 'markdown' }) !== entry.h) {
+          if (!this.matchesNoteHash(content, entry)) {
             canReplay = false;
             break;
           }
@@ -2251,39 +2244,10 @@ class SyncEngine extends EventEmitter {
         const note = allNotesIncludingDeleted[id];
         if (!note || this.storage.calculateNoteHash(note) !== entry.h) return;
       }
-      const referenced = collectReferencedImageNames(
-        [...Object.values(allNotesIncludingDeleted || {}).map((note) => note.content), ...this.storage.getHistoryContents(), ...Object.values(allTodos).map(todo => todo.description)]
-      );
-
-      // 本地 images 目录
-      const localImagesDir = path.join(getUserDataPath(), 'images');
-      if (!fs.existsSync(localImagesDir)) return;
-
-      // 仅清理 30 天以前的孤儿图片，避免误删用户刚插入但尚未保存的图片
-      const ORPHAN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-      const now = Date.now();
-      const walk = (dir, baseDir) => {
-        const entries = fs.readdirSync(dir, { withFileTypes: true });
-        for (const ent of entries) {
-          const full = path.join(dir, ent.name);
-          if (ent.isDirectory()) {
-            walk(full, baseDir);
-          } else {
-            const rel = path.relative(baseDir, full).replace(/\\/g, '/');
-            const normalized = `images/${rel}`;
-            if (isImageReferenced(ent.name, referenced)) continue;
-            // 跳过画布预览图（由画布自身管理）
-            if (normalized.startsWith('images/whiteboard-preview/')) continue;
-            try {
-              const stat = fs.statSync(full);
-              if (now - stat.mtimeMs < ORPHAN_TTL_MS) continue;
-              fs.unlinkSync(full);
-              this.log(`[GC Images] 删除本地孤儿图片: ${normalized}`);
-            } catch (_) { /* 忽略单个失败 */ }
-          }
-        }
-      };
-      walk(localImagesDir, localImagesDir);
+      // 只清 30 天以前的，避免误删刚插入还没保存的图片
+      const cleanup = new ImageCleanupService(this.storage.db);
+      const { deleted } = cleanup.deleteImages(await cleanup.findUnusedImages(30));
+      for (const image of deleted) this.log(`[GC Images] 删除本地孤儿图片: ${image.relativePath}`);
     } catch (e) {
       this.logError('[GC Images] 失败', e);
     }

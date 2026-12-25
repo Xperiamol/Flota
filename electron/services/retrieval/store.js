@@ -1,4 +1,4 @@
-const { chunkNote, RULE_VERSION, indexField, buildQuery, normalizeText: normalize } = require('../nativeCore')
+const { indexNotes, RULE_VERSION, indexField, buildQuery, normalizeText: normalize } = require('../nativeCore')
 const { fuseRanks } = require('./fusion')
 
 const eligible = alias => `${alias}.is_deleted = 0 AND
@@ -26,7 +26,9 @@ const HAN = /^\p{Script=Han}+$/u
 const triggerNames = ['insert', 'update', 'delete', 'sync_conflict', 'update_conflict']
 
 function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
+  let removed = false
   function install() {
+    removed = false
     const build = db.transaction(() => {
       db.exec(`
         CREATE TABLE IF NOT EXISTS retrieval_chunks (
@@ -106,6 +108,7 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
   }
 
   function remove() {
+    removed = true
     const secureDelete = db.pragma('secure_delete', { simple: true })
     for (const name of triggerNames) db.exec(`DROP TRIGGER IF EXISTS retrieval_${name}`)
     db.pragma('secure_delete = ON')
@@ -133,29 +136,28 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
     })()
   }
 
-  function drain({ limit = 20 } = {}) {
+  // 读和写之间要等后台计算；期间改过的笔记 revision 对不上，留在队列里下次再做
+  async function drain({ limit = 20 } = {}) {
     const rows = db.prepare(`
       SELECT q.note_id, q.revision, n.id, n.sync_id, n.note_type, n.title, n.content
       FROM retrieval_queue q LEFT JOIN notes n ON n.id = q.note_id AND ${eligible('n')}
       ORDER BY q.note_id LIMIT ?
     `).all(limit)
-    const work = rows.map(row => {
-      if (row.id == null) return { row }
+    const work = rows.filter(row => row.id != null).flatMap(row => {
       try {
-        const result = chunkNote({
+        return [{ row, note: {
           localNoteId: String(row.id), syncId: row.sync_id ?? '', noteType: row.note_type ?? 'markdown',
           title: row.title, content: row.content, transcripts: loadTranscripts(row.content)
-        })
-        const chunks = result.chunks.map(({ titleText, bodyText, ...payload }) => ({
-          payload: JSON.stringify(payload), titleText, bodyText,
-          titleTokens: indexField(titleText), bodyTokens: indexField(bodyText)
-        }))
-        return { row, result, chunks }
+        } }]
       } catch {
-        console.warn('Retrieval could not index note', row.note_id)
-        return { row }
+        return []
       }
     })
+    const results = new Map((await indexNotes(work.map(({ note }) => note))).map((result, i) => [work[i].row, result]))
+    if (removed) return { processed: 0, remaining: 0 }
+    for (const row of rows) {
+      if (row.id != null && !results.get(row)) console.warn('Retrieval could not index note', row.note_id)
+    }
     const current = db.prepare(`
       SELECT q.revision, n.id FROM retrieval_queue q
       LEFT JOIN notes n ON n.id = q.note_id AND ${eligible('n')}
@@ -172,7 +174,8 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
     const insertState = db.prepare('INSERT INTO retrieval_state VALUES (?, ?, ?)')
     return db.transaction(() => {
       let processed = 0
-      for (const { row, result, chunks } of work) {
+      for (const row of rows) {
+        const result = results.get(row)
         const id = row.note_id
         const latest = current.get(id)
         if (!latest || latest.revision !== row.revision) continue
@@ -180,11 +183,11 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
         deleteChunks.run(id)
         deleteState.run(id)
         if (latest.id != null && result) {
-          for (const { payload, titleText, bodyText, titleTokens, bodyTokens } of chunks) {
+          for (const { payload, titleText, bodyText, titleTokens, bodyTokens } of result.chunks) {
             const { lastInsertRowid } = insertChunk.run(id, payload, titleText, bodyText)
             insertFts.run(lastInsertRowid, titleTokens, bodyTokens)
           }
-          insertState.run(id, result.sourceFingerprint, result.ruleVersion)
+          insertState.run(id, result.fingerprint ?? null, RULE_VERSION)
         }
         dequeue.run(id)
         processed++

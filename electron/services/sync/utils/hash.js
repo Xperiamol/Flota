@@ -19,41 +19,6 @@ function calculateHash(content) {
 }
 
 /**
- * 计算 Markdown 文件的 hash
- *
- * 规则：排除 Frontmatter 中的 updated_at 字段，避免时间戳导致的误判
- *
- * @param {string} markdown - Markdown 内容
- * @returns {string} MD5 hash
- */
-function calculateMarkdownHash(markdown) {
-  if (!markdown || typeof markdown !== 'string') {
-    return calculateHash('');
-  }
-
-  // 移除 Frontmatter 中的 updated_at
-  // Frontmatter 格式: ---\nkey: value\n---
-  const frontmatterRegex = /^---\n([\s\S]*?)\n---/;
-  const match = markdown.match(frontmatterRegex);
-
-  if (match) {
-    const frontmatter = match[1];
-    const content = markdown.substring(match[0].length);
-
-    // 移除 updated_at 行
-    const cleanedFrontmatter = frontmatter
-      .split('\n')
-      .filter(line => !line.trim().startsWith('updated_at:'))
-      .join('\n');
-
-    const cleanedMarkdown = `---\n${cleanedFrontmatter}\n---${content}`;
-    return calculateHash(cleanedMarkdown);
-  }
-
-  return calculateHash(markdown);
-}
-
-/**
  * 计算 JSON 对象的 hash
  *
  * 规则：按 key 排序后序列化，确保相同内容生成相同 hash
@@ -161,23 +126,11 @@ function sortObjectKeys(obj) {
   return sorted;
 }
 
-/**
- * 验证两个 hash 是否相同
- * @param {string} hash1 - Hash 1
- * @param {string} hash2 - Hash 2
- * @returns {boolean} 是否相同
- */
-function compareHashes(hash1, hash2) {
-  return hash1 === hash2;
-}
-
 module.exports = {
   calculateHash,
-  calculateMarkdownHash,
   calculateJsonHash,
   calculateTodosHash,
   calculateSettingsHash,
-  compareHashes,
   deepCloneWithoutKeys,
   sortObjectKeys,
 };

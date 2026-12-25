@@ -1,192 +1,117 @@
 /**
- * 图片清理服务
- *
- * 扫描并清理未被引用的图片文件
+ * 找出并清理没有任何内容引用的本地图片。
+ * 同步后的自动清理和设置页的手动清理共用这里。
  */
-
-const { getUserDataPath } = require('../utils/userDataPath');
 const fs = require('fs');
 const path = require('path');
-const DatabaseManager = require('../dao/DatabaseManager');
-const { collectReferencedImageNames, isImageReferenced } = require('./imageReferences');
+const { UnusedImageScan } = require('./nativeCore');
+const { getUserDataPath } = require('../utils/userDataPath');
+const { vaultPrefix } = require('../utils/notePrivacy.mjs');
+
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg']);
+const DAY = 24 * 60 * 60 * 1000;
+// 画布预览图（whiteboard-preview）由画布自己管理，不在这里
+const FOLDERS = ['images', 'images/whiteboard'];
+// 每批读这么多正文就让出主线程
+const BATCH_BYTES = 2 * 1024 * 1024;
+// 含回收站和历史版本：恢复之后图片还要用
+const SOURCES = [
+  ['notes', 'content'],
+  ['todos', 'description'],
+  ['note_versions', 'snapshot'],
+];
 
 class ImageCleanupService {
-  constructor() {
-    this.db = null;
-    this.imagesDir = path.join(getUserDataPath(), 'images');
-    this.whiteboardDir = path.join(this.imagesDir, 'whiteboard');
+  /** @param {import('better-sqlite3').Database} db */
+  constructor(db) {
+    this.db = db;
   }
 
   /**
-   * 初始化服务
+   * 密码箱和上锁笔记的正文是密文，看不出引用了哪些图片，这时一张都不能删。
+   * 密码箱存在界面的本机存储里，由界面上报；还没上报过就按「有」处理。
    */
-  initialize() {
-    const dbManager = DatabaseManager.getInstance();
-    this.db = dbManager.getDatabase();
+  hasUnreadableContent() {
+    const vault = this.db.prepare("SELECT value FROM settings WHERE key = 'vault_in_use'").pluck().get();
+    return vault !== 'false'
+      || Boolean(this.db.prepare('SELECT 1 FROM notes WHERE substr(content, 1, ?) = ? LIMIT 1').get(vaultPrefix.length, vaultPrefix));
   }
 
-  /**
-   * 获取所有本地图片文件
-   * @private
-   */
-  getAllLocalImages() {
+  async listOldImages(retentionDays) {
+    const before = Date.now() - retentionDays * DAY;
     const images = [];
-
-    // 扫描 images/ 目录（排除 whiteboard 子目录）
-    if (fs.existsSync(this.imagesDir)) {
-      const files = fs.readdirSync(this.imagesDir);
-      for (const file of files) {
-        const fullPath = path.join(this.imagesDir, file);
-        const stat = fs.statSync(fullPath);
-
-        // 跳过目录
-        if (stat.isDirectory()) continue;
-
-        // 只处理图片文件
-        if (this.isImageFile(file)) {
-          images.push({
-            name: file,
-            path: fullPath,
-            relativePath: `images/${file}`,
-            size: stat.size,
-            mtime: stat.mtimeMs,
-            directory: 'images'
-          });
+    for (const folder of FOLDERS) {
+      const entries = await fs.promises.readdir(path.join(getUserDataPath(), folder), { withFileTypes: true }).catch(() => []);
+      for (const entry of entries) {
+        if (!entry.isFile() || !IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) continue;
+        const file = path.join(getUserDataPath(), folder, entry.name);
+        const stat = await fs.promises.stat(file).catch(() => null);
+        if (stat && (retentionDays <= 0 || stat.mtimeMs <= before)) {
+          images.push({ name: entry.name, path: file, relativePath: `${folder}/${entry.name}`, size: stat.size });
         }
       }
     }
-
-    // 扫描 images/whiteboard/ 目录
-    if (fs.existsSync(this.whiteboardDir)) {
-      const files = fs.readdirSync(this.whiteboardDir);
-      for (const file of files) {
-        const fullPath = path.join(this.whiteboardDir, file);
-        const stat = fs.statSync(fullPath);
-
-        if (stat.isFile() && this.isImageFile(file)) {
-          images.push({
-            name: file,
-            path: fullPath,
-            relativePath: `images/whiteboard/${file}`,
-            size: stat.size,
-            mtime: stat.mtimeMs,
-            directory: 'whiteboard'
-          });
-        }
-      }
-    }
-
     return images;
   }
 
-  /**
-   * 判断是否为图片文件
-   * @private
-   */
-  isImageFile(filename) {
-    const ext = path.extname(filename).toLowerCase();
-    return ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg'].includes(ext);
+  /** 新增一处引用必然改变正文长度或条数，用来发现扫描期间的改动 */
+  contentStamp() {
+    return SOURCES.map(([table, column]) =>
+      this.db.prepare(`SELECT count(*) || ':' || max(id) || ':' || sum(octet_length(${column})) FROM ${table}`).pluck().get()).join('|');
   }
 
-  /**
-   * 获取所有被引用的图片
-   * @private
-   */
-  getReferencedImages() {
-    if (!this.db) {
-      this.initialize();
+  * contentBatches() {
+    for (const [table, column] of SOURCES) {
+      const rows = this.db.prepare(`SELECT id, octet_length(${column}) AS bytes FROM ${table} WHERE ${column} <> ''`).all();
+      const read = this.db.prepare(`SELECT ${column} FROM ${table} WHERE id = ?`).pluck();
+      let texts = [];
+      let size = 0;
+      for (const { id, bytes } of rows) {
+        const text = read.get(id);
+        if (text) texts.push(text);
+        size += bytes;
+        if (size >= BATCH_BYTES) {
+          yield texts;
+          texts = [];
+          size = 0;
+        }
+      }
+      if (texts.length) yield texts;
     }
-    // 含回收站里的笔记；按文件名在正文里查找，不依赖图片语法（见 imageReferences.js）
-    const notes = this.db.prepare("SELECT content FROM notes UNION ALL SELECT description AS content FROM todos UNION ALL SELECT json_extract(snapshot, '$.content') AS content FROM note_versions").all();
-    return collectReferencedImageNames(notes.map((note) => note.content));
   }
 
-  /**
-   * 扫描未使用的图片
-   * @param {number} retentionDays - 保留天数（只清理超过此天数且未被引用的图片）
-   * @returns {Promise<{unusedCount: number, totalSize: number, totalSizeMB: number, files: Array}>}
-   */
-  async scanUnusedImages(retentionDays = 30) {
-    console.log(`[ImageCleanup] 开始扫描未使用的图片，保留天数: ${retentionDays}`);
+  /** @returns {Promise<Array<{ name: string, path: string, relativePath: string, size: number }>>} */
+  async findUnusedImages(retentionDays = 30) {
+    if (this.hasUnreadableContent()) return [];
+    const images = await this.listOldImages(retentionDays);
+    if (images.length === 0) return [];
 
-    // 1. 获取所有本地图片
-    const allImages = this.getAllLocalImages();
-    console.log(`[ImageCleanup] 本地图片总数: ${allImages.length}`);
+    const stamp = this.contentStamp();
+    const scan = new UnusedImageScan([...new Set(images.map(image => image.name))]);
+    let unused = [];
+    for (const texts of this.contentBatches()) {
+      unused = await scan.scan(texts);
+      if (unused.length === 0) return [];
+    }
+    if (this.hasUnreadableContent() || stamp !== this.contentStamp()) {
+      throw new Error('扫描期间内容有改动，请稍后再试');
+    }
+    const names = new Set(unused);
+    return images.filter(image => names.has(image.name));
+  }
 
-    // 2. 获取所有被引用的图片
-    const referencedImages = this.getReferencedImages();
-
-    // 3. 计算未引用的图片
-    const now = Date.now();
-    const retentionMs = retentionDays * 24 * 60 * 60 * 1000;
-
-    const unusedImages = allImages.filter(img => {
-      // 检查是否被引用
-      if (isImageReferenced(img.name, referencedImages)) {
+  /** @returns {{ deleted: object[], totalSize: number }} */
+  deleteImages(images) {
+    const deleted = images.filter(image => {
+      try {
+        fs.unlinkSync(image.path);
+        return true;
+      } catch (error) {
+        console.error(`[ImageCleanup] 删除失败: ${image.relativePath}`, error.message);
         return false;
       }
-
-      // 检查文件修改时间（保留期内的不清理）
-      if (retentionDays > 0) {
-        const age = now - img.mtime;
-        if (age < retentionMs) {
-          return false;
-        }
-      }
-
-      return true;
     });
-
-    const totalSize = unusedImages.reduce((sum, img) => sum + img.size, 0);
-    const totalSizeMB = (totalSize / (1024 * 1024)).toFixed(2);
-
-    console.log(`[ImageCleanup] 未使用图片: ${unusedImages.length} 个，总大小: ${totalSizeMB} MB`);
-
-    return {
-      unusedCount: unusedImages.length,
-      totalSize,
-      totalSizeMB: parseFloat(totalSizeMB),
-      files: unusedImages
-    };
-  }
-
-  /**
-   * 清理未使用的图片
-   * @param {Array} files - 要删除的文件列表（由 scanUnusedImages 返回）
-   * @returns {Promise<{deletedCount: number, failedCount: number, totalSize: number, totalSizeMB: number}>}
-   */
-  async cleanupImages(files) {
-    console.log(`[ImageCleanup] 开始清理 ${files.length} 个图片文件`);
-
-    let deletedCount = 0;
-    let failedCount = 0;
-    let totalSize = 0;
-
-    for (const file of files) {
-      try {
-        // 删除本地文件
-        if (fs.existsSync(file.path)) {
-          fs.unlinkSync(file.path);
-          deletedCount++;
-          totalSize += file.size;
-          console.log(`[ImageCleanup] 已删除: ${file.relativePath}`);
-        }
-      } catch (error) {
-        console.error(`[ImageCleanup] 删除失败: ${file.relativePath}`, error);
-        failedCount++;
-      }
-    }
-
-    const totalSizeMB = (totalSize / (1024 * 1024)).toFixed(2);
-
-    console.log(`[ImageCleanup] 清理完成，成功: ${deletedCount}，失败: ${failedCount}，释放空间: ${totalSizeMB} MB`);
-
-    return {
-      deletedCount,
-      failedCount,
-      totalSize,  // 返回字节数
-      totalSizeMB: parseFloat(totalSizeMB)
-    };
+    return { deleted, totalSize: deleted.reduce((sum, image) => sum + image.size, 0) };
   }
 }
 

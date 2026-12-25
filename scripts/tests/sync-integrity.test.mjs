@@ -25,16 +25,17 @@ const engine = () => Object.assign(Object.create(SyncEngine.prototype), {
 })
 
 test('索引修复只接受已同步且逐字相同的正文，提交前云端变化仍拒绝', async () => {
-  const hash = require('../../electron/services/sync/utils/hash')
+  const { noteHash } = require('../../electron/services/nativeCore')
+  const markdownHash = content => noteHash('markdown', '', content)
   const local = { id: 'note', content: 'known synced body', title: '原有标题', note_type: 'markdown', is_deleted: 0 }
-  const entry = { h: hash.calculateMarkdownHash(local.content), t: 1000, d: 0, ext: '.md', meta: { title: local.title } }
-  const remote = { ...entry, h: hash.calculateMarkdownHash(''), t: 1, meta: { title: '' } }
+  const entry = { h: markdownHash(local.content), t: 1000, d: 0, ext: '.md', meta: { title: local.title } }
+  const remote = { ...entry, h: markdownHash(''), t: 1, meta: { title: '' } }
   const setup = () => {
     const e = engine()
     let body = local.content
     e.client = { downloadText: async () => body }
     e.storage = {
-      calculateNoteHash: note => hash.calculateMarkdownHash(note.content),
+      calculateNoteHash: note => markdownHash(note.content),
       getNoteById: async () => local,
       upsertNote: async () => { throw new Error('修复索引不应改写本地笔记') },
     }
@@ -63,7 +64,7 @@ test('索引修复只接受已同步且逐字相同的正文，提交前云端�
     const { e, task, setBody } = setup()
     if (scenario === 'different body') setBody('unknown cloud body')
     if (scenario === 'no baseline') task.cachedEntry = undefined
-    if (scenario === 'local edits') task.cachedEntry = { ...entry, h: hash.calculateMarkdownHash('old') }
+    if (scenario === 'local edits') task.cachedEntry = { ...entry, h: markdownHash('old') }
     if (scenario === 'edit during download') e.storage.getNoteById = async () => ({ ...local, content: 'new local edit' })
     if (scenario === 'deleted') task.cachedEntry = { ...entry, d: 1 }
     if (scenario === 'newer index') task.remoteEntry = { ...remote, t: entry.t + 1 }
@@ -85,7 +86,9 @@ test('索引第 11 项损坏也必须拒绝', () => {
 
 test('恢复缺失索引：已发布的墓碑不校验正文，新墓碑接受基线正文，活跃笔记必须逐字匹配', async () => {
   const hash = require('../../electron/services/sync/utils/hash')
-  const md = content => ({ h: hash.calculateMarkdownHash(content), t: 1, d: 0, ext: '.md' })
+  const { noteHash } = require('../../electron/services/nativeCore')
+  const markdownHash = content => noteHash('markdown', '', content)
+  const md = content => ({ h: markdownHash(content), t: 1, d: 0, ext: '.md' })
   const bodies = { 'old-tomb': 'stale body never uploaded', 'new-tomb': 'base body', active: 'active body' }
   const base = { version: 3, files: {
     'old-tomb': { ...md('local body before delete'), d: 1 },
@@ -99,7 +102,7 @@ test('恢复缺失索引：已发布的墓碑不校验正文，新墓碑接受�
     const e = engine()
     e.config.rootPath = '/Flota/'
     e.storage = {
-      calculateNoteHash: note => hash.calculateMarkdownHash(note.content),
+      calculateNoteHash: note => markdownHash(note.content),
       calculateTodosHash: hash.calculateTodosHash, calculateSettingsHash: hash.calculateSettingsHash,
     }
     const uploads = []
@@ -129,9 +132,10 @@ test('恢复缺失索引：已发布的墓碑不校验正文，新墓碑接受�
 })
 
 test('中断恢复先验证正文；已提交的索引不重复上传，正文变化时放弃重放', async () => {
-  const hash = require('../../electron/services/sync/utils/hash')
-  const base = { version: 3, files: { note: { h: hash.calculateMarkdownHash('old'), t: 1, d: 0, ext: '.md' } } }
-  const recovery = { version: 3, files: { note: { ...base.files.note, h: hash.calculateMarkdownHash('new'), t: 2 } } }
+  const { noteHash } = require('../../electron/services/nativeCore')
+  const markdownHash = content => noteHash('markdown', '', content)
+  const base = { version: 3, files: { note: { h: markdownHash('old'), t: 1, d: 0, ext: '.md' } } }
+  const recovery = { version: 3, files: { note: { ...base.files.note, h: markdownHash('new'), t: 2 } } }
   for (const scenario of ['unchanged body', 'changed body', 'already committed', 'network failure']) {
     const e = engine()
     let cache = { ...recovery, _pendingCommit: true, _pendingBase: base, _pendingLocalCache: recovery, _pendingPreviousCache: base }
@@ -140,7 +144,7 @@ test('中断恢复先验证正文；已提交的索引不重复上传，正文�
     e._bootstrapManifest = scenario === 'already committed' ? recovery : base
     e.loadLocalManifest = () => cache
     e.saveLocalManifest = value => { cache = value }
-    e.storage = { calculateNoteHash: note => hash.calculateMarkdownHash(note.content) }
+    e.storage = { calculateNoteHash: note => markdownHash(note.content) }
     e.generateManifest = async () => recovery
     e.computeSyncTasks = async () => []
     e.client = {

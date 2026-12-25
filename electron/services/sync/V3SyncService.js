@@ -12,6 +12,8 @@ const { writeFileAtomicSync } = require('../../utils/atomicFile');
 
 const secureValue = require('../../utils/secureValue');
 
+const DatabaseManager = require('../../dao/DatabaseManager');
+const ImageCleanupService = require('../ImageCleanupService');
 const SyncEngine = require('./SyncEngine');
 
 /**
@@ -970,17 +972,14 @@ class V3SyncService extends EventEmitter {
    */
   async getUnusedImagesStats(retentionDays = 30) {
     try {
-      const ImageCleanupService = require('../ImageCleanupService');
-      const cleanupService = new ImageCleanupService();
-      cleanupService.initialize();
-
-      const stats = await cleanupService.scanUnusedImages(retentionDays);
-
+      const cleanup = new ImageCleanupService(DatabaseManager.getInstance().getDatabase());
+      const images = await cleanup.findUnusedImages(retentionDays);
       return {
         success: true,
         data: {
-          orphanedCount: stats.unusedCount,
-          totalSizeMB: stats.totalSizeMB
+          orphanedCount: images.length,
+          totalSizeMB: images.reduce((sum, image) => sum + image.size, 0) / 1024 / 1024,
+          blocked: cleanup.hasUnreadableContent()
         }
       };
     } catch (error) {
@@ -999,23 +998,14 @@ class V3SyncService extends EventEmitter {
    */
   async cleanupUnusedImages(retentionDays = 30) {
     try {
-      const ImageCleanupService = require('../ImageCleanupService');
-      const cleanupService = new ImageCleanupService();
-      cleanupService.initialize();
+      const cleanup = new ImageCleanupService(DatabaseManager.getInstance().getDatabase());
+      const { deleted, totalSize } = cleanup.deleteImages(await cleanup.findUnusedImages(retentionDays));
 
-      // 1. 扫描未使用的图片
-      const { files } = await cleanupService.scanUnusedImages(retentionDays);
-
-      console.log(`[V3图片清理] 准备清理 ${files.length} 个未使用的图片`);
-
-      // 2. 删除本地图片
-      const localResult = await cleanupService.cleanupImages(files);
-
-      // 3. 删除云端图片（如果同步已启用）
+      // 删除云端图片（如果同步已启用）
       // 没开笔记同步时本机看不到其他设备的笔记，无法确认云端图片没人用，只清本地
       if (this.engine && this.isEnabled && (this.engine.config.syncCategories || []).includes('notes') && (this.engine.config.syncCategories || []).includes('todos')) {
         console.log('[V3图片清理] 同步已启用，开始删除云端图片');
-        for (const file of files) {
+        for (const file of deleted) {
           const remotePath = `${this.config.rootPath}${file.relativePath}`;
           try {
             await this.engine.client.delete(remotePath);
@@ -1032,8 +1022,8 @@ class V3SyncService extends EventEmitter {
       return {
         success: true,
         data: {
-          deletedCount: localResult.deletedCount,
-          totalSize: localResult.totalSize
+          deletedCount: deleted.length,
+          totalSize
         }
       };
     } catch (error) {

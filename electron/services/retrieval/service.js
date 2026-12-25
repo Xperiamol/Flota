@@ -43,9 +43,9 @@ function createRetrievalService({
       throw error
     }
     const indexer = createIndexer({
-      drain(options) {
+      async drain(options) {
         try {
-          return store.drain(options)
+          return await store.drain(options)
         } catch {
           throw new Error('Retrieval index could not drain the queue')
         }

@@ -10,6 +10,7 @@ const TodoDAO = require('../../dao/TodoDAO');
 const DatabaseManager = require('../../dao/DatabaseManager');
 const RepeatUtils = require('../../utils/repeatUtils');
 const hashUtils = require('./utils/hash');
+const { noteHash, noteHashes } = require('../nativeCore');
 
 // AI / 联网搜索的“连接配置”与本机 API Key 成对使用，必须留在本机：
 // 否则一台没配置 AI 的设备（新装、移动端）写入的默认 ai_enabled=false 时间戳更新，
@@ -25,6 +26,7 @@ const DEVICE_LOCAL_SETTING_KEYS = new Set([
   'ai_automations',
   'desktop_widgets',
   'desktop_widgets_restore',
+  'vault_in_use',
   'ai_vision_enabled',
   'web_search_enabled',
   'web_search_provider',
@@ -78,10 +80,6 @@ const isSyncableSetting = (key, rawValue = '') =>
  * 负责桥接数据库 DAO 层和同步引擎
  */
 class StorageAdapter {
-  getHistoryContents() {
-    return this.db.prepare("SELECT json_extract(snapshot, '$.content') AS content FROM note_versions").all().map(row => row.content);
-  }
-
   constructor() {
     this.dbManager = DatabaseManager.getInstance();
     this.db = this.dbManager.getDatabase();
@@ -550,46 +548,44 @@ class StorageAdapter {
     return { updated, skipped };
   }
 
-  /**
-   * 计算笔记的 Hash
-   *
-   * @param {import('./types').NoteItem} note - 笔记数据
-   * @returns {string} MD5 hash
-   */
-  calculateNoteHash(note) {
-    this._hashCache ||= new Map();
+  cachedNoteHash(note) {
     const cached = this._hashCache.get(note.id);
-    if (cached && cached.content === note.content && cached.title === note.title && cached.type === note.note_type) return cached.hash;
-    const hash = this.calculateUncachedNoteHash(note);
+    return cached && cached.content === note.content && cached.title === note.title && cached.type === note.note_type
+      ? cached.hash : null;
+  }
+
+  rememberNoteHash(note, hash) {
     if (note.id != null) this._hashCache.set(note.id, { content: note.content, title: note.title, type: note.note_type, hash });
     return hash;
   }
 
-  calculateUncachedNoteHash(note) {
-    if (note.note_type === 'whiteboard') {
-      // 画布使用 JSON hash
-      return hashUtils.calculateJsonHash(
-        {
-          title: note.title,
-          content: note.content,
-        },
-        ['updated_at']
-      );
-    } else {
-      // Markdown 笔记
-      return hashUtils.calculateMarkdownHash(note.content || '');
-    }
+  /**
+   * 笔记内容的指纹
+   * @param {import('./types').NoteItem} note
+   */
+  calculateNoteHash(note) {
+    return this.cachedNoteHash(note)
+      || this.rememberNoteHash(note, noteHash(note.note_type || 'markdown', note.title || '', note.content || ''));
   }
 
-  /**
-   * 计算待办的 Hash
-   *
-   * @param {import('./types').TodoItem} todo - 待办数据
-   * @returns {string} MD5 hash
-   */
-  calculateTodoHash(todo) {
-    const { updated_at, ...rest } = todo;
-    return hashUtils.calculateJsonHash(rest);
+  /** 一次算完所有还没算过的指纹。分批在后台线程算，之后逐条取都命中缓存 */
+  async prepareNoteHashes(notes) {
+    let batch = [];
+    let size = 0;
+    const flush = async () => {
+      const hashes = await noteHashes(batch.map(({ note_type: noteType, title, content }) =>
+        ({ noteType: noteType || 'markdown', title: title || '', content: content || '' })));
+      batch.forEach((note, i) => this.rememberNoteHash(note, hashes[i]));
+      batch = [];
+      size = 0;
+    };
+    for (const note of notes) {
+      if (this.cachedNoteHash(note)) continue;
+      batch.push(note);
+      size += note.content?.length || 0;
+      if (size >= 1024 * 1024) await flush();
+    }
+    if (batch.length) await flush();
   }
 
   /**

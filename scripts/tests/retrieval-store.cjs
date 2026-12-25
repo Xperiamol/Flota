@@ -22,7 +22,7 @@ function fixtures(db) {
   }
 }
 
-function testStore(db, dbPath) {
+async function testStore(db, dbPath) {
   const { add, edit, deleted, drop, count } = fixtures(db)
   const id = add('坐地铁前往上海大学。', '出行', 'travel')
   let race
@@ -43,7 +43,7 @@ function testStore(db, dbPath) {
   }
   assert.deepEqual(store.install(), { queued: 1 })
   assert.deepEqual(store.install(), { queued: 1 })
-  assert.deepEqual(store.drain(), { processed: 1, remaining: 0 })
+  assert.deepEqual(await store.drain(), { processed: 1, remaining: 0 })
   assert.deepEqual(hits('上海'), [id])
   const [match] = store.search('上海')
   assert.equal(match.syncId, 'travel')
@@ -54,7 +54,7 @@ function testStore(db, dbPath) {
   edit(id, '改去北京大学。')
   empty()
   assert.deepEqual(hits('上海'), [])
-  store.drain()
+  await store.drain()
   assert.deepEqual(hits('北京'), [id])
 
   const marker = 'zzretrievalsecretmarkerzz'
@@ -62,7 +62,7 @@ function testStore(db, dbPath) {
   const onDisk = () => [dbPath, dbPath + '-wal']
     .some(file => fs.existsSync(file) && fs.readFileSync(file).includes(encoded))
   edit(id, marker)
-  store.drain()
+  await store.drain()
   db.pragma('wal_checkpoint(TRUNCATE)')
   assert.ok(onDisk())
   edit(id, 'FLOTA-LOCK-1:ciphertext')
@@ -70,26 +70,26 @@ function testStore(db, dbPath) {
   assert.deepEqual(hits(marker), [])
   db.pragma('wal_checkpoint(TRUNCATE)')
   assert.equal(onDisk(), false)
-  store.drain()
+  await store.drain()
   edit(id, 'flota-lock-1: allowed')
-  store.drain()
+  await store.drain()
   assert.deepEqual(hits('allowed'), [id])
   deleted(id, 1)
   empty()
   assert.deepEqual(hits('allowed'), [])
   deleted(id, 0)
-  store.drain()
+  await store.drain()
   assert.deepEqual(hits('allowed'), [id])
 
   db.prepare('INSERT OR REPLACE INTO notes(id, content, sync_id) VALUES (?, ?, ?)').run(id, 'replaced', 'travel')
   empty()
   assert.deepEqual(hits('allowed'), [])
-  store.drain()
+  await store.drain()
   assert.deepEqual(hits('replaced'), [id])
   const otherId = Number(db.prepare('INSERT OR REPLACE INTO notes(content, sync_id) VALUES (?, ?)').run('displaced', 'travel').lastInsertRowid)
   empty()
   assert.deepEqual(hits('replaced'), [])
-  store.drain()
+  await store.drain()
   assert.deepEqual(hits('displaced'), [otherId])
   drop(otherId)
   empty()
@@ -98,16 +98,16 @@ function testStore(db, dbPath) {
 
   db.prepare('INSERT INTO notes(id, content) VALUES (?, ?)').run(id, 'outdated')
   race = true
-  assert.deepEqual(store.drain(), { processed: 0, remaining: 1 })
+  assert.deepEqual(await store.drain(), { processed: 0, remaining: 1 })
   assert.deepEqual(hits('outdated'), [])
-  assert.deepEqual(store.drain(), { processed: 1, remaining: 0 })
+  assert.deepEqual(await store.drain(), { processed: 1, remaining: 0 })
   assert.deepEqual(hits('replacement'), [id])
   db.exec('UPDATE retrieval_state SET rule_version = rule_version - 1')
   assert.deepEqual(store.install(), { queued: 1 })
-  store.drain()
+  await store.drain()
   store.touch([id])
   assert.equal(count('retrieval_queue'), 1)
-  store.drain()
+  await store.drain()
 
   const bad = add('bad transcript')
   const special = add('上海大学 speed plan 100% a_b \\ and target42')
@@ -116,7 +116,7 @@ function testStore(db, dbPath) {
   const warnings = []
   try {
     console.warn = (...args) => warnings.push(args)
-    assert.deepEqual(store.drain(), { processed: 3, remaining: 0 })
+    assert.deepEqual(await store.drain(), { processed: 3, remaining: 0 })
   } finally {
     console.warn = checkpointWarn
   }
@@ -169,7 +169,7 @@ async function testBackup(db) {
   const id = add(marker)
   const store = createRetrievalStore(db)
   store.install()
-  store.drain()
+  await store.drain()
   const originalLoad = Module._load
   let BackupService
   try {
@@ -266,7 +266,7 @@ async function testIndexer() {
   assert.equal(timers.size, 0)
 }
 
-function performanceRun(db) {
+async function performanceRun(db) {
   const { add } = fixtures(db)
   const words = Array.from({ length: 400 }, (_, i) =>
     String.fromCodePoint(0x4e00 + i * 2, 0x4e01 + i * 2))
@@ -292,7 +292,7 @@ function performanceRun(db) {
   let processed = 0
   let remaining
   do {
-    const batch = store.drain()
+    const batch = await store.drain()
     processed += batch.processed
     remaining = batch.remaining
   } while (remaining)
@@ -317,10 +317,10 @@ async function main() {
   let perf
   try {
     const db = manager.getDatabase()
-    testStore(db, dbPath)
+    await testStore(db, dbPath)
     await testIndexer()
     await testBackup(db)
-    if (process.env.RETRIEVAL_PERF === '1') perf = performanceRun(db)
+    if (process.env.RETRIEVAL_PERF === '1') perf = await performanceRun(db)
   } finally {
     manager.close()
   }

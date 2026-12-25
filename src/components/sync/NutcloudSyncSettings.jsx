@@ -1182,7 +1182,11 @@ const NutcloudSyncSettings = () => {
         setMessage({ type: 'error', text: statsResult.error || '获取统计信息失败' });
         return;
       }
-      const { orphanedCount, totalSizeMB } = statsResult.data;
+      const { orphanedCount, totalSizeMB, blocked } = statsResult.data;
+      if (blocked) {
+        setMessage({ type: 'info', text: '你有上锁的笔记或密码箱，应用看不到里面用了哪些图片，为避免误删不会清理' });
+        return;
+      }
       if (orphanedCount === 0) {
         setMessage({ type: 'info', text: '没有需要清理的未引用图片' });
         return;
