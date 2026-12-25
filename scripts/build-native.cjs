@@ -16,8 +16,8 @@ const cargo = candidates.find(candidate => {
   return !result.error || result.error.code !== 'ENOENT'
 })
 if (!cargo) {
-  console.error('Cargo not found. Skipping the optional native retrieval tokenizer.')
-  process.exit(process.argv.includes('--require') ? 1 : 0)
+  console.error('Cargo not found. Install Rust to build the native core.')
+  process.exit(1)
 }
 
 const result = spawnSync(cargo, [

@@ -1,3 +1,4 @@
+const { decideSync } = require('../nativeCore');
 const { validateTodos, validateSettings } = require('./payloadValidation');
 const RepeatUtils = require('../../utils/repeatUtils');
 const { writeFileAtomic, writeFileAtomicSync } = require('../../utils/atomicFile');
@@ -939,434 +940,88 @@ class SyncEngine extends EventEmitter {
    * @private
    */
   async computeSyncTasks(remoteManifest, cachedManifest, localManifest, localData) {
-    /** @type {Array<import('./types').SyncTask>} */
-    const tasks = [];
-
-    // 获取所有文件 ID
-    const allFileIds = new Set([
-      ...Object.keys(remoteManifest.files),
-      ...Object.keys(localManifest.files),
-    ]);
-
-    for (const fileId of allFileIds) {
-      // 类别开关过滤：用户关闭某类后，扫描应跳过该 fileId，避免云端旧文件被强制下载到本地
-      // 关闭的类别仅意味着"该端不参与该类同步"，不删除云端文件，下次重新启用即可恢复
-      const enabledCategories = this.config.syncCategories || [];
-      const isNotesCategory = !(fileId === 'global_todos' || fileId === 'global_settings');
-      if (
-        (fileId === 'global_todos' && !enabledCategories.includes('todos')) ||
-        (fileId === 'global_settings' && !enabledCategories.includes('settings')) ||
-        (isNotesCategory && !enabledCategories.includes('notes'))
-      ) {
-        this.log(`[Decide] ${fileId}: 类别已禁用，跳过同步`);
+    const files = [];
+    const enabledCategories = this.config.syncCategories || [];
+    const allFileIds = new Set([...Object.keys(remoteManifest.files), ...Object.keys(localManifest.files)]);
+    for (const id of allFileIds) {
+      const category = id === 'global_todos' ? 'todos' : id === 'global_settings' ? 'settings' : 'notes';
+      if (!enabledCategories.includes(category)) {
+        this.log(`[Decide] ${id}: 类别已禁用，跳过同步`);
         continue;
       }
-
-      const remoteEntry = remoteManifest.files[fileId];
-      const localEntry = localManifest.files[fileId];
-      const cachedEntry = cachedManifest?.files?.[fileId];
-
-      const task = await this.decideOperation(fileId, remoteEntry, localEntry, cachedEntry, localData);
-      if (task) {
-        if (isNotesCategory && task.operation === 'download') {
-          task.expectedLocal = localData.localNotes[fileId] || null;
-          task.localEntry = localEntry;
-          task.cachedEntry = cachedEntry;
-        }
-        tasks.push(task);
-      }
+      files.push({
+        id,
+        remote: remoteManifest.files[id],
+        local: localManifest.files[id],
+        cached: cachedManifest?.files?.[id],
+        purged: localData?.purgedNoteIds?.has(id) || false,
+      });
     }
 
+    const decisions = decideSync(files, {
+      deviceId: this.deviceId || '',
+      resetRemoteSettings: Boolean(this._remoteSettingsContainsDeviceLocal),
+    });
+    const tasks = [];
+    for (const [i, decision] of decisions.entries()) {
+      if (!decision) continue;
+      const { id: fileId, remote: remoteEntry, local: localEntry, cached: cachedEntry } = files[i];
+      const { op, reason, ext, oldExt, conflict, ...flags } = decision;
+      this.log(`[Decide] ${fileId}: ${reason}`);
+      const remotePath = this.getRemotePath(fileId, ext);
+      const resolution = conflict && await this.resolveConflict(fileId, remotePath, localEntry, remoteEntry, localData);
+      const operation = resolution?.operation ?? op;
+      const task = { operation, fileId, remotePath, ...(resolution ? {} : flags) };
+      if (operation === 'download' || operation === 'delete-local' || operation === 'merge-todos') {
+        task.remoteEntry = remoteEntry;
+      }
+      if (operation === 'upload' || operation === 'merge-todos') {
+        task.localEntry = localEntry;
+        task.data = resolution ? resolution.data : this.getLocalData(fileId, localData);
+      }
+      if (operation === 'upload-delete' && decision.purged) {
+        task.tombstone = { ...remoteEntry, d: 1, t: Math.max(Date.now(), (remoteEntry.t || 0) + 1), dev: this.deviceId };
+      } else if (operation === 'upload-delete') {
+        task.localEntry = localEntry;
+      }
+      if (oldExt) task.oldRemotePath = this.getRemotePath(fileId, oldExt);
+      if (task.adoptRemoteMeta === null) task.adoptRemoteMeta = remoteEntry.meta;
+      if (operation === 'download' && fileId !== 'global_todos' && fileId !== 'global_settings') {
+        task.expectedLocal = localData.localNotes[fileId] || null;
+        task.localEntry = localEntry;
+        task.cachedEntry = cachedEntry;
+      }
+      tasks.push(task);
+    }
     return tasks;
   }
 
-  /**
-   * 决定单个文件的操作
-   * @private
-   */
-  async decideOperation(fileId, remoteEntry, localEntry, cachedEntry, localData) {
-    const remotePath = this.getRemotePath(fileId, remoteEntry?.ext || localEntry?.ext);
-
-    // 详细日志
-    this.log(`[Decide] ${fileId}: local=${localEntry ? `d=${localEntry.d}` : 'null'}, remote=${remoteEntry ? `d=${remoteEntry.d}` : 'null'}`);
-
-    // 情况 1: 文件在两端都不存在（不应该发生）
-    if (!remoteEntry && !localEntry) {
-      return null;
+  async resolveConflict(fileId, remotePath, localEntry, remoteEntry, localData) {
+    const local = this.getLocalData(fileId, localData);
+    const content = await this.client.downloadText(remotePath);
+    if (!this.matchesNoteHash(content, remoteEntry)) throw new Error('云端冲突版本校验失败，请重新同步');
+    const meta = remoteEntry.meta || {};
+    const remote = { title: meta.title || '', tags: meta.tags || '', category: meta.category || 'default',
+      note_type: meta.note_type || (remoteEntry.ext === '.wb' ? 'whiteboard' : 'markdown'),
+      meta: meta.extra || null, content };
+    // 冲突快照独立于定时历史设置。
+    this.storage.noteDAO.protectConflict(fileId, local, remote);
+    if (this.syncIPCHandler && this.config.conflictStrategy === 'ask') {
+      const preview = note => note.content.startsWith('FLOTA-LOCK-1:') ? '已上锁' :
+        [note.title, note.content].filter(Boolean).join('\n\n');
+      const resolution = await this.syncIPCHandler.requestConflictResolution({
+        fileId, fileName: this.getFileName(fileId, localData), fileType: this.getFileType(fileId),
+        localVersion: preview(local), remoteVersion: preview(remote), localTime: localEntry.t, remoteTime: remoteEntry.t,
+      });
+      if (resolution === 'remote') return { operation: 'download' };
+      if (resolution !== 'local' && resolution !== 'both') throw new Error('已取消冲突处理');
+      const copyId = resolution === 'both'
+        ? 'conflict-' + crypto.createHash('sha256').update(JSON.stringify([fileId, remoteEntry.h, remoteEntry.t])).digest('hex')
+        : null;
+      if (copyId) await this.downloadNoteAssets(remote);
+      this.storage.noteDAO.protectConflict(fileId, local, remote, copyId);
+      return { operation: 'upload', data: local };
     }
-
-    // 情况 2: 仅远程存在
-    if (remoteEntry && !localEntry) {
-      if (remoteEntry.d === 1) {
-        // 远程已删除，跳过
-        this.log(`[Decide] ${fileId}: 仅远程存在且已删除，跳过`);
-        return { operation: 'skip', fileId, remotePath };
-      }
-      // 本机永久删除过（清空回收站/自动清理，有删除记录为证），且之后云端没被别的设备改过：把删除推到云端。
-      // 以前当成"别的设备新建"下载回来，删掉的笔记复活。
-      // 只认删除记录，不能用"本地没有而同步缓存里有"推断：下载失败的笔记也是这种状态，会被误删到所有设备
-      if (localData?.purgedNoteIds?.has(fileId)) {
-        if (!cachedEntry || cachedEntry.h === remoteEntry.h) {
-          this.log(`[Decide] ${fileId}: 本机已永久删除且云端未改动 → upload-delete`);
-          return {
-            operation: 'upload-delete', fileId, remotePath, purged: true,
-            tombstone: { ...remoteEntry, d: 1, t: Math.max(Date.now(), (remoteEntry.t || 0) + 1), dev: this.deviceId },
-          };
-        }
-        this.log(`[Decide] ${fileId}: 本机永久删除后另一台设备又改了它 → 下载保留对方的修改`);
-        return { operation: 'download', fileId, remotePath, remoteEntry, purged: true };
-      }
-      // 下载
-      this.log(`[Decide] ${fileId}: 仅远程存在，下载`);
-      return {
-        operation: 'download',
-        fileId,
-        remotePath,
-        remoteEntry,
-      };
-    }
-
-    // 情况 3: 仅本地存在
-    if (!remoteEntry && localEntry) {
-      if (localEntry.d === 1) {
-        // 本地已删除，跳过（或删除云端，但云端不存在）
-        this.log(`[Decide] ${fileId}: 仅本地存在且已删除，跳过`);
-        return { operation: 'skip', fileId, remotePath };
-      }
-      // 上传
-      this.log(`[Decide] ${fileId}: 仅本地存在，上传`);
-      return {
-        operation: 'upload',
-        fileId,
-        remotePath,
-        localEntry,
-        data: this.getLocalData(fileId, localData),
-      };
-    }
-
-    // 情况 4: 两端都存在
-    const remoteDeleted = remoteEntry.d === 1;
-    const localDeleted = localEntry.d === 1;
-
-    // 旧版本曾把 safeStorage 密文、API Key 和 Token 写进 settings.json。
-    // 不参与 LWW，直接由本机上传过滤后的设置，主动清理云端污染数据。
-    if (fileId === 'global_settings' && this._remoteSettingsContainsDeviceLocal) {
-      return {
-        operation: 'upload',
-        fileId,
-        remotePath,
-        localEntry,
-        data: this.getLocalData(fileId, localData),
-      };
-    }
-
-    this.log(`[Decide] ${fileId}: 两端都存在, localDeleted=${localDeleted}, remoteDeleted=${remoteDeleted}`);
-
-    // 处理删除状态同步（用三向比较精确判断方向）
-    // - cachedEntry.d 表示上次同步成功时该端记录的删除状态
-    // - 仅当某端从 d=0 → d=1 才视为"该端发起删除"；反向亦然
-    const cachedDeleted = cachedEntry?.d === 1;
-
-    if (remoteDeleted && !localDeleted) {
-      // 远程已删除
-      // 情况 a：本地从未同步过 (cachedEntry 不存在) 或缓存也是已删除 → 本地从未"恢复"过，应执行删除
-      // 情况 b：本地缓存为未删除，但远端 t > 缓存 t → 远端是新的删除，应同步到本地
-      // 情况 c：本地缓存为未删除，但本端 localEntry.t > remoteEntry.t → 本地有新修改，恢复本地（推送恢复）
-      // 情况 d：删除早已同步（缓存也是已删除），本地之后又被恢复（localEntry.t 晚于缓存和远端）→ 推送恢复。
-      //        以前缓存已删除一律删本地，从回收站恢复的笔记下次同步又被删掉。手机端用同一规则。
-      const restoredLocally = cachedEntry && localEntry.t > remoteEntry.t &&
-        (!cachedDeleted || localEntry.t > cachedEntry.t);
-      if (!restoredLocally) {
-        this.log(`[Delete Sync] 远程已删除，同步删除本地: ${fileId}`);
-        return { operation: 'delete-local', fileId, remotePath, remoteEntry };
-      } else {
-        // 本地修改更新 → 推送恢复（按上传走，云端 manifest 的 d 会被 commit 改为 0）
-        this.log(`[Delete Sync] 远程已删除，但本地修改更新，推送恢复: ${fileId}`);
-        return {
-          operation: 'upload', fileId, remotePath, localEntry,
-          data: this.getLocalData(fileId, localData),
-        };
-      }
-    }
-
-    if (localDeleted && !remoteDeleted) {
-      // 本地已删除
-      // 情况 a：缓存中本地未删除，且本地 t >= 远端 t → 本地是新的删除，推送到远端
-      // 情况 b：远端 t > 本地 t（远端是更晚的更新/恢复）→ 应该恢复本地
-      if (!cachedEntry || !cachedDeleted || localEntry.t >= remoteEntry.t) {
-        this.log(`[Delete Sync] 本地已删除，同步删除到远程: ${fileId}`);
-        return { operation: 'upload-delete', fileId, remotePath, localEntry };
-      } else {
-        // 远端更新 → 下载到本地（执行下载会经 upsertNote 恢复本地）
-        this.log(`[Delete Sync] 本地已删除，但远端修改更新，恢复本地: ${fileId}`);
-        return { operation: 'download', fileId, remotePath, remoteEntry };
-      }
-    }
-
-    if (remoteDeleted && localDeleted) {
-      // 两边都已删除，跳过
-      this.log(`[Decide] ${fileId}: 两边都已删除，跳过`);
-      return { operation: 'skip', fileId, remotePath };
-    }
-
-    // 检测笔记类型是否转换（.md ↔ .wb）
-    const isNote = fileId !== 'global_todos' && fileId !== 'global_settings';
-
-    // 检查远程和本地之间的扩展名变化
-    const remoteLocalExtChanged = isNote && remoteEntry.ext && localEntry.ext && remoteEntry.ext !== localEntry.ext;
-
-    if (remoteLocalExtChanged) {
-      // 笔记类型在两端不一致，使用时间戳决定哪个版本更新
-      this.log(`[Decide] ${fileId}: 检测到类型不一致 remote=${remoteEntry.ext} local=${localEntry.ext}`);
-
-      if (localEntry.t > remoteEntry.t) {
-        // 本地更新时间更晚，上传本地类型并删除远程旧文件
-        this.log(`[Decide] ${fileId}: 本地更新 (${new Date(localEntry.t).toISOString()})`);
-        return {
-          operation: 'upload',
-          fileId,
-          remotePath: this.getRemotePath(fileId, localEntry.ext), // 使用本地扩展名
-          localEntry,
-          data: this.getLocalData(fileId, localData),
-          oldRemotePath: this.getRemotePath(fileId, remoteEntry.ext), // 远程旧文件
-        };
-      } else {
-        // 远程更新时间更晚或相等，下载远程类型（会自动覆盖本地）
-        this.log(`[Decide] ${fileId}: 远程更新 (${new Date(remoteEntry.t).toISOString()})`);
-        return {
-          operation: 'download',
-          fileId,
-          remotePath: this.getRemotePath(fileId, remoteEntry.ext), // 使用远程扩展名
-          remoteEntry,
-        };
-      }
-    }
-
-    // 检查本地和缓存之间的扩展名变化（本地进行了类型转换）
-    const localCachedExtChanged = isNote && cachedEntry && cachedEntry.ext && localEntry.ext && cachedEntry.ext !== localEntry.ext;
-
-    if (localCachedExtChanged) {
-      // 本地类型发生了转换，需要上传新类型并删除远程旧文件
-      this.log(`[Decide] ${fileId}: 本地类型转换 ${cachedEntry.ext} -> ${localEntry.ext}`);
-      return {
-        operation: 'upload',
-        fileId,
-        remotePath: this.getRemotePath(fileId, localEntry.ext),
-        localEntry,
-        data: this.getLocalData(fileId, localData),
-        oldRemotePath: this.getRemotePath(fileId, cachedEntry.ext), // 缓存的旧扩展名
-      };
-    }
-
-    // 有共同基线时，笔记元数据按字段合并。整体按时间戳取一端，会丢掉另一端改的标题或标签。
-    // 画布的 hash 含标题，只在内容一致时合并。
-    const merged = fileId !== 'global_todos' && fileId !== 'global_settings'
-      && localEntry.meta && remoteEntry.meta && cachedEntry?.meta && localEntry.ext === remoteEntry.ext
-      && (localEntry.ext === '.md' || localEntry.h === remoteEntry.h)
-      ? this.mergeNoteMeta(localEntry, remoteEntry, cachedEntry)
-      : null;
-    const differsFrom = (entry) => merged && this.noteMetaSignature({ meta: { ...entry.meta, ...merged } }) !== this.noteMetaSignature(entry);
-    // 下载时把合并结果写到本地（下一轮再推上去）；上传时让本地笔记沿用合并结果
-    const downloadMeta = () => (differsFrom(remoteEntry) ? { mergedMeta: merged } : {});
-    const uploadMeta = () => (differsFrom(localEntry) ? { adoptRemoteMeta: merged } : {});
-
-    // 两边都未删除，比较 hash
-    if (remoteEntry.h === localEntry.h) {
-      // Hash 相同 —— 但还需检查 meta（title/tags/category/is_pinned/is_favorite）是否变化。
-      // 笔记 hash 仅基于 content，所以仅修改 meta（如改标题、加标签、置顶切换）不会触发 hash 变化，
-      // 会被错误判为"无需同步"。这里用 metaSignature 二次校验：本地 meta 与远端/缓存 meta 不一致也要同步。
-      // 注意：保持 hash 协议不变，避免与手机端旧客户端不兼容；meta 同步走"以本地为准上传"策略。
-      const isNoteFile = fileId !== 'global_todos' && fileId !== 'global_settings';
-      if (isNoteFile) {
-        const metaSig = (e) => this.noteMetaSignature(e);
-        const localMetaSig = metaSig(localEntry);
-        const remoteMetaSig = metaSig(remoteEntry);
-        const cachedMetaSig = metaSig(cachedEntry);
-        if (localMetaSig !== remoteMetaSig) {
-          if (merged) {
-            if (!differsFrom(remoteEntry)) return { operation: 'download', fileId, remotePath, remoteEntry };
-            this.log(`[Decide] ${fileId}: meta 按字段合并 → upload`);
-            return {
-              operation: 'upload', fileId,
-              remotePath: this.getRemotePath(fileId, localEntry.ext),
-              localEntry, data: this.getLocalData(fileId, localData),
-              ...uploadMeta(),
-            };
-          }
-          // 本地 meta 与远端不同 → 用"本地未改但远端改"还是"本地改但远端未改"判断方向
-          const localMetaChanged = !cachedEntry || cachedMetaSig !== localMetaSig;
-          const remoteMetaChanged = !cachedEntry || cachedMetaSig !== remoteMetaSig;
-          if (localMetaChanged && !remoteMetaChanged) {
-            this.log(`[Decide] ${fileId}: meta 仅本地变更 → upload`);
-            return {
-              operation: 'upload', fileId,
-              remotePath: this.getRemotePath(fileId, localEntry.ext),
-              localEntry, data: this.getLocalData(fileId, localData),
-            };
-          } else if (!localMetaChanged && remoteMetaChanged) {
-            this.log(`[Decide] ${fileId}: meta 仅远端变更 → download`);
-            return { operation: 'download', fileId, remotePath, remoteEntry };
-          } else {
-            // 双端 meta 都改了（或无 cache）→ LWW 时间戳仲裁
-            const winRemote = remoteEntry.t > localEntry.t;
-            this.log(`[Decide] ${fileId}: meta 双端变更 → ${winRemote ? 'download' : 'upload'}`);
-            return winRemote
-              ? { operation: 'download', fileId, remotePath, remoteEntry }
-              : {
-                  operation: 'upload', fileId,
-                  remotePath: this.getRemotePath(fileId, localEntry.ext),
-                  localEntry, data: this.getLocalData(fileId, localData),
-                };
-          }
-        }
-      }
-      return { operation: 'skip', fileId, remotePath };
-    }
-
-    // Hash 不同，检测是否为真正的冲突
-    // 真正的冲突：两端都相对于缓存版本发生了变化
-    const localChanged = !cachedEntry || (cachedEntry.h !== localEntry.h);
-    const remoteChanged = !cachedEntry || (cachedEntry.h !== remoteEntry.h);
-
-    // ── global_todos 特殊处理：使用三向 hash 策略，避免"时间戳最大值仲裁"的误判 ──
-    // 问题根因：global_todos.t = max(todos.updated_at)，与具体 todo 的变更无关。
-    // 若电脑有任何 todo 的 updated_at > 手机完成时刻，电脑会错误地 UPLOAD 覆盖手机的完成状态。
-    // 修复：双端都变更时，始终做 merge（先下载远端逐条仲裁，再上传合并结果）。
-    if (fileId === 'global_todos') {
-      if (remoteChanged && !localChanged) {
-        // 只有远端变更 → 下载
-        this.log(`[Decide] global_todos: 只有远端变更 → download`);
-        return { operation: 'download', fileId, remotePath, remoteEntry };
-      } else if (localChanged && !remoteChanged) {
-        // 只有本地变更 → 上传
-        this.log(`[Decide] global_todos: 只有本地变更 → upload`);
-        return {
-          operation: 'upload', fileId, remotePath, localEntry,
-          data: this.getLocalData(fileId, localData),
-        };
-      } else {
-        // 双端都变更（或首次同步无缓存）→ 合并：逐条 updated_at 仲裁后上传
-        this.log(`[Decide] global_todos: 双端都变更 → merge-todos`);
-        return {
-          operation: 'merge-todos', fileId, remotePath, remoteEntry, localEntry,
-          data: this.getLocalData(fileId, localData),
-        };
-      }
-    }
-
-    // ── 笔记：只有一端相对上次同步改了内容 → 以改动的那端为准，不看时间戳 ──
-    // 以前直接按时间戳仲裁：本机只是"碰过"笔记（无改动的自动保存、置顶、改标签都会刷新 updated_at）
-    // 或本机时钟偏快时，本机旧内容会盖掉另一台设备的新编辑（"同步把笔记改回去了"）。手机端一直是这套规则。
-    if (fileId !== 'global_settings' && cachedEntry) {
-      if (remoteChanged && !localChanged) {
-        // 本机只改了标题/标签/置顶这类元数据：下载正文但保留本机元数据，下一轮再把元数据推上去
-        const keepLocalMeta = this.noteMetaSignature(localEntry) !== this.noteMetaSignature(cachedEntry)
-          && this.noteMetaSignature(remoteEntry) === this.noteMetaSignature(cachedEntry);
-        this.log(`[Decide] ${fileId}: 只有远端改了内容 → download${keepLocalMeta ? '（保留本地元数据）' : ''}`);
-        return { operation: 'download', fileId, remotePath, remoteEntry, ...(merged ? downloadMeta() : keepLocalMeta ? { keepLocalMeta: true } : {}) };
-      }
-      if (localChanged && !remoteChanged) {
-        // 反过来：另一台只改了标题/置顶等元数据 → 上传本机正文时沿用远端元数据
-        const adoptRemoteMeta = this.noteMetaSignature(remoteEntry) !== this.noteMetaSignature(cachedEntry)
-          && this.noteMetaSignature(localEntry) === this.noteMetaSignature(cachedEntry);
-        this.log(`[Decide] ${fileId}: 只有本地改了内容 → upload${adoptRemoteMeta ? '（沿用远端元数据）' : ''}`);
-        return {
-          operation: 'upload', fileId, remotePath, localEntry,
-          data: this.getLocalData(fileId, localData),
-          ...(merged ? uploadMeta() : adoptRemoteMeta ? { adoptRemoteMeta: remoteEntry.meta } : {}),
-        };
-      }
-    }
-
-    // ── global_settings 及双端都改了的笔记：冲突处理 / 时间戳仲裁 ──
-    const isGlobalData = fileId === 'global_settings';
-
-    if (!isGlobalData && localChanged && remoteChanged) {
-      const local = this.getLocalData(fileId, localData);
-      const content = await this.client.downloadText(remotePath);
-      if (!this.matchesNoteHash(content, remoteEntry)) throw new Error('云端冲突版本校验失败，请重新同步');
-      const meta = remoteEntry.meta || {};
-      const remote = { title: meta.title || '', tags: meta.tags || '', category: meta.category || 'default',
-        note_type: meta.note_type || (remoteEntry.ext === '.wb' ? 'whiteboard' : 'markdown'),
-        meta: meta.extra || null, content };
-      // The two local snapshots are independent of the optional periodic history setting.
-      this.storage.noteDAO.protectConflict(fileId, local, remote);
-      if (this.syncIPCHandler && this.config.conflictStrategy === 'ask') {
-        const preview = note => note.content.startsWith('FLOTA-LOCK-1:') ? '已上锁' :
-          [note.title, note.content].filter(Boolean).join('\n\n');
-        const resolution = await this.syncIPCHandler.requestConflictResolution({
-          fileId, fileName: this.getFileName(fileId, localData), fileType: this.getFileType(fileId),
-          localVersion: preview(local), remoteVersion: preview(remote), localTime: localEntry.t, remoteTime: remoteEntry.t,
-        });
-        if (resolution === 'remote') return { operation: 'download', fileId, remotePath, remoteEntry };
-        if (resolution !== 'local' && resolution !== 'both') throw new Error('已取消冲突处理');
-        const copyId = resolution === 'both'
-          ? 'conflict-' + crypto.createHash('sha256').update(JSON.stringify([fileId, remoteEntry.h, remoteEntry.t])).digest('hex')
-          : null;
-        if (copyId) await this.downloadNoteAssets(remote);
-        this.storage.noteDAO.protectConflict(fileId, local, remote, copyId);
-        return { operation: 'upload', fileId, remotePath, localEntry, data: local };
-      }
-    }
-
-    // global_settings 及笔记：时间戳策略兜底
-    // tiebreaker：当 t 相同时按 deviceId 字典序决胜（#14），避免两台设备在同毫秒
-    // 修改时永远互相覆盖（产生抖动）。规则：deviceId 字典序较大者为权威方。
-    const remoteWinsByTime = remoteEntry.t > localEntry.t;
-    const localWinsByTime = localEntry.t > remoteEntry.t;
-    let remoteWins;
-    if (remoteWinsByTime) {
-      remoteWins = true;
-    } else if (localWinsByTime) {
-      remoteWins = false;
-    } else {
-      // 时间戳完全相同：按 deviceId 字典序仲裁，远端 dev 字典序更大则远端胜
-      const remoteDev = (remoteEntry.dev || '');
-      const localDev = (this.deviceId || '');
-      remoteWins = remoteDev > localDev;
-    }
-
-    if (remoteWins) {
-      // 远程更新
-      return {
-        operation: 'download',
-        fileId,
-        remotePath,
-        remoteEntry,
-        ...downloadMeta(),
-      };
-    } else {
-      // 本地更新
-      return {
-        operation: 'upload',
-        fileId,
-        remotePath,
-        localEntry,
-        data: this.getLocalData(fileId, localData),
-        ...uploadMeta(),
-      };
-    }
-  }
-
-  /** 笔记元数据签名（标题/标签/分类/置顶/收藏/类型），用于判断元数据是哪一端改的 */
-  // 与手机端 mergeNoteMeta 同一规则：只有一端改过的字段取改过的那端，两端都改了的字段按时间戳
-  mergeNoteMeta(localEntry, remoteEntry, cachedEntry) {
-    const preferLocal = localEntry.t > remoteEntry.t
-      || (localEntry.t === remoteEntry.t && (this.deviceId || '') >= (remoteEntry.dev || ''));
-    const merged = {};
-    for (const [key, empty] of [['title', ''], ['tags', ''], ['category', ''], ['is_pinned', 0], ['is_favorite', 0]]) {
-      const local = localEntry.meta[key] || empty;
-      const remote = remoteEntry.meta[key] || empty;
-      const base = cachedEntry.meta[key] || empty;
-      merged[key] = local === base ? remote : (remote === base || preferLocal) ? local : remote;
-    }
-    return merged;
-  }
-
-  noteMetaSignature(entry) {
-    if (!entry || !entry.meta) return '';
-    const m = entry.meta;
-    return [m.title || '', m.tags || '', m.category || '', m.is_pinned || 0, m.is_favorite || 0, m.note_type || ''].join('|');
   }
 
   /**

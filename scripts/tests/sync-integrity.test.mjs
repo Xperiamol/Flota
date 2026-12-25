@@ -10,6 +10,7 @@ const source = fs.readFileSync('electron/services/sync/SyncEngine.js', 'utf8')
 const context = { module: { exports: {} }, Buffer, console, process, setTimeout, setImmediate: () => {},
   require(name) {
     if (name === '../../utils/atomicFile') return require('../../electron/utils/atomicFile')
+    if (name === '../nativeCore') return require('../../electron/services/nativeCore')
     if (name === './payloadValidation') return require('../../electron/services/sync/payloadValidation')
     if (name.endsWith('userDataPath')) return { getUserDataPath: () => os.tmpdir() }
     if (name === '../../utils/repeatUtils') return require('../../electron/utils/repeatUtils')
@@ -483,14 +484,18 @@ test('置顶、改标签和重复保存保留笔记时间，正文修改才更�
 
 const metaEntry = (meta, extra = {}) => ({ h: 'same', t: 1000, d: 0, ext: '.md', ...extra,
   meta: { title: '旧标题', tags: '', category: 'default', is_pinned: 0, is_favorite: 0, note_type: 'markdown', ...meta } })
-const decide = (local, remote, cached) => {
+const decide = async (local, remote, cached) => {
   const e = engine()
   e.getLocalData = () => ({ content: '正文' })
   e.getRemotePath = () => 'note.md'
   e.storage = { noteDAO: { protectConflict() {} } }
   e.client = { downloadText: async () => '远端正文' }
   e.matchesNoteHash = () => true
-  return e.decideOperation('note', remote, local, cached, { localNotes: {} })
+  e.config.syncCategories = ['notes']
+  const [task] = await e.computeSyncTasks(
+    { files: { note: remote } }, { files: { note: cached } }, { files: { note: local } }, { localNotes: {} },
+  )
+  return task
 }
 const fields = meta => [meta.title, meta.tags]
 

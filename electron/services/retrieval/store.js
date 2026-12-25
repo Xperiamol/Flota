@@ -1,5 +1,5 @@
 const { chunkNote, RULE_VERSION } = require('./chunks')
-const { indexField } = require('./native')
+const { indexField } = require('../nativeCore')
 const { buildQuery, normalize } = require('./lexical')
 const { fuseRanks } = require('./fusion')
 

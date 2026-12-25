@@ -41,7 +41,7 @@ jobs:
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
 
-      - name: Build native retrieval tokenizer
+      - name: Build native core
         run: npm run build:native
 
       # Linux 打包 AppImage 需要额外工具
@@ -72,6 +72,11 @@ jobs:
       # 为 Electron 重新编译 better-sqlite3（使用 electron-rebuild）
       - name: Rebuild better-sqlite3 for Electron
         run: npx electron-rebuild -f -w better-sqlite3
+
+      - name: Verify native core in Electron
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+        run: npx electron scripts/check-native.cjs
 
       # 预检查模型（模型已在 git 里，会跳过下载）
       - name: Pre-build (models check)

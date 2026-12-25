@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict')
+const addon = require('../electron/services/nativeCore')
+
+for (const name of ['indexField', 'indexFields', 'zipWrite', 'zipList', 'zipExtract', 'decideSync']) {
+  assert.equal(typeof addon[name], 'function', name)
+}
+for (const [name, value] of Object.entries(addon)) {
+  assert.equal(typeof value, 'function', name)
+}
+console.log('Native core exports loaded in Electron')

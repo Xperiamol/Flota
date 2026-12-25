@@ -60,7 +60,8 @@ test('真实 HTTP 条件写入：两个读取者只能一个提交，首次创�
     // 真实引擎 + HTTP：正文提交后进程退出、manifest 仍旧时，可以恢复；
     // 恢复校验之后另一设备写入，则仍由 ETag 拒绝覆盖。
     const engineContext = { module: { exports: {} }, console, Buffer, process, setTimeout,
-      require: name => name.startsWith('.') ? {} : require(name) }
+      require: name => name === '../nativeCore' ? require('../../electron/services/nativeCore') :
+        name.startsWith('.') ? {} : require(name) }
     vm.runInNewContext(fs.readFileSync('electron/services/sync/SyncEngine.js', 'utf8'), engineContext)
     const engine = Object.assign(Object.create(engineContext.module.exports.prototype), {
       log() {}, config: { syncCategories: [] }, client: create(),

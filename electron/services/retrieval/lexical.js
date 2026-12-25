@@ -1,6 +1,6 @@
+const { indexField } = require('../nativeCore')
 const ucd = require('./unicode-13.json')
 
-const BOUNDARY = 'z'
 const MAX_QUERY_SCALARS = 256
 const MAX_QUERY_TERMS = 64
 const QUESTION_TERMS = new Set(['怎么', '什么', '如何', '哪里', '哪些', '哪儿', '是否', '请问', '怎样'])
@@ -106,10 +106,6 @@ function lex(normalized) {
 
 function encode(token) {
   return 't' + Buffer.from(token, 'utf8').toString('hex')
-}
-
-function indexField(text) {
-  return lex(normalize(text)).map(token => token === null ? BOUNDARY : encode(token)).join(' ')
 }
 
 // Only generated ASCII tokens enter MATCH. Exact phrases never contain the boundary token.
