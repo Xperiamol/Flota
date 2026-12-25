@@ -37,8 +37,7 @@ window.__flotaHost__ = Object.freeze({
 // 创建主应用的emotion cache
 const emotionCache = createCache({
   key: 'flota-app',
-  prepend: true,
-  speedy: false  // 禁用speedy模式，提高兼容性
+  prepend: true
 })
 
 // 创建根元素并渲染应用
