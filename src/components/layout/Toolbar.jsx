@@ -10,7 +10,8 @@ import {
   Menu,
   MenuItem,
   ListItemText,
-  Switch
+  Switch,
+  useMediaQuery
 } from '@mui/material'
 import {
   Add as AddIcon,
@@ -29,7 +30,7 @@ import { openTrashSettings, useTrashActions } from '../notes/TrashView'
 import { FlotaCalendarIcon as Today } from '../common/FlotaIcons'
 import FlotaAIIcon from '../common/FlotaAIIcon'
 import { useStore } from '../../store/useStore'
-import { useWidgetStore, parseWidgetViewId } from '../../store/useWidgetStore'
+import { parseWidgetViewId } from '../../store/useWidgetStore'
 import { WidgetToolbarLeft, WidgetToolbarRight } from '../widgets/WidgetToolbar'
 import { useShallow } from 'zustand/react/shallow'
 import DropdownMenu from '../common/DropdownMenu'
@@ -39,7 +40,7 @@ import SegmentedControl from '../common/SegmentedControl'
 import { wallpaperControlGlassSx } from '../../styles/paneStyles'
 import PanelIconButton from '../common/PanelIconButton'
 import { readPrefs, writePrefs } from '../../utils/timelineAssistant.mjs'
-import { t } from '../../utils/i18n'
+import { useTranslation } from '../../utils/i18n'
 
 // 工具栏左侧的文字按钮（新建、随手记、回收站的全部恢复 / 清空）统一尺寸
 const TIMELINE_RANGES = [
@@ -107,10 +108,8 @@ const Toolbar = ({
   const pluginCommands = useStore((state) => state.pluginCommands)
   const onWallpaper = useStore((state) => state.backgroundPattern === 'custom' && Boolean(state.wallpaperPath))
   const widgetPageId = parseWidgetViewId(currentView)
-  const widgetTitle = useWidgetStore((state) => {
-    const widgetId = parseWidgetViewId(currentView)
-    return widgetId ? state.widgets.find((widget) => widget.id === widgetId)?.name || '组件' : null
-  })
+  const { t, language } = useTranslation()
+  const compact = useMediaQuery('(max-width:1080px)')
   const timelineFilter = useStore((state) => state.timelineFilter)
   const [assistantMenu, setAssistantMenu] = useState(null)
   const [assistantPrefs, setAssistantPrefs] = useState(() => readPrefs(localStorage))
@@ -246,32 +245,31 @@ const Toolbar = ({
   const calendarTodayButtonSx = {
     ...calendarNavButtonSx,
     color: 'primary.main',
-    ml: 0.5,
+    ml: compact ? 0.25 : 0.5,
   };
 
-  /** 日历导航按钮组 */
-  const CalendarNavButtons = ({ button }) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+  const renderCalendarNav = () => (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: compact ? 0.5 : 1 }}>
       <Tooltip title={t('common.previous')}>
         <IconButton aria-label={t('common.previous')} onClick={goToPreviousMonth} size="small" sx={calendarNavButtonSx}>
-          <ChevronLeft />
+          <ChevronLeft fontSize={compact ? 'small' : 'medium'} />
         </IconButton>
       </Tooltip>
-      <Box sx={{ minWidth: 112, textAlign: 'center', px: 1, py: 0.5, color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
-        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.875rem' }}>
-          {button.currentDate
-            ? `${button.currentDate.getFullYear()}年${button.currentDate.getMonth() + 1}月`
+      <Box sx={{ minWidth: compact ? 84 : 112, textAlign: 'center', px: compact ? 0.5 : 1, whiteSpace: 'nowrap', py: 0.5, color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
+        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: compact ? '0.8125rem' : '0.875rem' }}>
+          {calendarCurrentDate
+            ? `${calendarCurrentDate.getFullYear()}年${calendarCurrentDate.getMonth() + 1}月`
             : t('sidebar.calendar')}
         </Typography>
       </Box>
       <Tooltip title={t('common.next')}>
         <IconButton aria-label={t('common.next')} onClick={goToNextMonth} size="small" sx={calendarNavButtonSx}>
-          <ChevronRight />
+          <ChevronRight fontSize={compact ? 'small' : 'medium'} />
         </IconButton>
       </Tooltip>
       <Tooltip title={t('common.today')}>
         <IconButton aria-label={t('common.today')} onClick={goToToday} size="small" color="primary" sx={calendarTodayButtonSx}>
-          <Today />
+          <Today fontSize={compact ? 'small' : 'medium'} />
         </IconButton>
       </Tooltip>
     </Box>
@@ -297,16 +295,11 @@ const Toolbar = ({
     window.dispatchEvent(new CustomEvent('timeline:scroll-latest'))
   }
 
-  // 根据当前视图获取标题和新建按钮文本
   const viewConfig = useMemo(() => {
-    // 组件主页：只显示组件名，新建实例等操作在页面内
-    if (widgetTitle) {
-      return { title: widgetTitle, createButtonText: null, createAction: null, showDeletedButton: false, showSidebarToggle: false };
-    }
+    if (widgetPageId) return {};
     switch (currentView) {
       case 'notes':
         return {
-          title: 'Flota',
           createButtonText: showDeleted ? null : t('common.new'),
           createAction: handleCreateNote,
           showDeletedButton: true,
@@ -315,7 +308,6 @@ const Toolbar = ({
         };
       case 'todo':
         return {
-          title: t('sidebar.todos'),
           createButtonText: t('common.new'),
           createAction: handleCreateTodo,
           showDeletedButton: false,
@@ -341,16 +333,11 @@ const Toolbar = ({
         };
       case 'calendar':
         return {
-          title: t('sidebar.calendar'),
           createButtonText: t('common.new'),
           createAction: handleCreateEvent,
           showDeletedButton: false,
           showSidebarToggle: true,
           customButtons: [
-            {
-              type: 'calendarNavigation',
-              currentDate: calendarCurrentDate
-            },
             {
               type: 'checkbox',
               label: t('todos.showCompleted'),
@@ -360,16 +347,15 @@ const Toolbar = ({
               type: 'calendarViewMode',
               position: 'right',
               options: [
-                { value: 'todos', label: t('sidebar.calendarViewMode.todos') },
-                { value: 'notes', label: t('sidebar.calendarViewMode.notes') },
-                { value: 'focus', label: t('sidebar.calendarViewMode.focus') }
+                { value: 'todos', label: t('sidebar.calendarViewMode.todos'), compactLabel: t('sidebar.todos') },
+                { value: 'notes', label: t('sidebar.calendarViewMode.notes'), compactLabel: t('sidebar.notes') },
+                { value: 'focus', label: t('sidebar.calendarViewMode.focus'), compactLabel: language === 'en-US' ? 'Focus' : '专注' }
               ]
             }
           ]
         };
       case 'timeline':
         return {
-          title: '时间轴',
           createButtonText: null,
           createAction: null,
           showDeletedButton: false,
@@ -377,7 +363,6 @@ const Toolbar = ({
         };
       case 'settings':
         return {
-          title: t('sidebar.settings'),
           createButtonText: null,
           createAction: null,
           showDeletedButton: false,
@@ -385,7 +370,6 @@ const Toolbar = ({
         };
       case 'plugins':
         return {
-          title: t('sidebar.plugins'),
           createButtonText: null,
           createAction: null,
           showDeletedButton: false,
@@ -393,7 +377,6 @@ const Toolbar = ({
         };
       case 'profile':
         return {
-          title: t('sidebar.profile'),
           createButtonText: null,
           createAction: null,
           showDeletedButton: false,
@@ -401,7 +384,6 @@ const Toolbar = ({
         };
       case 'ai':
         return {
-          title: 'FlotaAI',
           createButtonText: '新对话',
           createAction: () => useStore.getState().aiNewChat(),
           showDeletedButton: false,
@@ -410,55 +392,49 @@ const Toolbar = ({
       default:
         // 插件视图（如知识图谱）没有自己的"新建"语义，这里新建的是笔记，文案要说清楚
         return {
-          title: 'Flota',
           createButtonText: t('common.newNote'),
           createAction: handleCreateNote,
           showDeletedButton: false,
           showSidebarToggle: true
         };
     }
-  }, [currentView, widgetTitle, showDeleted, todoViewMode, calendarShowCompleted, calendarCurrentDate, calendarViewMode,
-      handleCreateNote, handleCreateTodo, handleCreateEvent, handleQuickInput,
-      onTodoViewModeChange, onTodoShowCompletedChange, onCalendarShowCompletedChange, onCalendarViewModeChange, t]);
+  }, [currentView, widgetPageId, showDeleted, handleCreateNote, handleCreateTodo, handleCreateEvent, t, language]);
 
-  // 中间的视图切换（四象限 / 专注 / 日历模式）要居中在整个工具栏上，而不是左右两组之间的剩余空间：
-  // 左右两侧宽度不同时 mx:auto 会让它偏向一边。放得下时绝对居中，放不下（窗口太窄）时回到正常排布。
   const toolbarRef = useRef(null)
   const leftGroupRef = useRef(null)
   const centerGroupRef = useRef(null)
-  const [centerPinned, setCenterPinned] = useState(false)
-  const hasCenterGroup = currentView === 'timeline' || Boolean(viewConfig.customButtons?.some((button) =>
-    (button.type === 'calendarViewMode' && button.position === 'right') ||
-    (button.type === 'viewToggle' && button.position === 'center')
-  ))
+  const rightGroupRef = useRef(null)
+  const [centerLeft, setCenterLeft] = useState(null)
+  const hasCenterGroup = currentView === 'timeline' || Boolean(viewConfig.customButtons)
 
   useLayoutEffect(() => {
+    if (!hasCenterGroup) return undefined
     const toolbar = toolbarRef.current
-    if (!toolbar || !hasCenterGroup || typeof ResizeObserver === 'undefined') {
-      setCenterPinned(false)
-      return undefined
-    }
-    const GAP = 12
+    const left = leftGroupRef.current
+    const center = centerGroupRef.current
+    const right = rightGroupRef.current
+
     const measure = () => {
-      const center = centerGroupRef.current
-      const left = leftGroupRef.current
-      if (!center || !left) return
+      const windowCenter = window.innerWidth / 2
+      const centerHalfWidth = center.getBoundingClientRect().width / 2
+      const toolbarBounds = toolbar.getBoundingClientRect()
       const style = window.getComputedStyle(toolbar)
-      const innerWidth = toolbar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-      const rightWidth = [...toolbar.querySelectorAll(':scope > [data-toolbar-right]')]
-        .reduce((sum, el) => sum + el.offsetWidth + GAP, 0)
-      const side = (innerWidth - center.offsetWidth) / 2
-      const fits = side >= left.offsetWidth + GAP && side >= rightWidth
-      setCenterPinned((prev) => (prev === fits ? prev : fits))
+      const gap = parseFloat(style.columnGap)
+      const rightStart = toolbarBounds.right - parseFloat(style.paddingRight) - right.getBoundingClientRect().width
+      const fits = windowCenter - centerHalfWidth >= left.getBoundingClientRect().right + gap
+        && windowCenter + centerHalfWidth <= rightStart - gap
+      setCenterLeft(fits ? windowCenter - toolbarBounds.left : null)
     }
+
     measure()
     const observer = new ResizeObserver(measure)
-    observer.observe(toolbar)
-    if (leftGroupRef.current) observer.observe(leftGroupRef.current)
-    if (centerGroupRef.current) observer.observe(centerGroupRef.current)
-    toolbar.querySelectorAll(':scope > [data-toolbar-right]').forEach((el) => observer.observe(el))
-    return () => observer.disconnect()
-  }, [hasCenterGroup, currentView, todoViewMode, calendarViewMode])
+    for (const group of [toolbar, left, center, right]) observer.observe(group)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [hasCenterGroup, currentView])
 
   return (
     <MuiToolbar
@@ -467,13 +443,16 @@ const Toolbar = ({
       sx={(theme) => ({
         // 工具栏直接放在应用背景上，下面是面板
         backgroundColor: 'transparent',
-        minHeight: '48px !important',
+        minHeight: '44px !important',
+        width: '100%',
         px: 0.5,
-        py: 0.75,
-        gap: 1,
-        flexWrap: 'wrap',
-        flexShrink: 0,
+        py: 0,
+        gap: compact ? 0.5 : 1,
+        flexWrap: 'nowrap',
         position: 'relative',
+        '& :is(button, [role="button"], [role="radiogroup"], .flota-segmented, input)': {
+          WebkitAppRegion: 'no-drag',
+        },
         '& .MuiButton-root': { whiteSpace: 'nowrap' },
         '& .MuiIconButton-root': { minWidth: 32, minHeight: 32 },
         // 设了壁纸时，工具栏上没有底色的按钮垫一层轻玻璃，避免文字和图标融进壁纸
@@ -489,7 +468,7 @@ const Toolbar = ({
       })}
     >
       {/* 左侧按钮组 */}
-      <Box ref={leftGroupRef} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+      <Box ref={leftGroupRef} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0, flexShrink: widgetPageId ? 1 : 0 }}>
         {viewConfig.showSidebarToggle && (
           <Tooltip title={sidebarOpen ? '收起侧栏' : '展开侧栏'}>
             <IconButton
@@ -551,18 +530,19 @@ const Toolbar = ({
             <Button
               variant="outlined"
               size="small"
-              startIcon={<EditNoteIcon />}
+              aria-label={t('toolbar.newNote')}
+              startIcon={compact ? undefined : <EditNoteIcon />}
               onClick={handleQuickInput}
-              sx={TOOLBAR_PILL_SX}
+              sx={compact ? { ...TOOLBAR_PILL_SX, minWidth: 32, px: 0.5 } : TOOLBAR_PILL_SX}
             >
-              {t('toolbar.newNote')}
+              {compact ? <EditNoteIcon fontSize="small" /> : t('toolbar.newNote')}
             </Button>
           </Tooltip>
         )}
 
         {/* 左侧区域的复选框（待办/日历视图） */}
         {viewConfig.customButtons && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, ml: 1.25 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, ml: compact ? 0.5 : 1.25 }}>
             {viewConfig.customButtons
               .filter(button => button.position === 'left' || (button.type === 'checkbox' && currentView === 'calendar'))
               .map((button, index) => {
@@ -571,18 +551,20 @@ const Toolbar = ({
                   const checked = isCalendarView ? calendarShowCompleted : todoShowCompleted;
                   const onChange = isCalendarView ? onCalendarShowCompletedChange : onTodoShowCompletedChange;
 
+                  const label = checked ? '隐藏已完成事项' : '显示已完成事项';
+                  const Visibility = checked ? VisibilityIcon : VisibilityOffIcon;
+
                   return (
                     <Tooltip
                       key={index}
-                      title={checked ? '隐藏已完成事项' : '显示已完成事项'}
+                      title={label}
                     >
                       <Button
                         variant="text"
                         disableRipple
                         aria-pressed={Boolean(checked)}
-                        startIcon={checked
-                          ? <VisibilityIcon sx={{ fontSize: '17px !important' }} />
-                          : <VisibilityOffIcon sx={{ fontSize: '17px !important' }} />}
+                        aria-label={label}
+                        startIcon={compact ? undefined : <Visibility sx={{ fontSize: '17px !important' }} />}
                         onClick={() => onChange?.(!checked)}
                         sx={(theme) => ({
                           height: 30,
@@ -607,7 +589,6 @@ const Toolbar = ({
                           fontSize: '0.8125rem',
                           fontWeight: 550,
                           whiteSpace: 'nowrap',
-                          transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease',
                           '& .MuiButton-startIcon': {
                             mr: 0.65,
                             ml: 0,
@@ -621,7 +602,7 @@ const Toolbar = ({
                           },
                         })}
                       >
-                        {button.label}
+                        {compact ? <Visibility sx={{ fontSize: 17 }} /> : button.label}
                       </Button>
                     </Tooltip>
                   );
@@ -635,7 +616,7 @@ const Toolbar = ({
 
 
       {/* 居中区域：各页面的视图切换（待办视图、日历视图、时间轴范围）统一放在顶部栏正中 */}
-      {(viewConfig.customButtons || currentView === 'timeline') && (
+      {hasCenterGroup && (
         <Box
           ref={centerGroupRef}
           sx={{
@@ -644,9 +625,11 @@ const Toolbar = ({
             justifyContent: 'center',
             gap: 1,
             mx: 'auto',
-            ...(centerPinned && {
+            flexShrink: 0,
+            WebkitAppRegion: 'no-drag',
+            ...(centerLeft !== null && {
               position: 'absolute',
-              left: '50%',
+              left: `${centerLeft}px`,
               top: '50%',
               transform: 'translate(-50%, -50%)',
               mx: 0,
@@ -673,7 +656,11 @@ const Toolbar = ({
                   <SegmentedControl
                     key={index}
                     ariaLabel="日历视图"
-                    options={button.options}
+                    size={compact ? 'small' : 'medium'}
+                    sx={compact ? { '& .MuiButtonBase-root': { px: 0.625 } } : undefined}
+                    options={compact ? button.options.map(({ value, label, compactLabel }) => ({
+                      value, label: compactLabel, tooltip: label
+                    })) : button.options}
                     value={calendarViewMode || 'todos'}
                     onChange={(value) => onCalendarViewModeChange?.(value)}
                   />
@@ -689,38 +676,25 @@ const Toolbar = ({
                     onChange={(value) => onTodoViewModeChange?.(value)}
                   />
                 );
-              } else if (button.type === 'calendarNavigation') {
-                return <CalendarNavButtons key={index} button={button} />;
               }
               return null;
             })}
         </Box>
       )}
 
-      {/* 右侧区域 - 日历导航按钮 */}
-      {currentView === 'calendar' && viewConfig.customButtons && (
-        <Box data-toolbar-right sx={{ display: 'flex', alignItems: 'center', gap: 1, ml: 'auto' }}>
-          {viewConfig.customButtons
-            .filter(button => button.type === 'calendarNavigation')
-            .map((button, index) => <CalendarNavButtons key={index} button={button} />)}
-        </Box>
-      )}
-
-      {/* 动态标题已移除 */}
-
-      {/* 右侧按钮组 */}
-      <Box data-toolbar-right sx={{
+      <Box ref={rightGroupRef} sx={{
         display: 'flex',
         alignItems: 'center',
+        flexShrink: 0,
         gap: 0.5,
-        ml: currentView === 'calendar' ? 0 : 'auto',
-        pl: 0.875,
+        ml: 'auto',
+        pr: 1,
         position: 'relative',
-        '&:empty::before': { display: 'none' },
-        '&::before': {
+        '&:empty': { pr: 0 },
+        '&:not(:empty)::after': {
           content: '""',
           position: 'absolute',
-          left: 0,
+          right: 0,
           top: '50%',
           transform: 'translateY(-50%)',
           width: '1px',
@@ -730,6 +704,7 @@ const Toolbar = ({
             : 'rgba(0,0,0,0.08)',
         }
       }}>
+        {currentView === 'calendar' && renderCalendarNav()}
         {widgetPageId && <WidgetToolbarRight widgetId={widgetPageId} />}
 
         {currentView === 'todo' && (

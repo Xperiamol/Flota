@@ -10,11 +10,12 @@ import { useTranslation } from '../../utils/i18n';
 import SyncStatusIndicator from '../sync/SyncStatusIndicator';
 import TitleBarAIButton from './TitleBarAIButton';
 import OpenNoteButton from '../notes/OpenNoteButton';
+import { PANE_GAP } from '../../styles/paneStyles';
 import { usePageTitle } from '../../utils/pageTitle';
 
 const STANDALONE_TITLES = { todo: '待办', widget: '组件' };
 
-const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false }) => {
+const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false, children }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const { titleBarStyle } = useStore(useShallow((state) => ({
@@ -50,25 +51,7 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
     const note = state.notes.find((item) => String(item.id) === String(state.selectedNoteId));
     return note ? (note.title?.trim() || '未命名笔记') : '笔记';
   });
-  const getViewTitle = () => (isStandalone ? (standaloneNoteTitle || STANDALONE_TITLES[windowType] || 'Flota') : pageTitle);
-
-  const handleMinimize = async () => {
-    if (window.electronAPI) {
-      await window.electronAPI.window.minimize();
-    }
-  };
-
-  const handleMaximize = async () => {
-    if (window.electronAPI) {
-      await window.electronAPI.window.maximize();
-    }
-  };
-
-  const handleClose = async () => {
-    if (window.electronAPI) {
-      await window.electronAPI.window.close();
-    }
-  };
+  const standaloneTitle = standaloneNoteTitle || STANDALONE_TITLES[windowType] || 'Flota';
 
   const handleToggleAlwaysOnTop = async () => {
     if (window.electronAPI?.window?.toggleAlwaysOnTop) {
@@ -84,6 +67,72 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
       await window.electronAPI.window.setSize(200, 40);
     }
   };
+
+  const pinButton = (
+    <AlwaysOnTopButton
+      active={isAlwaysOnTop}
+      onClick={handleToggleAlwaysOnTop}
+      theme={theme}
+      label={t(`toolbar.windowButtons.${isAlwaysOnTop ? 'unpin' : 'pin'}`)}
+    />
+  );
+
+  if (!isStandalone) {
+    return (
+      <Box sx={{
+        display: 'flex',
+        alignItems: 'center',
+        height: '44px',
+        flexShrink: 0,
+        WebkitAppRegion: 'drag',
+        userSelect: 'none',
+        position: 'relative',
+        zIndex: 1000,
+      }}>
+        <Box sx={{
+          display: 'flex',
+          alignItems: 'center',
+          flexShrink: 0,
+          gap: '2px',
+          ml: isMac ? '76px' : '6px',
+          WebkitAppRegion: 'no-drag',
+        }}>
+          {pinButton}
+          <OpenNoteButton />
+        </Box>
+        <Typography
+          key={pageTitle}
+          variant="body2"
+          noWrap
+          sx={{
+            fontSize: 14,
+            fontWeight: 600,
+            flexShrink: 0,
+            maxWidth: 200,
+            ml: isMac ? 1.5 : `${52 + 2 * PANE_GAP - (6 + 28 + 2 + 28)}px`,
+            mr: 0.5,
+            animation: 'flota-fade-in 220ms ease backwards',
+            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+          }}
+        >
+          {pageTitle}
+        </Typography>
+        <Box sx={{ flex: 1, minWidth: 0, height: '100%' }}>{children}</Box>
+        <Box sx={{
+          display: 'flex',
+          alignItems: 'center',
+          flexShrink: 0,
+          gap: '2px',
+          mr: '12px',
+          WebkitAppRegion: 'no-drag',
+        }}>
+          <TitleBarAIButton />
+          <SyncStatusIndicator />
+        </Box>
+        {!isMac && <WindowControls />}
+      </Box>
+    );
+  }
 
   return (
     <Box
@@ -114,158 +163,58 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
           WebkitAppRegion: 'no-drag',
         }}
       >
-        <AlwaysOnTopButton
-          active={isAlwaysOnTop}
-          onClick={handleToggleAlwaysOnTop}
-          theme={theme}
-          label={t(`toolbar.windowButtons.${isAlwaysOnTop ? 'unpin' : 'pin'}`)}
-        />
-        {!isStandalone && <OpenNoteButton />}
-        {isStandalone && (
-          <Tooltip title={t('toolbar.minibarMode')} placement="bottom">
+        {pinButton}
+        <Tooltip title={t('toolbar.minibarMode')} placement="bottom">
+          <Box
+            onClick={handleMinibar}
+            sx={{
+              width: '28px',
+              height: '28px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              borderRadius: '7px',
+              color: theme.palette.text.secondary,
+              opacity: 0.58,
+              transition: createTransitionString(ANIMATIONS.button),
+              '&:hover': {
+                opacity: 1,
+                backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
+              },
+              '&:active': {
+                backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
+              },
+            }}
+          >
             <Box
-              onClick={handleMinibar}
               sx={{
-                width: '28px',
-                height: '28px',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                borderRadius: '7px',
-                color: theme.palette.text.secondary,
-                opacity: 0.58,
-                transition: createTransitionString(ANIMATIONS.button),
-                '&:hover': {
-                  opacity: 1,
-                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
-                },
-                '&:active': {
-                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
-                },
+                width: '10px',
+                height: '2px',
+                backgroundColor: 'currentColor',
+                borderRadius: '1px',
+                marginBottom: '3px',
               }}
-            >
-              <Box
-                sx={{
-                  width: '10px',
-                  height: '2px',
-                  backgroundColor: 'currentColor',
-                  borderRadius: '1px',
-                  marginBottom: '3px',
-                }}
-              />
-              <Box
-                sx={{
-                  width: '10px',
-                  height: '2px',
-                  backgroundColor: 'currentColor',
-                  borderRadius: '1px',
-                }}
-              />
-            </Box>
-          </Tooltip>
-        )}
+            />
+            <Box
+              sx={{
+                width: '10px',
+                height: '2px',
+                backgroundColor: 'currentColor',
+                borderRadius: '1px',
+              }}
+            />
+          </Box>
+        </Tooltip>
       </Box>
 
-      {titleBarStyle === 'mac' ? (
-        /* macOS 下不渲染自定义窗口控制按钮（系统自带），避免重复与误导 */
-        null
-      ) : (
-        /* Windows风格的窗口控制按钮 - 右侧 */
-        <Box
-          sx={{
-            position: 'absolute',
-            right: '0',
-            display: 'flex',
-            alignItems: 'center',
-            height: '100%',
-            WebkitAppRegion: 'no-drag',
-          }}
-        >
-          {/* 最小化按钮 */}
-          <Tooltip title={t('toolbar.windowButtons.minimize')} placement="bottom">
-            <Box
-              onClick={handleMinimize}
-              sx={{
-                width: '46px',
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: createTransitionString(ANIMATIONS.button),
-                '&:hover': {
-                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
-                },
-                '&:active': {
-                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
-                },
-              }}
-            >
-              <HorizontalRule sx={{ fontSize: 16, color: 'text.primary' }} />
-            </Box>
-          </Tooltip>
-
-          {/* 最大化按钮 */}
-          <Tooltip title={t('toolbar.windowButtons.maximize')} placement="bottom">
-            <Box
-              onClick={handleMaximize}
-              sx={{
-                width: '46px',
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: createTransitionString(ANIMATIONS.button),
-                '&:hover': {
-                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
-                },
-                '&:active': {
-                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
-                },
-              }}
-            >
-              <WebAsset sx={{ fontSize: 16, color: 'text.primary' }} />
-            </Box>
-          </Tooltip>
-
-          {/* 关闭按钮 */}
-          <Tooltip title={t('toolbar.windowButtons.close')} placement="bottom">
-            <Box
-              onClick={handleClose}
-              sx={{
-                width: '46px',
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                position: 'relative',
-                zIndex: 10000,
-                transition: createTransitionString(ANIMATIONS.button),
-                '&:hover': {
-                  backgroundColor: theme.palette.error.main,
-                  '& svg': {
-                    color: theme.palette.error.contrastText || '#ffffff',
-                  }
-                },
-                '&:active': {
-                  backgroundColor: theme.palette.error.dark || '#c50d1d',
-                },
-              }}
-            >
-              <Close sx={{ fontSize: 16, color: 'text.primary' }} />
-            </Box>
-          </Tooltip>
-        </Box>
-      )}
+      {!isMac && <WindowControls standalone />}
 
       {/* 应用标题 - 居中 */}
       {!isMinibarMode && (
         <Typography
-          key={getViewTitle()}
+          key={standaloneTitle}
           variant="body2"
           sx={{
             animation: 'flota-fade-in 220ms ease backwards',
@@ -277,7 +226,7 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
             textAlign: 'center',
           }}
         >
-          {getViewTitle()}
+          {standaloneTitle}
         </Typography>
       )}
 
@@ -293,10 +242,69 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
             WebkitAppRegion: 'no-drag',
           }}
         >
-          {!isStandalone && !isMinibarMode && <TitleBarAIButton />}
           <SyncStatusIndicator />
         </Box>
       )}
+    </Box>
+  );
+};
+
+const WindowControls = ({ standalone = false }) => {
+  const { t } = useTranslation();
+  const buttons = [
+    { action: 'minimize', Icon: HorizontalRule },
+    { action: 'maximize', Icon: WebAsset },
+    { action: 'close', Icon: Close },
+  ];
+
+  return (
+    <Box sx={{
+      ...(standalone ? { position: 'absolute', right: 0 } : { alignSelf: 'flex-start' }),
+      display: 'flex',
+      flexShrink: 0,
+      height: '32px',
+      WebkitAppRegion: 'no-drag',
+    }}>
+      {buttons.map(({ action, Icon }) => {
+        const isClose = action === 'close';
+        const label = t(`toolbar.windowButtons.${action}`);
+        return (
+          <Tooltip key={action} title={label} placement="bottom">
+            <Box
+              component="button"
+              type="button"
+              aria-label={label}
+              onClick={() => window.electronAPI?.window?.[action]()}
+              sx={(theme) => ({
+                width: '46px',
+                height: '100%',
+                p: 0,
+                border: 0,
+                background: 'transparent',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                ...(standalone && { transition: createTransitionString(ANIMATIONS.button) }),
+                ...(isClose && { position: 'relative', zIndex: 10000 }),
+                '&:hover': isClose ? {
+                  backgroundColor: theme.palette.error.main,
+                  '& svg': { color: theme.palette.error.contrastText || '#ffffff' },
+                } : {
+                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
+                },
+                '&:active': {
+                  backgroundColor: isClose
+                    ? theme.palette.error.dark || '#c50d1d'
+                    : theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
+                },
+              })}
+            >
+              <Icon sx={{ fontSize: 16, color: 'text.primary' }} />
+            </Box>
+          </Tooltip>
+        );
+      })}
     </Box>
   );
 };
