@@ -536,7 +536,9 @@ class NoteDAO {
       sortOrder = 'DESC',
       includeDeleted = false,
       includeLocked = true,
-      pinnedFirst = true
+      pinnedFirst = true,
+      omitCanvasContent = false,
+      fullContentIds = []
     } = options;
     
     // 防止 SQL 注入：白名单校验
@@ -589,15 +591,24 @@ class NoteDAO {
     const limitClause = `LIMIT ? OFFSET ?`;
     params.push(limit, offset);
     
+    // 列表用不到画布正文（一份常有几百 KB）：读成 NULL，由 canvas_bytes 标出。上锁的画布不是 JSON，照常返回密文
+    const omitted = `note_type = 'whiteboard' AND substr(content, 1, 1) = '{' AND id NOT IN (SELECT value FROM json_each(?))`;
+    const columns = omitCanvasContent
+      ? `${db.pragma('table_info(notes)').map(({ name }) => name).filter((name) => name !== 'content').join(', ')},
+        CASE WHEN ${omitted} THEN NULL ELSE content END AS content,
+        CASE WHEN ${omitted} THEN octet_length(content) END AS canvas_bytes`
+      : '*';
+    const keep = JSON.stringify(fullContentIds);
+    
     const sql = `
-      SELECT * FROM notes 
+      SELECT ${columns} FROM notes 
       ${whereClause}
       ${orderClause}
       ${limitClause}
     `;
     
     const stmt = db.prepare(sql);
-    const notes = stmt.all(...params);
+    const notes = stmt.all(...(omitCanvasContent ? [keep, keep] : []), ...params);
     
     // 获取总数
     const countSql = `

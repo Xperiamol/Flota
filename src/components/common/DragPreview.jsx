@@ -7,6 +7,7 @@ import { Launch as LaunchIcon } from './AppIcons';
 import { CenterFocusStrong as FocusIcon } from './AppIcons';
 import { glassSx } from '../../styles/materials';
 import { useStore } from '../../store/useStore';
+import { canvasPreviewText } from '../../utils/whiteboardSummary';
 import { isPlaceholderOnlyPreview, stripMarkdownToPreviewText } from '../../utils/markdownTextUtils'
 
 // 四象限文案，与待办页四象限视图（TodoView）的标题保持一致
@@ -29,8 +30,8 @@ const hasRealTitle = (note) => note.title && note.title !== '无标题' && note.
 const getItemTitle = (item, type) => {
   if (type === 'note') {
     if (hasRealTitle(item)) return item.title;
+    if (item.note_type === 'whiteboard') return '画布笔记';
     if (item.content) {
-      if (item.note_type === 'whiteboard') return '画布笔记';
       const clean = stripMarkdownToPreviewText(item.content)
       if (isPlaceholderOnlyPreview(clean)) return '';
       if (clean) return clean.substring(0, 9) + (clean.length > 9 ? '...' : '');
@@ -47,14 +48,7 @@ const getItemTitle = (item, type) => {
 const getItemSubtitle = (item, type) => {
   if (type === 'note') {
     const content = item.content || '';
-    if (item.note_type === 'whiteboard') {
-      try {
-        const count = JSON.parse(content).elements?.filter(e => !e.isDeleted)?.length || 0;
-        return count > 0 ? `画布笔记 · ${count} 个元素` : '画布笔记';
-      } catch {
-        return '画布笔记';
-      }
-    }
+    if (item.note_type === 'whiteboard') return canvasPreviewText(item);
     let clean = stripMarkdownToPreviewText(content)
     // 没有标题时标题就是正文开头，副标题跳过这部分
     if (!hasRealTitle(item)) clean = clean.substring(9).trim();

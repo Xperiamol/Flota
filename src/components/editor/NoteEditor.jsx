@@ -1994,7 +1994,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   const encrypted = currentNote?.content?.startsWith(vaultPrefix)
   const closeVault = () => setVaultId(null)
   useEffect(closeVault, [selectedNoteId])
-  const vaultDialog = currentNote && vaultId === selectedNoteId && (
+  const vaultDialog = typeof currentNote?.content === 'string' && vaultId === selectedNoteId && (
     <VaultDialog key={selectedNoteId} note={currentNote} close={closeVault} save={async (patch, move) => {
       const live = useStore.getState().notes.find(item => item.id === selectedNoteId)
       if (hasUnsavedChangesRef.current || selectedNoteIdRef.current !== selectedNoteId ||

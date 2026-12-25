@@ -30,8 +30,8 @@ import { normalizeTags } from '../utils/tagUtils'
 import { searchNotesAPI } from '../api/searchAPI'
 import logger from '../utils/logger'
 import { useLinkGraph } from './useLinkGraph'
-import { reuseUnchangedNotes, sameNoteRecord, shallowEqualRecord } from './noteReuse'
-import { summarizeWhiteboard } from '../utils/whiteboardSummary'
+import { reuseUnchangedNotes, sameNoteRecord } from './noteReuse'
+import { isContentOmitted, withFullContent } from '../utils/noteContent'
 import { shouldSkipReload } from './notesFreshness.mjs'
 
 const IS_MACOS =
@@ -132,9 +132,6 @@ const useStore = create(
                 searchQuery: '',
                 // 「在图谱中查看」：知识图谱插件打开时读取并清空 { noteId, at }
                 graphFocusRequest: null,
-
-                // 画布元素数量实时状态（用于预览更新）
-                whiteboardElementCounts: {}, // noteId -> elementCount
 
                 // UI 相关状态
                 isLoading: false,
@@ -642,32 +639,30 @@ const useStore = create(
                     try {
                         // 一次取全部未删除的笔记：列表、筛选、日历、首页都基于它。
                         // 以前默认只取最近 50 条，老笔记在列表里看不到，按标签也筛不出来。
-                        const payload = await fetchNotes({ limit: 100000, ...queryOptions })
+                        // 画布正文除外：一份常有几百 KB，列表只用摘要。打开过的画布继续带全文，编辑器靠它发现别处的修改。
+                        const fullContentIds = get().notes
+                            .filter((note) => note.note_type === 'whiteboard' && !isContentOmitted(note))
+                            .map((note) => note.id)
+                        const payload = await fetchNotes({ limit: 100000, omitCanvasContent: true, fullContentIds, ...queryOptions })
                         const rawNotes = Array.isArray(payload) ? payload : (payload?.notes || [])
                         const normalized = rawNotes.map(n => ({
                             ...n,
                             tags: normalizeTags(n.tags)
                         }))
 
-                        // 每次都用数据库内容重建画布元素数量缓存，确保预览与实际一致
-                        const elementCounts = {}
-                        normalized.forEach(note => {
-                            if (note.note_type === 'whiteboard' && note.content) {
-                                try {
-                                    const whiteboardData = JSON.parse(note.content)
-                                    elementCounts[note.id] = whiteboardData.elements?.length || 0
-                                } catch (error) {
-                                    console.warn('Failed to parse whiteboard content for element count:', error)
-                                    elementCounts[note.id] = 0
-                                }
+                        // 等待期间刚打开的画布已经有了全文，不能被这份只有摘要的结果盖掉
+                        const opened = (note) => isContentOmitted(note)
+                            && get().notes.some((item) => item.id === note.id && !isContentOmitted(item))
+                        while (normalized.some(opened)) {
+                            for (const [index, note] of normalized.entries()) {
+                                if (opened(note)) normalized[index] = await withFullContent(note)
                             }
-                        })
+                        }
 
                         // 内容没变的笔记沿用原对象，全部没变时连数组也沿用：订阅者（笔记列表等）不必重渲染
                         const notes = reuseUnchangedNotes(get().notes, normalized)
                         const patch = {}
                         if (notes !== get().notes) patch.notes = notes
-                        if (!shallowEqualRecord(get().whiteboardElementCounts, elementCounts)) patch.whiteboardElementCounts = elementCounts
                         patch.notesLoadedRevision = hasOptions ? null : currentRevision
                         if (get().isLoading) patch.isLoading = false
                         if (Object.keys(patch).length) set(patch)
@@ -728,37 +723,8 @@ const useStore = create(
                                     : []
                             const updatedNote = { ...payload, tags }
 
-                            // 准备更新状态
-                            const stateUpdate = {
-                                notes: null, // 将在下面设置
-                            }
-
-                            // 如果是画布笔记，从传入的updates或返回的result中更新元素数量缓存
-                            if (updatedNote.note_type === 'whiteboard') {
-                                // 优先使用传入的content（这是最新保存的内容）
-                                const contentToUse = updates.content || updatedNote.content
-                                if (contentToUse) {
-                                    try {
-                                        const elementCount = summarizeWhiteboard(contentToUse).total
-                                        stateUpdate.whiteboardElementCounts = elementCount
-                                        logger.log(`[Store] 更新画布元素数量缓存: noteId=${id}, count=${elementCount}`)
-                                    } catch (error) {
-                                        console.warn('Failed to parse whiteboard content for element count:', error)
-                                    }
-                                }
-                            }
-
-                            // 一次性更新状态
                             set((state) => ({
-                                notes: state.notes.map(note =>
-                                    note.id === id ? updatedNote : note
-                                ),
-                                ...(stateUpdate.whiteboardElementCounts !== undefined && {
-                                    whiteboardElementCounts: {
-                                        ...state.whiteboardElementCounts,
-                                        [id]: stateUpdate.whiteboardElementCounts
-                                    }
-                                })
+                                notes: state.notes.map(note => note.id === id ? updatedNote : note)
                             }))
 
                             // 增量更新双链索引（仅文本笔记需要扫 [[]]，画布跳过）
@@ -828,8 +794,7 @@ const useStore = create(
                         if (result?.success) {
                             set((state) => ({
                                 notes: state.notes.filter(note => note.id !== id),
-                                selectedNoteId: selectionAfterRemoval(state.notes, state.selectedNoteId, [id], options.nextNoteId),
-                                whiteboardElementCounts: { ...state.whiteboardElementCounts, [id]: undefined }
+                                selectedNoteId: selectionAfterRemoval(state.notes, state.selectedNoteId, [id], options.nextNoteId)
                             }))
                             try { useLinkGraph.getState().removeNote(id) } catch {}
                             get().loadTrash()
@@ -868,8 +833,7 @@ const useStore = create(
                                 notes: state.notes.filter(note => note.id !== id),
                                 trashNotes: state.trashNotes.filter((note) => note.id !== id),
                                 selectedTrashNoteId: state.selectedTrashNoteId === id ? null : state.selectedTrashNoteId,
-                                selectedNoteId: selectionAfterRemoval(state.notes, state.selectedNoteId, [id], options.nextNoteId),
-                                whiteboardElementCounts: { ...state.whiteboardElementCounts, [id]: undefined }
+                                selectedNoteId: selectionAfterRemoval(state.notes, state.selectedNoteId, [id], options.nextNoteId)
                             }))
                             try { useLinkGraph.getState().removeNote(id) } catch {}
                             return { success: true }
@@ -901,6 +865,14 @@ const useStore = create(
                         return { notes: [...byId.values(), ...merged] }
                     })
                     try { list.forEach((note) => useLinkGraph.getState().indexNote(note)) } catch {}
+                },
+
+                // 取到一篇笔记的全文并放回列表。画布第一次打开时正文还不在内存里
+                loadNoteContent: async (id) => {
+                    const find = () => get().notes.find((note) => String(note.id) === String(id))
+                    const full = await withFullContent(find())
+                    if (isContentOmitted(find())) get().updateNoteInList(full)
+                    return find() || full
                 },
 
                 updateNoteInList: (updatedNote) => {

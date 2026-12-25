@@ -41,6 +41,7 @@ import useWhiteboardProperties from '../../hooks/useWhiteboardProperties'
 import useExcalidrawControlSlots from '../../hooks/useExcalidrawControlSlots'
 import { Tune, CenterFocusStrong, VisibilityOff } from '../common/AppIcons'
 import { openNoteLink } from '../../utils/linkUtils'
+import { isContentOmitted } from '../../utils/noteContent'
 import { canvasBackground, createWhiteboardSurfaceSx, createWhiteboardSurfaceTokens } from '../../utils/whiteboardSurfaceTheme'
 import WhiteboardToolbar from './WhiteboardToolbar'
 import { glassSx, glassSxFor, RADIUS } from '../../styles/materials'
@@ -300,6 +301,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       notes: viewOnly ? null : state.notes,
       currentNote: state.notes.find(note => String(note.id) === String(noteId)) || null,
       updateNote: state.updateNote,
+      loadNoteContent: state.loadNoteContent,
       currentView: state.currentView,
       theme: state.theme,
       primaryColor: state.primaryColor,
@@ -309,7 +311,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
     actualIsStandaloneMode = false
   }
   
-  const { notes: storeNotes, currentNote: storeCurrentNote, updateNote: storeUpdateNote, currentView, theme: themePref, primaryColor, whiteboardStyle, language = 'zh-CN' } = store
+  const { notes: storeNotes, currentNote: storeCurrentNote, updateNote: storeUpdateNote, loadNoteContent, currentView, theme: themePref, primaryColor, whiteboardStyle, language = 'zh-CN' } = store
   const notes = useMemo(() => storeNotes || (storeCurrentNote ? [storeCurrentNote] : []), [storeNotes, storeCurrentNote])
   // 画布自己写进数据库的内容（按笔记 id）。数据库里的内容变成了别的版本（云同步下载、独立窗口、AI）时据此识别
   const knownContentRef = useRef(new Map())
@@ -318,6 +320,8 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
     if (typeof updates?.content === 'string') knownContentRef.current.set(String(id), updates.content)
     return storeUpdateNote(id, updates)
   }, [storeUpdateNote])
+  // 列表里的画布可能只有摘要；凡是要读旧正文再写回的地方都先经过这里
+  const withContent = useCallback(note => isContentOmitted(note) ? loadNoteContent(note.id) : note, [loadNoteContent])
   const notesByReference = useMemo(() => {
     const index = new Map()
     notes.forEach(note => {
@@ -436,7 +440,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
   const commitWhiteboardScene = useCallback(async ({ elements, appState, files, validate, task }) => {
     validate?.()
     const persistedAppState = getPersistedAppState(appState)
-    const fileMap = preserveWhiteboardFileMap(elements, await saveWhiteboardFiles(files), notes?.find(n => String(n.id) === String(noteId))?.content)
+    const fileMap = preserveWhiteboardFileMap(elements, await saveWhiteboardFiles(files), (await withContent(notes?.find(n => String(n.id) === String(noteId))))?.content)
 
     validate?.()
     task?.beginCommit()
@@ -457,7 +461,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
     viewportOnlyChangeRef.current = false
     contentChangePendingRef.current = false
     sceneRevisionRef.current += 1
-  }, [noteId, updateNote, notes])
+  }, [noteId, updateNote, withContent, notes])
 
   const regenerateMermaidImage = useCallback(async () => {
     if (!selectedMermaidImage || !dslDraft.trim()) {
@@ -859,6 +863,8 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         return
       }
 
+      note = await withContent(note)
+
       // 笔记类型是画布，但内容为空
       if (!note.content) {
         useBlankScene()
@@ -898,7 +904,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
     } finally {
       isApplyingRemoteDataRef.current = false
     }
-  }, [blankBoardData, setHasUnsavedChanges, setInitialData])
+  }, [blankBoardData, withContent, setHasUnsavedChanges, setInitialData])
 
   // 加载画布数据（仅在首次挂载时执行，后续切换通过 useEffect 处理）
   useEffect(() => {
@@ -921,7 +927,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         return
       }
 
-      const note = notes.find(n => n.id === noteId)
+      let note = notes.find(n => n.id === noteId)
 
       if (!note) {
         setError('笔记不存在')
@@ -943,6 +949,8 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
           isApplyingRemoteDataRef.current = false
           return
         }
+
+        note = await withContent(note)
 
         // 笔记类型是画布，但内容为空
         if (!note.content) {
@@ -1016,7 +1024,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
     loadWhiteboardData()
     // 首次加载后设置 prevNoteIdRef
     prevNoteIdRef.current = noteId
-  }, [noteId, notes, blankBoardData, setHasUnsavedChanges])
+  }, [noteId, notes, blankBoardData, withContent, setHasUnsavedChanges])
 
   // 当noteId变化时，先保存旧笔记，再加载新笔记
   useEffect(() => {
@@ -1068,7 +1076,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
             }
 
             // 将图片保存到文件系统
-            const prevNote = notes?.find(n => String(n.id) === String(prevNoteId))
+            const prevNote = await withContent(notes?.find(n => String(n.id) === String(prevNoteId)))
             const savedFiles = await saveWhiteboardFiles(filesNeedingSave(files, savedFileIdsRef.current, prevNote?.content))
             Object.keys(savedFiles).forEach(id => savedFileIdsRef.current.add(id))
             const fileMap = preserveWhiteboardFileMap(elements, savedFiles, prevNote?.content)
@@ -1139,14 +1147,14 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         }
       })()
     }
-  }, [noteId, notes, resetExcalidrawContent, updateNote, setHasUnsavedChanges])
+  }, [noteId, notes, resetExcalidrawContent, updateNote, withContent, setHasUnsavedChanges])
 
   // 打开着的画布在别处被更新（云同步下载了另一台设备的版本等）：没有未保存的修改就载入新版本。
   // 以前画布只在打开时读一次，接着再画一笔就把旧画布连同新笔画存回去，另一台设备的修改被覆盖
   const storeContent = storeCurrentNote?.content
   useEffect(() => {
     const note = storeCurrentNote
-    if (viewOnly || !note || note.note_type !== 'whiteboard') return
+    if (viewOnly || !note || note.note_type !== 'whiteboard' || isContentOmitted(note)) return
     const key = String(note.id)
     const known = knownContentRef.current
     if (!known.has(key)) { known.set(key, note.content); return }
@@ -1192,12 +1200,13 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
 
     const savedRevision = sceneRevisionRef.current
 
-    const currentNote = notes?.find(item => String(item.id) === String(currentNoteId))
+    let currentNote = notes?.find(item => String(item.id) === String(currentNoteId))
     if (currentNote?.note_type !== 'whiteboard') {
       return
     }
 
     try {
+      currentNote = await withContent(currentNote)
       if (viewportOnlyChangeRef.current && !contentChangePendingRef.current) {
         const stored = JSON.parse(currentNote.content || '{}')
         const persistedAppState = getPersistedAppState(appState)
@@ -1256,7 +1265,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       setError('保存失败: ' + error.message)
       throw error
     }
-  }, [excalidrawAPI, noteId, updateNote, notes])
+  }, [excalidrawAPI, noteId, updateNote, withContent, notes])
 
   // 保存开始日志
   const performSaveWithLog = useCallback(async () => {
@@ -1427,7 +1436,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
     const files = excalidrawAPI.getFiles()
 
     // 保存图片到文件系统
-    const fileMap = preserveWhiteboardFileMap(elements, await saveWhiteboardFiles(files), notes?.find(n => String(n.id) === String(noteId))?.content)
+    const fileMap = preserveWhiteboardFileMap(elements, await saveWhiteboardFiles(files), (await withContent(notes?.find(n => String(n.id) === String(noteId))))?.content)
 
     const persistedAppState = getPersistedAppState(appState)
 
@@ -1441,7 +1450,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
     }
 
     return JSON.stringify(data)
-  }, [excalidrawAPI, notes, noteId])
+  }, [excalidrawAPI, withContent, notes, noteId])
 
   // 导出 PNG
   const exportPNG = useCallback(async () => {

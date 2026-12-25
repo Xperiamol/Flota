@@ -4,7 +4,7 @@ import test from 'node:test'
 
 // 与 pending-actions 测试相同：直接加载源文件（无依赖的纯函数）
 const source = await readFile(new URL('../../src/store/noteReuse.js', import.meta.url), 'utf8')
-const { reuseUnchangedNotes, sameNoteRecord, shallowEqualRecord } =
+const { reuseUnchangedNotes, sameNoteRecord } =
   await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
 
 const note = (id, extra = {}) => ({ id, title: `t${id}`, content: `c${id}`, tags: ['a'], is_pinned: 0, meta: null, updated_at: '2026-09-28', ...extra })
@@ -47,10 +47,11 @@ test('字段集合不同（内存里多了或少了字段）不沿用旧对象',
   assert.equal(reuseUnchangedNotes(prev, next)[0], next[0])
 })
 
-test('原列表为空时直接用新列表；计数对象浅比较', () => {
+test('原列表为空时直接用新列表；画布摘要按内容比较', () => {
   const next = [note(1)]
   assert.equal(reuseUnchangedNotes([], next), next)
-  assert.equal(shallowEqualRecord({ 1: 3 }, { 1: 3 }), true)
-  assert.equal(shallowEqualRecord({ 1: 3 }, { 1: 4 }), false)
-  assert.equal(shallowEqualRecord({ 1: 3 }, { 1: 3, 2: 0 }), false)
+  const canvas = (live) => [note(1, { content: null, canvas: { live, texts: ['甲'] } })]
+  const prev = canvas(3)
+  assert.equal(reuseUnchangedNotes(prev, canvas(3)), prev)
+  assert.notEqual(reuseUnchangedNotes(prev, canvas(4)), prev)
 })

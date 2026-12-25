@@ -46,6 +46,7 @@ import {
 } from '../common/AppIcons'
 import { useStore } from '../../store/useStore'
 import { createTodo, fetchTodos, getTodoTagSuggestions, toggleTodoComplete, updateTodo } from '../../api/todoAPI'
+import { canvasSummaryOf } from '../../utils/whiteboardSummary'
 import { formatTags, parseTags } from '../../utils/tagUtils'
 import TimeZoneUtils from '../../utils/timeZoneUtils'
 import TagEditorPopover from '../common/TagEditorPopover'
@@ -254,12 +255,11 @@ const buildNoteTitle = ({ rawTitle, isWhiteboard, audios, images, files, content
   return '无标题笔记'
 }
 
-const buildNotePreview = ({ note, isWhiteboard, whiteboardSummary, audios, images, files }) => {
+const buildNotePreview = ({ note, isWhiteboard, audios, images, files }) => {
   if (isWhiteboard) {
     return {
       title: normalizeTitle(note.title) || '画布笔记',
-      body: whiteboardSummary.body || '画布内容',
-      fullBody: whiteboardSummary.fullBody || '画布内容'
+      ...describeWhiteboard(note)
     }
   }
 
@@ -357,46 +357,16 @@ const extractReferences = (content = '') => {
   return references
 }
 
-const summarizeWhiteboard = (content = '') => {
-  try {
-    const parsed = typeof content === 'string' ? JSON.parse(content) : content
-    const elements = Array.isArray(parsed?.elements)
-      ? parsed.elements.filter((item) => item && !item.isDeleted)
-      : []
-    const files = parsed?.files || parsed?.fileMap || {}
-
-    const textSnippets = elements
-      .map((item) => stripMarkdown(String(item?.text || '')).trim())
-      .filter(Boolean)
-      .slice(0, 3)
-
-    const imageCount = elements.filter((item) => item?.type === 'image').length || Object.keys(files).length
-    const textCount = elements.filter((item) => ['text', 'freedraw', 'arrow', 'line'].includes(item?.type) && String(item?.text || '').trim()).length
-    const shapeCount = elements.filter((item) => !['text', 'image'].includes(item?.type)).length
-
-    const stats = [
-      elements.length > 0 ? `${elements.length} 个元素` : null,
-      textCount > 0 ? `${textCount} 段文字` : null,
-      imageCount > 0 ? `${imageCount} 张图片` : null,
-      shapeCount > 0 ? `${shapeCount} 个图形` : null
-    ].filter(Boolean)
-
-    return {
-      body: textSnippets.join(' / ') || stats.join('，') || '画布内容',
-      fullBody: stats.join('，') || textSnippets.join('\n') || '画布内容',
-      images: [],
-      audios: [],
-      files: []
-    }
-  } catch {
-    return {
-      body: '画布内容',
-      fullBody: '画布内容',
-      images: [],
-      audios: [],
-      files: []
-    }
-  }
+const describeWhiteboard = (note) => {
+  const { live, images, shapes, textCount, texts } = canvasSummaryOf(note)
+  const snippets = texts.map((text) => stripMarkdown(text).trim()).filter(Boolean).slice(0, 3)
+  const stats = [
+    live > 0 ? `${live} 个元素` : null,
+    textCount > 0 ? `${textCount} 段文字` : null,
+    images > 0 ? `${images} 张图片` : null,
+    shapes > 0 ? `${shapes} 个图形` : null
+  ].filter(Boolean).join('，')
+  return { body: snippets.join(' / ') || stats || '画布内容', fullBody: stats || '画布内容' }
 }
 
 const isTodoDone = (todo) => Boolean(todo?.completed || todo?.is_completed)
@@ -413,16 +383,14 @@ const buildNoteItemUncached = (note) => {
   const edited = toTime(note.updated_at || note.updatedAt)
   const time = toTime(note.created_at || note.createdAt) || edited || 0
   const isWhiteboard = note.note_type === 'whiteboard'
-  const whiteboardSummary = isWhiteboard ? summarizeWhiteboard(note.content) : null
-  const audios = extractAudios(note.content)
-  const images = isWhiteboard ? whiteboardSummary.images : extractImages(note.content)
-  const files = isWhiteboard ? whiteboardSummary.files : extractFiles(note.content)
+  const audios = isWhiteboard ? [] : extractAudios(note.content)
+  const images = isWhiteboard ? [] : extractImages(note.content)
+  const files = isWhiteboard ? [] : extractFiles(note.content)
   const references = isWhiteboard ? [] : extractReferences(note.content)
-  const isVoice = !isWhiteboard && audios.length > 0
+  const isVoice = audios.length > 0
   const notePreview = buildNotePreview({
     note,
     isWhiteboard,
-    whiteboardSummary,
     audios,
     images,
     files
@@ -441,7 +409,7 @@ const buildNoteItemUncached = (note) => {
     body: notePreview.body,
     fullBody: notePreview.fullBody,
     images,
-    audios: isWhiteboard ? whiteboardSummary.audios : audios,
+    audios,
     files,
     references,
     whiteboardPreviewUrl: isWhiteboard ? getWhiteboardPreviewUrl(note, edited || time) : '',

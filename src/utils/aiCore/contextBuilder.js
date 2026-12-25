@@ -1,6 +1,7 @@
 import { buildContextPackageFromNotes } from '../aiContextUtils'
 import { toListResult } from '../todoDisplayUtils'
 import { applyLocation } from './uiLocation'
+import { withFullContent } from '../noteContent'
 import { resolveContextPolicy } from './contextPolicy'
 
 const fetchTodos = async () => {
@@ -16,5 +17,9 @@ const fetchTodos = async () => {
 export const buildContext = async ({ notes = [], selectedNoteId, query = '', scene = 'chat_panel', location = null }) => {
   const policy = resolveContextPolicy({ scene, selectedNoteId, location, query })
   const todos = policy.contextEnabled.todos ? await fetchTodos() : []
-  return applyLocation(buildContextPackageFromNotes({ notes, todos, memories: [], query, ...policy }), location)
+  // 当前笔记是还没打开过的画布时，列表里只有摘要，这里补上全文
+  const selected = notes.find((note) => String(note.id) === String(policy.selectedNoteId))
+  const loaded = await withFullContent(selected).catch(() => selected)
+  const available = loaded === selected ? notes : notes.map((note) => note === selected ? loaded : note)
+  return applyLocation(buildContextPackageFromNotes({ notes: available, todos, memories: [], query, ...policy }), location)
 }

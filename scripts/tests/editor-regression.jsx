@@ -907,6 +907,52 @@ $$
       useStore.setState({ updateNote: original, notes: [] })
     }
   })
+  await test('列表里只有摘要的画布：打开时取全文，刷新列表和只移动视图都不会存成空画布', async () => {
+    const oldAPI = window.electronAPI
+    const originalState = useStore.getState()
+    const element = (id, index) => ({ id, type: 'rectangle', x: 40 + index * 160, y: 40, width: 120, height: 80 })
+    const content = JSON.stringify({ type: 'excalidraw', version: 2, elements: convertToExcalidrawElements(['a', 'b'].map(element)), appState: { viewBackgroundColor: '#ffffff' }, fileMap: {} })
+    const listed = { id: 'board-lazy', title: '只有摘要', note_type: 'whiteboard', tags: '', updated_at: '1', content: null, canvas: { live: 2, images: 0, shapes: 2, textCount: 0, texts: [] } }
+    let database = content, revision = 1, releaseList, requests = []
+    window.electronAPI = { ...oldAPI,
+      whiteboard: { saveImages: async (files) => ({ success: true, data: files || {} }), loadImages: async (map) => ({ success: true, data: map || {} }), savePreview: async () => ({ success: true }) },
+      invoke: async (channel, ...args) => {
+        if (channel === 'note:get-revision') return { success: true, data: revision++ }
+        if (channel === 'note:get-by-id') { await sleep(80); return { success: true, data: { ...listed, canvas: undefined, content: database } } }
+        if (channel === 'note:update') { database = args[1].content; return { success: true, data: { ...listed, canvas: undefined, content: database } } }
+        if (channel === 'note:get-all') {
+          requests.push(args[0])
+          if (releaseList === undefined) await new Promise(resolve => { releaseList = resolve })
+          return { success: true, data: { notes: [{ ...listed, content: args[0].fullContentIds.includes(listed.id) ? database : null }] } }
+        }
+        return { success: true, data: null }
+      } }
+    let getContent = null
+    try {
+      useStore.setState({ notes: [{ ...listed, tags: [] }] })
+      // 刷新请求在打开画布之前发出，结果在打开之后才回来
+      const refresh = useStore.getState().loadNotes()
+      root.render(wrap(<div style={{ width: 900, height: 600 }}><WhiteboardEditor noteId="board-lazy" onGetContent={getter => { getContent = getter }} /></div>))
+      await waitFor(() => document.querySelector('.excalidraw canvas') && getContent, 'whiteboard canvas')
+      await sleep(400)
+      const count = (value) => JSON.parse(value).elements.filter(item => !item.isDeleted).length
+      equal(count(await getContent()), 2)
+      equal(requests[0].fullContentIds, [])
+      releaseList()
+      await refresh
+      equal(useStore.getState().notes[0].content, database)
+      await useStore.getState().loadNotes()
+      equal(requests[1].fullContentIds, ['board-lazy'])
+      const canvas = document.querySelector('.excalidraw canvas.interactive')
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 120, deltaY: 90, bubbles: true, cancelable: true }))
+      await sleep(3000)
+      equal(count(database), 2)
+    } finally {
+      root.render(null)
+      window.electronAPI = oldAPI
+      useStore.setState({ ...originalState, notes: [] })
+    }
+  })
   await test('JS 笔记里真的写着 "function () { [native code] }" 时照常保存', async () => {
     await mountNote('```js\nString(Math.max) // function max() { [native code] }\n```\n\n正文 function () { [native code] }')
     const stored = ref.current.getMarkdown()

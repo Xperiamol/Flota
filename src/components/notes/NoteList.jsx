@@ -1,4 +1,5 @@
 import { TransitionGroup } from 'react-transition-group'
+import { withFullContent } from '../../utils/noteContent'
 import { selectionAfterRemoval } from '../../utils/noteSelection'
 import NoteRowTransition from './NoteRowTransition'
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
@@ -394,13 +395,14 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     if (!selectedNote) return
 
     try {
+      const { content } = await withFullContent(selectedNote)
       const sourceTitle = selectedNote.title && selectedNote.title !== '无标题' && selectedNote.title !== 'Untitled'
         ? selectedNote.title
         : ''
 
       const duplicated = await createNote({
         title: sourceTitle ? `${sourceTitle} ${t('notes.copySuffix')}` : '',
-        content: selectedNote.content || '',
+        content: content || '',
         tags: Array.isArray(selectedNote.tags) ? selectedNote.tags.join(',') : (selectedNote.tags || ''),
         note_type: selectedNote.note_type || 'markdown',
         category: selectedNote.category || '',

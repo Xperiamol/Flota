@@ -1,4 +1,5 @@
 import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
+import { isContentOmitted } from './noteContent'
 import { summarizeWhiteboardContentForAI } from './whiteboardAI'
 
 export const truncateText = (text, max = 1200) => {
@@ -156,7 +157,7 @@ const getRelatedNoteSignals = (note, query, currentNote) => {
   if (!note || String(note.id) === String(currentNote?.id)) return { score: 0, reasons: [] }
 
   const title = String(note.title || '').toLowerCase()
-  const content = String(note.content || '').toLowerCase()
+  const content = String(note.content ?? note.canvas?.texts.join('\n') ?? '').toLowerCase()
   const currentTitle = String(currentNote?.title || '').toLowerCase().trim()
   const currentTags = getTags(currentNote?.tags)
   const noteTags = getTags(note?.tags)
@@ -274,7 +275,7 @@ export const formatNoteContentForAI = (note, max = 0) => {
   }
 
   try {
-    const summary = summarizeWhiteboardContentForAI(note.content)
+    const summary = isContentOmitted(note) ? note.canvas.texts.join('\n') : summarizeWhiteboardContentForAI(note.content)
     const text = `画布摘要:\n${summary}`
     return max > 0 ? truncateText(text, max) : text
   } catch (_) {

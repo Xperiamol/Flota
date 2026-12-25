@@ -3,10 +3,12 @@
 
 const sameValue = (a, b) => {
   if (a === b) return true
-  // 标签规范化后是数组，其余字段都是字符串 / 数字 / null
+  // 标签规范化后是数组
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((item, index) => item === b[index])
   }
+  // 画布摘要 note.canvas 是一层对象
+  if (a && b && typeof a === 'object' && typeof b === 'object') return sameNoteRecord(a, b)
   return false
 }
 
@@ -36,12 +38,4 @@ export const reuseUnchangedNotes = (prev, next) => {
     return note
   })
   return changed ? merged : prev
-}
-
-/** 扁平对象（如 id → 数量）浅比较 */
-export const shallowEqualRecord = (a, b) => {
-  if (a === b) return true
-  if (!a || !b) return false
-  const keys = Object.keys(b)
-  return keys.length === Object.keys(a).length && keys.every((key) => a[key] === b[key])
 }

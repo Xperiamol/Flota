@@ -38,11 +38,12 @@ import { useError } from '../common/ErrorProvider';
 import { isTodoCompleted, isFutureRecurringTodo, isTodoInDateInstance, isTodoCompletedOnDate, toListResult } from '../../utils/todoDisplayUtils';
 import { stripMarkdownToPreviewText } from '../../utils/markdownTextUtils'
 import { parseNoteDate } from '../../utils/noteDateUtils';
+import { withFullContent } from '../../utils/noteContent';
 import { canvasBackground } from '../../utils/whiteboardSurfaceTheme';
 import { buildNoteDayIndex, dayKey, formatClock, moveNoteToDay, noteCreatedDate, useNoteActivity } from '../../utils/noteCalendar'
 
 // 画布预览组件 - 只读模式
-const WhiteboardPreview = ({ content, theme }) => {
+const WhiteboardPreview = ({ note, theme }) => {
   const previewBg = '#ffffff';
   const [whiteboardData, setWhiteboardData] = useState({
     elements: [],
@@ -53,6 +54,7 @@ const WhiteboardPreview = ({ content, theme }) => {
 
   useEffect(() => {
     const loadWhiteboardData = async () => {
+      const content = await withFullContent(note).then((full) => full?.content, () => '')
       if (!content) {
         setWhiteboardData({
           elements: [],
@@ -114,7 +116,7 @@ const WhiteboardPreview = ({ content, theme }) => {
     };
 
     loadWhiteboardData();
-  }, [content]);
+  }, [note]);
 
   if (isLoading) {
     return (
@@ -155,11 +157,8 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
       return note.title
     }
     // 没有标题时，显示内容前9个字
+    if (note.note_type === 'whiteboard') return t('notes.whiteboardNote')
     if (note.content) {
-      // 画布笔记特殊处理
-      if (note.note_type === 'whiteboard') {
-        return t('notes.whiteboardNote')
-      }
       const cleanContent = stripMarkdownToPreviewText(note.content)
       if (cleanContent) {
         return cleanContent.substring(0, 9) + (cleanContent.length > 9 ? '...' : '')
@@ -1133,7 +1132,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                 }
               }}
             >
-              <WhiteboardPreview content={previewNote?.content} theme={theme} />
+              <WhiteboardPreview note={previewNote} theme={theme} />
             </Box>
           ) : (
             <Box

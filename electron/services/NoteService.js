@@ -1,6 +1,7 @@
 const NoteDAO = require('../dao/NoteDAO');
 const { isBlankNote } = require('../utils/blankNote');
 const TagService = require('./TagService');
+const { createCanvasSummaries } = require('./canvasSummaries');
 const { EventEmitter } = require('events');
 const { toStoredTime } = require('../utils/fileTimes');
 const { isLockedNote, isLockedContent } = require('../utils/notePrivacy.mjs');
@@ -10,6 +11,7 @@ class NoteService extends EventEmitter {
     super();
     this.noteDAO = new NoteDAO();
     this.dbManager = this.noteDAO.dbManager;
+    this.canvasSummaries = createCanvasSummaries(this.noteDAO);
     this.autoSaveTimers = new Map(); // 存储自动保存定时器
   }
 
@@ -339,6 +341,7 @@ class NoteService extends EventEmitter {
   async getNotes(options = {}) {
     try {
       const result = this.noteDAO.findAll(options);
+      if (options.omitCanvasContent) await this.canvasSummaries.attach(result.notes);
       return {
         success: true,
         data: result

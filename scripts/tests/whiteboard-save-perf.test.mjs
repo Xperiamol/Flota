@@ -2,28 +2,45 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { build } from 'esbuild'
+import { createRequire } from 'node:module'
 
 const load = async entry => {
   const out = await build({ entryPoints: [entry], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' })
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`)
 }
-const { summarizeWhiteboard } = await load('src/utils/whiteboardSummary.js')
+const { summarizeWhiteboard, canvasSummaryOf, canvasPreviewText } = await load('src/utils/whiteboardSummary.js')
+const { summarizeCanvas } = createRequire(import.meta.url)('../../electron/services/nativeCore')
 const { createPreviewScheduler, previewDimensions, PREVIEW_MAX_EDGE } = await load('src/utils/whiteboardPreviewScheduler.js')
 const { filesNeedingSave, preserveWhiteboardFileMap } = await load('src/utils/whiteboardFileMap.js')
 const { referencesIn } = await load('src/utils/todoReferences.js')
 
 const board = (elements, fileMap) => JSON.stringify({ type: 'excalidraw', elements, fileMap })
 
-test('画布摘要：跳过已删除元素，文字够 100 字就停，坏内容抛错', () => {
+test('画布摘要：跳过已删除元素，预览取前 100 字，坏内容抛错', () => {
   const texts = Array.from({ length: 60 }, (_, i) => ({ type: 'text', text: `**节点${i}**` }))
   const summary = summarizeWhiteboard(board([{ type: 'text', text: '删掉的', isDeleted: true }, { type: 'rectangle' }, ...texts], { a: 1 }))
-  assert.equal(summary.total, 62)
   assert.equal(summary.live, 61)
   assert.deepEqual(summary.fileMap, { a: 1 })
   // 与"全部清洗后拼接再截断"的结果一致
-  assert.equal(summary.text, texts.map((_, i) => `节点${i}`).join(' ').substring(0, 100))
-  assert.equal(summarizeWhiteboard(board([{ type: 'rectangle' }])).text, '')
+  assert.equal(canvasPreviewText({ content: board(texts) }), texts.map((_, i) => `节点${i}`).join(' ').substring(0, 100))
+  assert.equal(canvasPreviewText({ content: board([{ type: 'rectangle' }]) }), '画布笔记 · 1 个元素')
+  assert.equal(canvasPreviewText({ content: '{坏' }), '画布笔记')
   assert.throws(() => summarizeWhiteboard('{坏'))
+})
+
+test('主进程（Rust）和界面（JS）对同一张画布算出相同的摘要', async () => {
+  const boards = [
+    board([]),
+    board([{ type: 'text', text: ' 标题\n第二行 ' }, { type: 'arrow', text: null }, { type: 'image' }, { type: 'text', text: '', isDeleted: false }, { type: 'ellipse', isDeleted: true }]),
+    board([{ type: 'text', text: '长'.repeat(350) }, { type: 'text', text: '😀'.repeat(80) }, { type: 'text', text: '不再收录' }]),
+    board(Array.from({ length: 300 }, (_, i) => ({ type: i % 3 ? 'text' : 'rectangle', text: i % 3 ? `节点 ${i}` : undefined }))),
+  ]
+  for (const content of boards) {
+    const { fileMap, ...summary } = summarizeWhiteboard(content)
+    assert.deepEqual(await summarizeCanvas(content), summary)
+    assert.deepEqual(canvasSummaryOf({ content: null, canvas: summary }), summary)
+  }
+  assert.equal(await summarizeCanvas('{坏'), null)
 })
 
 test('预览尺寸：小画布 2 倍，大画布最长边不超过上限', () => {
