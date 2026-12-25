@@ -85,3 +85,16 @@ fn equal_timestamps_are_settled_by_device_id() {
         assert!(decision.conflict);
     }
 }
+
+#[test]
+fn a_damaged_entry_does_not_stop_the_batch() {
+    // 缺字段或类型不对的条目按"没有这个值"处理，其余条目照常决定
+    let state = note(
+        json!({"h":"remote", "t":20}),
+        json!({"h":"base", "t":null, "d":0, "ext":7, "dev":3}),
+        json!({"h":"base", "d":false, "t":10, "meta":"x"}),
+    );
+    assert_eq!(decide(&state, &context()).unwrap().op, "download");
+    let empty = note(json!({}), Value::Null, Value::Null);
+    assert_eq!(decide(&empty, &context()).unwrap().op, "download");
+}

@@ -22,7 +22,12 @@ if (!cargo) {
 
 const result = spawnSync(cargo, [
   'build', '--release', '--manifest-path', join(crate, 'Cargo.toml'), '--target-dir', target, '--locked'
-], { cwd: root, stdio: 'inherit' })
+], {
+  cwd: root,
+  stdio: 'inherit',
+  // Windows 上把 C 运行库一起编进去，没装 VC++ 运行库的电脑也能启动
+  env: process.platform === 'win32' ? { ...process.env, RUSTFLAGS: '-C target-feature=+crt-static' } : process.env
+})
 if (result.error) throw result.error
 if (result.status !== 0) process.exit(result.status ?? 1)
 

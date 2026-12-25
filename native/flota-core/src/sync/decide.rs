@@ -1,15 +1,33 @@
 use super::meta::{merge_meta, signature, signature_with, truthy, Meta};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
+/// 清单里的一条记录。清单来自云端和旧版本，残缺的字段当作没有，不能让一条坏记录中断整次同步。
 #[derive(Debug, Deserialize)]
+#[serde(from = "Value")]
 pub struct Entry {
-    pub h: String,
+    pub h: Option<String>,
     pub t: f64,
-    pub d: u8,
+    pub deleted: bool,
     pub ext: Option<String>,
     pub dev: Option<String>,
-    #[serde(default)]
     pub meta: Meta,
+}
+
+impl From<Value> for Entry {
+    fn from(entry: Value) -> Self {
+        let text = |key| entry.get(key).and_then(Value::as_str).map(str::to_owned);
+        let number = |key| entry.get(key).and_then(Value::as_f64);
+        Self {
+            h: text("h"),
+            // NaN 和 JS 的 undefined 一样，任何大小比较都为假
+            t: number("t").unwrap_or(f64::NAN),
+            deleted: number("d") == Some(1.0),
+            ext: text("ext"),
+            dev: text("dev"),
+            meta: entry.get("meta").cloned().unwrap_or_default(),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -84,7 +102,7 @@ pub fn decide(file: &FileState, context: &Context) -> Option<Decision> {
     let decision = match (remote, local) {
         (None, None) => return None,
         (Some(remote), None) => on_path(remote_only(remote, cached, file.purged)),
-        (None, Some(local)) if local.d == 1 => on_path(Decision::new("skip", "local-deleted")),
+        (None, Some(local)) if local.deleted => on_path(Decision::new("skip", "local-deleted")),
         (None, Some(_)) => on_path(Decision::new("upload", "local-only")),
         (Some(remote), Some(local)) => {
             let settings = file.id == "global_settings";
@@ -133,7 +151,7 @@ pub fn decide(file: &FileState, context: &Context) -> Option<Decision> {
 }
 
 fn remote_only(remote: &Entry, cached: Option<&Entry>, purged: bool) -> Decision {
-    if remote.d == 1 {
+    if remote.deleted {
         return Decision::new("skip", "remote-deleted");
     }
     if purged {
@@ -149,19 +167,20 @@ fn remote_only(remote: &Entry, cached: Option<&Entry>, purged: bool) -> Decision
 }
 
 fn deletion(local: &Entry, remote: &Entry, cached: Option<&Entry>) -> Option<Decision> {
-    Some(match (local.d == 1, remote.d == 1) {
+    Some(match (local.deleted, remote.deleted) {
         (false, false) => return None,
         (true, true) => Decision::new("skip", "both-deleted"),
         (false, true) => {
             // 已同步的删除需要比云端和缓存都更新的恢复时间。
-            if cached.is_some_and(|base| local.t > remote.t && (base.d != 1 || local.t > base.t)) {
+            if cached.is_some_and(|base| local.t > remote.t && (!base.deleted || local.t > base.t))
+            {
                 Decision::new("upload", "local-restore")
             } else {
                 Decision::new("delete-local", "remote-delete")
             }
         }
         (true, false) => {
-            if cached.is_none_or(|base| base.d != 1) || local.t >= remote.t {
+            if cached.is_none_or(|base| !base.deleted) || local.t >= remote.t {
                 Decision::new("upload-delete", "local-delete")
             } else {
                 Decision::new("download", "remote-restore")

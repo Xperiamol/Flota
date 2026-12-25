@@ -985,7 +985,6 @@ class SyncEngine extends EventEmitter {
         task.localEntry = localEntry;
       }
       if (oldExt) task.oldRemotePath = this.getRemotePath(fileId, oldExt);
-      if (task.adoptRemoteMeta === null) task.adoptRemoteMeta = remoteEntry.meta;
       if (operation === 'download' && fileId !== 'global_todos' && fileId !== 'global_settings') {
         task.expectedLocal = localData.localNotes[fileId] || null;
         task.localEntry = localEntry;
