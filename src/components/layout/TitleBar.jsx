@@ -108,6 +108,8 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
             fontSize: 14,
             fontWeight: 600,
             flexShrink: 0,
+            // 两字、三字的页面名占同样宽度，切换页面时后面的按钮不跳
+            minWidth: 44,
             maxWidth: 200,
             ml: isMac ? 1.5 : `${52 + 2 * PANE_GAP - (6 + 28 + 2 + 28)}px`,
             mr: 0.5,
@@ -259,10 +261,10 @@ const WindowControls = ({ standalone = false }) => {
 
   return (
     <Box sx={{
-      ...(standalone ? { position: 'absolute', right: 0 } : { alignSelf: 'flex-start' }),
+      ...(standalone && { position: 'absolute', right: 0 }),
       display: 'flex',
       flexShrink: 0,
-      height: '32px',
+      height: standalone ? '32px' : '100%',
       WebkitAppRegion: 'no-drag',
     }}>
       {buttons.map(({ action, Icon }) => {

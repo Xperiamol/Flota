@@ -17,7 +17,7 @@ import {
   Add as AddIcon,
   Delete as DeleteIcon,
   ArrowBackRounded as NotesBackIcon,
-  AutoAwesome,
+  Tune,
   ChevronLeft,
   ChevronRight,
   EditNote as EditNoteIcon,
@@ -709,14 +709,15 @@ const Toolbar = ({
 
         {currentView === 'todo' && (
           <Tooltip title="使用 FlotaAI 规划和拆解待办" placement="bottom">
-            <IconButton
+            <Button
               size="small"
-              color="primary"
+              variant="outlined"
               onClick={handleOpenTaskPlanning}
               aria-label="AI 任务规划"
+              sx={TOOLBAR_PILL_SX}
             >
-              <FlotaAIIcon sx={{ fontSize: 22 }} />
-            </IconButton>
+              AI 规划
+            </Button>
           </Tooltip>
         )}
 
@@ -725,7 +726,7 @@ const Toolbar = ({
             size="small"
             variant="outlined"
             onClick={handleTimelineScrollLatest}
-            sx={{ height: 32, minHeight: 32, boxSizing: 'border-box', px: 1.25, mr: 0.5, fontSize: '0.8125rem' }}
+            sx={TOOLBAR_PILL_SX}
           >
             最新
           </Button>
@@ -741,7 +742,7 @@ const Toolbar = ({
                 setAssistantMenu(event.currentTarget)
               }}
             >
-              <AutoAwesome />
+              <Tune />
             </PanelIconButton>
             <Menu anchorEl={assistantMenu} open={Boolean(assistantMenu)} onClose={() => setAssistantMenu(null)}>
               {ASSISTANT_OPTIONS.map(([key, label]) => (
