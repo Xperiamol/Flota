@@ -900,6 +900,9 @@ $$
       await sleep(500)
       const count = async () => JSON.parse(await getContent()).elements.filter(element => !element.isDeleted).length
       equal(await count(), 1)
+      // 没存过视野的画布打开时内容居中，不会有一截压在左上角的工具栏下面
+      const { scrollX, scrollY } = JSON.parse(await getContent()).appState
+      assert(scrollX > 200 && scrollY > 100, `canvas without a saved view is not centered: ${scrollX}, ${scrollY}`)
       useStore.setState(state => ({ notes: state.notes.map(note => ({ ...note, content: scene(['a', 'b', 'c']) })) }))
       for (let i = 0; i < 40 && await count() !== 3; i++) await sleep(100)
       equal(await count(), 3)
@@ -1424,7 +1427,7 @@ window.checkWhiteboardToolbar = async () => {
     const menuText = menu.textContent
     assert(menuText.includes('画框') && menuText.includes('嵌入网页') && menuText.includes('激光笔'), 'advanced drawing tools are missing')
     assert(menuText.includes('Mermaid 图表') && menuText.includes('SVG 源码'), 'create actions are missing')
-    assert(getComputedStyle(more).backgroundColor !== 'rgba(0, 0, 0, 0)', 'open menu button does not fill its rounded square')
+    await waitFor(() => getComputedStyle(more).backgroundColor !== 'rgba(0, 0, 0, 0)', 'open menu button fills its rounded square')
     const menuSurface = getComputedStyle(menu.closest('.MuiPaper-root'))
     assert(parseFloat(menuSurface.borderRadius) >= 10, 'menu does not use app corner radius')
     assert(menuSurface.backdropFilter.includes('blur'), 'menu does not use app glass surface')

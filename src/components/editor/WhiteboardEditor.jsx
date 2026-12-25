@@ -822,14 +822,37 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
   }), [styleMode])
 
   // 重置Excalidraw内容的通用函数
+  const readScene = useCallback(async (content) => {
+    const { elements = [], appState, fileMap } = JSON.parse(content)
+    let files = {}
+    if (fileMap && Object.keys(fileMap).length > 0) {
+      const result = await window.electronAPI.whiteboard.loadImages(fileMap)
+      if (result.success) files = result.data
+      else console.error('[WhiteboardEditor] 加载图片失败', result.error)
+    }
+    return {
+      elements: applyWhiteboardStyleToElements(elements),
+      appState: {
+        ...appState,
+        viewBackgroundColor: canvasBackground(appState?.viewBackgroundColor),
+        currentItemFontFamily: styleMode === 'neat' ? 2 : 1,
+        currentItemRoughness: styleMode === 'neat' ? 0 : 1,
+        currentItemStrokeStyle: 'solid',
+      },
+      files,
+      // AI 生成的、导入的画布没存过视野，直接打开会有一截压在工具栏下面
+      scrollToContent: !Number.isFinite(appState?.scrollX),
+    }
+  }, [styleMode])
+
   const resetExcalidrawContent = useCallback(async (api, note) => {
-    const applyScene = (elements, appState, files) => {
+    const applyScene = (elements, appState, files, scrollToContent = false) => {
       if (api && api.updateScene && typeof api.updateScene === 'function') {
         api.updateScene({ elements, appState, files })
       } else if (api && api.resetScene && typeof api.resetScene === 'function') {
         api.resetScene({ elements, appState, files })
       } else {
-        setInitialData({ elements, appState, files })
+        setInitialData({ elements, appState, files, scrollToContent })
       }
 
       latestSceneRef.current = {
@@ -871,40 +894,16 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         return
       }
 
-      // 解析画布数据并更新
-      const excalidrawData = JSON.parse(note.content)
+      const scene = await readScene(note.content)
       setError(null)
-      const elements = applyWhiteboardStyleToElements(excalidrawData.elements || [])
-      const appState = {
-        ...excalidrawData.appState,
-        viewBackgroundColor: canvasBackground(excalidrawData.appState?.viewBackgroundColor),
-        currentItemFontFamily: styleMode === 'neat' ? 2 : 1,
-        currentItemRoughness: styleMode === 'neat' ? 0 : 1,
-        currentItemStrokeStyle: 'solid',
-      }
-      
-      // 处理图片文件
-      let files = {}
-      if (excalidrawData.fileMap && Object.keys(excalidrawData.fileMap).length > 0) {
-        if (process.env.NODE_ENV === 'development') {
-          logger.log('[WhiteboardEditor] 处理图片文件', {
-            filesCount: Object.keys(excalidrawData.fileMap).length
-          })
-        }
-        
-        const result = await window.electronAPI.whiteboard.loadImages(excalidrawData.fileMap)
-        if (result.success) files = result.data
-        else console.error('[WhiteboardEditor] 加载图片失败', result.error)
-      }
-      
-      applyScene(elements, appState, files)
+      applyScene(scene.elements, scene.appState, scene.files, scene.scrollToContent)
     } catch (error) {
       console.error('[WhiteboardEditor] 更新Excalidraw内容失败', error)
       setError('画布数据格式错误，无法加载')
     } finally {
       isApplyingRemoteDataRef.current = false
     }
-  }, [blankBoardData, withContent, setHasUnsavedChanges, setInitialData])
+  }, [blankBoardData, readScene, withContent, setHasUnsavedChanges, setInitialData])
 
   // 加载画布数据（仅在首次挂载时执行，后续切换通过 useEffect 处理）
   useEffect(() => {
@@ -964,36 +963,8 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
           return
         }
 
-        // 解析画布数据
-        const excalidrawData = JSON.parse(note.content)
+        const initialScene = await readScene(note.content)
         setError(null)
-
-        // 处理图片文件
-        let files = {}
-        if (excalidrawData.fileMap && Object.keys(excalidrawData.fileMap).length > 0) {
-          if (process.env.NODE_ENV === 'development') {
-            logger.log('[WhiteboardEditor] 初始加载 - 处理图片文件', {
-              filesCount: Object.keys(excalidrawData.fileMap).length
-            })
-          }
-          
-          const result = await window.electronAPI.whiteboard.loadImages(excalidrawData.fileMap)
-          if (result.success) files = result.data
-          else console.error('[WhiteboardEditor] 加载图片失败', result.error)
-        }
-
-        const initialScene = {
-          elements: applyWhiteboardStyleToElements(excalidrawData.elements || []),
-          appState: {
-            ...excalidrawData.appState,
-            viewBackgroundColor: canvasBackground(excalidrawData.appState?.viewBackgroundColor),
-            currentItemFontFamily: styleMode === 'neat' ? 2 : 1,
-            currentItemRoughness: styleMode === 'neat' ? 0 : 1,
-            currentItemStrokeStyle: 'solid',
-          },
-          files: files
-        }
-
         setInitialData(initialScene)
         awaitingInitialChangeRef.current = true
         latestSceneRef.current = initialScene
@@ -1024,7 +995,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
     loadWhiteboardData()
     // 首次加载后设置 prevNoteIdRef
     prevNoteIdRef.current = noteId
-  }, [noteId, notes, blankBoardData, withContent, setHasUnsavedChanges])
+  }, [noteId, notes, blankBoardData, readScene, withContent, setHasUnsavedChanges])
 
   // 当noteId变化时，先保存旧笔记，再加载新笔记
   useEffect(() => {
