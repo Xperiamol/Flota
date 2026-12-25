@@ -71,6 +71,13 @@ const formatDate = (ts) => (ts ? new Date(ts).toLocaleString('zh-CN', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
 }) : '');
 
+/** 这条记忆从哪来：优先给原话，其次是笔记标题 */
+const memorySource = ({ source, source_key: sourceKey, metadata }) => {
+  if (metadata?.evidence?.quote) return `你说过：“${metadata.evidence.quote}”`;
+  if ((source === 'user_note' || sourceKey?.startsWith('note:')) && metadata?.title) return `来自笔记「${metadata.title}」`;
+  return metadata?.evidence?.conversationId != null ? '来自对话' : '';
+};
+
 const formatRelative = (ts) => {
   if (!ts) return '尚未整理';
   const minutes = Math.floor((Date.now() - ts) / 60000);
@@ -751,21 +758,14 @@ const Mem0Settings = () => {
                     </Box>
                   </ButtonBase>
                   <Collapse in={expandedId === memory.id} timeout={180} unmountOnExit>
-                    <Box sx={{ mt: 1, pl: 2.5, overflowWrap: 'anywhere' }}>
-                      {memory.metadata?.evidence?.quote && (
-                        <Typography variant="body2">原话：“{memory.metadata.evidence.quote}”</Typography>
-                      )}
-                      {(memory.source === 'user_note' || memory.source_key?.startsWith('note:')) && memory.metadata?.title ? (
-                        <Typography variant="body2">来自 {memory.metadata.title}</Typography>
-                      ) : memory.metadata?.evidence?.conversationId != null ? (
-                        <Typography variant="body2">来自对话</Typography>
-                      ) : !memory.metadata?.evidence?.quote && (
-                        <Typography variant="body2" color="text.secondary">没有记录来源</Typography>
-                      )}
+                    <Box sx={(theme) => ({
+                      mt: 1, ml: 2.5, pl: 1.25, borderLeft: `2px solid ${theme.palette.divider}`,
+                      display: 'grid', gap: 0.5, overflowWrap: 'anywhere', fontSize: 12.5, lineHeight: 1.55, color: 'text.secondary',
+                    })}>
+                      {memorySource(memory) && <Box sx={{ color: 'text.primary' }}>{memorySource(memory)}</Box>}
+                      {!memorySource(memory) && history.length === 0 && <Box>没有记录来源</Box>}
                       {history.map((entry) => (
-                        <Typography key={entry.id} variant="body2" color="text.secondary">
-                          之前：{entry.content} · {formatDate(entry.created_at)}
-                        </Typography>
+                        <Box key={entry.id}>之前：{entry.content} · {formatDate(entry.created_at)}</Box>
                       ))}
                     </Box>
                   </Collapse>
@@ -785,7 +785,7 @@ const Mem0Settings = () => {
           {forgotten.length > 0 && (
             <Box sx={{ mt: 2 }}>
               <Button size="small" aria-expanded={showForgotten} onClick={() => setShowForgotten((open) => !open)}>
-                最近忘记（{forgotten.length}）
+                {`最近忘记（${forgotten.length}）`}
               </Button>
               <Collapse in={showForgotten} timeout={180} unmountOnExit>
                 <List disablePadding>

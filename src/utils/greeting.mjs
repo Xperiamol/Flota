@@ -116,7 +116,7 @@ export function buildGreetingDetails({ now = new Date(), name, notes = [], todos
 
   if (overdue.length) suggestions.push({ id: 'overdue', label: '重排逾期待办', prompt: `帮我重排逾期待办${listTitles(overdue)}，给出建议的顺序和新日期。` })
   if (today.length >= 2) suggestions.push({ id: 'today', label: '排一下今天的顺序', prompt: `帮我给今天的待办${listTitles(today)}排个顺序，并说明先做哪一件。` })
-  if (followUpNote) suggestions.push({ id: 'followups', label: '把这些变成待办', prompt: unplannedPrompt(followUpNote.title), noteId: followUpNote.note.id })
+  if (followUpNote) suggestions.push({ id: 'followups', label: target?.noteId ? '把这些变成待办' : '安排笔记里的事', prompt: unplannedPrompt(followUpNote.title), noteId: followUpNote.note.id })
   if (recent && recent !== followUpNote) suggestions.push({
     id: 'recent',
     label: `接着写${quoted(truncate(recent.title, 8))}`,

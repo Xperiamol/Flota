@@ -38,6 +38,9 @@ function readAI() {
   try { return JSON.parse(localStorage.getItem(AI_KEY) || 'null') } catch { return null }
 }
 
+// AI 那句可能提到的笔记被删除或上锁后，整句作废
+const notesStillVisible = (ids, notes) => (ids || EMPTY).every(id => isGreetingVisible(notes.find(note => note.id === id)))
+
 export default function useGreeting({ enabled = true } = {}) {
   const notes = useStore(state => state.searchQuery.trim() || state.notes === lastSearchResults ? lastNotes : state.notes)
   const searching = useStore(state => Boolean(state.searchQuery.trim()) || state.notes === lastSearchResults)
@@ -54,12 +57,11 @@ export default function useGreeting({ enabled = true } = {}) {
     let sequence = 0
     const refreshTodos = async () => {
       const request = ++sequence
-      setTodos(null)
       try {
         const result = toListResult(await fetchTodos())
         if (active && request === sequence) setTodos(result)
       } catch {
-        if (active && request === sequence) setTodos(null)
+        if (active && request === sequence) setTodos(previous => previous || EMPTY)
       }
     }
     const tick = () => {
@@ -95,20 +97,18 @@ export default function useGreeting({ enabled = true } = {}) {
     now, name, notes, todos: todos || EMPTY, handled, christmas,
   }) : null, [now, name, notes, todos, handled, christmas, enabled])
   const day = toDateKey(now)
-  const basis = details?.line
-  const context = JSON.stringify([
-    details?.facts.today.map(({ todo }) => [todo.id, todo.updated_at, todo.due_date]),
-    details?.facts.recentNotes.map(({ note }) => [note.id, note.updated_at]),
-  ])
+  // 只有关于待办的那句会过时；换一篇笔记写不影响 AI 说过的话
+  const basis = details?.target?.filterBy ? details.line : 'calm'
+  const context = JSON.stringify(details?.facts.today.map(({ todo }) => [todo.id, todo.due_date]))
   const ready = enabled && aiGreeting && todos !== null && !searching
-  const aiLine = ready && cached?.day === day && cached.basis === basis && cached.context === context
+  const aiLine = ready && cached?.day === day && cached.basis === basis && cached.context === context && notesStillVisible(cached.noteIds, notes)
     ? cached.text : null
 
   useEffect(() => {
     if (!ready || !window.electronAPI?.ai?.dailyGreeting || day !== toDateKey(new Date())) return
     const existing = readAI()
     if (existing?.day === day) {
-      if (existing.text && (existing.basis !== basis || existing.context !== context)) {
+      if (existing.text && (existing.basis !== basis || existing.context !== context || !notesStillVisible(existing.noteIds, notes))) {
         const expired = { day, text: null, basis: null }
         localStorage.setItem(AI_KEY, JSON.stringify(expired))
         setCached(expired)
@@ -122,6 +122,7 @@ export default function useGreeting({ enabled = true } = {}) {
         day,
         basis,
         context,
+        noteIds: details.facts.recentNotes.slice(0, 5).map(({ note }) => note.id),
         promise: window.electronAPI.ai.dailyGreeting().catch(() => null),
       }
     }
@@ -135,15 +136,16 @@ export default function useGreeting({ enabled = true } = {}) {
         return
       }
       const entry = request.basis === basis && request.context === context
-        ? { day, text, basis, context } : { day, text: null, basis: null }
+        ? { day, text, basis, context, noteIds: request.noteIds } : { day, text: null, basis: null }
       localStorage.setItem(AI_KEY, JSON.stringify(entry))
       setCached(entry)
     })
     return () => { active = false }
-  }, [ready, day, basis, context])
+  }, [ready, day, basis, context, notes])
 
-  const { title, line, suggestions, target } = details || {
-    title: greetingTitle({ now, name, christmas }), line: '', suggestions: EMPTY,
+  // 待办读到之前先不说话，免得先显示一句再换掉
+  const { title, line, suggestions, target } = (todos && details) || {
+    title: greetingTitle({ now, name, christmas }), line: '\u00a0', suggestions: EMPTY,
   }
-  return { title, line, suggestions, target, aiLine, now }
+  return { title, line, suggestions, target, aiLine, now, loaded: todos !== null }
 }

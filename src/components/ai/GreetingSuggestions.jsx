@@ -28,7 +28,8 @@ export function GreetingLine({ line, aiLine, onClick, sx }) {
 
 export default function GreetingSuggestions({ suggestions, onSelect, sx }) {
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: .75, ...sx }}>
+    // 建议晚一步才到，先占好位置，下面的内容不跳
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: .75, minHeight: 28, ...sx }}>
       {suggestions.map(({ id, label, prompt }, index) => (
         <Tooltip key={id} title={prompt}>
           <Chip size="small" label={label} onClick={() => onSelect(prompt)} sx={{

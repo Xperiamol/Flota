@@ -45,7 +45,7 @@ import PluginCard from './PluginCard'
 import PluginDetailDrawer from './PluginDetailDrawer'
 import WidgetStoreSection from '../widgets/WidgetStoreSection'
 import { useWidgetStore } from '../../store/useWidgetStore'
-import { createSoftGlassCardSx, emptyStateSx, modernSurfaceSx } from '../../styles/commonStyles'
+import { createSoftGlassCardSx, emptyStateSx } from '../../styles/commonStyles'
 
 const PluginStore = () => {
 	const pluginStoreFilters = useStore((state) => state.pluginStoreFilters)
@@ -542,16 +542,7 @@ const PluginStore = () => {
 				direction={{ xs: 'column', sm: 'row' }}
 				spacing={1.5}
 				alignItems={{ xs: 'stretch', sm: 'center' }}
-				sx={(muiTheme) => ({
-					...modernSurfaceSx(muiTheme),
-					mb: 3,
-					mx: 1,
-					px: 1.5,
-					py: 1.25,
-					position: 'sticky',
-					top: 0,
-					zIndex: 2,
-				})}
+				sx={{ mb: 2, mx: 1 }}
 			>
 				<TextField
 					placeholder={isWidgetType ? '搜索组件' : '搜索插件'}

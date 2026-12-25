@@ -667,7 +667,7 @@ export default function AIChatView({ onTodoUpdated }) {
               {isTaskPlanning ? <Typography variant="body2" color="text.secondary">从一个规划模板开始，或直接告诉我你想完成什么</Typography>
                 : <GreetingLine line={greeting.line} aiLine={greeting.aiLine} />}
             </Box>
-            {!isTaskPlanning && (contextualSuggestions
+            {!isTaskPlanning && (contextualSuggestions || !greeting.loaded
               ? <GreetingSuggestions suggestions={greeting.suggestions} onSelect={selectGreeting} sx={{ justifyContent: 'center' }} />
               : <AICapabilityTicker onSelect={selectGreeting} sx={{ width: '100%', maxWidth: 340 }} />)}
             <QuickPromptShortcuts defaults={emptyStateActions} scope={isTaskPlanning ? 'planning' : 'general'} onSelect={prompt => { setInput(prompt); inputRef.current?.focus() }} />
