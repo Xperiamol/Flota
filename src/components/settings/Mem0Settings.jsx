@@ -750,7 +750,7 @@ const Mem0Settings = () => {
                       </Typography>
                     </Box>
                   </ButtonBase>
-                  <Collapse in={expandedId === memory.id} timeout={0} unmountOnExit>
+                  <Collapse in={expandedId === memory.id} timeout={180} unmountOnExit>
                     <Box sx={{ mt: 1, pl: 2.5, overflowWrap: 'anywhere' }}>
                       {memory.metadata?.evidence?.quote && (
                         <Typography variant="body2">原话：“{memory.metadata.evidence.quote}”</Typography>
@@ -787,7 +787,7 @@ const Mem0Settings = () => {
               <Button size="small" aria-expanded={showForgotten} onClick={() => setShowForgotten((open) => !open)}>
                 最近忘记（{forgotten.length}）
               </Button>
-              <Collapse in={showForgotten} timeout={0} unmountOnExit>
+              <Collapse in={showForgotten} timeout={180} unmountOnExit>
                 <List disablePadding>
                   {forgotten.map((memory) => (
                     <ListItem key={memory.id} sx={(theme) => ({ ...settingsRowSx(theme), gap: 1, flexWrap: 'wrap' })}>

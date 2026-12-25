@@ -69,6 +69,9 @@ async function checkLifecycle(memory) {
   assert.deepEqual(memory.getForgottenMemories(userId), [])
   assert.ok((await memory.getMemories(userId)).some(row => row.id === third))
 
+  assert.deepEqual(await memory.updateMemory(third, '用户偏好分点的中文回答', { inPlace: true }),
+    { success: true, id: third, updated: true })
+
   memory.forgetMemory(third)
   assert.deepEqual(memory.purgeMemory(third), { success: true })
   const exists = memory.db.prepare('SELECT 1 FROM mem0_memories WHERE id = ?')

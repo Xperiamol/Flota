@@ -1005,7 +1005,8 @@ class Mem0Service extends EventEmitter {
     const category = options.category || old.category;
     const layer = this._resolveLayer(category, { ...options, memoryLayer: options.memoryLayer || old.memory_layer });
     const metadata = options.metadata || safeParse(old.metadata) || {};
-    if (!old.source_key) {
+    // 插件会自己保存记忆编号（inPlace），换新编号后它就改不到这条了
+    if (!old.source_key && !options.inPlace) {
       const nextMetadata = { ...metadata };
       // 原话只证明编辑前的内容。
       if (!options.metadata) delete nextMetadata.evidence;

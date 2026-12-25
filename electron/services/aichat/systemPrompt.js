@@ -135,7 +135,7 @@ const buildContextSection = (contextPackage = {}) => {
       '### 相关长期记忆',
       ...contextPackage.memories.slice(0, 8).map((memory, index) => {
         const date = new Date(memory.created_at ?? memory.updated_at);
-        const recorded = Number.isFinite(date.getTime()) ? `（记于 ${date.toISOString().slice(0, 10)}）` : '';
+        const recorded = Number.isFinite(date.getTime()) ? `（记于 ${date.toLocaleDateString('sv-SE')}）` : '';
         return `${index + 1}. ${truncate(memory.content, 260)}${recorded}`;
       })
     ].join('\n'));

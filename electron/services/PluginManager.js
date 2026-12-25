@@ -1799,7 +1799,7 @@ class PluginManager extends EventEmitter {
 						if (!memoryId || !content) {
 							throw new Error('memoryId 和 content 是必需的')
 						}
-						result = await mem0Service.updateMemory(memoryId, content, options)
+						result = await mem0Service.updateMemory(memoryId, content, { ...options, inPlace: true })
 					} else if (action === 'isAvailable') {
 						result = { available: mem0Service.isAvailable() }
 					} else {
