@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { Box, Button, ButtonBase, Stack, Typography } from '@mui/material'
 import { keyframes } from '@mui/system'
-import { AutoAwesome, Close } from '../../common/AppIcons'
+import { Close } from '../../common/AppIcons'
+import FlotaFace from '../../common/FlotaFace'
 import PanelIconButton from '../../common/PanelIconButton'
 import { shortDueLabel } from '../../../utils/todoDisplayUtils'
 
@@ -21,23 +23,29 @@ const actionSx = { minWidth: 0, px: 0.75, fontSize: 12 }
 const quietActionSx = { ...actionSx, color: 'text.secondary' }
 const motionQuery = '@media (prefers-reduced-motion: no-preference)'
 
+const MOODS = { reply: 'calm', pending: 'thinking', followup: 'curious', due: 'attentive', week: 'happy', invite: 'curious' }
+
 export default function AssistantBubble({ item, glassCard, clock, actions, onOpenNote }) {
   const canDismiss = item.kind === 'reply' || item.kind === 'followup' || item.kind === 'week'
   const animate = item.fresh && Date.now() - item.at < 1000
 
+  // 办完一件，笑一下
+  const [cheering, setCheering] = useState(false)
+  useEffect(() => {
+    if (!cheering) return undefined
+    const timer = setTimeout(() => setCheering(false), 1500)
+    return () => clearTimeout(timer)
+  }, [cheering])
+
   return (
     <Box sx={{ display: 'flex', justifyContent: 'flex-start', mb: 1.25 }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1, maxWidth: 'min(560px, 74%)' }}>
-        <Box sx={{
-          width: 24, height: 24, flexShrink: 0, borderRadius: '50%', display: 'grid',
-          placeItems: 'center', bgcolor: 'action.hover', color: 'text.secondary',
-        }}>
-          <AutoAwesome sx={{ fontSize: 15 }} />
-        </Box>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, maxWidth: 'min(560px, 74%)' }}>
+        {/* 脸和关闭按钮都对着第一行字的中线 */}
+        <FlotaFace mood={cheering ? 'happy' : MOODS[item.kind]} playful sx={{ mt: '4px' }} />
         <Box sx={{
           ...glassCard,
           backgroundImage: 'none',
-          borderRadius: '16px 16px 16px 6px',
+          borderRadius: '6px 16px 16px 16px',
           color: 'text.primary',
           minWidth: 0,
           px: 1.5,
@@ -48,12 +56,12 @@ export default function AssistantBubble({ item, glassCard, clock, actions, onOpe
           '@media (hover: none)': { '& .assistant-dismiss': { opacity: 1 } },
           [motionQuery]: animate ? { animation: `${arrive} 180ms ease-out both` } : {},
         }}>
-          <Stack direction="row" spacing={1} sx={{ mb: 0.35, pr: canDismiss ? 2.25 : 0 }}>
+          <Stack direction="row" spacing={1} sx={{ mb: 0.35, height: 18, alignItems: 'center', pr: canDismiss ? 2.25 : 0 }}>
             <Typography sx={{ ...labelSx, fontWeight: 600 }}>Flota</Typography>
             <Typography sx={labelSx}>{clock}</Typography>
           </Stack>
           {canDismiss && (
-            <Box className="assistant-dismiss" sx={{ position: 'absolute', top: 4, right: 4 }}>
+            <Box className="assistant-dismiss" sx={{ position: 'absolute', top: 7, right: 6 }}>
               <PanelIconButton title="关闭消息" size="sm" onClick={() => actions.dismiss(item)}>
                 <Close />
               </PanelIconButton>
@@ -99,7 +107,7 @@ export default function AssistantBubble({ item, glassCard, clock, actions, onOpe
                   <Typography sx={{ ...textSx, flex: '1 1 auto', minWidth: 0 }}>{todo.content || todo.title || '未命名待办'}</Typography>
                   <Typography sx={labelSx}>{shortDueLabel(todo)}</Typography>
                   <Stack direction="row" spacing={0.25}>
-                    <Button sx={actionSx} onClick={() => actions.complete(todo.id)}>完成</Button>
+                    <Button sx={actionSx} onClick={() => { setCheering(true); actions.complete(todo.id) }}>完成</Button>
                     {/* 重复待办改截止日会挪动整个周期，只给完成 */}
                     {(!todo.repeat_type || todo.repeat_type === 'none') && (
                       <Button sx={quietActionSx} color="inherit" onClick={() => actions.postpone(todo)}>推到明天</Button>
