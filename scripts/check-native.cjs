@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const addon = require('../electron/services/nativeCore')
 
-for (const name of ['indexField', 'indexFields', 'chunkNote', 'normalizeText', 'buildQuery', 'chunkRange', 'zipWrite', 'zipList', 'zipExtract', 'decideSync', 'summarizeCanvas', 'UnusedImageScan', 'indexNotes', 'noteHash', 'noteHashes', 'matchesNoteHash']) {
+for (const name of ['indexField', 'indexFields', 'chunkNote', 'normalizeText', 'buildQuery', 'chunkRange', 'zipWrite', 'zipList', 'zipExtract', 'decideSync', 'summarizeCanvas', 'UnusedImageScan', 'indexNotes', 'noteHash', 'noteHashes', 'matchesNoteHash', 'rankMemories', 'findDuplicateMemory']) {
   assert.equal(typeof addon[name], 'function', name)
 }
 for (const [name, value] of Object.entries(addon)) {

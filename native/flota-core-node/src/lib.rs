@@ -2,6 +2,7 @@
 mod archive;
 mod canvas;
 mod images;
+mod memory;
 mod retrieval;
 mod sync;
 mod task;

@@ -3,6 +3,7 @@ pub mod codec;
 pub mod epoch;
 pub mod merge;
 pub mod model;
+pub mod rank;
 
 pub use bind::{bind_first_sync, normalize_content, Binding, LegacyRecord};
 pub use codec::{decode_snapshot, encode_snapshot, DecodeError, MAX_SNAPSHOT_BYTES};
