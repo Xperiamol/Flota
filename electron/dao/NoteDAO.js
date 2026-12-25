@@ -205,7 +205,7 @@ class NoteDAO {
     
     // 记录变更日志（同步来源的操作不记录，防止无限循环）
     if (!skipChangeLog) {
-      this.changeLog.logChange('note', note.id, 'create', note);
+      this.changeLog.logChange('note', note, 'create');
     }
     
     return note;
@@ -387,8 +387,7 @@ class NoteDAO {
 
     // 记录变更日志（同步来源的操作不记录，防止无限循环）
     if (!skipChangeLog && updatedNote) {
-      // 传递完整实体数据以确保 sync_id 被记录
-      this.changeLog.logChange('note', id, 'update', updatedNote);
+      this.changeLog.logChange('note', updatedNote, 'update');
     }
 
     return updatedNote;
@@ -418,8 +417,7 @@ class NoteDAO {
     
     if (result && !skipChangeLog && noteBeforeDelete) {
       // 记录变更日志（同步来源的操作不记录，防止无限循环）
-      // 传递完整实体数据以确保 sync_id 被记录
-      this.changeLog.logChange('note', id, 'delete', noteBeforeDelete);
+      this.changeLog.logChange('note', noteBeforeDelete, 'delete');
     }
     
     return result;
@@ -447,8 +445,7 @@ class NoteDAO {
       // 获取恢复后的完整实体数据（包含 sync_id）
       const restoredNote = this.findById(id);
       // 记录变更日志（同步来源的操作不记录，防止无限循环）
-      // 传递完整实体数据以确保 sync_id 被记录
-      this.changeLog.logChange('note', id, 'restore', restoredNote);
+      this.changeLog.logChange('note', restoredNote, 'restore');
     }
     
     return result;

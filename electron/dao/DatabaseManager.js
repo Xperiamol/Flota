@@ -467,7 +467,7 @@ class DatabaseManager {
 
   /**
    * 清除旧版全文表 notes_fts：没有查询在用，却保存着锁定密文和回收站正文。
-   * secure_delete + VACUUM 让这些内容不残留在空闲页里；只有旧表存在时才会执行。
+   * 只有旧表存在时才会执行。
    */
   dropLegacyNotesFts() {
     const found = this.db.prepare(
@@ -475,21 +475,44 @@ class DatabaseManager {
     ).get().n;
     if (!found) return false;
 
-    const secureDelete = this.db.pragma('secure_delete', { simple: true });
-    this.db.pragma('secure_delete = ON');
-    try {
+    this.eraseCompletely(() => {
       // 触发器先删：即使虚拟表损坏删不掉，笔记写入也不能被它拖垮
       for (const event of ['insert', 'update', 'delete']) {
         this.db.exec(`DROP TRIGGER IF EXISTS notes_fts_${event}`);
       }
       this.db.exec('DROP TABLE IF EXISTS notes_fts');
+    });
+    dbLog('已清除旧版全文索引 notes_fts');
+    return true;
+  }
+
+  /**
+   * 清除旧版本在变更记录里留下的全文副本（含当年迁移时的备份表）。时间和标识保留，热力图不受影响。
+   */
+  dropChangeCopies() {
+    const backups = this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'changes_backup_[0-9]*'").pluck().all();
+    const copied = this.db.prepare('SELECT EXISTS (SELECT 1 FROM changes WHERE change_data IS NOT NULL)').pluck().get();
+    if (!copied && !backups.length) return false;
+
+    this.eraseCompletely(() => {
+      for (const name of backups) this.db.exec(`DROP TABLE "${name}"`);
+      this.db.exec('UPDATE changes SET change_data = NULL WHERE change_data IS NOT NULL');
+    });
+    dbLog('已清除变更记录里的旧全文副本');
+    return true;
+  }
+
+  /** 删除的内容不残留在数据库文件的空闲页里，占用的空间也还给磁盘 */
+  eraseCompletely(erase) {
+    const secureDelete = this.db.pragma('secure_delete', { simple: true });
+    this.db.pragma('secure_delete = ON');
+    try {
+      erase();
       this.db.exec('VACUUM');
       this.db.pragma('wal_checkpoint(TRUNCATE)');
     } finally {
       this.db.pragma(`secure_delete = ${secureDelete}`);
     }
-    dbLog('已清除旧版全文索引 notes_fts');
-    return true;
   }
 
   /**
@@ -623,6 +646,12 @@ class DatabaseManager {
       this.dropLegacyNotesFts();
     } catch (error) {
       console.warn('清除旧版全文索引失败（不影响应用启动）:', error.message);
+    }
+
+    try {
+      this.dropChangeCopies();
+    } catch (error) {
+      console.warn('清除变更记录里的旧副本失败（不影响应用启动）:', error.message);
     }
 
     try {
@@ -1074,10 +1103,6 @@ class DatabaseManager {
         // 统计数据
         const stats = this.db.prepare('SELECT COUNT(*) as total FROM changes').get();
         console.log(`[迁移] 当前 changes 表有 ${stats.total} 条记录`);
-
-        const backupTableName = `changes_backup_${Date.now()}`;
-        this.db.exec(`CREATE TABLE ${backupTableName} AS SELECT * FROM changes`);
-        console.log(`[迁移] 已备份到 ${backupTableName}`);
 
         const oldColumns = new Set(changesTableInfo.map(col => col.name));
 

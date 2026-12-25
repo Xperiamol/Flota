@@ -154,7 +154,7 @@ class TodoDAO {
     
     // 记录变更日志（同步来源的操作不记录，防止无限循环）
     if (!skipChangeLog) {
-      this.changeLog.logChange('todo', todo.id, 'create', todo);
+      this.changeLog.logChange('todo', todo, 'create');
     }
     
     return todo;
@@ -419,8 +419,7 @@ class TodoDAO {
       const updatedTodo = this.findById(id);
       // 记录变更日志（同步来源的操作不记录，防止无限循环）
       if (!skipChangeLog && updatedTodo) {
-        // 传递完整实体数据以确保 sync_id 被记录
-        this.changeLog.logChange('todo', id, 'update', updatedTodo);
+          this.changeLog.logChange('todo', updatedTodo, 'update');
       }
       return updatedTodo;
     }
@@ -477,8 +476,7 @@ class TodoDAO {
     
     if (result && !skipChangeLog && todoBeforeDelete) {
       // 记录变更日志（同步来源的操作不记录，防止无限循环）
-      // 传递完整实体数据以确保 sync_id 被记录
-      this.changeLog.logChange('todo', id, 'delete', todoBeforeDelete);
+      this.changeLog.logChange('todo', todoBeforeDelete, 'delete');
     }
     
     return result;
@@ -504,8 +502,7 @@ class TodoDAO {
       // 获取恢复后的完整实体数据（包含 sync_id）
       const restoredTodo = this.findById(id);
       // 记录变更日志（同步来源的操作不记录，防止无限循环）
-      // 传递完整实体数据以确保 sync_id 被记录
-      this.changeLog.logChange('todo', id, 'restore', restoredTodo);
+      this.changeLog.logChange('todo', restoredTodo, 'restore');
     }
     
     return result;
@@ -841,7 +838,7 @@ class TodoDAO {
             WHERE id = ?
           `);
           if (stmt.run(id).changes > 0) {
-            this.changeLog.logChange('todo', id, 'delete', { ...todo, is_deleted: 1 });
+            this.changeLog.logChange('todo', todo, 'delete');
           }
         }
       });
@@ -864,7 +861,7 @@ class TodoDAO {
         if (stmt.run(id).changes > 0) {
           const restored = this.findById(id);
           if (restored) {
-            this.changeLog.logChange('todo', id, 'restore', restored);
+            this.changeLog.logChange('todo', restored, 'restore');
           }
         }
       });
@@ -897,7 +894,7 @@ class TodoDAO {
         if (stmt.run(id).changes > 0) {
           const completed = this.findById(id);
           if (completed) {
-            this.changeLog.logChange('todo', id, 'update', completed);
+            this.changeLog.logChange('todo', completed, 'update');
           }
         }
       });
