@@ -276,6 +276,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   const wysiwygEditorRef = useRef(null)
   // 顶部工具栏自适应：窗口窄时把右侧操作图标收纳进“更多”菜单
   const toolbarPaperRef = useRef(null)
+  const moreButtonRef = useRef(null)
   const [actionVisibleCount, setActionVisibleCount] = useState(99)
   const [actionMenuAnchor, setActionMenuAnchor] = useState(null)
   // WYSIWYG editor 实例存到 state，避免 ref 在首次渲染时为 null 导致工具栏拿不到
@@ -2010,7 +2011,10 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   )
   const toolbarActions = [
     !isStandaloneMode && noteType === 'markdown' && {
-      key: 'vault', label: '移入密码箱', icon: <LockIcon sx={{ fontSize: 18 }} />,
+      key: 'vault',
+      menuOnly: true,
+      label: '移入密码箱',
+      icon: <LockIcon sx={{ fontSize: 18 }} />,
       onClick: () => {
         if (hasUnsavedChangesRef.current || isAutoSaving || isOpenInStandaloneWindow) return showError('请先保存笔记并关闭独立窗口')
         setVaultId(selectedNoteId)
@@ -2018,6 +2022,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     },
     !isStandaloneMode && {
       key: 'standalone',
+      menuOnly: true,
       label: t('notes.openInNewWindow'),
       icon: <WindowIcon sx={{ fontSize: 18 }} />,
       onClick: handleOpenStandalone,
@@ -2061,10 +2066,11 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     },
     noteType !== 'whiteboard' && {
       key: 'export',
+      menuOnly: true,
       label: '导出 / 分享笔记',
       icon: <GetAppIcon sx={{ fontSize: 18 }} />,
       active: Boolean(exportMenuAnchor),
-      onClick: (e) => setExportMenuAnchor(e?.currentTarget || toolbarPaperRef.current),
+      onClick: () => setExportMenuAnchor(moreButtonRef.current),
     },
     noteType !== 'whiteboard' && {
       key: 'navigator',
@@ -2081,6 +2087,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     },
     noteType === 'whiteboard' && {
       key: 'export-png',
+      menuOnly: true,
       label: t('common.exportPngTooltip'),
       icon: <GetAppIcon sx={{ fontSize: 18 }} />,
       onClick: () => whiteboardExportFunc?.(),
@@ -2090,7 +2097,8 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   // 顶部工具栏自适应：左侧标题区是 flex:1 minWidth:0，会无限压缩到 min-content，
   // 仅靠 scrollWidth 检测在中等宽度场景下永远测不到溢出，所以这里改成
   // 「实测左侧固定块宽度 + 标题最小宽度」决定剩余空间能放下多少 action。
-  const totalToolbarActions = toolbarActions.length
+  const inlineActions = toolbarActions.filter(action => !action.menuOnly)
+  const totalToolbarActions = inlineActions.length
 
   const computeFromClientWidth = useCallback((clientWidth) => {
     // 实测左侧固定块（不受 flex 压缩影响，flexShrink:0）
@@ -2143,7 +2151,20 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   }, [toolbarMeasureSignature, computeFromClientWidth, toolbarsHidden])
 
   const [historyOpen, setHistoryOpen] = useState(false)
-  const overflowActions = toolbarActions.slice(actionVisibleCount)
+  const menuOnlyActions = toolbarActions.filter(action => action.menuOnly)
+  const overflowActions = [...inlineActions.slice(actionVisibleCount), ...menuOnlyActions]
+  const overflowInlineCount = Math.max(0, totalToolbarActions - actionVisibleCount)
+  const vaultAction = menuOnlyActions.find(action => action.key === 'vault')
+  const renderActionMenuItem = (action) => (
+    <MenuItem
+      key={action.key}
+      onClick={(event) => { action.onClick(event); setActionMenuAnchor(null) }}
+      selected={action.active}
+    >
+      <ListItemIcon>{action.icon}</ListItemIcon>
+      <ListItemText>{action.label}</ListItemText>
+    </MenuItem>
+  )
 
   if (encrypted) return <Box sx={{ height: '100%', display: 'grid', placeItems: 'center' }}>
     <Button startIcon={<LockIcon />} onClick={() => isStandaloneMode ? showError('请在主窗口解锁') : setVaultId(selectedNoteId)}>已上锁 · 解锁查看</Button>
@@ -2531,54 +2552,26 @@ const NoteEditor = ({ onCollapseSidebar }) => {
           height: 32, boxSizing: 'border-box',
           p: '2px', borderRadius: '10px',
         })}>
-          {toolbarActions.map((action, index) => {
-            const hidden = index >= actionVisibleCount
-            return (
-              <Box
-                key={action.key}
-                sx={{
-                  maxWidth: hidden ? 0 : 36,
-                  mr: hidden ? 0 : 0.5,
-                  opacity: hidden ? 0 : 1,
-                  transform: hidden ? 'translateX(6px) scale(0.92)' : 'translateX(0) scale(1)',
-                  transformOrigin: 'right center',
-                  overflow: 'hidden',
-                  pointerEvents: hidden ? 'none' : 'auto',
-                  transition: 'max-width 160ms ease, margin-right 160ms ease, opacity 140ms ease, transform 160ms ease'
-                }}
-              >
-                <Tooltip title={action.label}>
-                  <IconButton
-                    disableRipple={false}
-                    centerRipple={false}
-                    onClick={action.onClick}
-                    onMouseEnter={action.onMouseEnter}
-                    onMouseLeave={action.onMouseLeave}
-                    size="small"
-                    sx={toolbarActionButtonSx(action.active)}
-                  >
-                    {action.icon}
-                  </IconButton>
-                </Tooltip>
-              </Box>
-            )
-          })}
+          {inlineActions.slice(0, actionVisibleCount).map((action) => (
+            <Box key={action.key} sx={{ mr: 0.5 }}>
+              <Tooltip title={action.label}>
+                <IconButton
+                  onClick={action.onClick}
+                  size="small"
+                  sx={toolbarActionButtonSx(action.active)}
+                >
+                  {action.icon}
+                </IconButton>
+              </Tooltip>
+            </Box>
+          ))}
 
-          <Box
-            sx={{
-              maxWidth: 36,
-              mr: 0.5,
-              opacity: 1,
-              transform: 'scale(1)',
-              overflow: 'hidden',
-              pointerEvents: 'auto',
-              transition: 'max-width 160ms ease, margin-right 160ms ease, opacity 140ms ease, transform 160ms ease'
-            }}
-          >
+          <Box sx={{ mr: 0.5 }}>
             <Tooltip title="更多操作">
               <IconButton
                 disableRipple={false}
                 centerRipple={false}
+                ref={moreButtonRef}
                 onClick={(e) => setActionMenuAnchor(e.currentTarget)}
                 size="small"
                 sx={toolbarActionButtonSx(Boolean(actionMenuAnchor))}
@@ -2595,6 +2588,9 @@ const NoteEditor = ({ onCollapseSidebar }) => {
             anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
             transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           >
+            {overflowActions.slice(0, overflowInlineCount).map(renderActionMenuItem)}
+            {overflowInlineCount > 0 && <Divider />}
+            {overflowActions.slice(overflowInlineCount).filter(action => action.key !== 'vault').map(renderActionMenuItem)}
             <MenuItem onClick={async () => {
               setActionMenuAnchor(null)
               try { await saveNow(); await flushEditorSaves(); setHistoryOpen(true) }
@@ -2618,37 +2614,22 @@ const NoteEditor = ({ onCollapseSidebar }) => {
                 <ListItemText>在图谱中查看</ListItemText>
               </MenuItem>
             )}
-            {overflowActions.map((action) => (
-              <MenuItem
-                key={action.key}
-                onClick={(event) => { action.onClick(event); setActionMenuAnchor(null) }}
-                selected={action.active}
-              >
-                <ListItemIcon>{action.icon}</ListItemIcon>
-                <ListItemText>{action.label}</ListItemText>
-              </MenuItem>
-            ))}
+            <MenuItem onClick={() => {
+              setActionMenuAnchor(null)
+              if (isFullscreen) {
+                setFullscreenToolbarExpanded(false)
+              } else if (isMinibarMode) {
+                setMinibarToolbarExpanded(false)
+              } else {
+                setUserToolbarCollapsed(true)
+              }
+            }}>
+              <ListItemIcon><CollapseToolbarIcon fontSize="small" /></ListItemIcon>
+              <ListItemText>{t('notes.collapseToolbar')}</ListItemText>
+            </MenuItem>
+            {vaultAction && <Divider />}
+            {vaultAction && renderActionMenuItem(vaultAction)}
           </Menu>
-
-          <Tooltip title={t('notes.collapseToolbar')}>
-            <IconButton
-              disableRipple={false}
-              centerRipple={false}
-              onClick={() => {
-                if (isFullscreen) {
-                  setFullscreenToolbarExpanded(false)
-                } else if (isMinibarMode) {
-                  setMinibarToolbarExpanded(false)
-                } else {
-                  setUserToolbarCollapsed(true)
-                }
-              }}
-              size="small"
-              sx={toolbarActionButtonSx(false)}
-            >
-              <CollapseToolbarIcon sx={{ fontSize: 18 }} />
-            </IconButton>
-          </Tooltip>
         </Box>
       </Paper>
 

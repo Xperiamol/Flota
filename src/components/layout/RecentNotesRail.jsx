@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Box, Tooltip, Menu, MenuItem, ListItemIcon, ListItemText, Typography, ButtonBase, Divider } from '@mui/material'
-import { FlotaPinIcon as PushPinIcon } from '../common/FlotaIcons'
+import { FlotaPinIcon as PushPinIcon, FlotaWhiteboardIcon as WhiteboardIcon } from '../common/FlotaIcons'
 import { Close as CloseIcon } from '../common/AppIcons'
 import { VerticalAlignTop as VerticalAlignTopIcon } from '../common/AppIcons'
 import { VerticalAlignBottom as VerticalAlignBottomIcon } from '../common/AppIcons'
@@ -8,6 +8,8 @@ import { ClearAll as ClearAllIcon } from '../common/AppIcons'
 import { useTheme } from '@mui/material/styles'
 import { useStore } from '../../store/useStore'
 import { useRecentNotes } from '../../store/useRecentNotes'
+import { hasRealNoteTitle } from '../../utils/notePreviewCache'
+import { railLabels } from '../../utils/railLabels.mjs'
 import { stripMarkdownToPreviewText } from '../../utils/markdownTextUtils'
 import { EASING, DURATION_MS } from '../../utils/animationConfig'
 
@@ -15,15 +17,8 @@ const NAV_EASING = EASING.standard
 const NAV_DURATION = DURATION_MS.normal
 const NAV_DURATION_FAST = DURATION_MS.fast
 
-// 派生显示标题：保持与 NoteList 一致
-// 1) 真实标题（非空、非 "无标题"/"Untitled"）→ 直接用
-// 2) 白板 → "画布笔记"
-// 3) 普通笔记内容 → 取 stripMarkdown 后前 9 个字
-// 4) 全空 → "无标题"
-const deriveDisplayTitle = (note) => {
-  if (!note) return '无标题'
-  const t = note.title
-  if (t && t !== '无标题' && t !== 'Untitled') return t
+// 保留无标题笔记的正文提示，方便悬停时辨认。
+const deriveUntitledDisplayTitle = (note) => {
   if (note.note_type === 'whiteboard') return '画布笔记'
   if (note.content) {
     try {
@@ -38,20 +33,6 @@ const deriveDisplayTitle = (note) => {
   return '无标题'
 }
 
-// 取笔记标题首字符（支持中英文，emoji 可能占位但不解析）
-const firstChar = (title) => {
-  if (!title) return '·'
-  const trimmed = String(title).trim()
-  if (!trimmed) return '·'
-  // Array.from 处理多字节字符（emoji / 中文 surrogate pair）
-  return Array.from(trimmed)[0] || '·'
-}
-
-// 一级侧边栏的"最近笔记"
-// 视觉：与 NavItem 完全对齐 — 36×36 圆角方块 + 标题首字
-// 颜色：主题色（primary / text.secondary），不再用每笔记的 hue
-// 顺序：稳定，不重排
-// 数量：不限，外层 sidebar 已可滚
 const RecentNotesRail = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
@@ -72,13 +53,17 @@ const RecentNotesRail = () => {
   const [menu, setMenu] = useState({ anchor: null, id: null })
 
   const items = useMemo(() => {
-    return recents
+    const recentItems = recents
       .map((r) => {
         const note = notes.find((n) => n.id === r.id)
         if (!note) return null
-        return { ...r, note }
+        const untitled = !hasRealNoteTitle(note) || !note.title.trim()
+        const title = untitled ? deriveUntitledDisplayTitle(note) : note.title
+        return { ...r, title, untitled, showWhiteboardIcon: untitled && note.note_type === 'whiteboard' }
       })
       .filter(Boolean)
+    const labels = railLabels(recentItems.map((item) => item.untitled ? '' : item.title))
+    return recentItems.map((item, index) => ({ ...item, label: labels[index] }))
   }, [recents, notes])
 
   if (items.length === 0) return null
@@ -143,8 +128,7 @@ const RecentNotesRail = () => {
       />
       {items.map((item) => {
         const active = item.id === selectedNoteId && currentView === 'notes'
-        const title = deriveDisplayTitle(item.note)
-        const ch = firstChar(title)
+        const { title, label } = item
         const percent = Math.max(0, Math.min(1, item.scrollPercent || 0))
 
         return (
@@ -166,6 +150,7 @@ const RecentNotesRail = () => {
           >
             <Box sx={{ position: 'relative', width: '36px', height: '36px', flexShrink: 0 }}>
               <ButtonBase
+                aria-label={title}
                 onClick={() => onPick(item.id)}
                 onContextMenu={(e) => handleContextMenu(e, item.id)}
                 onAuxClick={(e) => {
@@ -190,7 +175,7 @@ const RecentNotesRail = () => {
                   overflow: 'hidden',
                   fontFamily: 'inherit',
                   fontWeight: 600,
-                  fontSize: '14px',
+                  fontSize: Array.from(label).length > 1 ? '12px' : '14px',
                   lineHeight: 1,
                   '&:hover': {
                     backgroundColor: active ? activeBg : hoverBg,
@@ -206,10 +191,7 @@ const RecentNotesRail = () => {
                   },
                 }}
               >
-                {/* 首字 */}
-                <Box component="span" sx={{ fontSize: '14px', fontWeight: 600 }}>
-                  {ch}
-                </Box>
+                {item.showWhiteboardIcon ? <WhiteboardIcon sx={{ fontSize: 16 }} /> : label}
 
                 {/* 阅读进度条：底边 2px */}
                 {percent > 0.01 && (

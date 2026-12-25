@@ -17,6 +17,24 @@ const NoteRow = memo(function NoteRow({
   // 回收站：文字整体淡一些；时间文案可换颜色（快到期时用警告色）
   muted = false, timeColor, component = 'li'
 }) {
+  const timeNode = (
+    <Typography
+      component="span"
+      variant="caption"
+      className={multiSelectMode ? undefined : 'row-inline-yield'}
+      color={timeColor || 'text.secondary'}
+      sx={{
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+        fontSize: '0.7rem',
+        fontVariantNumeric: 'tabular-nums',
+        lineHeight: 1.35,
+      }}
+    >
+      {timeLabel}
+    </Typography>
+  )
+
   return (
     <ListItem
       component={component}
@@ -50,7 +68,7 @@ const NoteRow = memo(function NoteRow({
           borderColor: 'transparent',
           backgroundColor: 'transparent',
           transition: 'background-color 160ms ease, border-color 160ms ease',
-          minHeight: 58,
+          minHeight: preview ? 58 : 40,
           py: 0.875,
           px: 1.25,
           '& .MuiTouchRipple-root': {
@@ -108,47 +126,31 @@ const NoteRow = memo(function NoteRow({
               >
                 {title}
               </Typography>
+              {!preview && timeNode}
             </Box>
           }
-          secondary={
+          secondary={preview ? (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0, mt: 0.25 }}>
-              {preview && (
-                <Typography
-                  component="span"
-                  variant="body2"
-                  color={muted ? 'text.disabled' : 'text.secondary'}
-                  sx={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    display: 'block',
-                    fontSize: '0.75rem',
-                    lineHeight: 1.4,
-                    flex: 1,
-                    minWidth: 0
-                  }}
-                >
-                  {preview}
-                </Typography>
-              )}
               <Typography
                 component="span"
-                variant="caption"
-                className={multiSelectMode ? undefined : 'row-inline-yield'}
-                color={timeColor || 'text.secondary'}
+                variant="body2"
+                color={muted ? 'text.disabled' : 'text.secondary'}
                 sx={{
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  fontSize: '0.7rem',
-                  fontVariantNumeric: 'tabular-nums',
-                  lineHeight: 1.35,
-                  ml: preview ? 0 : 'auto',
+                  display: 'block',
+                  fontSize: '0.75rem',
+                  lineHeight: 1.4,
+                  flex: 1,
+                  minWidth: 0
                 }}
               >
-                {timeLabel}
+                {preview}
               </Typography>
+              {timeNode}
             </Box>
-          }
+          ) : undefined}
           sx={{ my: 0, minWidth: 0 }}
           slotProps={{
             primary: { component: 'div' },

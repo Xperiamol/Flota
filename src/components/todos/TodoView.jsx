@@ -512,15 +512,15 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
     const dark = theme.palette.mode === 'dark';
 
     return (
-      <Box sx={{ width: '100%', maxWidth: '1200px', mx: 'auto' }}>
+      <Box sx={{ width: '100%', height: '100%' }}>
         <Box
           sx={{
             display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gridTemplateRows: '1fr 1fr',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gridTemplateRows: 'minmax(0, 1fr) minmax(0, 1fr)',
             gap: 2,
-            height: { xs: '560px', md: '680px' },
-            maxHeight: { xs: '560px', md: '680px' },
+            height: '100%',
+            minHeight: 460,
           }}
         >
             {quadrants.map((quadrant) => (
@@ -535,6 +535,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
                 })}
                 sx={{
                   minHeight: 0,
+                  containerType: 'inline-size',
                   '&[data-global-drag-over="true"] > .MuiCard-root': {
                     border: `2px dashed ${quadrant.color}`,
                     boxShadow: `0 0 0 3px ${quadrant.color}12`,
@@ -561,20 +562,18 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
                     })
                   }}
                 >
-                  {/* 简洁头部 */}
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 2, pt: 1.75, pb: 1.5 }}>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography variant="subtitle2" sx={{ display: 'flex', alignItems: 'center', gap: 0.875, fontWeight: 600, color: 'text.primary', lineHeight: 1.25 }}>
-                        <Box component="span" sx={{ width: 7, height: 7, borderRadius: 99, flexShrink: 0, bgcolor: quadrant.color }} />
-                        {quadrant.title}
-                      </Typography>
-                      <Typography variant="caption" sx={{ display: 'block', mt: 0.25, pl: '15px', color: 'text.secondary', lineHeight: 1.2, fontSize: '0.72rem' }}>
-                        {quadrant.subtitle}
-                      </Typography>
-                    </Box>
+                  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.875, px: 2, pt: 1.5, pb: 1.25 }}>
+                    <Box component="span" sx={{ width: 7, height: 7, borderRadius: 99, flexShrink: 0, alignSelf: 'center', bgcolor: quadrant.color }} />
+                    <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600, lineHeight: 1.25 }}>
+                      {quadrant.title}
+                    </Typography>
+                    <Typography variant="caption" noWrap sx={{ flex: 1, color: 'text.secondary', lineHeight: 1.2, fontSize: '0.72rem' }}>
+                      {quadrant.subtitle}
+                    </Typography>
                     <Box
                       aria-label={`${quadrant.todos.length} 项待办`}
                       sx={{
+                        flexShrink: 0,
                         fontSize: '0.8rem',
                         color: 'text.secondary',
                         fontVariantNumeric: 'tabular-nums',
@@ -622,7 +621,15 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
                           }
                         }}
                       >
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.625 }}>
+                        <Box sx={{
+                          display: 'grid',
+                          gridTemplateColumns: 'minmax(0, 1fr)',
+                          alignContent: 'start',
+                          alignItems: 'start',
+                          gap: 0.625,
+                          '@container (min-width: 640px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+                          '& > [aria-hidden="true"]': { gridColumn: '1 / -1' },
+                        }}>
                           <ProgressiveItems items={quadrant.todos} renderItem={renderTodoItem} />
                         </Box>
                       </Box>
@@ -743,7 +750,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       />
 
       {/* 主内容区域 */}
-      <Box sx={{ flex: 1, p: 3, overflow: 'auto', position: 'relative' }}>
+      <Box sx={{ flex: 1, minHeight: 0, p: 3, overflow: 'auto', position: 'relative' }}>
         {effectiveViewMode === 'quadrant' ? renderQuadrantView() : renderFocusView()}
         {draggedTodo && effectiveViewMode === 'quadrant' && ['top', 'right', 'bottom', 'left'].map((edge) => (
           <Box key={edge} onDragOver={(event) => handleDragOver(event, 'focus-edge')} onDrop={handleDropFocus}

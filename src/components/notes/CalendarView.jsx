@@ -473,51 +473,13 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
           minHeight: 0 // 允许收缩
         }}
       >
-        {/* 星期标题 */}
-        <Box
-          sx={(muiTheme) => ({
-            display: 'grid',
-            gridTemplateColumns: 'repeat(7, minmax(80px, 1fr))',
-            gap: 0,
-            mb: 2,
-            border: `1px solid ${theme.palette.divider}`,
-            borderRadius: 1,
-            overflow: 'hidden',
-            minWidth: '560px',
-            // 与下方日期格同一材质：面板内的分组底色，设了壁纸时不会变成一条白块
-            backgroundColor: muiTheme.custom?.surface?.inset
-          })}
-        >
-          {weekDays.map((day, index) => (
-            <Box
-              key={day}
-              sx={{
-                textAlign: 'center',
-                py: 1.5,
-                borderRight: index < 6 ? `1px solid ${theme.palette.divider}` : 'none'
-              }}
-            >
-              <Typography
-                variant="subtitle2"
-                sx={{
-                  color: theme.palette.text.primary,
-                  fontWeight: 600,
-                  fontSize: { xs: '0.75rem', sm: '0.875rem' } // 小屏幕字体更小
-                }}
-              >
-                {day}
-              </Typography>
-            </Box>
-          ))}
-        </Box>
-
-        {/* 日历网格 */}
         <Box
           sx={{
             border: `1px solid ${theme.palette.divider}`,
             borderRadius: 1,
             overflow: 'hidden',
-            // 有壁纸时与首页卡片同一种分组底色，壁纸里的暗块不会透到日期格上
+            minWidth: '562px',
+            boxSizing: 'border-box',
             backgroundColor: theme.custom?.onWallpaper ? theme.custom.surface.inset : 'transparent',
             flex: 1,
             display: 'flex',
@@ -529,10 +491,37 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
             sx={{
               display: 'grid',
               gridTemplateColumns: 'repeat(7, minmax(80px, 1fr))',
+              flex: '0 0 28px',
+              boxSizing: 'border-box',
+              borderBottom: `1px solid ${theme.palette.divider}`,
+              backgroundColor: theme.custom?.surface?.inset,
+            }}
+          >
+            {weekDays.map((day, index) => (
+              <Typography
+                key={day}
+                sx={{
+                  display: 'grid',
+                  placeItems: 'center',
+                  color: 'text.secondary',
+                  fontSize: '12px',
+                  borderRight: index < 6 ? `1px solid ${theme.palette.divider}` : 'none',
+                }}
+              >
+                {day}
+              </Typography>
+            ))}
+          </Box>
+
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(7, minmax(80px, 1fr))',
               gridTemplateRows: `repeat(${Math.ceil(calendarDays.length / 7)}, minmax(100px, 1fr))`, // 自适应高度
               minWidth: '560px',
               width: '100%',
-              height: '100%'
+              flex: 1,
+              minHeight: 0
             }}
           >
             {calendarDays.map((dayInfo, index) => {
