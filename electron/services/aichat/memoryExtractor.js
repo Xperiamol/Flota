@@ -92,14 +92,14 @@ class MemoryExtractor {
     if (!this.isEnabled()) return Promise.resolve([]);
     const key = conversationId || 'default';
     const prev = this._queues.get(key) || Promise.resolve();
-    const next = prev.catch(() => {}).then(() => this._process(messages, assistantText));
+    const next = prev.catch(() => {}).then(() => this._process(messages, assistantText, conversationId));
     this._queues.set(key, next);
     next.finally(() => { if (this._queues.get(key) === next) this._queues.delete(key); });
     return next;
   }
 
   /** @private */
-  async _process(messages, assistantText) {
+  async _process(messages, _assistantText, conversationId) {
     const userMessages = (messages || []).filter((m) => m?.role === 'user');
     const userText = messageText(userMessages[userMessages.length - 1]).trim();
     const explicit = EXPLICIT_MEMORY_RE.test(userText);
@@ -131,7 +131,15 @@ class MemoryExtractor {
         if (op?.op === 'delete' && !(explicit && FORGET_MEMORY_RE.test(userText))) continue;
         if (!explicit && (op?.durable !== true || Number(op.confidence) < .9 || !Number.isFinite(Number(op.confidence)) ||
           typeof op.evidence !== 'string' || op.evidence.trim().length < 4 || !userText.includes(op.evidence.trim()) || !AUTO_LAYERS.includes(op.layer))) continue;
-        const change = await this._apply(op, existingById);
+        const proposedQuote = typeof op?.evidence === 'string' ? op.evidence.trim() : '';
+        const quote = proposedQuote && userText.includes(proposedQuote) ? proposedQuote : userText.slice(0, 160);
+        const evidence = { conversationId, at: Date.now() };
+        if (!SENSITIVE_RE.test(quote)) evidence.quote = quote;
+        const change = await this._apply(op, existingById, {
+          source: 'ai_auto',
+          metadata: { source: 'ai_auto', evidence },
+          ...(!explicit ? { skipForgotten: true } : {}),
+        });
         if (change) changes.push(change);
       } catch (error) {
         this.logger?.warn?.('MemoryExtractor', 'apply failed', { op: op?.op, error: error.message });
@@ -144,7 +152,7 @@ class MemoryExtractor {
   }
 
   /** @private */
-  async _apply(op, existingById) {
+  async _apply(op, existingById, options) {
     const kind = String(op?.op || '').toLowerCase();
     const content = truncate(op?.content, MAX_CONTENT_LEN);
     const id = Number(op?.id);
@@ -155,8 +163,7 @@ class MemoryExtractor {
       const res = await this.mem0Service.addMemory(USER_ID, content, {
         memoryLayer: layer,
         category: layer === 'profile' ? 'preference' : 'general',
-        source: 'ai_auto',
-        metadata: { source: 'ai_auto' },
+        ...options,
       });
       if (!res?.success || res.deduplicated) return null;
       // 守门器判定为旧记忆的新说法时，表现为替代
@@ -167,11 +174,11 @@ class MemoryExtractor {
 
     // 只允许改动这轮检索出来、模型看得见的记忆，防止模型编造 ID 改到别的条目
     const target = existingById.get(id);
-    if (!target) return null;
+    if (!target || target.source_key) return null;
 
     if (kind === 'update') {
       if (content.length < 4 || SENSITIVE_RE.test(content) || content === target.content) return null;
-      const res = await this.mem0Service.supersedeMemory(USER_ID, id, content, { source: 'ai_auto', metadata: { source: 'ai_auto' } });
+      const res = await this.mem0Service.supersedeMemory(USER_ID, id, content, options);
       if (!res) return null;
       return { op: 'update', id: res.id, previousId: id, content, previousContent: res.previousContent, layer: target.memory_layer };
     }

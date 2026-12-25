@@ -7,6 +7,7 @@ import {
   ButtonBase,
   Alert,
   CircularProgress,
+  Collapse,
   LinearProgress,
   List,
   ListItem,
@@ -32,6 +33,8 @@ import {
   CheckCircleOutline as CheckIcon,
 } from '../common/AppIcons';
 import AppContextMenu from '../common/AppContextMenu';
+import PanelIconButton from '../common/PanelIconButton';
+import { confirmAction, notifySuccess, notifyWithAction } from '../../utils/notify';
 import {
   rowActionRevealSx,
   settingsRowSx,
@@ -302,6 +305,10 @@ const Mem0Settings = () => {
   const [status, setStatus] = useState(null);
   const [stats, setStats] = useState(null);
   const [memories, setMemories] = useState([]);
+  const [expandedId, setExpandedId] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [forgotten, setForgotten] = useState([]);
+  const [showForgotten, setShowForgotten] = useState(false);
   const [layer, setLayer] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState(null);
@@ -334,11 +341,13 @@ const Mem0Settings = () => {
   const loadData = useCallback(async () => {
     if (!api) return;
     try {
-      const [statsResult, listResult] = await Promise.all([
+      const [statsResult, forgottenResult, listResult] = await Promise.all([
         api.stats({ userId: USER_ID }),
+        api.forgotten({ userId: USER_ID }),
         api.get({ userId: USER_ID, options: { limit: 300, ...(layer !== 'all' ? { layer } : {}) } }),
       ]);
       if (statsResult?.success) setStats(statsResult.stats);
+      if (forgottenResult?.success) setForgotten(forgottenResult.memories);
       setMemories(listResult?.success && Array.isArray(listResult.memories) ? listResult.memories : []);
     } catch (error) {
       showError(error, '加载记忆失败');
@@ -359,6 +368,24 @@ const Mem0Settings = () => {
     if (wasReadyRef.current && ready && !status?.reindex) loadData();
     wasReadyRef.current = ready;
   }, [ready, status?.reindex, loadData]);
+
+  useEffect(() => {
+    if (!ready || expandedId == null) return;
+    let active = true;
+    api.history({ memoryId: expandedId }).then((result) => {
+      if (!active) return;
+      if (result?.success) setHistory(result.history);
+      else setMessage({ type: 'error', text: result?.error || '读取历史失败' });
+    }).catch((error) => {
+      if (active) showError(error, '读取历史失败');
+    });
+    return () => { active = false; };
+  }, [api, expandedId, ready, showError]);
+
+  const toggleHistory = (id) => {
+    setHistory([]);
+    setExpandedId((current) => current === id ? null : id);
+  };
 
   const handleRetry = async () => {
     setRetrying(true);
@@ -443,14 +470,46 @@ const Mem0Settings = () => {
     setSearchResults(null);
   };
 
-  const handleDelete = async (memory) => {
-    const result = await api.delete({ memoryId: memory.id });
-    if (!result?.success) {
-      setMessage({ type: 'error', text: result?.error || '删除失败' });
+  const handleRestore = async (memoryId) => {
+    const result = await api.restore({ memoryId });
+    if (!result?.restored) {
+      setMessage({ type: 'error', text: result?.error || '恢复失败' });
       return;
     }
-    setSearchResults((prev) => (prev ? prev.filter((m) => m.id !== memory.id) : prev));
-    loadData();
+    notifySuccess('已恢复记忆');
+    await loadData();
+    if (searchResults) await handleSearch();
+  };
+
+  const handleForget = async (memory) => {
+    const result = await api.forget({ memoryId: memory.id });
+    if (!result?.success) {
+      setMessage({ type: 'error', text: result?.error || '忘记失败' });
+      return;
+    }
+    setExpandedId((current) => current === memory.id ? null : current);
+    setSearchResults((prev) => prev?.filter((m) => m.id !== memory.id) ?? null);
+    if (result.restorable) {
+      notifyWithAction('已忘记', { label: '撤销', onClick: () => handleRestore(memory.id) });
+    } else {
+      notifySuccess('已忘记');
+    }
+    await loadData();
+  };
+
+  const handlePurge = async (memoryId) => {
+    if (!await confirmAction({
+      title: '彻底删除这条记忆？',
+      message: '历史版本也会删除。此操作不可撤销。',
+      confirmText: '彻底删除',
+      danger: true,
+    })) return;
+    const result = await api.purge({ memoryId });
+    if (!result?.success) {
+      setMessage({ type: 'error', text: result?.error || '彻底删除失败' });
+      return;
+    }
+    await loadData();
   };
 
   const handleSaveEdit = async () => {
@@ -459,9 +518,13 @@ const Mem0Settings = () => {
       setMessage({ type: 'error', text: result?.error || '保存失败' });
       return;
     }
-    setSearchResults((prev) => (prev ? prev.map((m) => (m.id === editing.id ? { ...m, content: editing.content.trim() } : m)) : prev));
+    if (expandedId === editing.id && result.id !== editing.id) {
+      setHistory([]);
+      setExpandedId(result.id);
+    }
     setEditing(null);
-    loadData();
+    await loadData();
+    if (searchResults) await handleSearch();
   };
 
   const handleClearAll = async () => {
@@ -469,6 +532,8 @@ const Mem0Settings = () => {
     setClearDialogOpen(false);
     if (result?.success) {
       clearSearch();
+      setExpandedId(null);
+      setShowForgotten(false);
       setMessage({ type: 'success', text: '已清空全部记忆' });
       loadData();
     } else {
@@ -607,7 +672,7 @@ const Mem0Settings = () => {
               <Button size="small" onClick={handleCleanup} disabled={cleaning}>
                 {cleaning ? '清理中…' : '清理过期'}
               </Button>
-              <Button size="small" color="error" onClick={() => setClearDialogOpen(true)} disabled={!stats?.active}>
+              <Button size="small" color="error" onClick={() => setClearDialogOpen(true)} disabled={!stats?.active && !forgotten.length && !stats?.superseded}>
                 清空
               </Button>
             </Box>
@@ -658,41 +723,86 @@ const Mem0Settings = () => {
                     ...settingsRowSx(theme),
                     ...rowActionRevealSx,
                     position: 'relative',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 1.5,
+                    display: 'block',
                     pr: 5,
                   })}
                 >
-                  <Box sx={(theme) => ({
-                    flexShrink: 0, width: 8, height: 8, mt: '7px', borderRadius: '2px',
-                    bgcolor: alpha(theme.palette.primary.main, LAYER_BY_ID[memory.memory_layer]?.shade ?? 0.3),
-                  })} />
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="body2" sx={{ wordBreak: 'break-word', whiteSpace: 'pre-line', lineHeight: 1.55 }}>
-                      {memory.content}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, fontVariantNumeric: 'tabular-nums' }}>
-                      {[
-                        LAYER_BY_ID[memory.memory_layer]?.label,
-                        SOURCE_LABELS[memory.source],
-                        formatDate(memory.updated_at || memory.created_at),
-                        searchResults && memory.vecScore != null ? `相关度 ${Math.round(memory.vecScore * 100)}%` : null,
-                      ].filter(Boolean).join(' · ')}
-                    </Typography>
-                  </Box>
-                  <IconButton
-                    onClick={(e) => setMenu({ anchor: { el: e.currentTarget }, memory })}
-                    aria-label="更多操作"
-                    size="small"
-                    className="row-inline-action"
-                    sx={{ position: 'absolute', right: 4, top: 12, width: 28, height: 28, zIndex: 3, padding: 0 }}
+                  <ButtonBase
+                    onClick={() => toggleHistory(memory.id)}
+                    aria-expanded={expandedId === memory.id}
+                    sx={{ width: '100%', justifyContent: 'flex-start', alignItems: 'flex-start', textAlign: 'left', gap: 1.5 }}
                   >
-                    <MoreVertIcon fontSize="small" />
-                  </IconButton>
+                    <Box sx={(theme) => ({
+                      flexShrink: 0, width: 8, height: 8, mt: '7px', borderRadius: '2px',
+                      bgcolor: alpha(theme.palette.primary.main, LAYER_BY_ID[memory.memory_layer]?.shade ?? 0.3),
+                    })} />
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="body2" sx={{ wordBreak: 'break-word', whiteSpace: 'pre-line', lineHeight: 1.55 }}>
+                        {memory.content}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, fontVariantNumeric: 'tabular-nums' }}>
+                        {[
+                          LAYER_BY_ID[memory.memory_layer]?.label,
+                          SOURCE_LABELS[memory.source],
+                          formatDate(memory.updated_at || memory.created_at),
+                          searchResults && memory.vecScore != null ? `相关度 ${Math.round(memory.vecScore * 100)}%` : null,
+                        ].filter(Boolean).join(' · ')}
+                      </Typography>
+                    </Box>
+                  </ButtonBase>
+                  <Collapse in={expandedId === memory.id} timeout={0} unmountOnExit>
+                    <Box sx={{ mt: 1, pl: 2.5, overflowWrap: 'anywhere' }}>
+                      {memory.metadata?.evidence?.quote && (
+                        <Typography variant="body2">原话：“{memory.metadata.evidence.quote}”</Typography>
+                      )}
+                      {(memory.source === 'user_note' || memory.source_key?.startsWith('note:')) && memory.metadata?.title ? (
+                        <Typography variant="body2">来自 {memory.metadata.title}</Typography>
+                      ) : memory.metadata?.evidence?.conversationId != null ? (
+                        <Typography variant="body2">来自对话</Typography>
+                      ) : !memory.metadata?.evidence?.quote && (
+                        <Typography variant="body2" color="text.secondary">没有记录来源</Typography>
+                      )}
+                      {history.map((entry) => (
+                        <Typography key={entry.id} variant="body2" color="text.secondary">
+                          之前：{entry.content} · {formatDate(entry.created_at)}
+                        </Typography>
+                      ))}
+                    </Box>
+                  </Collapse>
+                  <PanelIconButton
+                    onClick={(e) => setMenu({ anchor: { el: e.currentTarget }, memory })}
+                    title="更多操作"
+                    size="sm"
+                    className="row-inline-action"
+                    sx={{ position: 'absolute', right: 4, top: 12, zIndex: 3 }}
+                  >
+                    <MoreVertIcon />
+                  </PanelIconButton>
                 </ListItem>
               ))}
             </List>
+          )}
+          {forgotten.length > 0 && (
+            <Box sx={{ mt: 2 }}>
+              <Button size="small" aria-expanded={showForgotten} onClick={() => setShowForgotten((open) => !open)}>
+                最近忘记（{forgotten.length}）
+              </Button>
+              <Collapse in={showForgotten} timeout={0} unmountOnExit>
+                <List disablePadding>
+                  {forgotten.map((memory) => (
+                    <ListItem key={memory.id} sx={(theme) => ({ ...settingsRowSx(theme), gap: 1, flexWrap: 'wrap' })}>
+                      <ListItemText
+                        primary={memory.content}
+                        secondary={`${Math.max(0, Math.ceil((memory.expires_at - Date.now()) / 86400000))} 天后清除`}
+                        sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+                      />
+                      <Button size="small" onClick={() => handleRestore(memory.id)}>恢复</Button>
+                      <Button size="small" color="error" onClick={() => handlePurge(memory.id)}>彻底删除</Button>
+                    </ListItem>
+                  ))}
+                </List>
+              </Collapse>
+            </Box>
           )}
         </Box>
       )}
@@ -702,7 +812,7 @@ const Mem0Settings = () => {
         onClose={() => setMenu(null)}
         items={[
           { key: 'edit', label: '编辑', icon: <EditIcon fontSize="small" />, onClick: () => setEditing({ id: menu.memory.id, content: menu.memory.content }) },
-          { key: 'delete', label: '删除', icon: <DeleteIcon fontSize="small" />, danger: true, onClick: () => handleDelete(menu.memory) },
+          { key: 'forget', label: '忘记', icon: <DeleteIcon fontSize="small" />, danger: true, onClick: () => handleForget(menu.memory) },
         ]}
       />
 

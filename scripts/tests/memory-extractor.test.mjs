@@ -6,11 +6,12 @@ const { MemoryExtractor } = createRequire(import.meta.url)('../../electron/servi
 const preference = '我长期习惯用中文交流，回答时请尽量简洁。';
 const operation = { op: 'add', layer: 'profile', content: '用户长期偏好简洁的中文回答', durable: true, confidence: .95, evidence: preference };
 function fixture(operations = [operation], existing = []) {
-  const calls = { search: 0, generate: [], saved: [], deleted: [] };
+  const calls = { search: 0, generate: [], saved: [], superseded: [], deleted: [] };
   const mem0Service = {
     isAvailable: () => true, getSetting: () => true,
     searchMemories: async () => { calls.search++; return existing; },
     addMemory: async (...args) => { calls.saved.push(args); return { success: true, id: 2 }; },
+    supersedeMemory: async (...args) => { calls.superseded.push(args); return { id: 3 }; },
     softDeleteMemory: (id) => { calls.deleted.push(id); return { previousContent: '旧偏好' }; },
   };
   const extractor = new MemoryExtractor({ mem0Service, generate: async (messages) => {
@@ -34,6 +35,14 @@ test('eligible automatic extraction is limited across conversations, explicit re
   assert.equal(calls.generate.length, 1);
   assert.equal((await turn('请记住：我喜欢简洁的中文回答。')).length, 1);
   assert.equal(calls.saved.length, 2);
+  const auto = calls.saved[0][2];
+  assert.equal(auto.skipForgotten, true);
+  assert.equal(auto.metadata.evidence.quote, preference);
+  assert.equal(auto.metadata.evidence.conversationId, 'one');
+  assert.ok(Number.isFinite(auto.metadata.evidence.at));
+  const explicit = calls.saved[1][2];
+  assert.equal(explicit.skipForgotten, undefined);
+  assert.equal(explicit.metadata.evidence.quote, '请记住：我喜欢简洁的中文回答。');
 });
 
 test('automatic extraction resumes after cooldown', async () => {
@@ -77,4 +86,23 @@ test('sensitive input and disabled memory do not invoke extraction', async () =>
   mem0Service.getSetting = () => false;
   await turn(preference);
   assert.equal(calls.search, 0);
+});
+
+test('updates store validated evidence from the same conversation', async () => {
+  const existing = [{ id: 7, content: '旧偏好', memory_layer: 'profile' }];
+  const { turn, calls } = fixture([{ ...operation, op: 'update', id: 7 }], existing);
+  await turn(preference, 'updated-thread');
+  const options = calls.superseded[0][3];
+  assert.equal(options.metadata.evidence.quote, preference);
+  assert.equal(options.metadata.evidence.conversationId, 'updated-thread');
+});
+
+test('explicit quotes use a verified substring or the first 160 characters', async () => {
+  const text = '请记住：我常在图书馆读书。' + '甲'.repeat(160);
+  const verified = fixture([{ ...operation, evidence: '我常在图书馆读书' }]);
+  await verified.turn(text);
+  assert.equal(verified.calls.saved[0][2].metadata.evidence.quote, '我常在图书馆读书');
+  const unverified = fixture([{ ...operation, evidence: '模型猜测' }]);
+  await unverified.turn(text);
+  assert.equal(unverified.calls.saved[0][2].metadata.evidence.quote, text.slice(0, 160));
 });

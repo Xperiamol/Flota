@@ -84,6 +84,7 @@ const CHAIN_RETENTION_DAYS = 30; // 被替代 / 软删除的记忆保留多久�
 
 // 软删除标记：superseded_by = -1。所有读取都只看 superseded_by IS NULL。
 const SOFT_DELETED = -1;
+const CHAIN_RETENTION_MS = CHAIN_RETENTION_DAYS * 86400000;
 
 // ── 向量模型 ──────────────────────────────────────
 const LEGACY_MODEL = 'Xenova/all-MiniLM-L6-v2';
@@ -632,19 +633,33 @@ class Mem0Service extends EventEmitter {
       const rows = this.db.prepare(`
         SELECT id, content, embedding_blob, embedding, embedding_model
         FROM mem0_memories
-        WHERE user_id = ? AND memory_layer = ? AND superseded_by IS NULL AND source_key IS NULL
+        WHERE user_id = ? AND memory_layer = ? AND superseded_by IS NULL AND source_key IS NULL AND ${visibleMemorySql}
         ORDER BY created_at DESC LIMIT 300
       `).all(userId, layer);
 
-      const match = findDuplicateMemory(
-        content, new Float32Array(embedding), rows.map(row => row.content),
-        rows.map(row => this._rowVectorBlob(row)), DEDUP_VECTOR_MIN, DEDUP_BIGRAM_MIN
-      );
+      const match = this._matchDuplicate(content, embedding, rows);
       return match ? { id: rows[match.index].id, exact: match.exact } : null;
     } catch (error) {
       console.warn('[Mem0] Dedup check warning:', error.message);
       return null;
     }
+  }
+
+  _matchDuplicate(content, embedding, rows) {
+    return findDuplicateMemory(
+      content, new Float32Array(embedding), rows.map(row => row.content),
+      rows.map(row => this._rowVectorBlob(row)), DEDUP_VECTOR_MIN, DEDUP_BIGRAM_MIN
+    );
+  }
+
+  isForgotten(userId, content, embedding) {
+    const rows = this.db.prepare(`
+      SELECT content, embedding_blob, embedding, embedding_model
+      FROM mem0_memories
+      WHERE user_id = ? AND superseded_by = ? AND updated_at >= ?
+        AND memory_layer IN ('profile', 'semantic') AND ${visibleMemorySql}
+    `).all(userId, SOFT_DELETED, Date.now() - CHAIN_RETENTION_MS);
+    return !!this._matchDuplicate(content, embedding, rows);
   }
 
   /** 容量限制：先淘汰自动生成、少被用到的；用户手动添加的最后才动 @private */
@@ -691,6 +706,10 @@ class Mem0Service extends EventEmitter {
 
     const finalContent = this._truncateContent(content.trim(), layer);
     const embedding = await this.textToVector(finalContent);
+
+    if (options.skipForgotten === true && this.isForgotten(userId, finalContent, embedding)) {
+      return { success: false, forgotten: true };
+    }
 
     const dup = this._findDuplicate(userId, finalContent, embedding, layer);
     if (dup) {
@@ -977,21 +996,37 @@ class Mem0Service extends EventEmitter {
 
   async updateMemory(memoryId, content, options = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
-    const old = this.db.prepare(`SELECT category, memory_layer, metadata FROM mem0_memories WHERE id = ? AND ${visibleMemorySql}`).get(memoryId);
+    const old = this.db.prepare(`
+      SELECT user_id, category, memory_layer, metadata, source_key FROM mem0_memories
+      WHERE id = ? AND superseded_by IS NULL AND ${visibleMemorySql}
+    `).get(memoryId);
     if (!old) return { success: false, updated: false };
 
     const category = options.category || old.category;
     const layer = this._resolveLayer(category, { ...options, memoryLayer: options.memoryLayer || old.memory_layer });
-    const metadataStr = JSON.stringify(options.metadata || safeParse(old.metadata));
+    const metadata = options.metadata || safeParse(old.metadata) || {};
+    if (!old.source_key) {
+      const nextMetadata = { ...metadata };
+      // 原话只证明编辑前的内容。
+      if (!options.metadata) delete nextMetadata.evidence;
+      const replacement = await this.supersedeMemory(old.user_id, memoryId, content, {
+        ...options, category, memoryLayer: layer, source: 'user_manual', metadata: nextMetadata,
+      });
+      return replacement
+        ? { success: true, id: replacement.id, updated: true }
+        : { success: false, updated: false };
+    }
+
     const truncated = this._truncateContent(content, layer);
     const embedding = await this.textToVector(truncated);
     const result = this.db.prepare(`
       UPDATE mem0_memories
       SET content = ?, embedding = NULL, embedding_blob = ?, embedding_model = ?,
           metadata = ?, category = ?, memory_layer = ?, updated_at = ?
-      WHERE id = ? AND ${visibleMemorySql}
-    `).run(truncated, this.vectorToBlob(embedding), this.activeModel, metadataStr, category, layer, Date.now(), memoryId);
-    return { success: true, id: memoryId, updated: result.changes > 0 };
+      WHERE id = ? AND superseded_by IS NULL AND ${visibleMemorySql}
+    `).run(truncated, this.vectorToBlob(embedding), this.activeModel, JSON.stringify(metadata), category, layer, Date.now(), memoryId);
+    const updated = result.changes > 0;
+    return { success: updated, id: memoryId, updated };
   }
 
   /**
@@ -999,27 +1034,115 @@ class Mem0Service extends EventEmitter {
    */
   async supersedeMemory(userId, oldId, content, options = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
-    const old = this.db.prepare(
-      `SELECT category, memory_layer, content, ${memoryNoteIdSql('mem0_memories')} AS note_id
-       FROM mem0_memories WHERE id = ? AND superseded_by IS NULL AND ${visibleMemorySql}`
-    ).get(oldId);
+    const selectOld = this.db.prepare(`
+      SELECT category, memory_layer, memory_type, source_key, content,
+             ${memoryNoteIdSql('mem0_memories')} AS note_id
+      FROM mem0_memories
+      WHERE id = ? AND user_id = ? AND superseded_by IS NULL AND ${visibleMemorySql}
+    `);
+    const old = selectOld.get(oldId, userId);
     if (!old) return null;
-    const finalContent = this._truncateContent(String(content).trim(), old.memory_layer);
+    const layer = options.memoryLayer || old.memory_layer;
+    const finalContent = this._truncateContent(String(content).trim(), layer);
     const embedding = await this.textToVector(finalContent);
-    if (!this._memoryIsVisible(oldId)) return null;
-    const newId = this._insertMemory(userId, finalContent, embedding, old.category, old.memory_layer,
-      options.source || 'ai_auto', old.note_id == null ? options : { ...options, sourceKey: `note:${old.note_id}` });
-    this._markSuperseded(oldId, newId);
-    return { id: newId, previousContent: old.content };
+    return this.db.transaction(() => {
+      if (!selectOld.get(oldId, userId)) return null;
+      if (options.skipForgotten === true && this.isForgotten(userId, finalContent, embedding)) return null;
+      const sourceKey = old.source_key || (old.note_id == null ? null : `note:${old.note_id}`);
+      const newId = this._insertMemory(userId, finalContent, embedding, options.category || old.category, layer,
+        options.source || 'ai_auto', { ...options, memoryType: options.memoryType || old.memory_type, sourceKey });
+      this._markSuperseded(oldId, newId);
+      return { id: newId, previousContent: this._visibleMemoryText(old) };
+    }).immediate();
   }
 
-  /** 软删除（30 天内可撤销） */
+  getMemoryHistory(memoryId) {
+    if (!this.db) throw new Error('Mem0 database not ready');
+    const root = this.db.prepare(`SELECT id, user_id FROM mem0_memories WHERE id = ? AND ${visibleMemorySql}`).get(memoryId);
+    if (!root) return [];
+    const predecessors = this.db.prepare(`
+      SELECT id, content, metadata, source, source_key, created_at, updated_at
+      FROM mem0_memories
+      WHERE superseded_by = ? AND user_id = ? AND ${visibleMemorySql}
+      ORDER BY updated_at DESC, id DESC
+    `);
+    const history = [];
+    const seen = new Set([root.id]);
+    let pending = [root.id];
+    for (let depth = 0; depth < 20 && pending.length; depth++) {
+      const next = [];
+      for (const id of pending) {
+        for (const row of predecessors.all(id, root.user_id)) {
+          if (seen.has(row.id)) continue;
+          seen.add(row.id);
+          next.push(row.id);
+          const { source_key, ...entry } = row;
+          history.push({ ...entry, content: this._visibleMemoryText(row), metadata: safeParse(row.metadata) });
+        }
+      }
+      pending = next;
+    }
+    return history;
+  }
+
+  getForgottenMemories(userId, limit = 50) {
+    if (!this.db) throw new Error('Mem0 database not ready');
+    return this.db.prepare(`
+      SELECT id, content, metadata, source, source_key, created_at, updated_at
+      FROM mem0_memories
+      WHERE user_id = ? AND superseded_by = ? AND updated_at >= ? AND ${visibleMemorySql}
+      ORDER BY updated_at DESC, id DESC LIMIT ?
+    `).all(userId, SOFT_DELETED, Date.now() - CHAIN_RETENTION_MS, limit).map(row => ({
+      ...row, content: this._visibleMemoryText(row), metadata: safeParse(row.metadata),
+      expires_at: row.updated_at + CHAIN_RETENTION_MS,
+    }));
+  }
+
+  restoreMemory(memoryId) {
+    if (!this.db) throw new Error('Mem0 database not ready');
+    const now = Date.now();
+    const result = this.db.prepare(`
+      UPDATE mem0_memories SET superseded_by = NULL, updated_at = ?
+      WHERE id = ? AND superseded_by = ? AND updated_at >= ? AND ${visibleMemorySql}
+    `).run(now, memoryId, SOFT_DELETED, now - CHAIN_RETENTION_MS);
+    return { restored: result.changes > 0 };
+  }
+
+  purgeMemory(memoryId) {
+    if (!this.db) throw new Error('Mem0 database not ready');
+    const result = this.db.prepare(`
+      WITH RECURSIVE history(id, user_id) AS (
+        SELECT id, user_id FROM mem0_memories WHERE id = ? AND ${visibleMemorySql}
+        UNION
+        SELECT m.id, m.user_id FROM mem0_memories m JOIN history h
+          ON m.superseded_by = h.id AND m.user_id = h.user_id
+      )
+      DELETE FROM mem0_memories WHERE id IN (SELECT id FROM history)
+    `).run(memoryId);
+    return { success: result.changes > 0 };
+  }
+
+  forgetMemory(memoryId) {
+    const result = this.softDeleteMemory(memoryId);
+    return { success: !!result, restorable: result?.restorable === true };
+  }
+
   softDeleteMemory(memoryId) {
     if (!this.db) throw new Error('Mem0 database not ready');
-    const row = this.db.prepare(`SELECT content FROM mem0_memories WHERE id = ? AND superseded_by IS NULL AND ${visibleMemorySql}`).get(memoryId);
-    if (!row) return null;
-    this._markSuperseded(memoryId, SOFT_DELETED);
-    return { previousContent: row.content };
+    return this.db.transaction(() => {
+      const row = this.db.prepare(`
+        SELECT content, source, source_key FROM mem0_memories
+        WHERE id = ? AND superseded_by IS NULL AND ${visibleMemorySql}
+      `).get(memoryId);
+      if (!row) return null;
+      if (row.source_key) {
+        return this.purgeMemory(memoryId).success
+          ? { previousContent: this._visibleMemoryText(row), restorable: false }
+          : null;
+      }
+      this._markSuperseded(memoryId, SOFT_DELETED);
+      return { previousContent: this._visibleMemoryText(row), restorable: true };
+    }).immediate();
   }
 
   /**
@@ -1078,7 +1201,7 @@ class Mem0Service extends EventEmitter {
     removed += this.db.prepare(`
       DELETE FROM mem0_memories
       WHERE user_id = ? AND superseded_by IS NOT NULL AND updated_at < ?
-    `).run(userId, now - CHAIN_RETENTION_DAYS * 86400000).changes;
+    `).run(userId, now - CHAIN_RETENTION_MS).changes;
 
     // 3. 冷存降级：长期未访问的降低重要度
     this.db.prepare(`

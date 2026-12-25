@@ -226,11 +226,15 @@ class AIChatService {
         if (prepared.error) return JSON.stringify({ success: false, error: prepared.error });
         return JSON.stringify(await this._pendingActions.create(name, prepared.args, context, { preview: prepared.preview }));
       }
-      return JSON.stringify(await this._pendingActions.create(name, args, context));
+      const actionContext = MEMORY_TOOLS.has(name) && options.conversationId != null
+        ? { ...context, conversationId: options.conversationId }
+        : context;
+      return JSON.stringify(await this._pendingActions.create(name, args, actionContext));
     }
     const result = await dispatchTool(name, args, {
       onChunk: typeof options.onChunk === 'function' ? options.onChunk : null,
-      abortSignal: options.abortSignal
+      abortSignal: options.abortSignal,
+      conversationId: options.conversationId,
     }, this._toolServices(options.contextPackage));
     this._notifyNotesChanged(name, args, result);
     if (['create_todo', 'create_todos'].includes(name)) {
@@ -499,6 +503,7 @@ class AIChatService {
         requireConfirmation: false,
         onChunk: typeof runtime.onChunk === 'function' ? runtime.onChunk : null,
         abortSignal: runtime.abortSignal,
+        conversationId: action.context?.conversationId ?? runtime.conversationId,
       });
       const parsed = safeJsonParse(result);
       const success = !(parsed?.error || parsed?.success === false);
@@ -659,6 +664,7 @@ class AIChatService {
             contextPackage: options.contextPackage,
             onChunk: runtime.onChunk,
             abortSignal: runtime.abortSignal,
+            conversationId: options.conversationId,
           });
         },
         // 回复声称已准备好确认卡、本轮却没有调用写入工具：追加一轮纠正

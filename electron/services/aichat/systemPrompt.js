@@ -27,7 +27,7 @@ const getSystemPrompt = async ({ mem0Service, imageReadingEnabled = true }) => {
   let profileSection = '';
   try {
     if (mem0Service?.isAvailable() && typeof mem0Service.getProfileMemories === 'function') {
-      const profiles = await mem0Service.getProfileMemories('current_user');
+      const profiles = await mem0Service.getProfileMemories('current_user', PROFILE_INJECT_LIMIT);
       if (profiles && profiles.length > 0) {
         const items = profiles
           .slice(0, PROFILE_INJECT_LIMIT)
@@ -133,9 +133,11 @@ const buildContextSection = (contextPackage = {}) => {
   if (Array.isArray(contextPackage.memories) && contextPackage.memories.length > 0) {
     sections.push([
       '### 相关长期记忆',
-      ...contextPackage.memories.slice(0, 8).map((memory, index) =>
-        `${index + 1}. ${memory.memory_layer ? `[${memory.memory_layer}] ` : ''}${truncate(memory.content, 260)}${memory.stalenessLabel ? `（${memory.stalenessLabel}）` : ''}${memory.score != null ? ` · 相关度 ${Math.round(memory.score * 100)}%` : ''}`
-      )
+      ...contextPackage.memories.slice(0, 8).map((memory, index) => {
+        const date = new Date(memory.created_at ?? memory.updated_at);
+        const recorded = Number.isFinite(date.getTime()) ? `（记于 ${date.toISOString().slice(0, 10)}）` : '';
+        return `${index + 1}. ${truncate(memory.content, 260)}${recorded}`;
+      })
     ].join('\n'));
   }
 

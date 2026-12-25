@@ -61,6 +61,61 @@ const registerMem0Handlers = (services) => {
       }
     },
     {
+      channel: 'mem0:history',
+      handler: async (_event, { memoryId }) => {
+        try {
+          return { success: true, history: services.mem0Service.getMemoryHistory(memoryId) };
+        } catch (error) {
+          console.error('读取记忆历史失败:', error);
+          return { success: false, error: error.message };
+        }
+      }
+    },
+    {
+      channel: 'mem0:forgotten',
+      handler: async (_event, { userId, limit }) => {
+        try {
+          return { success: true, memories: services.mem0Service.getForgottenMemories(userId, limit) };
+        } catch (error) {
+          console.error('读取最近忘记失败:', error);
+          return { success: false, error: error.message };
+        }
+      }
+    },
+    {
+      channel: 'mem0:restore',
+      handler: async (_event, { memoryId }) => {
+        try {
+          return services.mem0Service.restoreMemory(memoryId);
+        } catch (error) {
+          console.error('恢复记忆失败:', error);
+          return { success: false, error: error.message };
+        }
+      }
+    },
+    {
+      channel: 'mem0:purge',
+      handler: async (_event, { memoryId }) => {
+        try {
+          return services.mem0Service.purgeMemory(memoryId);
+        } catch (error) {
+          console.error('彻底删除记忆失败:', error);
+          return { success: false, error: error.message };
+        }
+      }
+    },
+    {
+      channel: 'mem0:forget',
+      handler: async (_event, { memoryId }) => {
+        try {
+          return services.mem0Service.forgetMemory(memoryId);
+        } catch (error) {
+          console.error('忘记记忆失败:', error);
+          return { success: false, error: error.message };
+        }
+      }
+    },
+    {
       channel: 'mem0:clear',
       handler: async (_event, { userId }) => {
         try {
