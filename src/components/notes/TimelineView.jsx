@@ -57,12 +57,13 @@ import { notifyError } from '../../utils/notify'
 import { openNoteLink } from '../../utils/linkUtils'
 import { toListResult } from '../../utils/todoDisplayUtils'
 import { getWhiteboardPreviewUrl } from '../../utils/whiteboardPreview'
-import MarkdownPreview from '../editor/MarkdownPreview'
 import { detailPopoverModifiers, placeDetailPopover } from '../../utils/detailPopoverPlacement.mjs'
 import TodoEditDialog from '../todos/TodoEditDialog'
 import AssistantBubble from './timeline/AssistantBubble'
 import useTimelineAssistant from './timeline/useTimelineAssistant'
 import { sourceKeyOf } from '../../utils/timelineAssistant.mjs'
+import TimelineAudioPlayers from './timeline/TimelineAudioPlayers'
+import TimelineBubble from './timeline/TimelineBubble'
 import TimelineComposer from './timeline/TimelineComposer'
 import TimelineDayPicker from './timeline/TimelineDayPicker'
 import useTimelineItemActions from './timeline/useTimelineItemActions'
@@ -72,11 +73,7 @@ import { glassSx } from '../../styles/materials'
 const DAY_MS = 24 * 60 * 60 * 1000
 const DEFAULT_TIMELINE_TYPES = ['note', 'whiteboard', 'todo']
 // 每次渲染 / 往上加载的记录条数（按整天取，实际会略多）
-const RENDER_BATCH = 120
-const TIMELINE_IMAGE_LIMIT = 4
-const TIMELINE_AUDIO_LIMIT = 2
-const TIMELINE_FILE_LIMIT = 2
-const AUDIO_PREVIEW_SX = { height: 'auto', overflow: 'visible', p: 0 }
+const RENDER_BATCH = 60
 
 const parseTimelineDate = (value) => {
   if (!value && value !== 0) return null
@@ -125,13 +122,11 @@ const formatDay = (time) => {
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
 }
 
+// toLocaleTimeString 每次都新建一个格式化对象，几十条气泡就要几十毫秒
+const clockFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' })
 const formatClock = (time) => {
   const date = parseTimelineDate(time)
-  if (!date) return ''
-  return date.toLocaleTimeString('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+  return date ? clockFormat.format(date) : ''
 }
 
 const normalizeTimelineTypes = (types) => {
@@ -388,13 +383,9 @@ const buildNoteItemUncached = (note) => {
   const files = isWhiteboard ? [] : extractFiles(note.content)
   const references = isWhiteboard ? [] : extractReferences(note.content)
   const isVoice = audios.length > 0
-  const notePreview = buildNotePreview({
-    note,
-    isWhiteboard,
-    audios,
-    images,
-    files
-  })
+  // 清洗正文最费时间，只有画出来或搜索到的那些才做
+  let preview = null
+  const previewOf = () => (preview ??= buildNotePreview({ note, isWhiteboard, audios, images, files }))
   return {
     id: `note-${note.id}`,
     rawId: note.id,
@@ -405,9 +396,9 @@ const buildNoteItemUncached = (note) => {
       images.length > 0 ? '图片' : null,
       files.length > 0 ? '附件' : null
     ].filter(Boolean),
-    title: notePreview.title,
-    body: notePreview.body,
-    fullBody: notePreview.fullBody,
+    get title() { return previewOf().title },
+    get body() { return previewOf().body },
+    get fullBody() { return previewOf().fullBody },
     images,
     audios,
     files,
@@ -644,21 +635,10 @@ const TimelineView = ({ onTodoUpdated }) => {
   }, [allGroups, renderLimit])
   const hasEarlier = groupedItems.length < allGroups.length || Boolean(groupedItems[0]?.truncated)
 
-  const timelineImageSources = useMemo(() => {
-    const sources = new Set()
-    timelineItems.forEach((item) => {
-      item.images?.forEach((src) => sources.add(src))
-    })
-    return [...sources]
-  }, [timelineItems])
-
-  const timelineAudioSources = useMemo(() => {
-    const sources = new Set()
-    timelineItems.forEach((item) => {
-      item.audios?.forEach((src) => sources.add(src))
-    })
-    return [...sources]
-  }, [timelineItems])
+  // 只看画出来的这些：全库的图片一次解析完，上千张会同时去读
+  const sourcesOf = (kind) => [...new Set(groupedItems.flatMap((group) => group.items.flatMap((item) => item[kind] || [])))]
+  const timelineImageSources = useMemo(() => sourcesOf('images'), [groupedItems])
+  const timelineAudioSources = useMemo(() => sourcesOf('audios'), [groupedItems])
 
   // 只解析还没解析过的图片：筛选、编辑等引起的列表变化不会重复请求全部图片。
   // 结果晚到也照样合并（解析结果与列表无关），只在卸载后丢弃。
@@ -1094,323 +1074,43 @@ const TimelineView = ({ onTodoUpdated }) => {
   const glassPanel = { ...glassSx(theme, 'popover'), borderColor: theme.palette.divider }
   const glassCard = glassSx(theme, 'card')
 
-  const renderAudioPlayers = (audios = [], sx = {}) => {
-    if (!audios.length) return null
-
-    return (
-      <Stack spacing={0.75} sx={sx}>
-        {audios.map((src, index) => {
-          const resolved = resolvedAudios[src]
-          const itemKey = `${src}-${index}`
-
-          if (resolved?.missing) {
-            return (
-              <Box
-                key={itemKey}
-                onClick={(event) => event.stopPropagation()}
-                sx={{
-                  px: 1.25,
-                  py: 0.9,
-                  borderRadius: 1.5,
-                  bgcolor: 'action.hover',
-                  color: 'text.secondary',
-                  fontSize: 13
-                }}
-              >
-                录音文件缺失
-              </Box>
-            )
-          }
-
-          if (!resolved?.url) {
-            return (
-              <Typography key={itemKey} sx={{ fontSize: 13, color: 'text.secondary' }}>
-                录音加载中...
-              </Typography>
-            )
-          }
-
-          return (
-            <Box
-              key={itemKey}
-              onClick={(event) => event.stopPropagation()}
-              sx={{
-                width: 'min(460px, 100%)',
-                '& .markdown-preview-content': {
-                  height: 'auto',
-                  overflow: 'visible',
-                  p: 0,
-                  fontFamily: 'inherit'
-                }
-              }}
-            >
-              <MarkdownPreview
-                content={`![录音](${resolved.url})`}
-                showAudioTranscription={false}
-                sx={AUDIO_PREVIEW_SX}
-              />
-            </Box>
-          )
-        })}
-      </Stack>
-    )
+  const handlersRef = useRef(null)
+  handlersRef.current = {
+    onShowDetail: handleShowDetail,
+    onOpen: handleDoubleClickItem,
+    onContextMenu: handleOpenContextMenu,
+    onToggleTodo: handleToggleTodo,
+    onOpenLink: openTimelineLink,
+    onPreviewImage: setPreviewImage,
+    onPreviewError: handleWhiteboardPreviewError,
   }
+  // 引用固定不变：输入框变高、开详情、开菜单时，上百条气泡不必跟着重画
+  const bubbleHandlers = useMemo(() => Object.fromEntries(
+    Object.keys(handlersRef.current).map((name) => [name, (...args) => handlersRef.current[name](...args)])
+  ), [])
 
-  const renderBubble = (item) => {
-    if (item.type === 'assistant') {
-      return (
-        <AssistantBubble
-          item={item}
-          clock={formatClock(item.time)}
-          glassCard={glassCard}
-          actions={assistant}
-          onOpenNote={(entry) => {
-            closeDetail()
-            handleOpenItem({ type: 'note', rawId: entry.noteId })
-          }}
-        />
-      )
-    }
-    const isTodo = item.type === 'todo'
-    const showWhiteboardPreview = item.noteKind === 'whiteboard' && item.whiteboardPreviewUrl && !failedWhiteboardPreviews[item.whiteboardPreviewUrl]
-    const timelineAudios = item.audios?.slice(0, TIMELINE_AUDIO_LIMIT) || []
-    const timelineFiles = item.files?.slice(0, TIMELINE_FILE_LIMIT) || []
-    const timelineImages = item.images?.slice(0, TIMELINE_IMAGE_LIMIT) || []
-    const hiddenAudioCount = Math.max((item.audios?.length || 0) - timelineAudios.length, 0)
-    const hiddenFileCount = Math.max((item.files?.length || 0) - timelineFiles.length, 0)
-    const hiddenImageCount = Math.max((item.images?.length || 0) - timelineImages.length, 0)
-
-    return (
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          mb: 1.25
-        }}
-      >
-        <Box
-          data-timeline-bubble=""
-          onClick={(event) => handleShowDetail(event, item)}
-          onDoubleClick={() => handleDoubleClickItem(item)}
-          onContextMenu={(event) => handleOpenContextMenu(event, item)}
-          sx={{
-            maxWidth: 'min(660px, 74%)',
-            display: 'flex',
-            flexDirection: 'row-reverse',
-            alignItems: 'flex-end',
-            gap: 1
-          }}
-        >
-          <Box
-            sx={{
-              px: 1.5,
-              py: 1.1,
-              minWidth: 0,
-              borderRadius: '16px 16px 6px 16px',
-              color: 'text.primary',
-              ...glassCard,
-              ...(detailOpen && detailPopover?.item?.id === item.id ? {
-                borderColor: alpha(theme.palette.primary.main, 0.45),
-                boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.12)}`
-              } : {}),
-              transition: 'border-color 150ms ease, box-shadow 150ms ease',
-              cursor: 'pointer'
-            }}
-          >
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: item.title && (item.body || item.audios?.length) ? 0.35 : 0, display: (isTodo || item.title) ? 'flex' : 'none' }}>
-              {isTodo && (
-                <IconButton
-                  size="small"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    handleToggleTodo(item)
-                  }}
-                  sx={{ p: 0.2, color: item.done ? 'success.main' : 'text.secondary' }}
-                >
-                  {item.done ? <CheckCircle fontSize="small" /> : <RadioButtonUnchecked fontSize="small" />}
-                </IconButton>
-              )}
-              {item.title && (
-                <Typography
-                  sx={{
-                    fontSize: 14,
-                    fontWeight: 650,
-                    lineHeight: 1.5,
-                    textDecoration: item.done ? 'line-through' : 'none',
-                    opacity: item.done ? 0.62 : 1,
-                    minWidth: 0,
-                    overflowWrap: 'anywhere',
-                    wordBreak: 'break-word'
-                  }}
-                >
-                  {item.title}
-                </Typography>
-              )}
-            </Stack>
-            {item.body && (
-              <Typography
-                sx={{
-                  fontSize: 13,
-                  lineHeight: 1.6,
-                  color: 'text.secondary',
-                  whiteSpace: 'pre-wrap',
-                  overflowWrap: 'anywhere',
-                  wordBreak: 'break-word'
-                }}
-              >
-                {item.body}
-              </Typography>
-            )}
-            {showWhiteboardPreview && (
-              <Box
-                sx={{
-                  mt: item.body ? 0.9 : 0.35,
-                  width: 'min(320px, 100%)',
-                  borderRadius: 1.5,
-                  overflow: 'hidden',
-                  border: theme.palette.mode === 'dark'
-                    ? '1px solid rgba(157,157,165,0.16)'
-                    : '1px solid rgba(22,22,24,0.08)',
-                  bgcolor: theme.palette.mode === 'dark'
-                    ? 'rgba(22,22,24,0.2)'
-                    : 'rgba(255,255,255,0.56)',
-                  boxShadow: theme.palette.mode === 'dark'
-                    ? 'inset 0 1px 0 rgba(255,255,255,0.04)'
-                    : 'inset 0 1px 0 rgba(255,255,255,0.72)'
-                }}
-              >
-                <Box
-                  component="img"
-                  src={item.whiteboardPreviewUrl}
-                  alt="画布缩略预览"
-                      onError={() => handleWhiteboardPreviewError(item.whiteboardPreviewUrl)}
-                  sx={{
-                    width: '100%',
-                    height: 164,
-                    objectFit: 'cover',
-                    display: 'block',
-                    bgcolor: theme.palette.mode === 'dark'
-                      ? 'rgba(22,22,24,0.36)'
-                      : 'rgba(242,242,243,0.9)'
-                  }}
-                />
-                <Stack
-                  direction="row"
-                  spacing={0.75}
-                  alignItems="center"
-                  sx={{
-                    px: 1,
-                    py: 0.55,
-                    bgcolor: theme.palette.mode === 'dark'
-                      ? 'rgba(11,11,12,0.18)'
-                      : 'rgba(255,255,255,0.62)'
-                  }}
-                >
-                  <Typography sx={{ fontSize: 11.5, fontWeight: 600, color: 'text.primary' }}>
-                    画布预览
-                  </Typography>
-                </Stack>
-              </Box>
-            )}
-            {renderAudioPlayers(timelineAudios, { mt: 0.75 })}
-            {hiddenAudioCount > 0 && (
-              <Typography sx={{ mt: 0.45, fontSize: 12, color: 'text.secondary' }}>
-                还有 {hiddenAudioCount} 段录音
-              </Typography>
-            )}
-            {timelineFiles.length > 0 && (
-              <Stack spacing={0.5} sx={{ mt: 0.75 }}>
-                {timelineFiles.map((file, index) => (
-                  <Chip
-                    key={`${file.url}-${index}`}
-                    icon={<AttachFile fontSize="small" />}
-                    label={file.label}
-                    size="small"
-                    variant="outlined"
-                    component="a"
-                    href={file.url}
-                    clickable
-                    onClick={(event) => openTimelineLink(event, file.url)}
-                    sx={{ alignSelf: 'flex-start', borderRadius: 1, maxWidth: 240 }}
-                  />
-                ))}
-              </Stack>
-            )}
-{item.references?.length > 0 && (
-              <Stack direction="row" spacing={0.5} useFlexGap sx={{ mt: 0.75, flexWrap: 'wrap' }}>
-                {item.references.map((reference, index) => (
-                  <Chip
-                    key={`${reference.url}-${index}`}
-                    icon={reference.kind === 'whiteboard' ? <Brush fontSize="small" /> : reference.kind.startsWith('todo') ? <AddTask fontSize="small" /> : <Notes fontSize="small" />}
-                    label={reference.label}
-                    size="small"
-                    variant="outlined"
-                    clickable
-                    onClick={(event) => openTimelineLink(event, reference.url)}
-                    sx={{ borderRadius: 1, maxWidth: 240 }}
-                  />
-                ))}
-              </Stack>
-            )}
-            {hiddenFileCount > 0 && (
-              <Typography sx={{ mt: 0.45, fontSize: 12, color: 'text.secondary' }}>
-                还有 {hiddenFileCount} 个附件
-              </Typography>
-            )}
-            {timelineImages.length > 0 && (
-              <Box
-                sx={{
-                  mt: 1,
-                  display: 'grid',
-                  gridTemplateColumns: `repeat(${Math.min(timelineImages.length, 2)}, minmax(88px, 1fr))`,
-                  gap: 0.75,
-                  maxWidth: 260
-                }}
-              >
-                {timelineImages.map((src, index) => {
-                  const displaySrc = getDisplayImageSrc(src)
-                  if (!displaySrc) return null
-                  return (
-                    <Box
-                      key={`${src}-${index}`}
-                      component="img"
-                      src={displaySrc}
-                      alt="时间轴图片预览"
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        setPreviewImage(displaySrc)
-                      }}
-                      sx={{
-                        width: '100%',
-                        height: 92,
-                        objectFit: 'cover',
-                        borderRadius: 1,
-                        border: theme.palette.mode === 'dark' ? '1px solid rgba(157,157,165,0.18)' : '1px solid rgba(22,22,24,0.08)',
-                        bgcolor: theme.palette.mode === 'dark' ? 'rgba(157,157,165,0.08)' : 'rgba(22,22,24,0.03)',
-                        cursor: 'zoom-in'
-                      }}
-                    />
-                  )
-                })}
-              </Box>
-            )}
-            {hiddenImageCount > 0 && (
-              <Typography sx={{ mt: 0.5, fontSize: 12, color: 'text.secondary' }}>
-                还有 {hiddenImageCount} 张图片
-              </Typography>
-            )}
-            <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.8, color: 'text.secondary', opacity: 0.78 }}>
-              {!item.dateOnly && <Typography sx={{ fontSize: 11 }}>{formatClock(item.time)}</Typography>}
-              {item.pinned && <Typography sx={{ fontSize: 11 }}>置顶</Typography>}
-              {item.tags?.slice(0, 2).map((tag) => (
-                <Typography key={tag} sx={{ fontSize: 11 }}>#{tag}</Typography>
-              ))}
-            </Stack>
-          </Box>
-        </Box>
-      </Box>
-    )
-  }
+  const renderBubble = (item) => (item.type === 'assistant' ? (
+    <AssistantBubble
+      item={item}
+      clock={formatClock(item.time)}
+      glassCard={glassCard}
+      actions={assistant}
+      onOpenNote={(entry) => {
+        closeDetail()
+        handleOpenItem({ type: 'note', rawId: entry.noteId })
+      }}
+    />
+  ) : (
+    <TimelineBubble
+      item={item}
+      clock={item.dateOnly ? '' : formatClock(item.time)}
+      selected={detailOpen && detailPopover?.item?.id === item.id}
+      previewFailed={Boolean(failedWhiteboardPreviews[item.whiteboardPreviewUrl])}
+      displayImageSrc={getDisplayImageSrc}
+      resolvedAudios={resolvedAudios}
+      {...bubbleHandlers}
+    />
+  ))
 
   return (
     <Box
@@ -1702,7 +1402,7 @@ const TimelineView = ({ onTodoUpdated }) => {
                     {detailPopover.item.fullBody || detailPopover.item.body}
                   </Typography>
                 )}
-                {renderAudioPlayers(detailPopover.item.audios)}
+                <TimelineAudioPlayers audios={detailPopover.item.audios} resolved={resolvedAudios} />
 {detailPopover.item.references?.length > 0 && (
               <Stack direction="row" spacing={0.5} useFlexGap sx={{ mt: 0.75, flexWrap: 'wrap' }}>
                 {detailPopover.item.references.map((reference, index) => (

@@ -13,6 +13,7 @@ import WaveOrb from '../common/WaveOrb'
 import { useStore } from '../../store/useStore'
 import { detectTaskHint } from '../../utils/taskHint.mjs'
 import { extractFollowUps, followUpToTodo } from '../../utils/followUps.mjs'
+import { lastTopWords, scheduleTopWords } from '../../utils/topWords.mjs'
 import { notifyError } from '../../utils/notify'
 import { formatRelativeNoteTime, parseNoteDate } from '../../utils/noteDateUtils'
 import { zhCN as dateFnsZhCN } from 'date-fns/locale/zh-CN'
@@ -456,7 +457,10 @@ export function HeatmapCard({ days, notes, onOpen }) {
 }
 
 /** 高频词：点一个词搜索相关笔记 */
-export function TopWordsCard({ words, onOpen }) {
+export function TopWordsCard({ onOpen }) {
+  const notes = useStore((state) => state.notes)
+  const [words, setWords] = useState(lastTopWords)
+  useEffect(() => scheduleTopWords(notes, setWords), [notes])
   const search = (event, word) => {
     stop(event)
     useStore.getState().openNoteSearch(word)
@@ -669,12 +673,20 @@ export function ReviewCard() {
   const candidates = useMemo(() => {
     const cutoff = Date.now() - 7 * 86400000
     return notes.filter((note) => !note.is_deleted && note.note_type !== 'whiteboard'
-      && (parseNoteDate(note.updated_at || note.created_at)?.getTime() || 0) < cutoff
-      && stripMarkdownToPreviewText(note.content || '').trim().length > 20)
+      && (note.content || '').length > 20
+      && (parseNoteDate(note.updated_at || note.created_at)?.getTime() || 0) < cutoff)
   }, [notes])
   // 以日期做种子：同一天里刷新首页看到的是同一篇
   const daySeed = Math.floor(Date.now() / 86400000)
-  const note = candidates.length ? candidates[(daySeed * 7919 + offset) % candidates.length] : null
+  // 去掉格式后太短的（只有一张图、一个链接）往后找下一篇；只清洗轮到的这几篇，不必把全部笔记过一遍
+  const { note, text } = useMemo(() => {
+    for (let i = 0; i < Math.min(candidates.length, 50); i++) {
+      const note = candidates[(daySeed * 7919 + offset + i) % candidates.length]
+      const text = stripMarkdownToPreviewText(note.content)
+      if (text.length > 20) return { note, text }
+    }
+    return { note: null, text: '' }
+  }, [candidates, daySeed, offset])
   const age = note ? formatRelativeNoteTime(note.created_at || note.updated_at, { locale: dateFnsZhCN }) : ''
   return (
     <HomeCard icon={AutoStoriesRounded} title="温故" onOpen={note ? () => openNote(note) : undefined}
@@ -691,7 +703,7 @@ export function ReviewCard() {
             fontSize: 13.5, color: 'text.secondary', lineHeight: 1.65,
             display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden',
           }}>
-            {stripMarkdownToPreviewText(note.content || '').slice(0, 240)}
+            {text.slice(0, 240)}
           </Typography>
           <Typography sx={{ fontSize: 12, color: 'text.disabled', mt: 1 }}>写于{age}</Typography>
         </>

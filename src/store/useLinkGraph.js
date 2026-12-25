@@ -31,7 +31,8 @@ const unescapeBrackets = (text) => {
 }
 
 export const extractWikiTargets = (text) => {
-  if (!text || typeof text !== 'string') return []
+  // 多数笔记没有双链，先看一眼，省得对全文跑几遍正则
+  if (typeof text !== 'string' || !/\[\\?\[/.test(text)) return []
   const cleaned = unescapeBrackets(stripCodeBlocks(text))
   const out = []
   let m
@@ -44,6 +45,13 @@ export const extractWikiTargets = (text) => {
     if (target) out.push(target)
   }
   return out
+}
+
+// 没变的笔记在 store 里一直是同一个对象，按对象缓存：刷新列表时只重新扫描改过的那几篇
+const targetsCache = new WeakMap()
+const targetsOf = (note) => {
+  if (!targetsCache.has(note)) targetsCache.set(note, extractWikiTargets(note.content))
+  return targetsCache.get(note)
 }
 
 const addToSetMap = (map, key, value) => {
@@ -163,8 +171,7 @@ export const useLinkGraph = create((set, get) => ({
         if (note.title) titleById.set(note.id, note.title)
         // 白板内容是 JSON，跳过双链扫描
         if (note.note_type === 'whiteboard') return
-        const text = typeof note.content === 'string' ? note.content : ''
-        const targets = extractWikiTargets(text)
+        const targets = targetsOf(note)
         if (targets.length === 0) return
         const targetSet = new Set()
         const display = new Map()

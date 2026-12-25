@@ -90,6 +90,25 @@ export function parseCompletions(completions) {
   }
 }
 
+/** 待办会出现在哪些日子（YYYY-MM-DD）：到期日；重复待办再加上每次完成的日子 */
+function todoDateKeys(todo) {
+  const keys = new Set(isRecurringTodo(todo) ? parseCompletions(todo.completions) : []);
+  if (todo.due_date) keys.add(toDateKey(new Date(todo.due_date)));
+  return keys;
+}
+
+/** 日期 → 当天的待办，顺序与传入的一致。月历有 42 格，逐格过滤全部待办会卡 */
+export function groupTodosByDate(todos) {
+  const days = new Map();
+  for (const todo of todos) {
+    for (const key of todoDateKeys(todo)) {
+      if (!days.has(key)) days.set(key, []);
+      days.get(key).push(todo);
+    }
+  }
+  return days;
+}
+
 /**
  * todo 是否命中某个“日期实例”。
  * - 普通待办：due_date 命中目标日期
@@ -101,19 +120,7 @@ export function parseCompletions(completions) {
 export function isTodoInDateInstance(todo, date) {
   if (!todo || !date) return false;
 
-  const hasDueDateMatch = (() => {
-    if (!todo.due_date) return false;
-    const todoDate = new Date(todo.due_date);
-    return todoDate.toDateString() === date.toDateString();
-  })();
-
-  if (!isRecurringTodo(todo)) {
-    return hasDueDateMatch;
-  }
-
-  const dateKey = toDateKey(date);
-  const hasCompletionMatch = parseCompletions(todo.completions).includes(dateKey);
-  return hasDueDateMatch || hasCompletionMatch;
+  return todoDateKeys(todo).has(toDateKey(date));
 }
 
 /**

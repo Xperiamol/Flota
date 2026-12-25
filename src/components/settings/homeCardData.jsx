@@ -27,14 +27,6 @@ export const DEFAULT_TODO_STATS = {
   monthFocusTime: 0,
 }
 
-const STOP_WORDS = new Set([
-  '的', '了', '是', '在', '我', '有', '和', '就', '不', '人', '都', '一', '一个', '上', '也', '很',
-  '到', '说', '要', '去', '你', '会', '着', '没有', '看', '好', '自己', '这', '这个', '那个',
-  '可以', '因为', '所以', '如果', '然后', '已经', '已有', '复制', '链接', '广告', '联系',
-  // 网页剪藏在每篇笔记开头写的来源行
-  '来源', '剪藏', '剪藏于', '原文',
-])
-
 // 热力图最多显示半年，实际显示多少周由卡片宽度决定
 const HEATMAP_DAYS = 182
 
@@ -44,7 +36,7 @@ const formatLocalDateKey = (date) => (
 
 /**
  * 内置卡片需要的数据。refreshKey 变化时重新拉取统计（桌面卡片在待办变化、窗口获得焦点时刷新）。
- * @returns {{ loading, error, todoStatsDisplay, refreshTodoStats, installedPlugins, noteStats, heatmapDays, topWords, notes }}
+ * @returns {{ loading, error, todoStatsDisplay, refreshTodoStats, installedPlugins, noteStats, heatmapDays, notes }}
  */
 export function useHomeCardData({ refreshKey = 0 } = {}) {
   const notes = useStore((state) => state.notes)
@@ -127,19 +119,7 @@ export function useHomeCardData({ refreshKey = 0 } = {}) {
     })
   }, [notes, activityCounts])
 
-  const topWords = useMemo(() => {
-    const wordMap = {}
-    notes.forEach((note) => {
-      if (note.is_deleted || !note.content) return
-      // 简单的中文分词（匹配 2-4 个连续的中文字符）
-      ;(note.content.match(/[一-龥]{2,4}/g) || []).forEach((word) => {
-        if (!STOP_WORDS.has(word)) wordMap[word] = (wordMap[word] || 0) + 1
-      })
-    })
-    return Object.entries(wordMap).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([word, count]) => ({ word, count }))
-  }, [notes])
-
-  return { loading, error, todoStatsDisplay, refreshTodoStats, installedPlugins, noteStats, heatmapDays, topWords, notes, refreshKey }
+  return { loading, error, todoStatsDisplay, refreshTodoStats, installedPlugins, noteStats, heatmapDays, notes, refreshKey }
 }
 
 /**
@@ -182,7 +162,7 @@ export const renderBuiltinHomeCard = (cardId, data, open) => {
     case 'notes-overview': return <NotesOverviewCard noteStats={data.noteStats} onOpen={open} />
     case 'focus': return <FocusCard stats={data.todoStatsDisplay} onOpen={open} />
     case 'heatmap': return <HeatmapCard days={data.heatmapDays} notes={data.notes} onOpen={open} />
-    case 'top-words': return <TopWordsCard words={data.topWords} onOpen={open} />
+    case 'top-words': return <TopWordsCard onOpen={open} />
     case 'plugins': return <PluginsCard plugins={data.installedPlugins} onOpen={open} />
     case 'quick-note': return <QuickNoteCard />
     case 'upcoming': return <UpcomingCard onOpen={open} refreshKey={data.refreshKey} />

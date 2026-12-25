@@ -35,7 +35,7 @@ import CalendarTodoChip from './CalendarTodoChip';
 import { Excalidraw } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import { useError } from '../common/ErrorProvider';
-import { isTodoCompleted, isFutureRecurringTodo, isTodoInDateInstance, isTodoCompletedOnDate, toListResult } from '../../utils/todoDisplayUtils';
+import { isTodoCompleted, isFutureRecurringTodo, groupTodosByDate, toDateKey, isTodoCompletedOnDate, toListResult } from '../../utils/todoDisplayUtils';
 import { getNoteDisplayTitle } from '../../utils/notePreviewCache';
 import { parseNoteDate } from '../../utils/noteDateUtils';
 import { withFullContent } from '../../utils/noteContent';
@@ -382,11 +382,8 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
   };
 
   // 获取指定日期的Todo
-  const getTodosForDate = (date) => {
-    if (!todos.length) return [];
-
-    return todos.filter(todo => isTodoInDateInstance(todo, date));
-  };
+  const todosByDate = useMemo(() => groupTodosByDate(todos), [todos]);
+  const getTodosForDate = (date) => todosByDate.get(toDateKey(date)) || [];
 
   // 笔记按「哪天写的」归类，另附「那天改过的」（规则见 utils/noteCalendar）
   const noteActivity = useNoteActivity((state) => state.byDay);

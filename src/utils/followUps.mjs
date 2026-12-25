@@ -107,16 +107,36 @@ function candidatesOf(note, now) {
   return found
 }
 
-const coveredBy = (normalized, todoTexts) => todoTexts.some((todo) => todo === normalized
-  || (todo.length >= 3 && normalized.includes(todo))
-  || (normalized.length >= 4 && todo.includes(normalized)))
+/**
+ * 判断一句话是否已经建成待办：相同，或一方包含另一方（太短的不算）。
+ * 待办可能有几千条，按开头三个字建索引，不逐条比较
+ */
+function todoMatcher(todos) {
+  const texts = todos.map((todo) => normalizeText(todo.content)).filter(Boolean)
+  const exact = new Set(texts)
+  const joined = texts.join('\n')
+  const byStart = new Map()
+  for (const text of exact) {
+    if (text.length < 3) continue
+    const start = text.slice(0, 3)
+    if (!byStart.has(start)) byStart.set(start, [])
+    byStart.get(start).push(text)
+  }
+  return (sentence) => {
+    if (exact.has(sentence) || (sentence.length >= 4 && joined.includes(sentence))) return true
+    for (let i = 0; i + 3 <= sentence.length; i++) {
+      if (byStart.get(sentence.slice(i, i + 3))?.some((text) => sentence.startsWith(text, i))) return true
+    }
+    return false
+  }
+}
 
 /**
  * @param {object[]} notes 笔记列表
  * @param {{ todos?: object[], handled?: Set<string>, now?: Date }} options
  */
 export function extractFollowUps(notes, { todos = [], handled = new Set(), now = new Date() } = {}) {
-  const todoTexts = todos.map((todo) => normalizeText(todo.content)).filter(Boolean)
+  const isCovered = todoMatcher(todos)
   const today = dateKey(now)
   const seen = new Set()
   const items = []
@@ -129,7 +149,7 @@ export function extractFollowUps(notes, { todos = [], handled = new Set(), now =
       if (count >= PER_NOTE) break
       const normalized = normalizeText(candidate.text)
       const key = `${noteRef}|${normalized}`
-      if (handled.has(key) || seen.has(normalized) || coveredBy(normalized, todoTexts)) continue
+      if (handled.has(key) || seen.has(normalized) || isCovered(normalized)) continue
       const dueDate = candidate.hint?.dueDate || null
       let label = null
       let overdue = false
