@@ -126,7 +126,6 @@ const PREVIEW_SX = {
     marginLeft: 0,
     marginRight: 0,
     marginBottom: 1,
-    fontStyle: 'italic',
     backgroundColor: 'action.hover'
   },
   '& code': {

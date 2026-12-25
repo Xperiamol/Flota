@@ -8,8 +8,7 @@ import { useStore } from '../../store/useStore'
 import { compactGlassPanelSx, thinScrollbarSx } from '../../styles/commonStyles'
 import { stripMarkdownToPreviewText } from '../../utils/markdownTextUtils'
 import { buildNoteDayIndex, dayKey, formatClock, noteCreatedDate, useNoteActivity } from '../../utils/noteCalendar'
-
-const noteTitle = (note) => note.title?.trim() || (note.note_type === 'whiteboard' ? '未命名画布' : stripMarkdownToPreviewText(note.content || '').slice(0, 24) || '未命名笔记')
+import { getNoteDisplayTitle } from '../../utils/notePreviewCache'
 
 /** 日历「笔记视图」的左侧栏：选中那天写的笔记（带时刻）和改过的笔记；点击打开笔记 */
 export default function CalendarNotesPanel({ selectedDate }) {
@@ -39,7 +38,7 @@ export default function CalendarNotesPanel({ selectedDate }) {
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             {note.note_type === 'whiteboard' && <WhiteboardIcon sx={{ fontSize: 14, color: 'text.secondary' }} />}
-            <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 500 }}>{noteTitle(note)}</Typography>
+            <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 500 }}>{getNoteDisplayTitle(note)}</Typography>
           </Box>
           <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary', mt: 0.125 }}>
             {kind === 'edited' && created

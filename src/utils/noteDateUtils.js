@@ -37,8 +37,9 @@ export const formatRelativeNoteTime = (value, options = {}) => {
   const date = parseNoteDate(value)
   if (!date) return unknownText
 
+  if (Math.abs(Date.now() - date.getTime()) < 60_000) return '刚刚'
   return formatDistanceToNow(date, {
     addSuffix: true,
     locale
-  })
+  }).replace(/^(大约|超过|将近|不到) /, '')
 }

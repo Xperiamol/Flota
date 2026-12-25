@@ -6,6 +6,7 @@ import {
 } from '../common/AppIcons'
 import { createTodo, fetchOverdueTodos, fetchTodos, fetchTodosByDueDate, fetchTodosDueToday, toggleTodoComplete } from '../../api/todoAPI'
 import { stripMarkdownToPreviewText } from '../../utils/markdownTextUtils'
+import { getNoteDisplayTitle } from '../../utils/notePreviewCache'
 import PanelIconButton from '../common/PanelIconButton'
 import AppContextMenu from '../common/AppContextMenu'
 import WaveOrb from '../common/WaveOrb'
@@ -339,19 +340,10 @@ const openNote = (note) => {
   state.setSelectedNoteId(note.id)
 }
 
-// 没有标题的笔记（随手记等）用正文开头代替，不再一律显示「未命名笔记」
-const noteDisplayTitle = (note) => {
-  const title = String(note?.title || '').trim()
-  if (title && title !== '无标题' && title !== 'Untitled') return title
-  if (note?.note_type === 'whiteboard') return '画布笔记'
-  const preview = stripMarkdownToPreviewText(note?.content || '').trim()
-  return preview ? preview.slice(0, 40) : '未命名笔记'
-}
-
 const NoteLink = ({ note, meta }) => (
   <ButtonBase onClick={(event) => { stop(event); openNote(note) }}
     sx={{ width: '100%', justifyContent: 'flex-start', gap: 1, py: 0.75, px: 1, borderRadius: 1, textAlign: 'left', '&:hover': { bgcolor: 'action.hover' } }}>
-    <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 14 }}>{noteDisplayTitle(note)}</Typography>
+    <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 14 }}>{getNoteDisplayTitle(note)}</Typography>
     {meta && <Typography sx={{ flexShrink: 0, fontSize: 12, color: 'text.secondary' }}>{meta}</Typography>}
   </ButtonBase>
 )
@@ -694,7 +686,7 @@ export function ReviewCard() {
       {!note && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>笔记攒多一些后，这里会帮你翻出旧笔记重读</Typography>}
       {note && (
         <>
-          <Typography sx={{ fontSize: 15, fontWeight: 600, mb: 0.5 }} noWrap>{noteDisplayTitle(note)}</Typography>
+          <Typography sx={{ fontSize: 15, fontWeight: 600, mb: 0.5 }} noWrap>{getNoteDisplayTitle(note)}</Typography>
           <Typography sx={{
             fontSize: 13.5, color: 'text.secondary', lineHeight: 1.65,
             display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden',
@@ -719,7 +711,7 @@ const writeHandled = (keys) => {
 const FOLLOW_UP_PREVIEW = 4
 // 随手记的标题就是这句话本身，不重复显示
 const followUpSource = (note, item) => {
-  const title = noteDisplayTitle(note || { title: item.noteTitle })
+  const title = getNoteDisplayTitle(note || { title: item.noteTitle })
   return title.startsWith(item.text) || item.text.startsWith(title) ? '随手记' : title
 }
 

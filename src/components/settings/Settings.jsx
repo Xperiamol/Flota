@@ -57,7 +57,7 @@ import Mem0Settings from './Mem0Settings';
 import ProxySettings from './ProxySettings';
 import MCPSettings from './MCPSettings';
 import TrashRetentionSetting from './TrashRetentionSetting';
-import { SettingRow, SettingGroupLabel } from './SettingRow';
+import { SettingRow, SettingBlock, SettingGroupLabel } from './SettingRow';
 import DesktopCardSettings from './DesktopCardSettings';
 import AppUpdateCard from './AppUpdateCard';
 import { usePrefsStore } from '../../store/usePrefsStore';
@@ -83,7 +83,7 @@ import { useError } from '../common/ErrorProvider';
 import { ALL_TOOLBAR_ITEMS, DEFAULT_TOOLBAR_ORDER, DEFAULT_FLOATING_ORDER } from '../editor/MarkdownToolbar';
 import { ALL_CONTEXT_MENU_ITEMS, CONTEXT_MENU_ITEM_LABELS, DEFAULT_CONTEXT_MENU_ITEMS } from '../editor/contextMenuConfig';
 import { TEXTURE_STYLES, getPatternBackgroundStyle, normalizeTextureId } from '../../utils/patternStyles';
-import { sectionTitleSx, settingsSectionSx, colorPresetSwatchSx } from '../../styles/commonStyles';
+import { sectionTitleSx, settingsRowSx, settingsSectionSx, colorPresetSwatchSx } from '../../styles/commonStyles';
 import logger from '../../utils/logger';
 import { useHomeStore, STARTUP_VIEWS } from '../../store/useHomeStore';
 import { keepUserChoice } from '../../utils/holiday.mjs';
@@ -1385,13 +1385,9 @@ const Settings = () => {
                             action={<ChipSelector options={themeOptions} value={theme}
                                 onChange={v => handleSettingChange('theme', v)} getIcon={o => o.icon} />}
                         />
-                    </List>
 
-                    <Divider sx={{ my: 2 }} />
-
-                    {/* 个人信息 */}
-                    <List disablePadding>
-                        <ListItem sx={{ py: 1.5 }}>
+                        {/* 个人信息 */}
+                        <ListItem sx={settingsRowSx}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%' }}>
                                 <Box>
                                     {settings.userAvatar ? (
@@ -1443,16 +1439,9 @@ const Settings = () => {
                                 </Box>
                             </Box>
                         </ListItem>
-                    </List>
-
-                    <Divider sx={{ my: 2 }} />
 
                     {/* 主题色 */}
-                    <Box sx={{ px: 2, mb: 2 }}>
-                        <Typography variant="subtitle2" gutterBottom>{t('settings.themeColor')}</Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-                            {t('settings.themeColorDesc')}
-                        </Typography>
+                    <SettingBlock primary={t('settings.themeColor')} secondary={t('settings.themeColorDesc')}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
                             {themeColorPresets.map((preset) => (
                                 <Tooltip key={preset.color} title={preset.name}>
@@ -1500,41 +1489,17 @@ const Settings = () => {
                                 </Box>
                             </Tooltip>
                         </Box>
-                    </Box>
-
-                    <Divider sx={{ my: 2 }} />
+                    </SettingBlock>
 
                     {/* 主题壁纸 */}
-                    <Box sx={{ px: 2, mb: 2 }}>
-                        <Typography variant="subtitle2" gutterBottom>主题壁纸</Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-                            把背景模式拆开管理，纹理和照片壁纸分别预览与调节，减少误操作
-                        </Typography>
-                        <Box sx={{ mb: 2 }}>
+                    <SettingBlock primary="背景" secondary="给界面铺一层材质纹理，或者用自己的图片">
+                        <Box sx={{ mb: backgroundMode === 'none' ? 0 : 2 }}>
                             <ChipSelector
                                 options={backgroundModeOptions}
                                 value={backgroundMode}
                                 onChange={handleBackgroundModeChange}
                             />
                         </Box>
-
-                        {backgroundMode === 'none' && (
-                            <Box
-                                sx={{
-                                    ...backgroundPanelSx,
-                                    px: 1.5,
-                                    py: 1.25,
-                                    bgcolor: isDark ? 'rgba(22,22,24,0.24)' : 'rgba(250,250,250,0.88)',
-                                }}
-                            >
-                                <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                                    当前不使用背景
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    适合专注写作。若想增强个性化，可以切换到材质纹理或自定义壁纸。
-                                </Typography>
-                            </Box>
-                        )}
 
                         {backgroundMode === 'pattern' && (
                             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))' }, gap: 1.25, mb: 2 }}>
@@ -1689,15 +1654,12 @@ const Settings = () => {
                                 />
                             </Box>
                         )}
-                    </Box>
+                    </SettingBlock>
 
-                    <Divider sx={{ my: 2 }} />
-
-                    {/* 界面选项 */}
-                    <List disablePadding>
+                        {/* 界面选项 */}
                         <SettingRow
                             primary="背景遮罩"
-                            secondary="调节内容区域的背景遮罩强度"
+                            secondary="内容区盖住背景的程度，越重越不受背景干扰"
                             action={<ChipSelector options={maskOpacityOptions} value={maskOpacity}
                                 onChange={v => handleSettingChange('maskOpacity', v)} />}
                         />

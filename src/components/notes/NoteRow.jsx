@@ -134,6 +134,7 @@ const NoteRow = memo(function NoteRow({
               <Typography
                 component="span"
                 variant="caption"
+                className={multiSelectMode ? undefined : 'row-inline-yield'}
                 color={timeColor || 'text.secondary'}
                 sx={{
                   whiteSpace: 'nowrap',

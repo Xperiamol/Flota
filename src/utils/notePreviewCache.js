@@ -34,16 +34,29 @@ export const getNotePreviewText = (note, skipChars = 0, emptyText = '空笔记')
   return clean.substring(0, 100) || null
 }
 
-/** 列表里显示的标题：有标题用标题，否则用正文前 9 个字 */
+const TITLE_CHARS = 18
+/** 没写标题时借正文开头当标题：短的整段借用，长的断在标点处；断不开就截到字数上限并加省略号 */
+const borrowTitle = (text) => {
+  if (text.length <= TITLE_CHARS) return { title: text, used: text.length }
+  const stop = text.slice(4, TITLE_CHARS).search(/[。！？；，,;!?]/)
+  return stop >= 0
+    ? { title: text.slice(0, stop + 4), used: stop + 5 }
+    : { title: text.slice(0, TITLE_CHARS - 4) + '…', used: TITLE_CHARS - 4 }
+}
+
+/** 列表里显示的标题：有标题用标题，否则借用正文开头 */
 export const getNoteDisplayTitle = (note, untitledText = '未命名笔记') => {
   if (hasRealNoteTitle(note)) return note.title
   if (note.note_type === 'whiteboard' && (note.content || isContentOmitted(note))) return '画布笔记'
   if (note.content) {
     const preview = getNotePreviewText(note, 0)
-    if (preview) return preview.substring(0, 9) + (preview.length > 9 ? '...' : '')
+    if (preview) return borrowTitle(preview).title
   }
   return untitledText
 }
 
-/** 列表行的摘要：标题借用了正文前 9 个字时，摘要从第 9 个字开始 */
-export const getNoteRowPreview = (note, emptyText) => getNotePreviewText(note, hasRealNoteTitle(note) ? 0 : 9, emptyText)
+/** 列表行的摘要：标题借用了正文开头时，从后面接着显示 */
+export const getNoteRowPreview = (note, emptyText) => {
+  const borrowed = hasRealNoteTitle(note) || !note.content ? 0 : borrowTitle(getNotePreviewText(note, 0) || '').used
+  return getNotePreviewText(note, borrowed, emptyText)
+}

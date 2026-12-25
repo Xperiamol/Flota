@@ -44,6 +44,9 @@ export const rowActionRevealSx = {
     pointerEvents: 'auto',
     '& > svg, & > .MuiCircularProgress-root, &::before': { opacity: 1 },
   },
+  // 按钮出现时，它下面的时间等次要文字让位，不叠在一起
+  '& .row-inline-yield': { transition: 'opacity 150ms ease' },
+  '&:hover .row-inline-yield, &:has(.row-inline-action:focus-visible) .row-inline-yield, &[data-menu-open="true"] .row-inline-yield': { opacity: 0 },
   '@media (hover: none)': {
     '& .row-inline-action': {
       pointerEvents: 'auto',

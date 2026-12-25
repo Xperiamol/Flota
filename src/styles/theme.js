@@ -1,5 +1,5 @@
 import React from 'react';
-import { createTheme, alpha } from '@mui/material/styles';
+import { createTheme, alpha, getContrastRatio, lighten } from '@mui/material/styles';
 import { ArrowDropDown, CheckCircle, Error as ErrorIcon, Info, Warning } from '../components/common/AppIcons';
 import { choiceChipStyles } from './choiceChipStyles';
 import { EASING, DURATION_MS } from '../utils/animationConfig';
@@ -13,15 +13,22 @@ const checkboxIndeterminateIcon = React.createElement('span', { className: 'Flot
 const radioIcon = React.createElement('span', { className: 'FlotaRadio-icon' });
 const radioCheckedIcon = React.createElement('span', { className: 'FlotaRadio-icon FlotaRadio-iconChecked' });
 
+/** 深色底上主色也要当文字用：不够亮就逐步调亮，到能看清为止 */
+const readableOnDark = (color, background) => {
+    let result = color;
+    for (let step = 1; step <= 12 && getContrastRatio(result, background) < 5; step++) result = lighten(color, step * 0.06);
+    return result;
+};
+
 /**
  * Create the application theme based on mode and primary color
  * @param {string} mode - 'light' or 'dark'
- * @param {string} primaryColor - Hex color string
+ * @param {string} chosenColor - Hex color string
  * @param {object} [options]
  * @param {boolean} [options.onWallpaper] - 设了自定义壁纸：面板半透明，面板内的分组需要自己的底色
  * @returns {object} MUI Theme object
  */
-export const createAppTheme = (mode = 'light', primaryColor = '#1976d2', { onWallpaper = false } = {}) => {
+export const createAppTheme = (mode = 'light', chosenColor = '#1976d2', { onWallpaper = false } = {}) => {
     // Ensure mode is valid
     const validMode = mode === 'dark' ? 'dark' : 'light';
     const isDark = validMode === 'dark';
@@ -31,6 +38,7 @@ export const createAppTheme = (mode = 'light', primaryColor = '#1976d2', { onWal
     // Light: Cool Gray / White
     const backgroundDefault = isDark ? '#161618' : '#f4f4f2';
     const backgroundPaper = isDark ? '#1f1f22' : '#ffffff';
+    const primaryColor = isDark ? readableOnDark(chosenColor, backgroundPaper) : chosenColor;
 
     // 全应用的材质（菜单 / 弹窗 / 浮窗 / 横条 …）定义在 materials.js，组件用 glassSx(theme, 材质名) 取用。
     const materials = createMaterials(isDark);

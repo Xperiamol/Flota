@@ -3344,7 +3344,6 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
             borderColor: 'primary.main',
             paddingLeft: '1rem',
             margin: '0.5rem 0',
-            fontStyle: 'italic',
             color: 'text.secondary',
           },
           // callout 装饰覆盖：移除默认 blockquote 的斜体和浅色，header widget 承担类型标识

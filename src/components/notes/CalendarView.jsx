@@ -36,7 +36,7 @@ import { Excalidraw } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import { useError } from '../common/ErrorProvider';
 import { isTodoCompleted, isFutureRecurringTodo, isTodoInDateInstance, isTodoCompletedOnDate, toListResult } from '../../utils/todoDisplayUtils';
-import { stripMarkdownToPreviewText } from '../../utils/markdownTextUtils'
+import { getNoteDisplayTitle } from '../../utils/notePreviewCache';
 import { parseNoteDate } from '../../utils/noteDateUtils';
 import { withFullContent } from '../../utils/noteContent';
 import { canvasBackground } from '../../utils/whiteboardSurfaceTheme';
@@ -150,22 +150,6 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
   const setCurrentView = useStore((state) => state.setCurrentView);
   const [todos, setTodos] = useState([]);
   const [pendingComplete, setPendingComplete] = useState(new Set());
-
-  // 获取笔记显示标题：如果有标题则显示标题，否则显示内容前9个字
-  const getNoteDisplayTitle = (note) => {
-    if (note.title && note.title !== '无标题' && note.title !== 'Untitled') {
-      return note.title
-    }
-    // 没有标题时，显示内容前9个字
-    if (note.note_type === 'whiteboard') return t('notes.whiteboardNote')
-    if (note.content) {
-      const cleanContent = stripMarkdownToPreviewText(note.content)
-      if (cleanContent) {
-        return cleanContent.substring(0, 9) + (cleanContent.length > 9 ? '...' : '')
-      }
-    }
-    return t('notes.untitled')
-  }
 
   // 格式化专注时长（秒 -> 小时分钟）
   // 格子里的短格式：数字 + 单位（45 分 / 1.5 小时），数字大、单位小

@@ -29,6 +29,20 @@ export function SettingRow({ primary, secondary, action, disabled = false }) {
   )
 }
 
+/** 控件太宽、放不进一行右侧的设置（色板、壁纸）：名称和说明在上，内容在下。字号和间距同 SettingRow */
+export function SettingBlock({ primary, secondary, children }) {
+  return (
+    <ListItem
+      data-setting-label={primary}
+      sx={(theme) => ({ ...settingsRowSx(theme), display: 'block' })}
+    >
+      <Typography sx={{ fontWeight: 500, fontSize: '0.9rem' }}>{primary}</Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25, mb: 1.5 }}>{secondary}</Typography>
+      {children}
+    </ListItem>
+  )
+}
+
 /** 设置页里的小分组标题（启动、窗口、笔记列表……） */
 export function SettingGroupLabel({ children, first = false }) {
   return (

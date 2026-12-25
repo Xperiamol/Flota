@@ -17,7 +17,7 @@ import {
 export const PRIORITY_CONFIG = {
   urgent: {
     key: 'urgent',
-    label: '紧急重要',
+    label: '重要且紧急',
     color: '#f44336',
     icon: WarningIcon,
     order: 4
@@ -38,7 +38,7 @@ export const PRIORITY_CONFIG = {
   },
   low: {
     key: 'low',
-    label: '不重要不紧急',
+    label: '不紧急不重要',
     color: '#9e9e9e',
     icon: CircleIcon,
     order: 1
