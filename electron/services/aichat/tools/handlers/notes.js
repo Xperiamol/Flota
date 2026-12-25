@@ -11,7 +11,7 @@ const {
 } = require('../../noteSummary');
 const { applyNoteEdits, contentHash } = require('../../noteEdits');
 const { searchKeywords } = require('../searchKeywords');
-const { toUtf16Range } = require('../../../retrieval/chunks');
+const { chunkRange } = require('../../../nativeCore');
 const { isLockedNote, isLockedContent, unlockedNoteSql } = require('../../../../utils/notePrivacy.mjs');
 const path = require('path');
 const fs = require('fs');
@@ -146,7 +146,7 @@ function indexedSnippet(content, chunks) {
           element?.id === chunk.elementId && !element.isDeleted)) return chunk.bodyText
       } catch {}
     } else if (chunk.kind !== 'transcript' && chunk.endByte > chunk.startByte) {
-      const range = toUtf16Range(content, chunk)
+      const range = chunkRange(content, chunk.startByte, chunk.endByte)
       if (range) return content.slice(range.start, range.end)
     }
   }

@@ -44,5 +44,5 @@ for cp in range(0x110000):
 
 tables = dict(version=u.unidata_version, decomposition=decomposition, folding=folding,
               combining=combining, composition=composition, ranges=ranges)
-target = Path(__file__).resolve().parents[2] / "electron/services/retrieval/unicode-13.json"
+target = Path(__file__).resolve().parents[2] / "native/flota-core/src/retrieval/unicode-13.json"
 target.write_text(json.dumps(tables, ensure_ascii=True, separators=(",", ":")) + "\n")

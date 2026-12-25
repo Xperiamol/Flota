@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { RULE_VERSION, chunkNote, toUtf16Range } from '../../electron/services/retrieval/chunks.js'
-import { buildQuery, indexField, normalize } from '../../electron/services/retrieval/lexical.js'
+import nativeCore from '../../electron/services/nativeCore.js'
 import { fuseRanks } from '../../electron/services/retrieval/fusion.js'
 
-const fixture = JSON.parse(readFileSync(new URL('retrieval-golden.json', import.meta.url), 'utf8'))
+const { RULE_VERSION, chunkNote, chunkRange, buildQuery, indexField, normalizeText: normalize } = nativeCore
+
+const fixture = JSON.parse(readFileSync(new URL('../../native/flota-core/tests/fixtures/retrieval.json', import.meta.url), 'utf8'))
 
 test('versioned language-neutral retrieval golden examples', () => {
   assert.equal(fixture.ruleVersion, RULE_VERSION)
@@ -18,7 +19,7 @@ test('versioned language-neutral retrieval golden examples', () => {
     })
   }
   for (const { text, input, expected } of fixture.coordinates) {
-    assert.deepEqual(toUtf16Range(text, input), expected)
+    assert.deepEqual(chunkRange(text, input.startByte, input.endByte), expected)
   }
 })
 
@@ -27,7 +28,7 @@ test('hard chunk limit and overlap count Unicode scalars and retain source coord
   const { chunks } = chunkNote({ localNoteId: '1', title: '长行', content })
   assert.deepEqual(chunks.slice(1).map(({ startByte, endByte, startLine, endLine }) =>
     [startByte, endByte, startLine, endLine]), [[0, 2400, 1, 1], [2160, 2603, 1, 1]])
-  assert.deepEqual(chunks.slice(1).map(chunk => toUtf16Range(content, chunk)),
+  assert.deepEqual(chunks.slice(1).map(({ startByte, endByte }) => chunkRange(content, startByte, endByte)),
     [{ start: 0, end: 1200 }, { start: 1080, end: 1301 }])
 })
 
@@ -93,4 +94,13 @@ test('equal RRF scores use literal titles and UTF-8 sync ID ordering', () => {
   assert.deepEqual(selected(fuseRanks({ lexical, vector })), ['z', 'é'])
   lexical[19].titleExact = true
   assert.deepEqual(selected(fuseRanks({ lexical, vector })), ['é', 'z'])
+})
+
+test('whiteboard element IDs retain their JSON string values', () => {
+  const { chunks } = chunkNote({
+    title: '', noteType: 'whiteboard',
+    content: String.raw`{"elements":[{"type":"text","id":"\ud800","text":"\ud800ok"}]}`
+  })
+  assert.equal(chunks[1].elementId, '\ud800')
+  assert.equal(chunks[1].bodyText, '�ok')
 })

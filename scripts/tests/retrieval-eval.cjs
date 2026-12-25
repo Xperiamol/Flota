@@ -5,8 +5,7 @@ const { join } = require('node:path')
 const Database = require('better-sqlite3')
 const NoteDAO = require('../../electron/dao/NoteDAO')
 const { search_notes } = require('../../electron/services/aichat/tools/handlers/notes')
-const { chunkNote, toUtf16Range } = require('../../electron/services/retrieval/chunks')
-const { buildQuery, indexField, normalize } = require('../../electron/services/retrieval/lexical')
+const { chunkNote, chunkRange, buildQuery, indexField, normalizeText: normalize } = require('../../electron/services/nativeCore')
 const { fuseRanks } = require('../../electron/services/retrieval/fusion')
 const { fixtureSet, TYPES } = require('./retrieval-fixtures.cjs')
 
@@ -127,7 +126,7 @@ function checkCorpus(fixtures) {
       const note = notesById.get(id)
       assert.ok(note)
       if (!grade) continue
-      const range = toUtf16Range(note.content, evidence)
+      const range = chunkRange(note.content, evidence.startByte, evidence.endByte)
       assert.equal(note.content.slice(range.start, range.end), evidence.text, item.id)
       const { chunks } = chunkNote({ ...note, syncId: id })
       assert.ok(chunks.some(chunk => covers(chunk, evidence)), item.id + ': evidence must fit a chunk')
@@ -167,7 +166,7 @@ function metrics(rows, method) {
         const original = notesById.get(result.id).content
         const bytes = Buffer.from(original)
         for (const chunk of result.chunks) {
-          const coords = toUtf16Range(original, chunk)
+          const coords = chunkRange(original, chunk.startByte, chunk.endByte)
           values.ranges++
           const expectedLine = offset => 1 + [...original.matchAll(/\r\n|\r|\n/g)]
             .filter(match => match.index + match[0].length <= offset).length
