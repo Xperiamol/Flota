@@ -875,6 +875,22 @@ class DatabaseManager {
         CREATE TRIGGER IF NOT EXISTS notes_revision_delete AFTER DELETE ON notes BEGIN
           UPDATE notes_revision SET value = value + 1 WHERE id = 1;
         END;
+
+        -- 类型列排在正文后面，没有索引时按类型找笔记要翻过每一篇正文
+        CREATE INDEX IF NOT EXISTS idx_notes_type_deleted ON notes(note_type, is_deleted);
+
+        -- 每篇笔记自己的修订号：同步和列表刷新靠它只读改过的笔记。
+        -- 触发器覆盖 DAO、导入、同步和直接 SQL 写入；updated_at 不行，跨端会保留时间戳，同一秒也可能改多次
+        CREATE TABLE IF NOT EXISTS sync_note_revisions (note_id INTEGER PRIMARY KEY, revision INTEGER NOT NULL);
+        CREATE TRIGGER IF NOT EXISTS sync_note_revision_insert AFTER INSERT ON notes BEGIN
+          INSERT INTO sync_note_revisions VALUES (NEW.id, 1) ON CONFLICT(note_id) DO UPDATE SET revision = revision + 1;
+        END;
+        CREATE TRIGGER IF NOT EXISTS sync_note_revision_update AFTER UPDATE ON notes BEGIN
+          INSERT INTO sync_note_revisions VALUES (NEW.id, 1) ON CONFLICT(note_id) DO UPDATE SET revision = revision + 1;
+        END;
+        CREATE TRIGGER IF NOT EXISTS sync_note_revision_delete AFTER DELETE ON notes BEGIN
+          INSERT INTO sync_note_revisions VALUES (OLD.id, 1) ON CONFLICT(note_id) DO UPDATE SET revision = revision + 1;
+        END;
       `);
     })();
   }

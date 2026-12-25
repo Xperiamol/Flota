@@ -17,16 +17,33 @@ const serializeMeta = (meta) => {
   return serialized;
 };
 
-const registered = new WeakSet();
-function enableSpeechSearch(db) {
-  if (registered.has(db)) return;
-  db.function('speech_match', (content, query) => {
-    if (!content?.includes('audio/')) return 0;
-    return Number(require('../services/recordings').store().forNote(content)
-      .some(doc => doc.text.toLowerCase().includes(query.toLowerCase())));
+const textSearchRegistered = new WeakSet();
+function enableTextSearch(db) {
+  if (textSearchRegistered.has(db)) return;
+  const { references } = require('../services/recordings');
+  db.function('speech_match', (content, names) => {
+    const matched = JSON.parse(names);
+    return Number(references(content).some(name => matched.includes(name)));
   });
-  registered.add(db);
+  textSearchRegistered.add(db);
 }
+
+/** 正文（或正文里录音的转写）是否提到这段话；配合 textSearchParams 使用 */
+// 画布命中由 canvasSummaries.matching 事先算好；没给就退回直接搜原始 JSON
+const CONTENT_MATCH = `CASE WHEN note_type = 'whiteboard' AND @canvasHits IS NOT NULL
+  THEN id IN (SELECT value FROM json_each(@canvasHits)) ELSE content LIKE @like END`;
+const SPEECH_MATCH = "(@speech <> '[]' AND instr(content, 'audio/') > 0 AND speech_match(content, @speech))";
+const textSearchParams = (query, canvasHits) => ({
+  like: `%${query}%`,
+  canvasHits: canvasHits ? JSON.stringify(canvasHits) : null,
+  // 先查哪些转写命中：多数搜索一条都没有，不必把每篇正文交给 JS
+  speech: JSON.stringify([...require('../services/recordings').store().matching(String(query))]),
+});
+
+// 换了数据库（恢复备份、重新打开）后修订号会对不上，用它让旧的修订号全部失效
+const epochs = new WeakMap();
+const epochOf = db => epochs.get(db) ?? epochs.set(db, crypto.randomUUID()).get(db);
+const REVISION = '(SELECT revision FROM sync_note_revisions WHERE note_id = notes.id)';
 
 const agentSearchRegistered = new WeakSet();
 function enableAgentSearch(db) {
@@ -516,16 +533,9 @@ class NoteDAO {
     `).all(phrase, JSON.stringify(keywords), limit, offset);
   }
 
-  /**
-   * 获取所有笔记（分页）
-   */
-  findAll(options = {}) {
-    const db = this.getDB();
-    const VALID_SORT_COLUMNS = ['updated_at', 'created_at', 'title'];
-    const VALID_SORT_ORDERS = ['ASC', 'DESC'];
+  /** 列表的筛选和排序条件 */
+  listQuery(options = {}) {
     let {
-      page = 1,
-      limit = 50,
       category = null,
       tags = null,
       search = null,
@@ -533,89 +543,69 @@ class NoteDAO {
       sortOrder = 'DESC',
       includeDeleted = false,
       includeLocked = true,
-      pinnedFirst = true,
-      omitCanvasContent = false,
-      fullContentIds = []
+      pinnedFirst = true
     } = options;
-    
+
     // 防止 SQL 注入：白名单校验
-    if (!VALID_SORT_COLUMNS.includes(sortBy)) sortBy = 'updated_at';
-    if (!VALID_SORT_ORDERS.includes(sortOrder.toUpperCase())) sortOrder = 'DESC';
-    
-    let whereConditions = [];
-    let params = [];
-    
-    // 是否包含已删除的笔记
-    if (!includeDeleted) {
-      whereConditions.push('is_deleted = 0');
-    }
-    if (!includeLocked) whereConditions.push(unlockedNoteSql);
-    
-    // 分类筛选
+    if (!['updated_at', 'created_at', 'title'].includes(sortBy)) sortBy = 'updated_at';
+    if (!['ASC', 'DESC'].includes(sortOrder.toUpperCase())) sortOrder = 'DESC';
+
+    const conditions = [];
+    const params = {};
+    if (!includeDeleted) conditions.push('is_deleted = 0');
+    if (!includeLocked) conditions.push(unlockedNoteSql);
     if (category) {
-      whereConditions.push('category = ?');
-      params.push(category);
+      conditions.push('category = @category');
+      params.category = category;
     }
-    
-    // 标签筛选
     if (tags && tags.length > 0) {
-      const tagConditions = tags.map(() => 'tags LIKE ?').join(' OR ');
-      whereConditions.push(`(${tagConditions})`);
-      tags.forEach(tag => {
-        params.push(`%${tag}%`);
-      });
+      conditions.push(`(${tags.map((_, i) => `tags LIKE @tag${i}`).join(' OR ')})`);
+      tags.forEach((tag, i) => { params[`tag${i}`] = `%${tag}%`; });
     }
-    
-    // 搜索
     if (search) {
-      enableSpeechSearch(db);
-      whereConditions.push('(title LIKE ? OR content LIKE ? OR speech_match(content, ?))');
-      params.push(`%${search}%`, `%${search}%`, String(search));
+      enableTextSearch(this.getDB());
+      conditions.push(`(title LIKE @like OR ${CONTENT_MATCH} OR ${SPEECH_MATCH})`);
+      Object.assign(params, textSearchParams(search, options.canvasHits));
     }
-    
-    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
-    
-    // 排序
-    let orderClause = '';
-    if (pinnedFirst) {
-      orderClause = `ORDER BY is_pinned DESC, ${sortBy} ${sortOrder}`;
-    } else {
-      orderClause = `ORDER BY ${sortBy} ${sortOrder}`;
-    }
-    
-    // 分页
-    const offset = (page - 1) * limit;
-    const limitClause = `LIMIT ? OFFSET ?`;
-    params.push(limit, offset);
-    
-    // 列表用不到画布正文（一份常有几百 KB）：读成 NULL，由 canvas_bytes 标出。上锁的画布不是 JSON，照常返回密文
-    const omitted = `note_type = 'whiteboard' AND substr(content, 1, 1) = '{' AND id NOT IN (SELECT value FROM json_each(?))`;
-    const columns = omitCanvasContent
-      ? `${db.pragma('table_info(notes)').map(({ name }) => name).filter((name) => name !== 'content').join(', ')},
-        CASE WHEN ${omitted} THEN NULL ELSE content END AS content,
-        CASE WHEN ${omitted} THEN octet_length(content) END AS canvas_bytes`
-      : '*';
-    const keep = JSON.stringify(fullContentIds);
-    
-    const sql = `
-      SELECT ${columns} FROM notes 
-      ${whereClause}
-      ${orderClause}
-      ${limitClause}
-    `;
-    
-    const stmt = db.prepare(sql);
-    const notes = stmt.all(...(omitCanvasContent ? [keep, keep] : []), ...params);
-    
-    // 获取总数
-    const countSql = `
-      SELECT COUNT(*) as total FROM notes 
-      ${whereClause}
-    `;
-    const countStmt = db.prepare(countSql);
-    const countParams = params.slice(0, -2); // 移除 limit 和 offset 参数
-    const { total } = countStmt.get(...countParams);
-    
+    return {
+      where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
+      order: `ORDER BY ${pinnedFirst ? 'is_pinned DESC, ' : ''}${sortBy} ${sortOrder}`,
+      params
+    };
+  }
+
+  /**
+   * 列表用不到画布正文（一份常有几百 KB）：读成 NULL，由 canvas_bytes 标出。上锁的画布不是 JSON，照常返回密文
+   */
+  listColumns(omitCanvasContent) {
+    if (!omitCanvasContent) return '*';
+    const omitted = `note_type = 'whiteboard' AND substr(content, 1, 1) = '{' AND id NOT IN (SELECT value FROM json_each(@fullContentIds))`;
+    const names = this.getDB().pragma('table_info(notes)').map(({ name }) => name).filter((name) => name !== 'content');
+    return `${names.join(', ')},
+      CASE WHEN ${omitted} THEN NULL ELSE content END AS content,
+      CASE WHEN ${omitted} THEN octet_length(content) END AS canvas_bytes`;
+  }
+
+  /**
+   * 获取所有笔记（分页）
+   */
+  findAll(options = {}) {
+    const db = this.getDB();
+    const { page = 1, limit = 50, omitCanvasContent = false, fullContentIds = [] } = options;
+    const { where, order, params } = this.listQuery(options);
+    const notes = db.prepare(`
+      SELECT ${this.listColumns(omitCanvasContent)} FROM notes
+      ${where}
+      ${order}
+      LIMIT @limit OFFSET @offset
+    `).all({
+      ...params,
+      ...(omitCanvasContent && { fullContentIds: JSON.stringify(fullContentIds) }),
+      limit,
+      offset: (page - 1) * limit
+    });
+    const { total } = db.prepare(`SELECT COUNT(*) as total FROM notes ${where}`).get(params);
+
     return {
       notes,
       pagination: {
@@ -625,6 +615,32 @@ class NoteDAO {
         totalPages: Math.ceil(total / limit)
       }
     };
+  }
+
+  /**
+   * 列表的增量读取：给出完整顺序，只带上调用方手里没有或已经过期的笔记。
+   * 每次刷新、搜索都重读全部正文的话，几千篇笔记会让主进程停几百毫秒。
+   *
+   * @param {object} options 筛选条件同 findAll；query 为全文搜索（按相关度排序，最多 limit 条）
+   * @param {{ epoch?: string, revisions?: Record<number, number> }} options.known 调用方手里的笔记和它们的修订号
+   */
+  findChanged({ known = {}, fullContentIds = [], query = '', limit = 2000, ...options } = {}) {
+    const db = this.getDB();
+    return db.transaction(() => {
+      const epoch = epochOf(db);
+      const { where, order, params } = this.listQuery(options);
+      const rows = query
+        ? this.searchRows(`id, ${REVISION} AS revision`, query, { ...options, limit })
+        : db.prepare(`SELECT id, ${REVISION} AS revision FROM notes ${where} ${order}`).all(params);
+      const revisions = known.epoch === epoch ? known.revisions || {} : {};
+      const changed = rows.filter(({ id, revision }) => revisions[id] !== (revision ?? 0)).map(({ id }) => id);
+      return {
+        epoch,
+        order: rows.map(({ id, revision }) => [id, revision ?? 0]),
+        notes: db.prepare(`SELECT ${this.listColumns(true)} FROM notes WHERE id IN (SELECT value FROM json_each(@ids))`)
+          .all({ ids: JSON.stringify(changed), fullContentIds: JSON.stringify(fullContentIds) })
+      };
+    })();
   }
 
   /**
@@ -708,39 +724,35 @@ class NoteDAO {
    * 搜索笔记
    */
   search(query, options = {}) {
-    const { limit = 50, category = null, includeLocked = true } = options;
-    
+    return this.searchRows('notes.*', query, options);
+  }
+
+  /** 画布的修订号；给出 ids 时只看这些 */
+  canvasRevisions(ids = null) {
+    return this.getDB().prepare(`SELECT id, ${REVISION} AS revision FROM notes
+      WHERE note_type = 'whiteboard' AND ${ids ? 'id IN (SELECT value FROM json_each(?))' : 'is_deleted = 0'}`)
+      .all(...(ids ? [JSON.stringify(ids)] : []));
+  }
+
+  /** 按相关度排序：标题 > 正文 > 标签 > 录音转写 */
+  searchRows(columns, query, { limit = 50, category = null, includeLocked = true, canvasHits } = {}) {
     const db = this.getDB();
-    enableSpeechSearch(db);
-    let sql = `
-      SELECT *, 
-        (CASE 
-          WHEN title LIKE ? THEN 3
-          WHEN content LIKE ? THEN 2
-          WHEN tags LIKE ? THEN 1
-          ELSE 0
-        END) as relevance
-      FROM notes 
-      WHERE is_deleted = 0 
-        AND (title LIKE ? OR content LIKE ? OR tags LIKE ? OR speech_match(content, ?))
-    `;
-    
-    const params = [
-      `%${query}%`, `%${query}%`, `%${query}%`,
-      `%${query}%`, `%${query}%`, `%${query}%`, String(query)
-    ];
-    
-    if (!includeLocked) sql += ` AND ${unlockedNoteSql}`;
-    if (category) {
-      sql += ' AND category = ?';
-      params.push(category);
-    }
-    
-    sql += ' ORDER BY relevance DESC, updated_at DESC LIMIT ?';
-    params.push(limit);
-    
-    const stmt = db.prepare(sql);
-    return stmt.all(...params);
+    enableTextSearch(db);
+    return db.prepare(`
+      WITH scored AS MATERIALIZED (
+        SELECT id AS hit, CASE
+          WHEN title LIKE @like THEN 3
+          WHEN ${CONTENT_MATCH} THEN 2
+          WHEN tags LIKE @like THEN 1
+          WHEN ${SPEECH_MATCH} THEN 0
+        END AS relevance
+        FROM notes
+        WHERE is_deleted = 0 ${includeLocked ? '' : `AND ${unlockedNoteSql}`} ${category ? 'AND category = @category' : ''}
+      )
+      SELECT ${columns}, relevance FROM scored JOIN notes ON notes.id = hit
+      WHERE relevance IS NOT NULL
+      ORDER BY relevance DESC, updated_at DESC LIMIT @limit
+    `).all({ ...textSearchParams(query, canvasHits), ...(category && { category }), limit });
   }
 
   /**

@@ -9,6 +9,7 @@ pub struct CanvasSummary {
     pub shapes: u32,
     pub text_count: u32,
     pub texts: Vec<String>,
+    pub words: String,
 }
 
 /// 不是有效的画布时得到 null
@@ -27,6 +28,7 @@ pub fn summarize_canvas(
             shapes: summary.shapes,
             text_count: summary.text_count,
             texts: summary.texts,
+            words: summary.words,
         }))
     })
 }

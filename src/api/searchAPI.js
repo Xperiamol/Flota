@@ -4,45 +4,7 @@
  * 遵循DRY原则，统一管理所有搜索API
  */
 
-/**
- * 搜索笔记
- * @param {string} query - 搜索查询字符串
- * @returns {Promise<Object>} 搜索结果
- */
-import { normalizeTags } from '../utils/tagUtils'
 import { isTodoCompleted } from '../utils/todoDisplayUtils'
-
-export const searchNotesAPI = async (query) => {
-  try {
-    if (!window.electronAPI?.notes?.search) {
-      throw new Error('Notes search API not available');
-    }
-
-    // 列表里的搜索要看到全部命中（后端默认只返回 50 条）
-    const result = await window.electronAPI.notes.search(query, { limit: 2000 });
-
-    if (result?.success) {
-      // 使用tagUtils标准化笔记数据格式
-      const normalizedNotes = (result.data || []).map(note => ({
-        ...note,
-        tags: normalizeTags(note.tags)
-      }));
-
-      return {
-        success: true,
-        data: normalizedNotes
-      };
-    }
-
-    return result;
-  } catch (error) {
-    console.error('Failed to search notes:', error);
-    return {
-      success: false,
-      error: error.message
-    };
-  }
-};
 
 /**
  * 搜索待办事项
@@ -93,26 +55,4 @@ const getPriorityFromQuadrant = (isImportant, isUrgent) => {
   if (isImportant && !isUrgent) return 'medium';
   if (!isImportant && isUrgent) return 'medium';
   return 'low';
-};
-
-/**
- * 通用搜索函数工厂
- * @param {string} type - 搜索类型 ('notes' | 'todos')
- * @returns {Function} 对应的搜索API函数
- */
-export const createSearchAPI = (type) => {
-  switch (type) {
-    case 'notes':
-      return searchNotesAPI;
-    case 'todos':
-      return searchTodosAPI;
-    default:
-      throw new Error(`Unsupported search type: ${type}`);
-  }
-};
-
-export default {
-  searchNotesAPI,
-  searchTodosAPI,
-  createSearchAPI
 };

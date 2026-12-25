@@ -4,6 +4,7 @@ const NOTE_PASSTHROUGH = {
   'note:create': 'createNote',
   'note:get-by-id': 'getNoteById',
   'note:get-all': 'getNotes',
+  'note:get-changed': 'getChangedNotes',
   'note:get-pinned': 'getPinnedNotes',
   'note:get-deleted': 'getDeletedNotes',
   'note:get-recently-modified': 'getRecentlyModifiedNotes',

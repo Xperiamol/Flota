@@ -202,7 +202,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
   const { filtersVisible, toggleFiltersVisibility } = useFiltersVisibility('todo_filters_visible');
 
   // 使用通用搜索hook
-  const { search: searchTodos } = useSearch({
+  const { immediateSearch: searchTodos } = useSearch({
     searchAPI: searchTodosAPI,
     onSearchResult: (results) => {
       // 直接设置搜索结果，不再应用过滤
@@ -420,7 +420,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
     searchFunction: stableSearchFunction,
     loadFunction: stableLoadFunction,
     searchCondition: {},
-    debounceDelay: 300
+    debounceDelay: 180
   });
 
   // 监听刷新触发器

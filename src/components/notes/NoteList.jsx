@@ -41,11 +41,9 @@ import { useStore } from '../../store/useStore'
 import { useShallow } from 'zustand/react/shallow'
 import { zhCN as dateFnsZhCN } from 'date-fns/locale/zh-CN'
 import { createTodo } from '../../api/todoAPI'
-import { useSearch } from '../../hooks/useSearch'
 import { useSearchManager } from '../../hooks/useSearchManager'
 import { useMultiSelectManager } from '../../hooks/useMultiSelectManager'
 import { useFiltersVisibility } from '../../hooks/useFiltersVisibility'
-import { searchNotesAPI } from '../../api/searchAPI'
 import FilterContainer from '../filters/FilterContainer'
 import FilterPopover from '../filters/FilterPopover'
 import FilterToggleButton from '../filters/FilterToggleButton'
@@ -81,6 +79,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     setSelectedNoteId,
     setSearchQuery,
     loadNotes,
+    searchNotes,
     deleteNote,
     createNote,
     restoreNote,
@@ -95,6 +94,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     setSelectedNoteId: state.setSelectedNoteId,
     setSearchQuery: state.setSearchQuery,
     loadNotes: state.loadNotes,
+    searchNotes: state.searchNotes,
     deleteNote: state.deleteNote,
     createNote: state.createNote,
     restoreNote: state.restoreNote,
@@ -310,23 +310,6 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     handleTransition()
   }, [showDeleted, loadNotes])
 
-  // 使用通用搜索hook
-  const { search: searchNotes } = useSearch({
-    searchAPI: searchNotesAPI,
-    onSearchResult: (results, query) => {
-      // 通过store更新notes状态
-      useStore.setState({ notes: results, searchQuery: query, notesLoadedRevision: null })
-    },
-    onError: (error) => {
-      console.error('Search error:', error)
-    }
-  })
-
-  // 创建稳定的回调函数，避免无限循环
-  const stableSearchFunction = useCallback((query) => {
-    searchNotes(query)
-  }, [searchNotes])
-
   const stableLoadFunction = useCallback((condition) => {
     setSearchQuery('')
     loadNotes(condition)
@@ -334,17 +317,20 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
 
   // 使用搜索管理hook解决无限循环问题
   const { localSearchQuery, setLocalSearchQuery } = useSearchManager({
-    searchFunction: stableSearchFunction,
+    searchFunction: searchNotes,
     loadFunction: stableLoadFunction,
     searchCondition: showDeleted ? { deleted: true } : {},
-    debounceDelay: 300,
+    debounceDelay: 180,
     // 切到笔记页时 App 已经加载过笔记，这里不再重复加载；回收站模式仍在挂载时加载
     loadOnMount: showDeleted
   })
 
   // 搜索框挂载时是空的；如果全局还留着上次的搜索词（笔记是搜索结果），清掉并恢复完整列表
   useEffect(() => {
-    if (useStore.getState().searchQuery) stableLoadFunction(showDeleted ? { deleted: true } : {})
+    const restore = () => { if (useStore.getState().searchQuery) stableLoadFunction({}) }
+    restore()
+    // 离开时同样恢复：首页、日历用的是同一份列表，不能只剩搜索结果
+    return restore
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

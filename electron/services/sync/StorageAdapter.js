@@ -85,20 +85,6 @@ class StorageAdapter {
     this.db = this.dbManager.getDatabase();
     this.noteDAO = new NoteDAO(this.dbManager);
     this.todoDAO = new TodoDAO(this.dbManager);
-    // 修订号由 SQLite 触发器维护，涵盖 DAO、导入、同步以及直接 SQL 写入。
-    // 不能以 updated_at 作为缓存键：跨端会保留时间戳，同一秒内也可能多次编辑。
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS sync_note_revisions (note_id INTEGER PRIMARY KEY, revision INTEGER NOT NULL);
-      CREATE TRIGGER IF NOT EXISTS sync_note_revision_insert AFTER INSERT ON notes BEGIN
-        INSERT INTO sync_note_revisions VALUES (NEW.id, 1) ON CONFLICT(note_id) DO UPDATE SET revision = revision + 1;
-      END;
-      CREATE TRIGGER IF NOT EXISTS sync_note_revision_update AFTER UPDATE ON notes BEGIN
-        INSERT INTO sync_note_revisions VALUES (NEW.id, 1) ON CONFLICT(note_id) DO UPDATE SET revision = revision + 1;
-      END;
-      CREATE TRIGGER IF NOT EXISTS sync_note_revision_delete AFTER DELETE ON notes BEGIN
-        INSERT INTO sync_note_revisions VALUES (OLD.id, 1) ON CONFLICT(note_id) DO UPDATE SET revision = revision + 1;
-      END;
-    `);
     // 数据库 id → { revision, meta, hash }。只留元数据和指纹：正文常驻内存的话，几千篇笔记就是几十到上百 MB
     this._notesCache = new Map();
     // getAllNotes 交出去的笔记 → 它的缓存条目

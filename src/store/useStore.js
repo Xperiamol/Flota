@@ -2,7 +2,6 @@ import { selectionAfterRemoval } from '../utils/noteSelection'
 import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
 import {
-    fetchNotes,
     fetchNotesRevision,
     fetchDeletedNotes,
     emptyTrash as emptyTrashAPI,
@@ -27,10 +26,10 @@ import {
     deleteConversations as deleteConversationsAPI
 } from '../api/conversationAPI'
 import { normalizeTags } from '../utils/tagUtils'
-import { searchNotesAPI } from '../api/searchAPI'
 import logger from '../utils/logger'
 import { useLinkGraph } from './useLinkGraph'
-import { reuseUnchangedNotes, sameNoteRecord } from './noteReuse'
+import { sameNoteRecord } from './noteReuse'
+import { loadNoteList } from './noteLoader'
 import { isContentOmitted, withFullContent } from '../utils/noteContent'
 import { shouldSkipReload } from './notesFreshness.mjs'
 
@@ -639,28 +638,8 @@ const useStore = create(
                     try {
                         // 一次取全部未删除的笔记：列表、筛选、日历、首页都基于它。
                         // 以前默认只取最近 50 条，老笔记在列表里看不到，按标签也筛不出来。
-                        // 画布正文除外：一份常有几百 KB，列表只用摘要。打开过的画布继续带全文，编辑器靠它发现别处的修改。
-                        const fullContentIds = get().notes
-                            .filter((note) => note.note_type === 'whiteboard' && !isContentOmitted(note))
-                            .map((note) => note.id)
-                        const payload = await fetchNotes({ limit: 100000, omitCanvasContent: true, fullContentIds, ...queryOptions })
-                        const rawNotes = Array.isArray(payload) ? payload : (payload?.notes || [])
-                        const normalized = rawNotes.map(n => ({
-                            ...n,
-                            tags: normalizeTags(n.tags)
-                        }))
-
-                        // 等待期间刚打开的画布已经有了全文，不能被这份只有摘要的结果盖掉
-                        const opened = (note) => isContentOmitted(note)
-                            && get().notes.some((item) => item.id === note.id && !isContentOmitted(item))
-                        while (normalized.some(opened)) {
-                            for (const [index, note] of normalized.entries()) {
-                                if (opened(note)) normalized[index] = await withFullContent(note)
-                            }
-                        }
-
-                        // 内容没变的笔记沿用原对象，全部没变时连数组也沿用：订阅者（笔记列表等）不必重渲染
-                        const notes = reuseUnchangedNotes(get().notes, normalized)
+                        // 只传改过的笔记，画布只带摘要，见 noteLoader
+                        const notes = await loadNoteList(() => get().notes, queryOptions)
                         const patch = {}
                         if (notes !== get().notes) patch.notes = notes
                         patch.notesLoadedRevision = hasOptions ? null : currentRevision
@@ -669,7 +648,7 @@ const useStore = create(
 
                         // 重建双链索引
                         try {
-                            useLinkGraph.getState().rebuildFromNotes(normalized)
+                            useLinkGraph.getState().rebuildFromNotes(notes)
                         } catch (e) {
                             console.warn('rebuild link graph failed:', e)
                         }
@@ -981,20 +960,15 @@ const useStore = create(
 
                 setSearchQuery: (query) => set({ searchQuery: query }),
 
-                // 搜索笔记 - 使用通用搜索API
+                // 全文搜索：列表直接换成结果，清空搜索词后由 loadNotes 恢复
                 searchNotes: async (query) => {
+                    set({ searchQuery: query })
                     try {
-                        const result = await searchNotesAPI(query)
-
-                        if (result?.success) {
-                            set({ notes: result.data, searchQuery: query, notesLoadedRevision: null })
-                            return result
-                        }
-
-                        return result
+                        const notes = await loadNoteList(() => get().notes, { query: query.trim(), limit: 2000 })
+                        // 等待期间搜索词又变了，或已经清空
+                        if (get().searchQuery === query) set({ notes, notesLoadedRevision: null })
                     } catch (error) {
                         console.error('Failed to search notes:', error)
-                        return { success: false, error: error.message }
                     }
                 },
 

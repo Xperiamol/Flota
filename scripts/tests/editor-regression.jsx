@@ -923,10 +923,10 @@ $$
         if (channel === 'note:get-revision') return { success: true, data: revision++ }
         if (channel === 'note:get-by-id') { await sleep(80); return { success: true, data: { ...listed, canvas: undefined, content: database } } }
         if (channel === 'note:update') { database = args[1].content; return { success: true, data: { ...listed, canvas: undefined, content: database } } }
-        if (channel === 'note:get-all') {
+        if (channel === 'note:get-changed') {
           requests.push(args[0])
           if (releaseList === undefined) await new Promise(resolve => { releaseList = resolve })
-          return { success: true, data: { notes: [{ ...listed, content: args[0].fullContentIds.includes(listed.id) ? database : null }] } }
+          return { success: true, data: { epoch: 'e', order: [[listed.id, 1]], notes: [{ ...listed, content: args[0].fullContentIds.includes(listed.id) ? database : null }] } }
         }
         return { success: true, data: null }
       } }

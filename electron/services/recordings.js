@@ -96,7 +96,15 @@ function createStore(root) {
     }
     return stats
   }
-  return { read, put, save, sync, subscribe, forNote: content => references(content).map(read).filter(Boolean) }
+  /** 转写里提到这段话的录音 */
+  function matching(query) {
+    const needle = query.toLowerCase()
+    let files = []
+    try { files = fs.readdirSync(dir) } catch { /* 还没有转写 */ }
+    return new Set(files.filter(file => file.endsWith('.json')).map(file => file.slice(0, -5))
+      .filter(name => read(name)?.text.toLowerCase().includes(needle)))
+  }
+  return { matching, read, put, save, sync, subscribe, forNote: content => references(content).map(read).filter(Boolean) }
 }
 let instance
 function store() {

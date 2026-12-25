@@ -37,7 +37,9 @@ test('主进程（Rust）和界面（JS）对同一张画布算出相同的摘�
   ]
   for (const content of boards) {
     const { fileMap, ...summary } = summarizeWhiteboard(content)
-    assert.deepEqual(await summarizeCanvas(content), summary)
+    const { words, ...native } = await summarizeCanvas(content) // words 只给搜索用
+    assert.equal(typeof words, 'string')
+    assert.deepEqual(native, summary)
     assert.deepEqual(canvasSummaryOf({ content: null, canvas: summary }), summary)
   }
   assert.equal(await summarizeCanvas('{坏'), null)

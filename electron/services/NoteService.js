@@ -340,7 +340,8 @@ class NoteService extends EventEmitter {
    */
   async getNotes(options = {}) {
     try {
-      const result = this.noteDAO.findAll(options);
+      const canvasHits = options.search ? await this.canvasSummaries.matching(options.search) : undefined;
+      const result = this.noteDAO.findAll({ ...options, canvasHits });
       if (options.omitCanvasContent) await this.canvasSummaries.attach(result.notes);
       return {
         success: true,
@@ -352,6 +353,19 @@ class NoteService extends EventEmitter {
         success: false,
         error: error.message
       };
+    }
+  }
+
+  /** 列表刷新和搜索：只返回调用方手里没有的笔记，见 NoteDAO.findChanged */
+  async getChangedNotes(options = {}) {
+    try {
+      const canvasHits = options.query ? await this.canvasSummaries.matching(options.query) : undefined;
+      const result = this.noteDAO.findChanged({ ...options, canvasHits });
+      await this.canvasSummaries.attach(result.notes);
+      return { success: true, data: result };
+    } catch (error) {
+      console.error('获取笔记列表失败:', error);
+      return { success: false, error: error.message };
     }
   }
 
@@ -470,7 +484,8 @@ class NoteService extends EventEmitter {
         };
       }
       
-      const notes = this.noteDAO.search(query.trim(), options);
+      const text = query.trim();
+      const notes = this.noteDAO.search(text, { ...options, canvasHits: await this.canvasSummaries.matching(text) });
       return {
         success: true,
         data: notes
