@@ -40,13 +40,15 @@ const tagsOf = (note) => Array.isArray(note.tags) ? note.tags : String(note.tags
 const isClip = (note) => (typeof note.meta === 'string' ? note.meta.includes('"type":"clip"') : note.meta?.source?.type === 'clip')
   || tagsOf(note).some((tag) => tag === '剪藏' || tag === '剪藏链接')
   || /^> 来源：.*剪藏于 /m.test(String(note.content || '').slice(0, 600))
-const isWelcomeNote = (note) => {
+/** 随应用附带的教程笔记（包括手机端同步过来的），不是用户写的 */
+export const isGuideNote = (note) => {
   const tags = tagsOf(note)
-  return tags.includes('Flota') && (tags.includes('欢迎') || tags.includes('技巧'))
+  return String(note.sync_id || '').startsWith('seed-note-') ||
+    tags.includes('Flota') && (tags.includes('欢迎') || tags.includes('技巧'))
 }
 
 const eligible = (note, now) => {
-  if (!note || note.is_deleted || isLockedNote(note) || isClip(note) || isWelcomeNote(note)) return false
+  if (!note || note.is_deleted || isLockedNote(note) || isClip(note) || isGuideNote(note)) return false
   if (note.note_type && note.note_type !== 'markdown') return false
   const updated = parseTime(note.updated_at || note.created_at)
   return Boolean(updated) && dayDiff(updated, now) <= RECENT_DAYS

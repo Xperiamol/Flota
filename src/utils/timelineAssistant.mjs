@@ -1,5 +1,5 @@
 import { isLockedContent } from '../../electron/utils/notePrivacy.mjs'
-import { extractFollowUps } from './followUps.mjs'
+import { extractFollowUps, isGuideNote } from './followUps.mjs'
 import { isTodoCompletedOnDate, parseCompletions, toDateKey } from './todoDisplayUtils.js'
 import { parseNoteDate } from './noteDateUtils.js'
 import TimeZoneUtils from './timeZoneUtils.js'
@@ -76,7 +76,7 @@ function lastWeek(notes, todos, date) {
   }
   const fromDay = toDateKey(from)
   const toDay = toDateKey(monday)
-  const written = notes.filter((note) => !note.is_deleted && inWeek(note.created_at)).length
+  const written = notes.filter((note) => !note.is_deleted && !isGuideNote(note) && inWeek(note.created_at)).length
   const done = todos.filter((todo) => {
     if (todo.is_deleted) return false
     if (todo.repeat_type && todo.repeat_type !== 'none') {

@@ -129,6 +129,9 @@ test('summarizes last week locally, once enough was recorded, until dismissed', 
   assert.deepEqual([card.kind, card.time, card.written, card.done, card.titles], ['week', weekTime, 2, 2, ['待办1', '待办3']])
   assert.deepEqual(build({ notes, todos, weekTime, items: [], handled: new Set([card.key]) }), [])
   assert.deepEqual(build({ notes: notes.slice(0, 2), weekTime, items: [] }), [])
+  // 随应用附带的教程不算用户写的
+  const guides = [{ ...note(5, '教程', 18), tags: 'Flota,欢迎' }, { ...note(6, '教程', 18), sync_id: 'seed-note-06' }]
+  assert.equal(build({ notes: [...notes, ...guides], todos, weekTime, items: [] })[0].written, 2)
 
   const storage = memoryStorage()
   assert.equal(weekAt(storage, new Date(2026, 11, 21, 8)), new Date(2026, 11, 21, 8).getTime())

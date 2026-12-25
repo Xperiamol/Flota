@@ -113,7 +113,10 @@ export default function AssistantBubble({ item, glassCard, clock, actions, onOpe
 
           {item.kind === 'week' && (
             <>
-              <Typography sx={textSx}>上周记了 {item.written} 条笔记，办完 {item.done} 件待办</Typography>
+              <Typography sx={textSx}>{'上周' + [
+                item.written > 0 && `记了 ${item.written} 条笔记`,
+                item.done > 0 && `办完 ${item.done} 件待办`,
+              ].filter(Boolean).join('，')}</Typography>
               {item.titles.map((title, index) => (
                 <Typography key={index} sx={labelSx} noWrap>✓ {title}</Typography>
               ))}
