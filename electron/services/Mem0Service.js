@@ -27,6 +27,7 @@
 const { EventEmitter } = require('events');
 const path = require('path');
 const fs = require('fs');
+const { rankMemories, findDuplicateMemory } = require('./nativeCore');
 const { createEmbedder } = require('./embedding/embedderClient');
 const { installLockedNoteMemoryCleanup, memoryNoteIdSql } = require('../dao/lockedNoteMemories');
 const { unlockedNoteSql } = require('../utils/notePrivacy.mjs');
@@ -112,39 +113,6 @@ const modelDownload = require('./modelDownload');
 const REINDEX_BATCH = 16;
 
 // ── 小工具 ────────────────────────────────────────
-
-const normalizeText = (text) => String(text || '')
-  .toLowerCase()
-  .replace(/[\s\p{P}\p{S}]+/gu, '');
-
-// 关键词：拉丁词（≥2 字符）+ 中日韩连续字的二元组；单个汉字的片段保留单字
-const keywordTerms = (text) => {
-  const lower = String(text || '').toLowerCase();
-  const terms = new Set();
-  for (const word of lower.match(/[a-z0-9][a-z0-9_.-]+/g) || []) terms.add(word);
-  for (const run of lower.match(/[㐀-鿿豈-﫿]+/g) || []) {
-    if (run.length === 1) terms.add(run);
-    for (let i = 0; i < run.length - 1; i++) terms.add(run.slice(i, i + 2));
-  }
-  return [...terms].slice(0, 48);
-};
-
-const bigramSet = (text) => {
-  const s = normalizeText(text);
-  const set = new Set();
-  if (s.length === 1) set.add(s);
-  for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2));
-  return set;
-};
-
-const jaccard = (a, b) => {
-  if (a.size === 0 || b.size === 0) return 0;
-  let inter = 0;
-  for (const x of a) if (b.has(x)) inter++;
-  return inter / (a.size + b.size - inter);
-};
-
-const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 const visibleMemorySql = `NOT EXISTS (
   SELECT 1 FROM notes
@@ -450,23 +418,14 @@ class Mem0Service extends EventEmitter {
   }
 
   vectorToBlob(vec)  { return Buffer.from(new Float32Array(vec).buffer); }
-  blobToVector(blob) { return new Float32Array(blob.buffer, blob.byteOffset, blob.byteLength / 4); }
-
-  cosineSimilarity(a, b) {
-    let dot = 0, nA = 0, nB = 0;
-    for (let i = 0, len = a.length; i < len; i++) {
-      dot += a[i] * b[i]; nA += a[i] * a[i]; nB += b[i] * b[i];
-    }
-    const d = Math.sqrt(nA) * Math.sqrt(nB);
-    return d === 0 ? 0 : dot / d;
-  }
 
   /** 行的向量（只有和当前模型一致时才可比较） @private */
-  _rowVector(row) {
+  _rowVectorBlob(row) {
     if ((row.embedding_model || LEGACY_MODEL) !== this.activeModel) return null;
-    if (row.embedding_blob) return this.blobToVector(row.embedding_blob);
-    if (row.embedding) { try { return JSON.parse(row.embedding); } catch (_) { return null; } }
-    return null;
+    if (row.embedding_blob) return row.embedding_blob;
+    if (!row.embedding) return null;
+    const vector = safeParse(row.embedding, null);
+    return Array.isArray(vector) ? this.vectorToBlob(vector) : null;
   }
 
   // ── 模型下载 / 切换 ──
@@ -677,18 +636,11 @@ class Mem0Service extends EventEmitter {
         ORDER BY created_at DESC LIMIT 300
       `).all(userId, layer);
 
-      const norm = normalizeText(content);
-      const grams = bigramSet(content);
-      for (const row of rows) {
-        if (normalizeText(row.content) === norm) return { id: row.id, content: row.content, exact: true };
-        const vec = this._rowVector(row);
-        if (!vec) continue;
-        const score = this.cosineSimilarity(embedding, vec);
-        if (score >= DEDUP_VECTOR_MIN && jaccard(grams, bigramSet(row.content)) >= DEDUP_BIGRAM_MIN) {
-          return { id: row.id, content: row.content, score, exact: false };
-        }
-      }
-      return null;
+      const match = findDuplicateMemory(
+        content, new Float32Array(embedding), rows.map(row => row.content),
+        rows.map(row => this._rowVectorBlob(row)), DEDUP_VECTOR_MIN, DEDUP_BIGRAM_MIN
+      );
+      return match ? { id: rows[match.index].id, exact: match.exact } : null;
     } catch (error) {
       console.warn('[Mem0] Dedup check warning:', error.message);
       return null;
@@ -900,26 +852,17 @@ class Mem0Service extends EventEmitter {
     params.push(MAX_SEARCH_CANDS);
     const queryVec = await this.textToVector(query);
     const candidates = this.db.prepare(sql).all(...params);
-    const terms = keywordTerms(query);
     const now = Date.now();
+    const contents = candidates.map(row => this._visibleMemoryText(row));
+    const scores = rankMemories(
+      { text: String(query || ''), vector: new Float32Array(queryVec), floor, vectorWeight: vecWeight },
+      contents, candidates.map((row, i) => contents[i] === row.content ? this._rowVectorBlob(row) : null)
+    );
 
     const ranked = [];
-    for (const row of candidates) {
-      const content = this._visibleMemoryText(row);
-      const vec = content === row.content ? this._rowVector(row) : null;
-      const cos = vec ? this.cosineSimilarity(queryVec, vec) : 0;
-      // 把模型的噪声底线以下压成 0，让不同模型的相关度可比
-      const vecRel = vec ? clamp01((cos - floor) / (1 - floor)) * vecWeight : 0;
-
-      let kwRel = 0;
-      if (terms.length > 0) {
-        const lower = (content || '').toLowerCase();
-        let hit = 0;
-        for (const t of terms) if (lower.includes(t)) hit++;
-        kwRel = hit / terms.length;
-      }
-
-      const relevance = Math.min(1, Math.max(vecRel, kwRel) + 0.2 * Math.min(vecRel, kwRel));
+    for (const [i, row] of candidates.entries()) {
+      const content = contents[i];
+      const relevance = scores[i];
       if (relevance < minRelevance) continue;
 
       const ageDays = (now - (row.updated_at || row.created_at)) / 86400000;
@@ -1257,6 +1200,5 @@ class Mem0Service extends EventEmitter {
 
 Mem0Service.EMBEDDING_MODELS = EMBEDDING_MODELS;
 Mem0Service.LEGACY_MODEL = LEGACY_MODEL;
-Mem0Service._internals = { keywordTerms, bigramSet, jaccard, normalizeText };
 
 module.exports = Mem0Service;

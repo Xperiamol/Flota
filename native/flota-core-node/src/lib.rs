@@ -1,6 +1,7 @@
 // 每个导出都要写 catch_unwind：漏掉的话，一次 panic 会让整个应用退出，而不是抛成 JS 错误
 mod archive;
 mod canvas;
+mod memory;
 mod retrieval;
 mod sync;
 mod task;
