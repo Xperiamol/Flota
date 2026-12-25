@@ -1,3 +1,5 @@
+import useGreeting from '../../hooks/useGreeting'
+import GreetingSuggestions, { GreetingLine } from './GreetingSuggestions'
 import QuickPromptShortcuts from './QuickPromptShortcuts'
 import { GENERAL_AI_QUICK_PROMPTS, TASK_PLANNING_QUICK_PROMPTS } from '../../utils/aiQuickPrompts'
 import { LoadingAvatarContent, toolChipIcon } from './aiToolIndicators'
@@ -403,6 +405,9 @@ export default function AIChatView({ onTodoUpdated }) {
   // 当前视图是否正在流式生成：必须当前可见会话恰好就是那个正在生成的会话。
   // 这样在别的会话后台生成时，本视图不会被误锁。
   const isStreaming = loading
+  const greeting = useGreeting({ enabled: !isTaskPlanning && !messages.length && !isStreaming })
+  const selectGreeting = prompt => { setInput(prompt); inputRef.current?.focus() }
+  const contextualSuggestions = greeting.suggestions.some(({ id }) => id !== 'organize' && id !== 'week')
   const hasBackgroundStreaming = streamingConvId != null
   const backgroundStreamingConversation = useMemo(
     () => aiConversations.find((conversation) => conversation.id === streamingConvId) || null,
@@ -652,16 +657,19 @@ export default function AIChatView({ onTodoUpdated }) {
             display: 'flex', flexDirection: 'column', alignItems: 'center',
             justifyContent: 'center', minHeight: '100%', gap: 1.5, py: 3,
           }}>
-            <Box sx={{ position: 'relative', width: 150, height: 130, mb: 1, flexShrink: 0 }}>
-              <FlotaAIOrb sx={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%) scale(.6)' }} />
+            <Box sx={{ position: 'relative', width: 96, height: 84, mb: 1, flexShrink: 0 }}>
+              <FlotaAIOrb sx={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%) scale(.384)' }} />
             </Box>
-            <Box sx={{ textAlign: 'center' }}>
+            <Box sx={{ textAlign: 'center', maxWidth: '100%' }}>
               <Typography variant="h6" sx={{ fontSize: 18, fontWeight: 550, mb: 0.25 }}>
-                {isTaskPlanning ? 'AI 任务规划' : '你好！我是 FlotaAI'}
+                {isTaskPlanning ? 'AI 任务规划' : greeting.title}
               </Typography>
-              {isTaskPlanning && <Typography variant="body2" color="text.secondary">从一个规划模板开始，或直接告诉我你想完成什么</Typography>}
+              {isTaskPlanning ? <Typography variant="body2" color="text.secondary">从一个规划模板开始，或直接告诉我你想完成什么</Typography>
+                : <GreetingLine line={greeting.line} aiLine={greeting.aiLine} />}
             </Box>
-            {!isTaskPlanning && <AICapabilityTicker onSelect={prompt => { setInput(prompt); inputRef.current?.focus() }} sx={{ width: '100%', maxWidth: 340 }} />}
+            {!isTaskPlanning && (contextualSuggestions
+              ? <GreetingSuggestions suggestions={greeting.suggestions} onSelect={selectGreeting} sx={{ justifyContent: 'center' }} />
+              : <AICapabilityTicker onSelect={selectGreeting} sx={{ width: '100%', maxWidth: 340 }} />)}
             <QuickPromptShortcuts defaults={emptyStateActions} scope={isTaskPlanning ? 'planning' : 'general'} onSelect={prompt => { setInput(prompt); inputRef.current?.focus() }} />
           </Box>
         )}

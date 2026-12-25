@@ -1,3 +1,5 @@
+import useGreeting from '../../hooks/useGreeting';
+import GreetingSuggestions, { GreetingLine } from '../ai/GreetingSuggestions';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Box,
@@ -122,14 +124,12 @@ const HomeGridItem = ({ wide, fullWidth, editing, dragOver, onDragStart, onDragO
 const Profile = () => {
   const { t } = useTranslation();
   const { showError } = useError();
-  const { userAvatar, primaryColor, setCurrentView, setSettingsTabValue, setTodoNavigationRequest, userName, christmasMode } = useStore(useShallow((state) => ({
+  const { userAvatar, primaryColor, setCurrentView, setSettingsTabValue, setTodoNavigationRequest } = useStore(useShallow((state) => ({
     userAvatar: state.userAvatar,
     primaryColor: state.primaryColor,
     setCurrentView: state.setCurrentView,
     setSettingsTabValue: state.setSettingsTabValue,
     setTodoNavigationRequest: state.setTodoNavigationRequest,
-    userName: state.userName,
-    christmasMode: state.christmasMode,
   })));
   // 待办在别处改了（桌面卡片、待办页、AI）时刷新首页卡片
   const [cardRefreshKey, setCardRefreshKey] = useState(0);
@@ -137,7 +137,8 @@ const Profile = () => {
     return window.electronAPI?.todos?.onChanged?.(() => setCardRefreshKey((value) => value + 1));
   }, []);
   const homeData = useHomeCardData({ refreshKey: cardRefreshKey });
-  const { loading, todoStatsDisplay } = homeData;
+  const { loading } = homeData;
+  const greeting = useGreeting();
   const error = homeData.error ? '加载统计数据失败: ' + homeData.error.message : null;
   useEffect(() => { if (homeData.error) showError(homeData.error, '加载统计数据失败'); }, [homeData.error]);
   const cards = useHomeStore((state) => state.cards);
@@ -183,19 +184,12 @@ const Profile = () => {
     return setCurrentView(target.view);
   };
 
-  const getGreeting = () => {
-    if (christmasMode) return '圣诞快乐';
-    const hour = new Date().getHours();
-    if (hour < 6) return t('profile.greetingNight');
-    if (hour < 12) return t('profile.greetingMorning');
-    if (hour < 14) return t('profile.greetingNoon');
-    if (hour < 18) return t('profile.greetingAfternoon');
-    if (hour < 22) return t('profile.greetingEvening');
-    return t('profile.greetingNight');
+  const openGreetingTarget = () => {
+    const { noteId, filterBy } = greeting.target;
+    if (filterBy) return handleTodoFilterNavigation(filterBy);
+    setCurrentView('notes');
+    useStore.getState().setSelectedNoteId(noteId);
   };
-
-  // 没设名字时只问候，不显示「用户」这样的占位词
-  const displayName = userName?.trim() || '';
 
   // 内置卡片右上角的「…」：固定到桌面、从首页移除（组件卡片有自己的菜单）；编辑首页时不显示
   const builtinCardMenu = (cardId) => (editing ? null : {
@@ -224,13 +218,7 @@ const Profile = () => {
     );
   }
 
-  const dateLabel = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
-  // 一句话概括今天：还有几项待办、几项逾期
-  const todaySummary = [
-    todoStatsDisplay.dueToday > 0 ? `今天还有 ${todoStatsDisplay.dueToday} 项待办` : '今天没有待办',
-    todoStatsDisplay.overdue > 0 ? `${todoStatsDisplay.overdue} 项已逾期` : '',
-  ].filter(Boolean).join('，');
-
+  const dateLabel = greeting.now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
   const sendToAI = () => {
     const text = aiDraft.trim();
     if (!text) return openAI();
@@ -246,9 +234,9 @@ const Profile = () => {
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{dateLabel}</Typography>
             <Typography component="h1" sx={{ fontSize: 26, fontWeight: 650, letterSpacing: '-0.015em', mt: 0.5 }} noWrap>
-              {displayName ? `${getGreeting()}，${displayName}` : getGreeting()}
+              {greeting.title}
             </Typography>
-            <Typography sx={{ fontSize: 14, color: 'text.secondary', mt: 0.5 }}>{todaySummary}</Typography>
+            <GreetingLine line={greeting.line} aiLine={greeting.aiLine} onClick={greeting.target ? openGreetingTarget : undefined} sx={{ mt: 0.5 }} />
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
             {editing ? (
@@ -298,31 +286,34 @@ const Profile = () => {
 
         {/* 与 AI 小窗同一个入口：回车直接发送；可以本次隐藏或永久隐藏 */}
         {showAiBar && (
-        <Box sx={(theme) => ({
-          position: 'relative', height: 46, mb: 2.5, pl: 1.75, pr: 0.75, display: 'flex', alignItems: 'center', gap: 1.25, borderRadius: 1.5,
-          // 半透明：设了壁纸时不是一整条白块
-          bgcolor: alpha(theme.palette.background.paper, theme.palette.mode === 'dark' ? 0.5 : 0.72), border: `1px solid ${theme.palette.divider}`,
-          transition: 'border-color 150ms ease', '&:focus-within': { borderColor: alpha(theme.palette.primary.main, 0.6) },
-        })}>
-          <WinterTrim />
-          <FlotaAIIcon sx={{ fontSize: 18, color: 'primary.main' }} />
-          <InputBase
-            data-draft
-            fullWidth
-            value={aiDraft}
-            placeholder="问 FlotaAI…"
-            onChange={(event) => setAiDraft(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) sendToAI(); }}
-            inputProps={{ 'aria-label': '问 FlotaAI' }}
-            sx={{ fontSize: 14.5 }}
-          />
-          <Button size="small" onClick={sendToAI} sx={{ flexShrink: 0, borderRadius: 1, minWidth: 0, px: 1.5, color: aiDraft.trim() ? 'primary.main' : 'text.secondary' }}>
-            {aiDraft.trim() ? '发送' : '打开 AI'}
-          </Button>
-          <PanelIconButton title="隐藏输入框" size="sm" onClick={(event) => setAiBarMenu({ el: event.currentTarget })} sx={{ mr: 0.25 }}>
-            <CloseIcon />
-          </PanelIconButton>
-        </Box>
+          <Box sx={{ mb: 2.5 }}>
+            <Box sx={(theme) => ({
+              position: 'relative', height: 46, pl: 1.75, pr: 0.75, display: 'flex', alignItems: 'center', gap: 1.25, borderRadius: 1.5,
+              // 半透明：设了壁纸时不是一整条白块
+              bgcolor: alpha(theme.palette.background.paper, theme.palette.mode === 'dark' ? 0.5 : 0.72), border: `1px solid ${theme.palette.divider}`,
+              transition: 'border-color 150ms ease', '&:focus-within': { borderColor: alpha(theme.palette.primary.main, 0.6) },
+            })}>
+              <WinterTrim />
+              <FlotaAIIcon sx={{ fontSize: 18, color: 'primary.main' }} />
+              <InputBase
+                data-draft
+                fullWidth
+                value={aiDraft}
+                placeholder="问 FlotaAI…"
+                onChange={(event) => setAiDraft(event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) sendToAI(); }}
+                inputProps={{ 'aria-label': '问 FlotaAI' }}
+                sx={{ fontSize: 14.5 }}
+              />
+              <Button size="small" onClick={sendToAI} sx={{ flexShrink: 0, borderRadius: 1, minWidth: 0, px: 1.5, color: aiDraft.trim() ? 'primary.main' : 'text.secondary' }}>
+                {aiDraft.trim() ? '发送' : '打开 AI'}
+              </Button>
+              <PanelIconButton title="隐藏输入框" size="sm" onClick={(event) => setAiBarMenu({ el: event.currentTarget })} sx={{ mr: 0.25 }}>
+                <CloseIcon />
+              </PanelIconButton>
+            </Box>
+            <GreetingSuggestions suggestions={greeting.suggestions} onSelect={prompt => askAI(prompt, { autoSend: true })} sx={{ mt: 1 }} />
+          </Box>
         )}
         <AppContextMenu anchor={aiBarMenu} onClose={() => setAiBarMenu(null)} items={[
           { label: '本次不显示', icon: <VisibilityOffIcon fontSize="small" />, onClick: () => useHomeStore.getState().hideAiBarThisSession() },

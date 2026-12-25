@@ -408,6 +408,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // AI 相关 API
   ai: {
     getConfig: inv('ai:get-config'),
+    dailyGreeting: inv('ai:daily-greeting'),
     saveConfig: inv('ai:save-config'),
     testConnection: inv('ai:test-connection'),
     testWebSearch: inv('ai:test-web-search'),

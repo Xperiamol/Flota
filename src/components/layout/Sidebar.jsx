@@ -1,3 +1,4 @@
+import { timeGreeting } from '../../utils/greeting.mjs';
 import React, { useState, useMemo } from 'react';
 import LockIcon from '@mui/icons-material/LockOutlined';
 import { useTranslation } from '../../utils/i18n';
@@ -347,23 +348,6 @@ const Sidebar = () => {
     }
   };
 
-  // 获取当前时间的问候语
-  const getGreeting = () => {
-    // 圣诞模式下使用圣诞问候语
-    if (christmasMode) {
-      const randomGreeting = CHRISTMAS_GREETINGS[Math.floor(Math.random() * CHRISTMAS_GREETINGS.length)];
-      return randomGreeting;
-    }
-    const hour = new Date().getHours();
-    if (hour < 6) return t('profile.greetingNight');
-    if (hour < 9) return t('profile.greetingMorning');
-    if (hour < 12) return t('profile.greetingMorning');
-    if (hour < 14) return t('profile.greetingNoon');
-    if (hour < 18) return t('profile.greetingNoon');
-    if (hour < 22) return t('profile.greetingEvening');
-    return t('profile.greetingNight');
-  };
-
   // 获取显示名称
   const displayName = userName || t('profile.defaultUser');
 
@@ -473,7 +457,7 @@ const Sidebar = () => {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <WavingHand sx={{ fontSize: 18, color: theme.palette.primary.main }} />
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {getGreeting()}，{displayName}！
+                {christmasMode ? CHRISTMAS_GREETINGS[Math.floor(Math.random() * CHRISTMAS_GREETINGS.length)] : timeGreeting()}，{displayName}！
               </Typography>
             </Box>
           </Box>

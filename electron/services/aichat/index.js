@@ -26,6 +26,7 @@ const { dispatchTool } = require('./tools/dispatcher');
 const { getSystemPrompt, buildContextSection } = require('./systemPrompt');
 const { enrichContextPackageWithMemories } = require('./memoryContext');
 const { buildModel, buildRequestOptions } = require('../llm/model');
+const { createGreeting } = require('./greeting');
 const { generateText } = require('../llm/generateText');
 const { normalizeModelError } = require('../llm/errors');
 const { runChat } = require('./agent/runChat');
@@ -55,6 +56,10 @@ class AIChatService {
     this.noteDAO = noteDAO;
     this.todoDAO = todoDAO;
     this.mem0Service = mem0Service;
+    this.dailyGreeting = createGreeting({
+      noteDAO, todoDAO, mem0Service,
+      generate: (messages, opts) => this._generatePlainText(messages, opts),
+    });
     this.webSearchService = webSearchService;
     this.retrieval = retrieval;
     this.logger = getLogger();

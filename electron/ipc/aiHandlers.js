@@ -15,6 +15,15 @@ const registerAIHandlers = (services) => {
   const activeGenerations = new Map();
   const runningActions = new Map(); // 正在执行的确认卡：sender:actionId → AbortController
   registerIpcHandlers([
+    { channel: 'ai:daily-greeting', handler: async () => {
+      try {
+        const config = await services.aiService?.getConfig();
+        if (![true, 1, 'true', '1'].includes(config?.data?.enabled) || !config.data.apiKey) return null;
+        return await services.aiChatService?.dailyGreeting() ?? null;
+      } catch {
+        return null;
+      }
+    } },
     { channel: 'ai:get-config', handler: createTryCatchHandler(services, 'aiService', 'getConfig', '获取AI配置失败') },
     { channel: 'ai:save-config', handler: createTryCatchHandler(services, 'aiService', 'saveConfig', '保存AI配置失败') },
     { channel: 'ai:test-connection', handler: createTryCatchHandler(services, 'aiService', 'testConnection', '测试AI连接失败') },

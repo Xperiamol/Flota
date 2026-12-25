@@ -14,6 +14,7 @@ export const usePrefsStore = create(
     (set) => ({
       onboardingSeen: false,
       aiQuickPromptSets: {},
+      aiGreeting: false,
       editorFontSize: 'standard', // small | standard | large
       editorWidth: 'full', // full | readable
       editorShowWordCount: true,

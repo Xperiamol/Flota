@@ -1,3 +1,4 @@
+import useGreeting from '../../hooks/useGreeting'
 import QuickPromptShortcuts from './QuickPromptShortcuts'
 import { GENERAL_AI_QUICK_PROMPTS, NOTE_AI_QUICK_PROMPTS, TASK_PLANNING_QUICK_PROMPTS } from '../../utils/aiQuickPrompts'
 import { LoadingAvatarContent } from './aiToolIndicators'
@@ -521,6 +522,7 @@ const AICommandCenter = ({
   }, [messages])
   const longConversation = messages.length >= 24
 
+  const { title: greetingTitle } = useGreeting({ enabled: false })
   const showQuickPrompts = messages.length === 0 && !loading && !streamContent
   const compactEmptyState = panelSize.height < 430
   const resolvedPosition = position || getDefaultPosition(panelSize)
@@ -645,7 +647,7 @@ const AICommandCenter = ({
 
             <Box sx={{ textAlign: 'center', px: 1, mt: compactEmptyState ? -0.2 : -0.45 }}>
               <Typography sx={{ fontSize: compactEmptyState ? 14 : 15, fontWeight: 550, lineHeight: 1.35 }}>
-                {isTaskPlanning ? 'AI 任务规划' : isCanvas ? '想把什么画出来？' : '你好！我是 FlotaAI'}
+                {isTaskPlanning ? 'AI 任务规划' : isCanvas ? '想把什么画出来？' : greetingTitle}
               </Typography>
               {!compactEmptyState && (isTaskPlanning || isCanvas) && (
                 <Typography color="text.secondary" sx={{ mt: 0.25, fontSize: 11.5, lineHeight: 1.55 }}>

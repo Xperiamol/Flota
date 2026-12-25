@@ -25,6 +25,7 @@ import {
 } from '../common/AppIcons';
 import { settingsFieldGroupSx, settingsRowSx, settingsSectionSx, sectionTitleSx } from '../../styles/commonStyles';
 import { AgentHero, CapabilityGrid } from './AIAgentShowcase';
+import { usePrefsStore } from '../../store/usePrefsStore';
 import { useHomeStore } from '../../store/useHomeStore';
 
 const isEnabledSetting = (value) => value === true || value === 'true' || value === 1 || value === '1';
@@ -67,6 +68,7 @@ const AutomationList = ({ disabledSx }) => {
 
 const AISettings = ({ showSnackbar }) => {
   const { t } = useTranslation();
+  const aiGreeting = usePrefsStore(state => state.aiGreeting);
   const aiBarHidden = useHomeStore((state) => state.aiBarHidden);
   const [config, setConfig] = useState({
     enabled: false,
@@ -528,6 +530,18 @@ const AISettings = ({ showSnackbar }) => {
             onChange={(e) => handleConfigChange('autoTagsEnabled', e.target.checked)}
             color="primary"
             disabled={!config.enabled}
+          />
+        </Box>
+        <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
+          <ListItemText
+            primary="AI 写问候"
+            secondary="每天一次，会把今天的待办标题、最近笔记标题和偏好记忆发给你设置的模型"
+            slotProps={{ primary: { sx: { fontWeight: 650 } } }}
+          />
+          <Switch
+            checked={aiGreeting}
+            onChange={event => usePrefsStore.getState().setPref('aiGreeting', event.target.checked)}
+            inputProps={{ 'aria-label': 'AI 写问候' }}
           />
         </Box>
       </Box>
