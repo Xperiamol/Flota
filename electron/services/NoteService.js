@@ -769,8 +769,9 @@ class NoteService extends EventEmitter {
           const result = await this.createNote({
             title: noteData.title || '',
             content: noteData.content || '',
-            tags: noteData.tags || '',
+            tags: TagService.parseTags(noteData.tags),
             category: noteData.category || 'default',
+            note_type: noteData.note_type === 'whiteboard' ? 'whiteboard' : 'markdown',
             created_at: noteData.created_at || noteData.createdAt,
             updated_at: noteData.updated_at || noteData.updatedAt
           });

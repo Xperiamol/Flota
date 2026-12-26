@@ -3,6 +3,7 @@ const fs = require('fs').promises;
 const path = require('path');
 const { dialog } = require('electron');
 const { getFileTimes } = require('../utils/fileTimes');
+const { readCsvNotes } = require('./nativeCore');
 
 // 导入新的导入导出器
 const ObsidianImporter = require('./importers/ObsidianImporter');
@@ -192,7 +193,7 @@ class DataImportService extends EventEmitter {
           parsedData = this.parseJSON(fileContent);
           break;
         case 'csv':
-          parsedData = this.parseCSV(fileContent);
+          parsedData = await this.parseCSV(fileContent);
           break;
         case 'txt':
           parsedData = this.parseText(fileContent, importPath);
@@ -649,72 +650,12 @@ class DataImportService extends EventEmitter {
   /**
    * 解析CSV格式
    */
-  parseCSV(content) {
+  async parseCSV(content) {
     try {
-      const lines = content.split('\n').filter(line => line.trim());
-      if (lines.length < 2) {
-        return {
-          success: false,
-          error: 'CSV文件格式无效'
-        };
-      }
-
-      const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
-      const notes = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const values = this.parseCSVLine(lines[i]);
-        const note = {};
-        
-        headers.forEach((header, index) => {
-          note[header.toLowerCase()] = values[index] || '';
-        });
-        
-        notes.push({
-          title: note.title || note.标题 || `导入笔记 ${i}`,
-          content: note.content || note.内容 || '',
-          tags: note.tags || note.标签 || '',
-          category: note.category || note.分类 || 'default',
-          created_at: note.created_at || note.创建时间 || undefined,
-          updated_at: note.updated_at || note.更新时间 || undefined
-        });
-      }
-
-      return {
-        success: true,
-        data: { notes }
-      };
+      return { success: true, data: { notes: await readCsvNotes(content) } };
     } catch (error) {
-      return {
-        success: false,
-        error: 'CSV解析失败: ' + error.message
-      };
+      return { success: false, error: 'CSV解析失败: ' + error.message };
     }
-  }
-
-  /**
-   * 解析CSV行
-   */
-  parseCSVLine(line) {
-    const result = [];
-    let current = '';
-    let inQuotes = false;
-    
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      
-      if (char === '"') {
-        inQuotes = !inQuotes;
-      } else if (char === ',' && !inQuotes) {
-        result.push(current.trim());
-        current = '';
-      } else {
-        current += char;
-      }
-    }
-    
-    result.push(current.trim());
-    return result;
   }
 
   /**

@@ -2,6 +2,7 @@
 mod archive;
 mod assets;
 mod canvas;
+mod csv;
 mod images;
 mod memory;
 mod retrieval;
