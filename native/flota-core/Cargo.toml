@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 aho-corasick = "1"
+base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 ryu-js = "1"
 md-5 = "0.10"

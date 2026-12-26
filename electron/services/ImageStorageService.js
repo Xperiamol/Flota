@@ -1,8 +1,7 @@
-const { writeFileAtomic } = require('../utils/atomicFile');
+const { storeDataUrl } = require('./nativeCore');
 const { getUserDataPath } = require('../utils/userDataPath');
 const fs = require('fs').promises;
 const path = require('path');
-const crypto = require('crypto');
 
 const IMAGE_MIME_TYPES = {
   png: 'image/png',
@@ -13,9 +12,6 @@ const IMAGE_MIME_TYPES = {
   webp: 'image/webp',
   bmp: 'image/bmp'
 };
-const IMAGE_EXTENSIONS = Object.fromEntries(
-  Object.entries(IMAGE_MIME_TYPES).map(([extension, mimeType]) => [mimeType, extension])
-);
 
 /**
  * 图片存储服务
@@ -53,60 +49,14 @@ class ImageStorageService {
   }
 
   /**
-   * 生成图片文件名（基于内容哈希）
-   * @param {string} base64Data - base64编码的图片数据
-   * @returns {string} 文件名
-   */
-  generateFileName(base64Data) {
-    // 从base64中提取实际数据部分
-    const base64Content = base64Data.split(',')[1] || base64Data;
-    
-    // 使用MD5生成哈希
-    const hash = crypto.createHash('md5').update(base64Content).digest('hex');
-    
-    // 从base64头部提取文件扩展名
-    const mimeMatch = base64Data.match(/^data:([^;,]+)(?:;[^,]*)?;base64,/i);
-    const mimeType = (mimeMatch?.[1] || '').toLowerCase();
-    const ext = IMAGE_EXTENSIONS[mimeType] || 'png';
-    
-    return `${hash}.${ext}`;
-  }
-
-  /**
    * 保存画布图片
    * @param {string} fileId - Excalidraw的文件ID
    * @param {string} base64Data - base64编码的图片数据
-   * @returns {Promise<string>} 返回图片文件路径
+   * @returns {Promise<string>} 文件名（内容的指纹）
    */
   async saveWhiteboardImage(fileId, base64Data) {
     await this.initialize();
-
-    try {
-      // 生成文件名
-      const fileName = this.generateFileName(base64Data);
-      const filePath = path.join(this.whiteboardDir, fileName);
-
-      const base64Content = base64Data.split(',')[1] || base64Data;
-      const buffer = Buffer.from(base64Content, 'base64');
-      if (!buffer.length) throw new Error('画布图片内容为空');
-      // 内容寻址文件必须字节一致才能复用，旧版留下的半文件重新写入。
-      try {
-        const existing = await fs.readFile(filePath);
-        if (existing.equals(buffer)) return fileName;
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-      }
-
-      // 保存到文件系统
-      await writeFileAtomic(filePath, buffer);
-      
-      console.log(`画布图片已保存: ${fileName} (${(buffer.length / 1024).toFixed(2)} KB)`);
-      
-      return fileName; // 返回相对路径
-    } catch (error) {
-      console.error('保存画布图片失败:', error);
-      throw error;
-    }
+    return storeDataUrl(this.whiteboardDir, base64Data);
   }
 
   /**

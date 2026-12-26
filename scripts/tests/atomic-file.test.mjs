@@ -51,7 +51,7 @@ test('内容寻址画布图片不能复用旧版半文件', async () => {
     service.whiteboardDir = dir
     service.initialize = async () => {}
     const data = 'data:image/png;base64,' + Buffer.from('complete-image-bytes').toString('base64')
-    const name = service.generateFileName(data)
+    const name = await service.saveWhiteboardImage('id', data)
     fs.writeFileSync(path.join(dir, name), 'partial')
     assert.equal(await service.saveWhiteboardImage('id', data), name)
     assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), 'complete-image-bytes')

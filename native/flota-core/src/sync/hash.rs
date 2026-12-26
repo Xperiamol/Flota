@@ -1,5 +1,6 @@
 //! 笔记指纹。手机端用同一套规则（夹具见 tests/fixtures/sync-decide.json 和安卓的 HashUtil），
 //! 改一个字节就会让所有设备以为全部笔记都变了。
+use crate::js::is_space;
 use md5::{Digest, Md5};
 use std::borrow::Cow;
 use std::fmt::Write;
@@ -16,11 +17,9 @@ fn without_updated_at(content: &str) -> Cow<'_, str> {
     else {
         return content.into();
     };
-    // JS 的 trim 把 BOM 当空白、不把 U+0085 当空白
-    let space = |c: char| c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}');
     let kept: Vec<_> = front
         .split('\n')
-        .filter(|line| !line.trim_start_matches(space).starts_with("updated_at:"))
+        .filter(|line| !line.trim_start_matches(is_space).starts_with("updated_at:"))
         .collect();
     format!("---\n{}\n---{rest}", kept.join("\n")).into()
 }

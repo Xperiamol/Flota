@@ -1,4 +1,5 @@
 //! 画布正文的摘要。列表只需要几个数字和开头的文字，不必把整份画布交给界面。
+use crate::js::repair_surrogates;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use std::borrow::Cow;
@@ -54,7 +55,16 @@ fn lenient<'de, T: Deserialize<'de>, D: Deserializer<'de>>(input: D) -> Result<V
 
 /// 不是有效的画布时返回 `None`
 pub fn summarize(content: &str) -> Option<Summary> {
-    let canvas: Canvas = serde_json::from_str(content).ok()?;
+    if let Ok(canvas) = serde_json::from_str(content) {
+        return Some(count(&canvas));
+    }
+    let repaired = repair_surrogates(content);
+    serde_json::from_str(&repaired)
+        .ok()
+        .map(|canvas| count(&canvas))
+}
+
+fn count(canvas: &Canvas) -> Summary {
     let mut summary = Summary::default();
     let mut budget = TEXT_BUDGET;
     for element in &canvas.elements {
@@ -93,7 +103,7 @@ pub fn summarize(content: &str) -> Option<Summary> {
             summary.texts.push(head);
         }
     }
-    Some(summary)
+    summary
 }
 
 /// 收集里面所有的字符串值
@@ -153,6 +163,12 @@ mod tests {
             summarize(content).unwrap().words,
             "Road\nmap\nRoad map\n第一季度\ngraph TD; 登录-->首页\n"
         );
+    }
+
+    #[test]
+    fn text_cut_inside_an_emoji_does_not_hide_the_canvas() {
+        let content = r#"{"elements":[{"type":"text","text":"半个\ud83d"}]}"#;
+        assert_eq!(summarize(content).unwrap().texts, ["半个\u{fffd}"]);
     }
 
     #[test]

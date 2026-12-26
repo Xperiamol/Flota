@@ -1,4 +1,4 @@
-const { decideSync, matchesNoteHash } = require('../nativeCore');
+const { assetReferences, decideSync, matchesNoteHash } = require('../nativeCore');
 const { validateTodos, validateSettings } = require('./payloadValidation');
 const RepeatUtils = require('../../utils/repeatUtils');
 const { writeFileAtomic, writeFileAtomicSync } = require('../../utils/atomicFile');
@@ -20,9 +20,6 @@ const StorageAdapter = require('./StorageAdapter');
 const WidgetSync = require('./WidgetSync');
 const { getInstance: getDeviceIdManager } = require('../../utils/DeviceIdManager');
 const ImageCleanupService = require('../ImageCleanupService');
-
-// 笔记内容可能来自网页剪藏或别的设备；带 .. 或反斜杠的引用会读写到数据目录之外
-const isSafeAssetPath = (ref) => !/[\\\x00-\x1f]/.test(ref) && !ref.split('/').includes('..');
 
 /**
  * 同步引擎类
@@ -606,7 +603,7 @@ class SyncEngine extends EventEmitter {
     for (const note of Object.values(notes)) {
       if (!note.content) continue;
       const noteType = note.note_type || 'markdown';
-      const refs = this.extractImageReferences(note.content, noteType);
+      const refs = await this.extractImageReferences(note.content, noteType);
       refs.forEach(ref => allImageRefs.add(ref));
     }
 
@@ -643,7 +640,7 @@ class SyncEngine extends EventEmitter {
     const allRefs = new Set();
     for (const note of Object.values(notes)) {
       if (!note.content) continue;
-      const refs = this.extractAttachmentReferences(note.content, note.note_type || 'markdown');
+      const refs = await this.extractAttachmentReferences(note.content, note.note_type || 'markdown');
       refs.forEach(ref => allRefs.add(ref));
     }
 
@@ -949,10 +946,10 @@ class SyncEngine extends EventEmitter {
       });
     }
 
-    const decisions = decideSync(files, {
+    const decisions = JSON.parse(await decideSync(JSON.stringify(files), JSON.stringify({
       deviceId: this.deviceId || '',
       resetRemoteSettings: Boolean(this._remoteSettingsContainsDeviceLocal),
-    });
+    })));
     const tasks = [];
     for (const [i, decision] of decisions.entries()) {
       if (!decision) continue;
@@ -1303,7 +1300,7 @@ class SyncEngine extends EventEmitter {
   async uploadNoteImages(content, noteType) {
     if (!content) return;
 
-    const imageRefs = this.extractImageReferences(content, noteType);
+    const imageRefs = await this.extractImageReferences(content, noteType);
     if (imageRefs.length === 0) return;
 
     this.log(`[Upload Images] 发现 ${imageRefs.length} 个图片引用`);
@@ -1362,7 +1359,7 @@ class SyncEngine extends EventEmitter {
 
   async uploadNoteAttachments(content, noteType) {
     if (!content) return;
-    const refs = this.extractAttachmentReferences(content, noteType);
+    const refs = await this.extractAttachmentReferences(content, noteType);
     if (refs.length === 0) return;
 
     for (const relativePath of refs) {
@@ -1697,7 +1694,7 @@ class SyncEngine extends EventEmitter {
   async downloadNoteImages(content, noteType) {
     if (!content) return;
 
-    const imageRefs = this.extractImageReferences(content, noteType);
+    const imageRefs = await this.extractImageReferences(content, noteType);
     if (imageRefs.length === 0) return;
 
     this.log(`[Download Images] 发现 ${imageRefs.length} 个图片引用`);
@@ -1760,7 +1757,7 @@ class SyncEngine extends EventEmitter {
 
   async downloadNoteAttachments(content, noteType) {
     if (!content) return;
-    const refs = this.extractAttachmentReferences(content, noteType);
+    const refs = await this.extractAttachmentReferences(content, noteType);
     if (refs.length === 0) return;
 
     for (const relativePath of refs) {
@@ -1784,93 +1781,15 @@ class SyncEngine extends EventEmitter {
    * 从内容中提取图片引用
    * @private
    */
-  extractImageReferences(content, noteType) {
-    const imageRefs = new Set();
-
-    if (noteType === 'whiteboard') {
-      // 画布笔记 - 从 JSON 中提取 fileMap
-      try {
-        const whiteboardData = JSON.parse(content);
-        if (whiteboardData.fileMap && typeof whiteboardData.fileMap === 'object') {
-          Object.values(whiteboardData.fileMap).forEach(fileInfo => {
-            if (!fileInfo) return;
-
-            // fileMap 的值可能是对象（包含 fileName 字段）或直接是字符串
-            let filename;
-            if (typeof fileInfo === 'string') {
-              filename = fileInfo;
-            } else if (typeof fileInfo === 'object' && fileInfo.fileName) {
-              filename = fileInfo.fileName;
-            }
-
-            if (filename && typeof filename === 'string') {
-              // 画布图片存储在 images/whiteboard/ 目录
-              imageRefs.add(`images/whiteboard/${filename}`);
-            }
-          });
-        }
-      } catch (error) {
-        this.log(`[Extract Images] 解析画布内容失败: ${error.message}`);
-      }
-    } else {
-      // Markdown 笔记 - 先解析 frontmatter 中的封面/缩略图字段，再匹配正文图片
-      // frontmatter 形如：
-      //   ---
-      //   cover: images/foo.png
-      //   thumbnail: "images/bar.jpg"
-      //   banner: 'images/baz.webp'
-      //   ---
-      // 漏掉这些字段会导致同步后封面图缺失，且可能被 gcOrphanImages 误删。
-      const fmMatch = content.match(/^---\s*\n([\s\S]*?)\n---\s*(?:\n|$)/);
-      if (fmMatch) {
-        const fmBody = fmMatch[1];
-        const fmFieldRe = /^\s*(cover|thumbnail|banner|image|preview)\s*:\s*['"]?((?:app:\/\/)?images\/[^'"\n]+?)['"]?\s*$/gim;
-        let fmm;
-        while ((fmm = fmFieldRe.exec(fmBody)) !== null) {
-          let value = (fmm[2] || '').trim();
-          value = value.replace(/^app:\/\//, '');
-          if (value.startsWith('images/')) {
-            imageRefs.add(value);
-          }
-        }
-      }
-
-      const patterns = [
-        /!\[.*?\]\((?:app:\/\/)?images\/((?:whiteboard\/)?[^)]+)\)/g,  // Markdown 图片语法
-        /src=["'](?:app:\/\/)?images\/((?:whiteboard\/)?[^"']+)["']/g,  // HTML img src
-      ];
-
-      for (const pattern of patterns) {
-        let match;
-        while ((match = pattern.exec(content)) !== null) {
-          const captured = match[1];
-          if (captured) {
-            imageRefs.add(`images/${captured}`);
-          }
-        }
-      }
-    }
-
-    return Array.from(imageRefs).filter(isSafeAssetPath);
+  async extractImageReferences(content, noteType) {
+    const found = await assetReferences(noteType === 'whiteboard', content);
+    if (!found) this.log('[Extract Images] 画布内容损坏，跳过图片');
+    return found?.images || [];
   }
 
-  extractAttachmentReferences(content, noteType) {
-    const refs = new Set();
+  async extractAttachmentReferences(content, noteType) {
     if (noteType === 'whiteboard' || !content) return [];
-
-    const patterns = [
-      /!\[.*?\]\((?:app:\/\/)?(audio\/[^)]+)\)/g,
-      /\[[^\]]+]\((?:app:\/\/)?(attachments\/[^)]+)\)/g,
-    ];
-
-    for (const pattern of patterns) {
-      let match;
-      while ((match = pattern.exec(content)) !== null) {
-        const captured = match[1]?.trim();
-        if (captured && !captured.startsWith('file://')) refs.add(captured);
-      }
-    }
-    return Array.from(refs).filter(isSafeAssetPath);
+    return (await assetReferences(false, content)).files;
   }
 
   /**

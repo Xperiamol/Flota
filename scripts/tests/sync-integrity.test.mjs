@@ -576,16 +576,16 @@ test('重复待办两端各勾一天，合并后两天都在，并写回本机',
   assert.equal(e.mergeTodoLists([same], [todo(['2026-05-01'], '2026-05-01T00:00:00Z')]).changed.length, 0)
 })
 
-test('跳出数据目录的资源引用不参与同步', () => {
+test('跳出数据目录的资源引用不参与同步', async () => {
   const e = engine()
   const markdown = [
     '![好图](images/a b.png)', '![越界](images/../../secret.png)', '<img src="images/whiteboard/../../x.png">',
     '[文件](attachments/ok.pdf)', '[越界](attachments/../../../.ssh/id_rsa)', '![录音](audio/..\\..\\x.m4a)',
   ].join('\n')
-  assert.deepEqual([...e.extractImageReferences(markdown, 'markdown')], ['images/a b.png'])
-  assert.deepEqual([...e.extractAttachmentReferences(markdown, 'markdown')], ['attachments/ok.pdf'])
+  assert.deepEqual(await e.extractImageReferences(markdown, 'markdown'), ['images/a b.png'])
+  assert.deepEqual(await e.extractAttachmentReferences(markdown, 'markdown'), ['attachments/ok.pdf'])
   const board = JSON.stringify({ fileMap: { a: 'ok.png', b: '../secret.png', c: { fileName: '..' } } })
-  assert.deepEqual([...e.extractImageReferences(board, 'whiteboard')], ['images/whiteboard/ok.png'])
+  assert.deepEqual(await e.extractImageReferences(board, 'whiteboard'), ['images/whiteboard/ok.png'])
 })
 
 test('上传期间用户刚改的标题不会被合并结果写回旧值', async () => {
