@@ -182,6 +182,7 @@ const useStore = create(
 
                 // 设置页面相关状态
                 settingsTabValue: 0, // 设置页面当前选中的标签页
+                settingsTarget: null, // 从搜索跳过来时要滚动到的那一项
                 appVersion: '',
                 // 'direct'（官网 / GitHub 安装包）| 'microsoft-store'（商店负责更新和开机自启）
                 appDistribution: 'direct',
@@ -558,6 +559,7 @@ const useStore = create(
 
                 // 设置页面相关 actions
                 setSettingsTabValue: (value) => set({ settingsTabValue: value }),
+                openSetting: (item) => set({ settingsTabValue: item.tab, settingsTarget: item }),
 
                 // 笔记相关 actions
                 // ── 回收站：单独的列表，不再替换全局 notes（否则首页统计、双链索引等都会读到已删除笔记）──

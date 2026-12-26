@@ -57,7 +57,6 @@ const ASSISTANT_OPTIONS = [
 ]
 
 const TOOLBAR_PILL_SX = {
-  ml: 0.5,
   height: '30px',
   minHeight: '30px',
   px: 1.25,
@@ -66,8 +65,6 @@ const TOOLBAR_PILL_SX = {
 }
 
 const Toolbar = ({
-  onToggleSidebar,
-  sidebarOpen,
   showDeleted,
   onToggleDeleted,
   currentView,
@@ -301,7 +298,7 @@ const Toolbar = ({
   const viewConfig = useMemo(() => {
     // 组件主页：只显示组件名，新建实例等操作在页面内
     if (widgetTitle) {
-      return { title: widgetTitle, createButtonText: null, createAction: null, showDeletedButton: false, showSidebarToggle: false };
+      return { title: widgetTitle, createButtonText: null, createAction: null, showDeletedButton: false };
     }
     switch (currentView) {
       case 'notes':
@@ -310,7 +307,6 @@ const Toolbar = ({
           createButtonText: showDeleted ? null : t('common.new'),
           createAction: handleCreateNote,
           showDeletedButton: true,
-          showSidebarToggle: true,
           quickInputButton: !showDeleted // 启用快速输入按钮（回收站中隐藏）
         };
       case 'todo':
@@ -319,7 +315,6 @@ const Toolbar = ({
           createButtonText: t('common.new'),
           createAction: handleCreateTodo,
           showDeletedButton: false,
-          showSidebarToggle: true,
           customButtons: [
             {
               type: 'viewToggle',
@@ -345,7 +340,6 @@ const Toolbar = ({
           createButtonText: t('common.new'),
           createAction: handleCreateEvent,
           showDeletedButton: false,
-          showSidebarToggle: true,
           customButtons: [
             {
               type: 'calendarNavigation',
@@ -372,40 +366,14 @@ const Toolbar = ({
           title: '时间轴',
           createButtonText: null,
           createAction: null,
-          showDeletedButton: false,
-          showSidebarToggle: true
-        };
-      case 'settings':
-        return {
-          title: t('sidebar.settings'),
-          createButtonText: null,
-          createAction: null,
-          showDeletedButton: false,
-          showSidebarToggle: true
-        };
-      case 'plugins':
-        return {
-          title: t('sidebar.plugins'),
-          createButtonText: null,
-          createAction: null,
-          showDeletedButton: false,
-          showSidebarToggle: true
-        };
-      case 'profile':
-        return {
-          title: t('sidebar.profile'),
-          createButtonText: null,
-          createAction: null,
-          showDeletedButton: false,
-          showSidebarToggle: false
+          showDeletedButton: false
         };
       case 'ai':
         return {
           title: 'FlotaAI',
           createButtonText: '新对话',
           createAction: () => useStore.getState().aiNewChat(),
-          showDeletedButton: false,
-          showSidebarToggle: true
+          showDeletedButton: false
         };
       default:
         // 插件视图（如知识图谱）没有自己的"新建"语义，这里新建的是笔记，文案要说清楚
@@ -413,8 +381,7 @@ const Toolbar = ({
           title: 'Flota',
           createButtonText: t('common.newNote'),
           createAction: handleCreateNote,
-          showDeletedButton: false,
-          showSidebarToggle: true
+          showDeletedButton: false
         };
     }
   }, [currentView, widgetTitle, showDeleted, todoViewMode, calendarShowCompleted, calendarCurrentDate, calendarViewMode,
@@ -468,7 +435,7 @@ const Toolbar = ({
         // 工具栏直接放在应用背景上，下面是面板
         backgroundColor: 'transparent',
         minHeight: '48px !important',
-        px: 0.5,
+        px: 0,
         py: 0.75,
         gap: 1,
         flexWrap: 'wrap',
@@ -489,19 +456,7 @@ const Toolbar = ({
       })}
     >
       {/* 左侧按钮组 */}
-      <Box ref={leftGroupRef} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
-        {viewConfig.showSidebarToggle && (
-          <Tooltip title={sidebarOpen ? '收起侧栏' : '展开侧栏'}>
-            <IconButton
-              size="small"
-              onClick={onToggleSidebar}
-              aria-label={sidebarOpen ? '收起侧栏' : '展开侧栏'}
-            >
-              {sidebarOpen ? <ChevronLeft fontSize="small" /> : <ChevronRight fontSize="small" />}
-            </IconButton>
-          </Tooltip>
-        )}
-
+      <Box ref={leftGroupRef} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
         {widgetPageId && <WidgetToolbarLeft widgetId={widgetPageId} />}
 
         {/* 通用新建按钮 */}
@@ -562,7 +517,7 @@ const Toolbar = ({
 
         {/* 左侧区域的复选框（待办/日历视图） */}
         {viewConfig.customButtons && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, ml: 1.25 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             {viewConfig.customButtons
               .filter(button => button.position === 'left' || (button.type === 'checkbox' && currentView === 'calendar'))
               .map((button, index) => {
@@ -719,14 +674,16 @@ const Toolbar = ({
 
         {currentView === 'todo' && (
           <Tooltip title="使用 FlotaAI 规划和拆解待办" placement="bottom">
-            <IconButton
+            <Button
               size="small"
-              color="primary"
+              variant="outlined"
+              startIcon={<FlotaAIIcon />}
               onClick={handleOpenTaskPlanning}
               aria-label="AI 任务规划"
+              sx={TOOLBAR_PILL_SX}
             >
-              <FlotaAIIcon sx={{ fontSize: 22 }} />
-            </IconButton>
+              规划
+            </Button>
           </Tooltip>
         )}
 

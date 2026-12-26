@@ -478,7 +478,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
             border: `1px solid ${theme.palette.divider}`,
             borderRadius: 1,
             overflow: 'hidden',
-            minWidth: '562px',
+            minWidth: '422px',
             boxSizing: 'border-box',
             backgroundColor: theme.custom?.onWallpaper ? theme.custom.surface.inset : 'transparent',
             flex: 1,
@@ -490,7 +490,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(7, minmax(80px, 1fr))',
+              gridTemplateColumns: 'repeat(7, minmax(60px, 1fr))',
               flex: '0 0 28px',
               boxSizing: 'border-box',
               borderBottom: `1px solid ${theme.palette.divider}`,
@@ -516,9 +516,9 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(7, minmax(80px, 1fr))',
+              gridTemplateColumns: 'repeat(7, minmax(60px, 1fr))',
               gridTemplateRows: `repeat(${Math.ceil(calendarDays.length / 7)}, minmax(100px, 1fr))`, // 自适应高度
-              minWidth: '560px',
+              minWidth: '420px',
               width: '100%',
               flex: 1,
               minHeight: 0

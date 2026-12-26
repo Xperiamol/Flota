@@ -23,6 +23,7 @@ import {
 	UploadFileRounded
 } from '../common/AppIcons'
 import FlotaAIIcon from '../common/FlotaAIIcon'
+import { listSearchFieldSx } from '../../styles/listSearch'
 import { askAIToCreateWidget } from '../../utils/widgets/askAI'
 
 import {
@@ -542,9 +543,10 @@ const PluginStore = () => {
 				direction={{ xs: 'column', sm: 'row' }}
 				spacing={1.5}
 				alignItems={{ xs: 'stretch', sm: 'center' }}
-				sx={{ mb: 2, mx: 1 }}
+				sx={{ mb: 1.5 }}
 			>
 				<TextField
+					sx={listSearchFieldSx}
 					placeholder={isWidgetType ? '搜索组件' : '搜索插件'}
 					size="small"
 					value={pluginStoreFilters.search}

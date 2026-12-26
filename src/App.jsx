@@ -93,6 +93,10 @@ import { showOpenExternalFileDialog } from './utils/externalFiles'
 import { reportVaultInUse } from './utils/vaultPresence'
 import { notifyAINoteIdsUpdated } from './utils/aiCore/noteRefresh'
 
+// 有二级侧栏的页面：标题栏上显示收起按钮
+const LIST_PANE_VIEWS = new Set(['notes', 'todo', 'calendar', 'timeline', 'settings', 'plugins', 'ai'])
+const TOOLBARLESS_VIEWS = new Set(['profile', 'vault', 'settings', 'plugins'])
+
 function App() {
   const { theme, primaryColor, notes, loadNotes, currentView, initializeSettings, setCurrentView, createNote, batchDeleteNotes, batchCompleteTodos, batchRestoreNotes, batchPermanentDeleteNotes, getAllTags, batchSetTags, selectedNoteId, setSelectedNoteId, updateNoteInList, aiDeleteConvs, aiCommandCenterEnabled, aiCommandCenterOpen, setAiCommandCenterOpen, noteNavigatorOpen, setNoteNavigatorOpen, maskOpacity, backgroundPattern, patternOpacity, wallpaperPath } = useStore(useShallow((state) => ({
     theme: state.theme,
@@ -1156,7 +1160,9 @@ function App() {
         <DragAnimationProvider>
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
           {/* 自定义标题栏 */}
-          <TitleBar />
+          <TitleBar sidebarToggle={LIST_PANE_VIEWS.has(currentView)
+            ? { open: visibleSecondarySidebar, onToggle: toggleSecondarySidebar }
+            : null} />
 
           {/* 主应用区域：左侧栏、二级侧栏、主内容区是放在背景上的三块圆角面板 */}
           <Box sx={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', gap: `${PANE_GAP}px`, px: `${PANE_GAP}px`, pb: `${PANE_GAP}px` }}>
@@ -1165,8 +1171,8 @@ function App() {
 
             {/* 工具栏和内容区域 */}
             <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
-              {/* 顶部工具栏（首页没有工具栏，编辑按钮在页面里） */}
-              {currentView !== 'profile' && currentView !== 'vault' && (
+              {/* 顶部工具栏：没有可放的按钮的页面不留空行 */}
+              {!TOOLBARLESS_VIEWS.has(currentView) && (
               <AppBar
                 position="static"
                 sx={{
@@ -1176,8 +1182,6 @@ function App() {
                 }}
               >
                 <Toolbar
-                  onToggleSidebar={toggleSecondarySidebar}
-                  sidebarOpen={visibleSecondarySidebar}
                   showDeleted={showDeleted}
                   onToggleDeleted={() => {
                     // 回收站有自己的列表和选中项：进出回收站不再清空正在编辑的笔记
@@ -1427,7 +1431,7 @@ function App() {
                     {parseWidgetViewId(currentView) && <WidgetHomeView key={currentView} widgetId={parseWidgetViewId(currentView)} />}
                     {currentView === 'settings' && <Settings />}
                     {currentView === 'plugins' && (
-                      <Box sx={{ p: 3, height: '100%', boxSizing: 'border-box' }}>
+                      <Box sx={{ p: 1.5, height: '100%', boxSizing: 'border-box' }}>
                         <PluginStore />
                       </Box>
                     )}

@@ -10,11 +10,13 @@ import { useTranslation } from '../../utils/i18n';
 import SyncStatusIndicator from '../sync/SyncStatusIndicator';
 import TitleBarAIButton from './TitleBarAIButton';
 import OpenNoteButton from '../notes/OpenNoteButton';
+import PanelIconButton from '../common/PanelIconButton';
+import { FlotaSidebarIcon as SidebarIcon } from '../common/FlotaIcons';
 import { usePageTitle } from '../../utils/pageTitle';
 
 const STANDALONE_TITLES = { todo: '待办', widget: '组件' };
 
-const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false }) => {
+const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false, sidebarToggle = null }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const { titleBarStyle } = useStore(useShallow((state) => ({
@@ -114,6 +116,16 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
           WebkitAppRegion: 'no-drag',
         }}
       >
+        {sidebarToggle && (
+          <PanelIconButton
+            title={sidebarToggle.open ? '收起侧栏' : '展开侧栏'}
+            aria-expanded={sidebarToggle.open}
+            onClick={sidebarToggle.onToggle}
+            sx={{ width: 28, height: 28, opacity: 0.7, '&:hover': { opacity: 1 } }}
+          >
+            <SidebarIcon />
+          </PanelIconButton>
+        )}
         <AlwaysOnTopButton
           active={isAlwaysOnTop}
           onClick={handleToggleAlwaysOnTop}
@@ -288,7 +300,7 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
         <Box
           sx={{
             position: 'absolute',
-            right: titleBarStyle === 'windows' ? '140px' : '14px',
+            right: titleBarStyle === 'windows' ? '140px' : '10px',
             display: 'flex',
             alignItems: 'center',
             gap: '2px',

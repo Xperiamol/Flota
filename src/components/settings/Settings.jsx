@@ -61,9 +61,7 @@ import { SettingRow, SettingBlock, SettingGroupLabel } from './SettingRow';
 import DesktopCardSettings from './DesktopCardSettings';
 import AppUpdateCard from './AppUpdateCard';
 import { usePrefsStore } from '../../store/usePrefsStore';
-import SettingsSearch from './SettingsSearch';
 import SegmentedControl from '../common/SegmentedControl';
-import { glassSx } from '../../styles/materials';
 import FileTypesSetting from './FileTypesSetting';
 import OpenSourceLicenses from './OpenSourceLicenses';
 import ClipperSettings from './ClipperSettings';
@@ -583,11 +581,7 @@ const Settings = () => {
     })));
     const settingsTabValue = useStore((state) => state.settingsTabValue);
     const settingsContentRef = React.useRef(null);
-    const [searchTarget, setSearchTarget] = useState(null);
-    const navigateSearch = (item) => {
-        useStore.getState().setSettingsTabValue(item.tab);
-        setSearchTarget(item);
-    };
+    const searchTarget = useStore((state) => state.settingsTarget);
     useEffect(() => {
         if (!searchTarget) return;
         const frame = requestAnimationFrame(() => {
@@ -603,7 +597,7 @@ const Settings = () => {
                     { backgroundColor: 'transparent' }
                 ], { duration: 1600 });
             } else settingsContentRef.current?.scrollTo({ top: 0 });
-            setSearchTarget(null);
+            useStore.setState({ settingsTarget: null });
         });
         return () => cancelAnimationFrame(frame);
     }, [searchTarget, settingsTabValue, muiTheme]);
@@ -1250,10 +1244,7 @@ const Settings = () => {
             }}
         >
             {/* 内容区域 */}
-            <Box ref={settingsContentRef} sx={{ flex: 1, minWidth: 0, overflow: 'auto', scrollPaddingTop: '80px' }}>
-                <Box sx={theme => ({ position: 'sticky', top: 0, zIndex: 3, px: 3, py: 1.5, ...glassSx(theme, 'bar'), borderBottom: 1, borderColor: 'divider' })}>
-                    <SettingsSearch onNavigate={navigateSearch} />
-                </Box>
+            <Box ref={settingsContentRef} sx={{ flex: 1, minWidth: 0, overflow: 'auto' }}>
                 {/* 通用设置 */}
                 <TabPanel value={settingsTabValue} index={0}>
                     <Paper elevation={0} sx={settingsSurfaceSx}>

@@ -49,6 +49,8 @@ import FilterChip from '../filters/FilterChip';
 import { getTagColor } from '../../utils/tagUtils';
 import { useStore } from '../../store/useStore';
 import NoteList from '../notes/NoteList';
+import PanelIconButton from '../common/PanelIconButton';
+import SettingsSearch from '../settings/SettingsSearch';
 import { SETTINGS_GROUPS } from '../settings/settingsCategories';
 import { TrashList } from '../notes/TrashView';
 import CalendarNotesPanel from '../notes/CalendarNotesPanel';
@@ -56,6 +58,7 @@ import TodoList from '../todos/TodoList';
 import MyDayPanel from '../todos/MyDayPanel';
 import { t } from '../../utils/i18n';
 import { confirmAction } from '../../utils/notify';
+import { listSearchFieldSx } from '../../styles/listSearch';
 import { compactGlassPanelSx, thinScrollbarSx } from '../../styles/commonStyles';
 import SegmentedControl from '../common/SegmentedControl';
 import { PANE_GAP, liquidGlassSx, usePaneOpacity } from '../../styles/paneStyles';
@@ -222,7 +225,9 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
   // 侧栏条目：选中只用浅底色 + 主色文字，不加描边
   const sidebarItemSx = (active = false) => ({
     borderRadius: 1,
-    mb: 0.25,
+    // 选中底色与分组标题、搜索框左边对齐
+    mx: 0,
+    my: 0.25,
     px: 1,
     py: 0.25,
     minHeight: 34,
@@ -421,48 +426,29 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
             sx={(themeObj) => ({
               ...compactPanelSx(themeObj),
               ...thinScrollbarSx,
-              p: 1.5,
-              gap: 2.25,
+              gap: 2,
               scrollbarGutter: 'auto',
               '& > *': { flexShrink: 0 }
             })}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between">
-              <Box>
-                <Typography sx={{ fontSize: 15, fontWeight: 750, lineHeight: 1.3 }}>筛选</Typography>
-                <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}>
-                  {filterActive ? '已应用筛选条件' : '查看完整时间轴'}
-                </Typography>
-              </Box>
-              {filterActive && (
-                <IconButton size="small" onClick={resetTimelineFilter} title="重置筛选">
-                  <ResetIcon fontSize="small" />
-                </IconButton>
-              )}
-            </Stack>
-
             <TextField
               fullWidth
               size="small"
               value={timelineFilter.search}
               onChange={(event) => setTimelineFilter({ search: event.target.value })}
               placeholder="搜索笔记 / 画布 / 待办 / 标签"
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  height: 34,
-                  borderRadius: 1,
-                  bgcolor: alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.09 : 0.06),
-                  '& fieldset': { borderColor: 'transparent' },
-                  '&:hover fieldset': { borderColor: 'transparent' },
-                  fontSize: '0.8125rem'
-                }
-              }}
+              sx={listSearchFieldSx}
               slotProps={{
                 input: {
                   startAdornment: (
                     <InputAdornment position="start">
                       <SearchIcon color="action" fontSize="small" />
                     </InputAdornment>
+                  ),
+                  endAdornment: filterActive && (
+                    <PanelIconButton title="清除全部筛选" onClick={resetTimelineFilter}>
+                      <ResetIcon />
+                    </PanelIconButton>
                   )
                 }
               }}
@@ -546,12 +532,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                 value={timelineTagSearch}
                 onChange={event => setTimelineTagSearch(event.target.value)}
                 slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 16 }} /></InputAdornment> } }}
-                sx={{ mb: 1, '& .MuiOutlinedInput-root': {
-                  height: 30, fontSize: 12.5, borderRadius: 1,
-                  bgcolor: alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.09 : 0.06),
-                  '& fieldset': { borderColor: 'transparent' },
-                  '&:hover fieldset': { borderColor: 'transparent' },
-                } }}
+                sx={{ ...listSearchFieldSx, mb: 1 }}
               />
               <Box>
                 {allTags.length === 0 ? (
@@ -677,6 +658,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
           <Box sx={(theme) => ({
             ...compactPanelSx(theme)
           })}>
+            <SettingsSearch onNavigate={(item) => useStore.getState().openSetting(item)} />
             {/* 页面名称已经显示在标题栏（设置 · 分类），侧栏不再重复标题；按用途分组：通用 / 记录 / 智能 / 数据 / 高级 */}
             <List dense disablePadding sx={sidebarScrollableListSx}>
               {SETTINGS_GROUPS.map((group, groupIndex) => (

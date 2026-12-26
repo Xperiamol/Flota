@@ -55,7 +55,6 @@ import AudioRecordButton from './AudioRecordButton'
 import { useStore } from '../../store/useStore'
 import { STANDARD_CALLOUT_TYPES } from '../../markdown/calloutConfig.js'
 import { requestLinkEditor } from './LinkEditorDialog'
-import { liquidGlassSx } from '../../styles/paneStyles'
 
 // 所有可用工具栏项的定义（id → 渲染配置）
 const ALL_TOOLBAR_ITEMS = {
@@ -287,7 +286,7 @@ const MarkdownToolbar = ({
     const MORE_BTN_RESERVE = 36
     const ITEM_W = 36
     const SEP_W = 9
-    const PADDING = 16
+    const PADDING = 0
 
     const compute = () => {
       const total = el.clientWidth - PADDING - VIEW_MODE_RESERVE
@@ -592,22 +591,11 @@ const MarkdownToolbar = ({
   }
 
   return (
-    <Box sx={{ px: 1.25, pt: 1, pb: 0.5 }}>
+    // 与标题栏同在正文面板里，用细线分层；不再单独做成一个带阴影的框
+    <Box sx={{ px: 1, borderBottom: 1, borderColor: 'divider' }}>
     <Box
       ref={containerRef}
-      sx={(theme) => ({
-        display: 'flex', alignItems: 'center', gap: 0,
-        px: 0.75, py: 0.375,
-        flexWrap: 'nowrap', minHeight: 38, overflow: 'hidden',
-        // 格式栏做成一条浮起的液态玻璃胶囊，和上面的标题栏区分开
-        ...liquidGlassSx(theme, { radius: 12 }),
-        // 放在白色面板上时玻璃本身透不出东西，底色略加一点灰，边框换成可见的细线
-        backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(22,22,24,0.028)',
-        border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.09)' : 'rgba(22,22,24,0.08)'}`,
-        boxShadow: theme.palette.mode === 'dark'
-          ? '0 6px 18px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.10)'
-          : '0 6px 18px rgba(22,22,24,0.06), 0 1px 2px rgba(22,22,24,0.05), inset 0 1px 0 rgba(255,255,255,0.9)',
-      })}
+      sx={{ display: 'flex', alignItems: 'center', flexWrap: 'nowrap', minHeight: 40, overflow: 'hidden' }}
     >
       {effectiveOrder.map((id, index) => {
         const hidden = index >= visibleCount

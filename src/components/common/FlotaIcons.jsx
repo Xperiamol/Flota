@@ -73,3 +73,8 @@ export const FlotaHomeIcon = icon('FlotaHomeIcon', <>
   <path d="M11 3.3a1.5 1.5 0 0 1 2 0l8 6.9c.6.5.2 1.5-.6 1.5H19v7.8a2.5 2.5 0 0 1-2.5 2.5H14v-5.5a2 2 0 0 0-4 0V22H7.5A2.5 2.5 0 0 1 5 19.5v-7.8H3.6c-.8 0-1.2-1-.6-1.5Z" />
   <path opacity=".5" d="M12 14.5a2 2 0 0 1 2 2V22h-4v-5.5a2 2 0 0 1 2-2Z" />
 </>)
+
+export const FlotaSidebarIcon = icon('FlotaSidebarIcon', <>
+  <path fillRule="evenodd" d="M6 3h12a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm0 2a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H6Z" />
+  <rect x="5.5" y="6.5" width="4.5" height="11" rx="1.25" opacity=".5" />
+</>)

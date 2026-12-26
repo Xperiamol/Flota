@@ -518,7 +518,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
             display: 'grid',
             gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
             gridTemplateRows: 'minmax(0, 1fr) minmax(0, 1fr)',
-            gap: 2,
+            gap: 1.25,
             height: '100%',
             minHeight: 460,
           }}
@@ -750,7 +750,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       />
 
       {/* 主内容区域 */}
-      <Box sx={{ flex: 1, minHeight: 0, p: 3, overflow: 'auto', position: 'relative' }}>
+      <Box sx={{ flex: 1, minHeight: 0, p: 1.25, overflow: 'auto', position: 'relative' }}>
         {effectiveViewMode === 'quadrant' ? renderQuadrantView() : renderFocusView()}
         {draggedTodo && effectiveViewMode === 'quadrant' && ['top', 'right', 'bottom', 'left'].map((edge) => (
           <Box key={edge} onDragOver={(event) => handleDragOver(event, 'focus-edge')} onDrop={handleDropFocus}

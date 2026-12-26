@@ -23,6 +23,7 @@ const Chip = styled('div')(({ theme }) => ({
   // 格子里滚出可见范围的条目不参与排版绘制
   contentVisibility: 'auto',
   containIntrinsicSize: 'auto 30px',
+  containerType: 'inline-size',
   transition: createTransitionString(ANIMATIONS.listItem),
   animation: 'calendarChipIn 200ms ease both',
   '@keyframes calendarChipIn': { from: { opacity: 0 } },
@@ -49,6 +50,8 @@ const Toggle = styled(ButtonBase)(({ theme }) => ({
   borderRadius: '50%',
   zIndex: 2,
   fontSize: 16,
+  // 窗口窄到放不下几个字时让位给文字，完成操作仍在详情里
+  '@container (max-width: 64px)': { display: 'none' },
   color: theme.palette.text.secondary,
   transition: createTransitionString(ANIMATIONS.stateChange),
   '& svg': { fontSize: 16 },

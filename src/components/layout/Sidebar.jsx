@@ -1,4 +1,5 @@
 import { timeGreeting } from '../../utils/greeting.mjs';
+import SlidingHighlight from '../common/SlidingHighlight';
 import React, { useState, useMemo } from 'react';
 import LockIcon from '@mui/icons-material/LockOutlined';
 import { useTranslation } from '../../utils/i18n';
@@ -64,12 +65,14 @@ const NavItem = React.memo(function NavItem({
   onDragEnd,
   onContextMenu,
   tourId,
+  sliding = false,
 }) {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
   const hoverBg = theme.palette.action.hover;
-  const activeBg = alpha(theme.palette.primary.main, isDark ? 0.18 : 0.1);
+  // 底色由 SlidingHighlight 画，切换时从上一项滑过来
+  const activeBg = sliding ? 'transparent' : alpha(theme.palette.primary.main, isDark ? 0.18 : 0.1);
   const pressBg = theme.custom?.surface?.pressed || (isDark ? 'rgba(255,255,255,0.14)' : 'rgba(22,22,24,0.08)');
 
   return (
@@ -527,14 +530,17 @@ const Sidebar = () => {
           width: '100%',
           // 上下留 2px，避免拖拽插入线 / focus 描边被滚动容器裁掉
           paddingY: '2px',
+          position: 'relative',
           overflowY: 'auto',
           overflowX: 'hidden',
           scrollbarWidth: 'none',
           '&::-webkit-scrollbar': { display: 'none' },
         }}
       >
+        <SlidingHighlight selector='[aria-current="page"]' radius={10} color={alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.18 : 0.1)} />
         {orderedMenuItems.map((item) => (
           <NavItem
+            sliding
             key={item.id}
             tooltip={item.tooltip}
             tourId={item.id}

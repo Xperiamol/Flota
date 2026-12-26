@@ -1,6 +1,7 @@
 import { cloneElement, forwardRef, isValidElement } from 'react'
 import { Box, ButtonBase, Tooltip } from '@mui/material'
-import { alpha } from '@mui/material/styles'
+import { alpha, useTheme } from '@mui/material/styles'
+import SlidingHighlight from './SlidingHighlight'
 import { BLUR, RADIUS } from '../../styles/materials'
 
 /**
@@ -22,6 +23,7 @@ const trackSx = (theme, size, fullWidth) => {
   const dark = theme.palette.mode === 'dark'
   const { height, pad } = SIZES[size]
   return {
+    position: 'relative',
     display: fullWidth ? 'flex' : 'inline-flex',
     width: fullWidth ? '100%' : 'auto',
     alignItems: 'center',
@@ -55,11 +57,10 @@ const segmentSx = (theme, size, active, { fullWidth, iconOnly }) => {
     letterSpacing: '0.01em',
     whiteSpace: 'nowrap',
     color: active ? 'text.primary' : 'text.secondary',
-    backgroundColor: active ? (dark ? 'rgba(255,255,255,0.12)' : '#ffffff') : 'transparent',
-    boxShadow: active
-      ? (dark ? '0 1px 2px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.05)' : '0 1px 3px rgba(22,22,24,0.10)')
-      : 'none',
-    transition: 'background-color 160ms ease, color 160ms ease, box-shadow 160ms ease',
+    // 选中的底色由 SlidingHighlight 画
+    backgroundColor: 'transparent',
+    position: 'relative',
+    transition: 'background-color 160ms ease, color 160ms ease',
     '&:hover': active ? null : {
       color: 'text.primary',
       backgroundColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(22,22,24,0.05)',
@@ -80,6 +81,7 @@ const segmentSx = (theme, size, active, { fullWidth, iconOnly }) => {
  * @param {string} [props.ariaLabel]
  */
 const SegmentedControl = forwardRef(function SegmentedControl({ options, value, onChange, size = 'medium', fullWidth = false, iconOnly = false, ariaLabel, sx, ...rest }, ref) {
+  const dark = useTheme().palette.mode === 'dark'
   return (
     <Box
       ref={ref}
@@ -89,6 +91,12 @@ const SegmentedControl = forwardRef(function SegmentedControl({ options, value, 
       sx={[(theme) => trackSx(theme, size, fullWidth), ...(Array.isArray(sx) ? sx : [sx])]}
       {...rest}
     >
+      <SlidingHighlight
+        selector='[aria-pressed="true"]'
+        radius={INNER_RADIUS}
+        color={dark ? 'rgba(255,255,255,0.12)' : '#ffffff'}
+        shadow={dark ? '0 1px 2px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.05)' : '0 1px 3px rgba(22,22,24,0.10)'}
+      />
       {options.map((option) => {
         const active = option.value === value
         const iconSize = SIZES[size].icon
