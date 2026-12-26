@@ -2289,7 +2289,9 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         sx={{
           px: 1,
           py: 0.5,
-          minHeight: '40px',
+          // 与左侧列表的搜索框同一条中线（见 styles/listSearch）
+          minHeight: '48px',
+          boxSizing: 'border-box',
           borderRadius: 0,
           // 标题栏与下方格式栏之间的分隔线
           borderBottom: 1,

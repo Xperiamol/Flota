@@ -1,3 +1,4 @@
+import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch'
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ProgressiveItems from '../common/ProgressiveItems';
 import {
@@ -787,7 +788,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
       <Box
         sx={{
           px: TODO_LIST_GUTTER,
-          pt: 1.25,
+          pt: LIST_SEARCH_TOP,
           pb: 1,
           flexShrink: 0
         }}
@@ -798,24 +799,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
           placeholder={placeholder.searchTodos}
           value={localSearchQuery}
           onChange={(e) => setLocalSearchQuery(e.target.value)}
-          sx={(theme) => ({
-            '& .MuiOutlinedInput-root': {
-              height: 36,
-              borderRadius: 1,
-              fontSize: '0.8125rem',
-              paddingLeft: '8px',
-              paddingRight: '4px',
-            },
-            '& .MuiOutlinedInput-input': {
-              padding: '6px 4px',
-            },
-            '& .MuiInputAdornment-root': {
-              marginRight: '4px',
-            },
-            '& .MuiSvgIcon-root': {
-              fontSize: 18,
-            },
-          })}
+          sx={listSearchFieldSx}
           slotProps={{
             htmlInput: { 'aria-label': placeholder.searchTodos },
             input: {

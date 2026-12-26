@@ -1,3 +1,4 @@
+import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch'
 import { TransitionGroup } from 'react-transition-group'
 import { withFullContent } from '../../utils/noteContent'
 import { selectionAfterRemoval } from '../../utils/noteSelection'
@@ -660,7 +661,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
         sx={{
           pl: NOTE_LIST_GUTTER,
           pr: `calc(${NOTE_LIST_GUTTER} + ${NOTE_SCROLLBAR_COMPENSATION})`,
-          pt: 1.25,
+          pt: LIST_SEARCH_TOP,
           pb: 1,
           flexShrink: 0
         }}
@@ -671,24 +672,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
           placeholder={showDeleted ? placeholder.searchNotesDeleted : placeholder.searchNotes}
           value={localSearchQuery}
           onChange={(e) => setLocalSearchQuery(e.target.value)}
-          sx={{
-            '& .MuiOutlinedInput-root': {
-              height: 36,
-              borderRadius: 1,
-              fontSize: '0.8125rem',
-              paddingLeft: '8px',
-              paddingRight: '4px',
-            },
-            '& .MuiOutlinedInput-input': {
-              padding: '6px 4px',
-            },
-            '& .MuiInputAdornment-root': {
-              marginRight: '4px',
-            },
-            '& .MuiSvgIcon-root': {
-              fontSize: 18,
-            },
-          }}
+          sx={listSearchFieldSx}
           slotProps={{
             htmlInput: { 'aria-label': showDeleted ? placeholder.searchNotesDeleted : placeholder.searchNotes },
             input: {

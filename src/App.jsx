@@ -7,6 +7,7 @@ import {
   ThemeProvider,
   CssBaseline,
   Box,
+  AppBar,
   useMediaQuery,
   Dialog,
   DialogTitle,
@@ -1155,49 +1156,59 @@ function App() {
         <DragAnimationProvider>
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
           {/* 自定义标题栏 */}
-          <TitleBar>
-            {currentView !== 'profile' && currentView !== 'vault' && (
-              <Toolbar
-                onToggleSidebar={toggleSecondarySidebar}
-                sidebarOpen={visibleSecondarySidebar}
-                showDeleted={showDeleted}
-                onToggleDeleted={() => {
-                  // 回收站有自己的列表和选中项：进出回收站不再清空正在编辑的笔记
-                  const newShowDeleted = !showDeleted;
-                  setShowDeleted(newShowDeleted);
-                  if (newShowDeleted) {
-                    setSecondarySidebarOpen(true);
-                    if (isMobile) setCompactSidebarOpen(true);
-                    useStore.getState().loadTrash();
-                  }
-                }}
-                currentView={currentView}
-                todoViewMode={todoViewMode}
-                onTodoViewModeChange={setTodoViewMode}
-                todoShowCompleted={todoShowCompleted}
-                onTodoShowCompletedChange={setTodoShowCompleted}
-                onCreateTodo={handleOpenCreateTodo}
-                todoSortBy={todoSortBy}
-                onTodoSortByChange={setTodoSortBy}
-                calendarCurrentDate={calendarCurrentDate}
-                onCalendarDateChange={setCalendarCurrentDate}
-                calendarShowCompleted={calendarShowCompleted}
-                onCalendarShowCompletedChange={setCalendarShowCompleted}
-                onSelectedDateChange={setSelectedDate}
-                selectedDate={selectedDate}
-                calendarViewMode={calendarViewMode}
-                onCalendarViewModeChange={handleCalendarViewModeChange}
-              />
-            )}
-          </TitleBar>
+          <TitleBar />
 
           {/* 主应用区域：左侧栏、二级侧栏、主内容区是放在背景上的三块圆角面板 */}
           <Box sx={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', gap: `${PANE_GAP}px`, px: `${PANE_GAP}px`, pb: `${PANE_GAP}px` }}>
             {/* 主侧边栏 */}
             <Sidebar />
 
-            {/* 内容区域 */}
+            {/* 工具栏和内容区域 */}
             <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
+              {/* 顶部工具栏（首页没有工具栏，编辑按钮在页面里） */}
+              {currentView !== 'profile' && currentView !== 'vault' && (
+              <AppBar
+                position="static"
+                sx={{
+                  backgroundColor: 'transparent',
+                  color: 'text.primary',
+                  boxShadow: 'none'
+                }}
+              >
+                <Toolbar
+                  onToggleSidebar={toggleSecondarySidebar}
+                  sidebarOpen={visibleSecondarySidebar}
+                  showDeleted={showDeleted}
+                  onToggleDeleted={() => {
+                    // 回收站有自己的列表和选中项：进出回收站不再清空正在编辑的笔记
+                    const newShowDeleted = !showDeleted;
+                    setShowDeleted(newShowDeleted);
+                    if (newShowDeleted) {
+                      setSecondarySidebarOpen(true);
+                      if (isMobile) setCompactSidebarOpen(true);
+                      useStore.getState().loadTrash();
+                    }
+                  }}
+                  currentView={currentView}
+                  todoViewMode={todoViewMode}
+                  onTodoViewModeChange={setTodoViewMode}
+                  todoShowCompleted={todoShowCompleted}
+                  onTodoShowCompletedChange={setTodoShowCompleted}
+                  onCreateTodo={handleOpenCreateTodo}
+                  todoSortBy={todoSortBy}
+                  onTodoSortByChange={setTodoSortBy}
+                  calendarCurrentDate={calendarCurrentDate}
+                  onCalendarDateChange={setCalendarCurrentDate}
+                  calendarShowCompleted={calendarShowCompleted}
+                  onCalendarShowCompletedChange={setCalendarShowCompleted}
+                  onSelectedDateChange={setSelectedDate}
+                  selectedDate={selectedDate}
+                  calendarViewMode={calendarViewMode}
+                  onCalendarViewModeChange={handleCalendarViewModeChange}
+                />
+              </AppBar>
+              )}
+
               {/* 多选工具栏 */}
               {multiSelectState.isActive && (
                 <MultiSelectToolbar

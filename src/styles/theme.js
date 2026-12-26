@@ -36,7 +36,7 @@ export const createAppTheme = (mode = 'light', chosenColor = '#1976d2', { onWall
     // Modern color palettes
     // Dark: Slate 900 / 800
     // Light: Cool Gray / White
-    const backgroundDefault = isDark ? '#161618' : '#f4f4f2';
+    const backgroundDefault = isDark ? '#131315' : '#ecece8';
     const backgroundPaper = isDark ? '#1f1f22' : '#ffffff';
     const primaryColor = isDark ? readableOnDark(chosenColor, backgroundPaper) : chosenColor;
 
@@ -103,7 +103,7 @@ export const createAppTheme = (mode = 'light', chosenColor = '#1976d2', { onWall
             },
             text: {
                 primary: isDark ? '#f2f2f3' : '#1f1f22',
-                secondary: isDark ? '#9d9da5' : '#6e6e76',
+                secondary: isDark ? '#9d9da5' : '#66666e',
             },
             action: {
                 hover: surface.hover,
@@ -172,8 +172,8 @@ export const createAppTheme = (mode = 'light', chosenColor = '#1976d2', { onWall
                         backgroundColor: backgroundDefault,
                         // 很淡的中性明暗过渡：让浮在上面的玻璃外框有东西可透，不引入颜色
                         backgroundImage: isDark
-                            ? 'linear-gradient(165deg, #1c1c1f 0%, #151517 55%, #111113 100%)'
-                            : 'linear-gradient(165deg, #f8f8f6 0%, #efeeea 55%, #e8e7e3 100%)',
+                            ? 'linear-gradient(165deg, #18181a 0%, #131315 55%, #0f0f11 100%)'
+                            : 'linear-gradient(165deg, #f0f0ed 0%, #eaeae6 55%, #e4e4df 100%)',
                         backgroundAttachment: 'fixed',
                     },
                 },
@@ -674,7 +674,7 @@ export const createAppTheme = (mode = 'light', chosenColor = '#1976d2', { onWall
             MuiDrawer: {
                 styleOverrides: {
                     paper: {
-                        backgroundColor: isDark ? '#161618' : '#f4f4f2',
+                        backgroundColor: backgroundDefault,
                         borderRight: 'none',
                     }
                 }

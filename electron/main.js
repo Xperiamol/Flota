@@ -313,7 +313,6 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js') // 预加载脚本
     },
     titleBarStyle: 'hidden', // 隐藏默认标题栏，使用自定义标题栏
-    trafficLightPosition: process.platform === 'darwin' ? { x: 16, y: 15 } : undefined,
     frame: false, // 完全隐藏窗口边框
     show: false // 先不显示窗口，等加载完成后再显示
   })

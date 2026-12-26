@@ -1,3 +1,4 @@
+import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch'
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Button, IconButton, InputAdornment, List, TextField, Typography, alpha } from '@mui/material'
 import AppContextMenu from '../common/AppContextMenu'
@@ -123,7 +124,7 @@ export function TrashList() {
   return (
     <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       {/* 边距与笔记列表的搜索栏一致 */}
-      <Box sx={{ pl: NOTE_LIST_GUTTER, pr: `calc(${NOTE_LIST_GUTTER} + 8px)`, pt: 1.25, pb: 1, flexShrink: 0 }}>
+      <Box sx={{ pl: NOTE_LIST_GUTTER, pr: `calc(${NOTE_LIST_GUTTER} + 8px)`, pt: LIST_SEARCH_TOP, pb: 1, flexShrink: 0 }}>
         {/* 篇数、清理规则和「全部恢复 / 清空」在上方工具栏 */}
         {trashNotes.length > 0 && (
           <TextField
@@ -133,12 +134,7 @@ export function TrashList() {
             placeholder="搜索回收站"
             onChange={(event) => setQuery(event.target.value)}
             // 与笔记列表的搜索框同尺寸同样式
-            sx={{
-              '& .MuiOutlinedInput-root': { height: 36, borderRadius: 1, fontSize: '0.8125rem', paddingLeft: '8px', paddingRight: '4px' },
-              '& .MuiOutlinedInput-input': { padding: '6px 4px' },
-              '& .MuiInputAdornment-root': { marginRight: '4px' },
-              '& .MuiSvgIcon-root': { fontSize: 18 },
-            }}
+            sx={listSearchFieldSx}
             slotProps={{
               input: {
                 startAdornment: <InputAdornment position="start"><Search color="action" /></InputAdornment>,
