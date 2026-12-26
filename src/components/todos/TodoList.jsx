@@ -9,6 +9,7 @@ import {
   ListItemText,
   ListItemIcon,
   Typography,
+  Chip,
   IconButton,
   Menu,
   MenuItem,
@@ -18,7 +19,8 @@ import {
   Fade,
   CircularProgress,
   Checkbox,
-  Collapse
+  Collapse,
+  alpha
 } from '@mui/material';
 import {
   CheckCircle as CheckCircleIcon,
@@ -1107,23 +1109,49 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                         <Box sx={{
                           display: 'flex',
                           alignItems: 'center',
-                          columnGap: 0.75,
+                          gap: 0.5,
                           mt: 0.25,
                           flexWrap: 'wrap',
-                          maxWidth: '100%',
-                          fontSize: '0.75rem',
-                          lineHeight: 1.4,
-                          color: 'text.secondary'
+                          maxWidth: '100%'
                         }}>
-                          <Box component="span" aria-hidden sx={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, bgcolor: getPriorityColor(todo.priority) }} />
-                          <span>{getPriorityText(todo.priority)}</span>
+                          <Chip
+                            label={getPriorityText(todo.priority)}
+                            size="small"
+                            sx={{
+                              backgroundColor: `${getPriorityColor(todo.priority)}20`,
+                              color: getPriorityColor(todo.priority),
+                              fontSize: '0.675rem',
+                              height: 18,
+                              borderRadius: 1
+                            }}
+                          />
                           {todo.due_date && (
-                            <Box component="span" sx={{ color: isOverdue(todo.due_date) ? 'error.main' : 'inherit', fontVariantNumeric: 'tabular-nums' }}>
-                              {formatDate(todo.due_date)}
-                            </Box>
+                            <Chip
+                              label={formatDate(todo.due_date)}
+                              size="small"
+                              sx={{
+                                // 截止日期：逾期用错误色，其余跟随主题色（不写死 MUI 默认蓝）
+                                backgroundColor: (theme) => alpha(isOverdue(todo.due_date) ? theme.palette.error.main : theme.palette.primary.main, 0.12),
+                                color: isOverdue(todo.due_date) ? 'error.main' : 'primary.main',
+                                fontSize: '0.675rem',
+                                height: 18,
+                                borderRadius: 1
+                              }}
+                            />
                           )}
-                          {todo.tags?.split(',').map((tag) => tag.trim()).filter(Boolean).map((tag) => (
-                            <span key={tag}>#{tag}</span>
+                          {todo.tags && todo.tags.split(',').filter(tag => tag.trim()).map((tag, index) => (
+                            <Chip
+                              key={index}
+                              label={tag.trim()}
+                              size="small"
+                              sx={{
+                                backgroundColor: '#9c27b020',
+                                color: '#9c27b0',
+                                fontSize: '0.675rem',
+                                height: 18,
+                                borderRadius: 1
+                              }}
+                            />
                           ))}
                         </Box>
                       }
