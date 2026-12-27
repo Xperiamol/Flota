@@ -4,6 +4,7 @@
  * - 首次启用时记下起算时间：升级前就在回收站里的笔记从这一刻开始计时，
  *   不会因为更新版本而被立刻清空。
  */
+const { tr } = require('../utils/mainTr')
 const DAYS_KEY = 'trash_retention_days'
 const SINCE_KEY = 'trash_retention_since'
 const DEFAULT_DAYS = 30
@@ -33,7 +34,7 @@ class TrashRetention {
 
   setDays(days) {
     const value = Number(days)
-    if (!ALLOWED_DAYS.includes(value)) throw new Error('不支持的保留天数')
+    if (!ALLOWED_DAYS.includes(value)) throw new Error(tr('不支持的保留天数'))
     this.settingDAO.set(DAYS_KEY, value, 'number', '回收站保留天数（0 为不自动清理）')
     return this.purgeExpired()
   }
@@ -50,7 +51,7 @@ class TrashRetention {
     `).all(policy.since, `-${policy.days} days`).map((row) => row.id)
     if (!ids.length) return { policy, purged: 0 }
     const result = await this.noteService.batchPermanentDeleteNotes(ids)
-    if (!result?.success) throw new Error(result?.error || '清理回收站失败')
+    if (!result?.success) throw new Error(result?.error || tr('清理回收站失败'))
     console.log(`[TrashRetention] 已永久删除 ${ids.length} 篇超过 ${policy.days} 天的回收站笔记`)
     return { policy, purged: ids.length, ids }
   }

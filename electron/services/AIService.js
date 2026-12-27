@@ -9,6 +9,7 @@ const { encryptValue, decryptValue, isEncryptedValue } = require('../utils/secur
 const { buildModel, buildRequestOptions } = require('./llm/model');
 const { generateText } = require('./llm/generateText');
 const { normalizeModelError } = require('./llm/errors');
+const { tr } = require('../utils/mainTr');
 
 const { isEnabledSetting } = require('./aichat/utils');
 
@@ -30,7 +31,7 @@ class AIService extends EventEmitter {
     const now = Date.now();
     this._requestTimestamps = this._requestTimestamps.filter(t => now - t < 60000);
     if (this._requestTimestamps.length >= this._maxRequestsPerMinute) {
-      throw new Error('AI请求过于频繁，请稍后再试');
+      throw new Error(tr('AI请求过于频繁，请稍后再试'));
     }
     this._requestTimestamps.push(now);
   }
@@ -193,7 +194,7 @@ class AIService extends EventEmitter {
    */
   async saveConfig(config) {
     try {
-      if (!config || typeof config !== 'object') throw new Error('配置无效');
+      if (!config || typeof config !== 'object') throw new Error(tr('配置无效'));
       const { enabled, provider, apiKey, apiUrl, model, temperature, limitMaxTokens, maxTokens } = config;
 
       // 只写入调用方明确给出的字段：部分更新不能把 enabled / apiKey 等覆盖成空值
@@ -243,7 +244,7 @@ class AIService extends EventEmitter {
 
       return {
         success: true,
-        message: '配置已保存'
+        message: tr('配置已保存')
       };
     } catch (error) {
       this.logger.error('AI', 'Failed to save config', error);
@@ -259,8 +260,8 @@ class AIService extends EventEmitter {
    */
   async testConnection(config) {
     const { provider, apiKey, apiUrl } = config || {};
-    if (!apiKey) return { success: false, error: '请先配置API密钥' };
-    if (provider === 'custom' && !apiUrl) return { success: false, error: '请先配置自定义API地址' };
+    if (!apiKey) return { success: false, error: tr('请先配置API密钥') };
+    if (provider === 'custom' && !apiUrl) return { success: false, error: tr('请先配置自定义API地址') };
     const label = this.getProviders().data.find((item) => item.id === provider)?.name || 'AI';
     try {
       const testConfig = { ...config, model: config.model || this.getProviders().data.find((item) => item.id === provider)?.models?.[0] || 'gpt-3.5-turbo' };
@@ -269,7 +270,7 @@ class AIService extends EventEmitter {
         messages: [{ role: 'user', content: 'Hello' }],
         requestOptions: buildRequestOptions(testConfig, { maxTokens: 10, timeoutMs: 15000 }),
       });
-      return { success: true, message: `${label}连接测试成功` };
+      return { success: true, message: tr('{0}连接测试成功', label) };
     } catch (error) {
       return { success: false, error: normalizeModelError(error) };
     }
@@ -285,7 +286,7 @@ class AIService extends EventEmitter {
         {
           id: 'openai',
           name: 'OpenAI',
-          description: 'ChatGPT, GPT-4等模型',
+          description: tr('ChatGPT, GPT-4等模型'),
           models: ['gpt-3.5-turbo', 'gpt-4', 'gpt-4-turbo'],
           requiresApiKey: true,
           requiresApiUrl: false
@@ -293,15 +294,15 @@ class AIService extends EventEmitter {
         {
           id: 'deepseek',
           name: 'DeepSeek',
-          description: '深度求索AI模型',
+          description: tr('深度求索AI模型'),
           models: ['deepseek-chat', 'deepseek-coder'],
           requiresApiKey: true,
           requiresApiUrl: false
         },
         {
           id: 'qwen',
-          name: '通义千问',
-          description: '阿里云通义千问系列模型',
+          name: tr('通义千问'),
+          description: tr('阿里云通义千问系列模型'),
           models: ['qwen-turbo', 'qwen-plus', 'qwen-max'],
           requiresApiKey: true,
           requiresApiUrl: false
@@ -309,15 +310,15 @@ class AIService extends EventEmitter {
         {
           id: 'anthropic',
           name: 'Anthropic',
-          description: 'Claude 系列模型',
+          description: tr('Claude 系列模型'),
           models: ['claude-sonnet-4-5', 'claude-opus-4-1', 'claude-haiku-4-5'],
           requiresApiKey: true,
           requiresApiUrl: false
         },
         {
           id: 'custom',
-          name: '自定义',
-          description: '兼容 OpenAI 或 Anthropic 接口格式的服务（中转站、本地模型等）',
+          name: tr('自定义'),
+          description: tr('兼容 OpenAI 或 Anthropic 接口格式的服务（中转站、本地模型等）'),
           models: [],
           requiresApiKey: true,
           requiresApiUrl: true
@@ -340,8 +341,8 @@ class AIService extends EventEmitter {
       const configResult = await this.getConfig();
       if (!configResult.success) return configResult;
       const config = configResult.data;
-      if (!config.enabled) return { success: false, error: 'AI功能未启用' };
-      if (!config.apiKey) return { success: false, error: '请先配置API密钥' };
+      if (!config.enabled) return { success: false, error: tr('AI功能未启用') };
+      if (!config.apiKey) return { success: false, error: tr('请先配置API密钥') };
 
       this._checkRateLimit();
 
@@ -362,13 +363,13 @@ class AIService extends EventEmitter {
       });
       if (!result.content.trim()) {
         throw new Error(result.reasoningOnly
-          ? '模型仅返回推理过程，未返回正文，请检查模型输出额度或更换模型'
-          : '模型返回空正文，请检查 AI 服务配置后重试');
+          ? tr('模型仅返回推理过程，未返回正文，请检查模型输出额度或更换模型')
+          : tr('模型返回空正文，请检查 AI 服务配置后重试'));
       }
-      if (result.truncated) throw new Error('模型输出被 token 上限截断，请提高模型输出额度或缩小生成内容');
+      if (result.truncated) throw new Error(tr('模型输出被 token 上限截断，请提高模型输出额度或缩小生成内容'));
       return { success: true, data: { content: result.content, usage: result.usage, finishReason: result.finishReason } };
     } catch (error) {
-      if (options.signal?.aborted || error?.name === 'AbortError') return { success: false, error: '已停止生成' };
+      if (options.signal?.aborted || error?.name === 'AbortError') return { success: false, error: tr('已停止生成') };
       this.logger.error('AI', 'Chat failed', error);
       return { success: false, error: normalizeModelError(error) };
     }

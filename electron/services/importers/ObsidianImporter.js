@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs').promises;
 const { getFileTimes } = require('../../utils/fileTimes');
 const { parseObsidianNotes } = require('../nativeCore');
+const { tr } = require('../../utils/mainTr');
 
 const BATCH_SIZE = 32;
 
@@ -61,7 +62,7 @@ class ObsidianImporter extends BaseImporter {
       if (!stats.isDirectory()) {
         return {
           success: false,
-          error: '指定的路径不是文件夹'
+          error: tr('指定的路径不是文件夹')
         };
       }
 
@@ -114,7 +115,7 @@ class ObsidianImporter extends BaseImporter {
 
             const result = await this.saveNote(noteData);
             if (!result?.success || !result.data) {
-              throw new Error(result?.error || '保存笔记失败');
+              throw new Error(result?.error || tr('保存笔记失败'));
             }
             
             // 记录文件名到笔记ID的映射
@@ -185,7 +186,7 @@ class ObsidianImporter extends BaseImporter {
       const [parsed] = await this.parseTexts([{ text: content, filePath }], false);
       return await this.buildNoteData(parsed, filePath);
     } catch (error) {
-      this.addError(`解析文件失败: ${filePath}`, error.message);
+      this.addError(tr('解析文件失败: {0}', filePath), error.message);
       throw error;
     }
   }
@@ -224,7 +225,7 @@ class ObsidianImporter extends BaseImporter {
     for (const imageRef of images) {
       const source = this.resolveImagePath(imageRef.path, notePath, vaultPath);
       if (!source) {
-        this.addWarning(imageRef.path, `找不到图片（${path.basename(notePath)}）`);
+        this.addWarning(imageRef.path, tr('找不到图片（{0}）', path.basename(notePath)));
         continue;
       }
       let stored = this.importedImages?.get(source);

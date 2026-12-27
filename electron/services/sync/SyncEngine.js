@@ -20,6 +20,7 @@ const StorageAdapter = require('./StorageAdapter');
 const WidgetSync = require('./WidgetSync');
 const { getInstance: getDeviceIdManager } = require('../../utils/DeviceIdManager');
 const ImageCleanupService = require('../ImageCleanupService');
+const { tr } = require('../../utils/mainTr');
 
 /**
  * 同步引擎类
@@ -102,7 +103,7 @@ class SyncEngine extends EventEmitter {
   acquireSyncLock() {
     // 上次释放若遇到临时 I/O/数据库占用，保留凭据并在重试时释放自己的锁。
     if (this._syncLockToken && !this.isSyncing) this.releaseSyncLock();
-    if (this._syncLockToken) throw new Error('同步锁尚未释放，请稍后重试');
+    if (this._syncLockToken) throw new Error(tr('同步锁尚未释放，请稍后重试'));
     // 限流等待和大文件同步可以超过十分钟。只按进程存活判断，不按耗时抢锁。
     // 同步创建临时文件再 hard-link：其他进程绝不会读到半个 JSON。
     const token = crypto.randomUUID();
@@ -117,8 +118,8 @@ class SyncEngine extends EventEmitter {
         if (fs.existsSync(this.lockFilePath)) {
           let owner;
           try { owner = JSON.parse(fs.readFileSync(this.lockFilePath, 'utf8')); }
-          catch { throw new Error('同步锁已损坏，无法安全判断持有者；请关闭其他实例后检查同步锁文件'); }
-          if (alive(owner?.pid)) throw new Error('同步已在进行中，请等待当前任务完成');
+          catch { throw new Error(tr('同步锁已损坏，无法安全判断持有者；请关闭其他实例后检查同步锁文件')); }
+          if (alive(owner?.pid)) throw new Error(tr('同步已在进行中，请等待当前任务完成'));
           fs.unlinkSync(this.lockFilePath);
         }
         // SQLite 在进程退出后自动释放互斥；旧版遗留的 .recover 不再阻止恢复。
@@ -127,7 +128,7 @@ class SyncEngine extends EventEmitter {
         this._syncLockToken = token;
       });
     } catch (error) {
-      if (error.code === 'EEXIST' || error.code === 'ENOENT') throw new Error('另一同步任务正在获取锁，请稍后重试');
+      if (error.code === 'EEXIST' || error.code === 'ENOENT') throw new Error(tr('另一同步任务正在获取锁，请稍后重试'));
       throw error;
     } finally {
       try { fs.unlinkSync(temporary); } catch (_) {}
@@ -156,7 +157,7 @@ class SyncEngine extends EventEmitter {
    * @returns {Promise<import('./types').SyncResult>} 同步结果
    */
   async performSync(_forceFullSync = false, options = {}) {
-    if (this.isSyncing) throw new Error('同步已在进行中');
+    if (this.isSyncing) throw new Error(tr('同步已在进行中'));
 
     let lockAcquired = false;
     if (!options.lockAlreadyAcquired) {
@@ -298,7 +299,7 @@ class SyncEngine extends EventEmitter {
 
   /** 全量复查本地正文与云端索引；保留三向基线和云端索引，避免重建期间并发丢失。 */
   async forceFullSync() {
-    if (this.isSyncing) throw new Error('同步已在进行中');
+    if (this.isSyncing) throw new Error(tr('同步已在进行中'));
     this.storage.invalidateNoteCache?.();
     return this.performSync(true);
   }
@@ -338,11 +339,11 @@ class SyncEngine extends EventEmitter {
   async restoreMissingManifest(pending) {
     const { _pendingCommit, _pendingBase, _pendingLocalCache, _pendingPreviousCache, ...manifest } = pending;
     if (!this.isValidManifest(_pendingBase) || !this.isValidManifest(_pendingLocalCache)) {
-      throw new Error('云端索引缺失且本机恢复快照不完整，请恢复云端索引');
+      throw new Error(tr('云端索引缺失且本机恢复快照不完整，请恢复云端索引'));
     }
 
     const { global_todos: todosEntry, global_settings: settingsEntry, ...notes } = manifest.files;
-    const mismatch = file => new Error(`云端索引缺失且 ${file} 与待提交快照不同，已保留数据，请恢复云端索引`);
+    const mismatch = file => new Error(tr('云端索引缺失且 {0} 与待提交快照不同，已保留数据，请恢复云端索引', file));
     const remoteFiles = await this.client.list(this.config.rootPath + 'notes/', 1);
     const remoteNotes = new Set(remoteFiles.filter(file => !file.isDirectory)
       .map(file => decodeURIComponent(file.href.split('/').pop() || ''))
@@ -369,7 +370,7 @@ class SyncEngine extends EventEmitter {
       if (this.matchesNoteHash(content, entry)) continue;
       throw mismatch(name);
     }
-    if (remoteNotes.size) throw mismatch('云端笔记列表');
+    if (remoteNotes.size) throw mismatch(tr('云端笔记列表'));
 
     const todos = validateTodos(await this.client.downloadJson(this.getRemotePath('global_todos')));
     if (this.storage.calculateTodosHash(todos) !== todosEntry?.h) throw mismatch('todos.json');
@@ -378,7 +379,7 @@ class SyncEngine extends EventEmitter {
     if (this.storage.calculateSettingsHash(values) !== settingsEntry?.h) throw mismatch('settings.json');
 
     const manifestPath = this.config.rootPath + 'manifest.json';
-    if (await this.client.exists(manifestPath)) throw new Error('云端索引已恢复，请重新同步');
+    if (await this.client.exists(manifestPath)) throw new Error(tr('云端索引已恢复，请重新同步'));
     await this.client.publishJson(manifestPath, manifest);
     this.saveLocalManifest(_pendingLocalCache);
     return manifest;
@@ -817,7 +818,7 @@ class SyncEngine extends EventEmitter {
 
     // #N9：远端 manifest schema 校验，损坏则直接抛错阻断同步
     if (!this.isValidManifest(remoteManifest)) {
-      throw new Error('远端 manifest.json 格式异常或损坏，已阻止本次同步以保护数据。请检查云端 manifest 文件，或联系支持。');
+      throw new Error(tr('远端 manifest.json 格式异常或损坏，已阻止本次同步以保护数据。请检查云端 manifest 文件，或联系支持。'));
     }
 
     this.log(`[Scan] 远程 manifest: ${Object.keys(remoteManifest.files).length} 文件`);
@@ -828,7 +829,7 @@ class SyncEngine extends EventEmitter {
     const pending = this.loadLocalManifest();
     if (pending?._pendingCommit) {
       if (!pending._pendingBase || !pending._pendingLocalCache) {
-        throw new Error('旧版未完成同步缺少恢复快照，已停止自动覆盖云端索引；请先备份并检查同步状态');
+        throw new Error(tr('旧版未完成同步缺少恢复快照，已停止自动覆盖云端索引；请先备份并检查同步状态'));
       }
       const { _pendingCommit, _pendingBase, _pendingLocalCache, _pendingPreviousCache, ...recovery } = pending;
       const alreadyCommitted = isDeepStrictEqual(remoteManifest.files, recovery.files);
@@ -996,7 +997,7 @@ class SyncEngine extends EventEmitter {
   async resolveConflict(fileId, remotePath, localEntry, remoteEntry, localData) {
     const local = this.getLocalData(fileId, localData);
     const content = await this.client.downloadText(remotePath);
-    if (!this.matchesNoteHash(content, remoteEntry)) throw new Error('云端冲突版本校验失败，请重新同步');
+    if (!this.matchesNoteHash(content, remoteEntry)) throw new Error(tr('云端冲突版本校验失败，请重新同步'));
     const meta = remoteEntry.meta || {};
     const remote = { title: meta.title || '', tags: meta.tags || '', category: meta.category || 'default',
       note_type: meta.note_type || (remoteEntry.ext === '.wb' ? 'whiteboard' : 'markdown'),
@@ -1004,14 +1005,14 @@ class SyncEngine extends EventEmitter {
     // 冲突快照独立于定时历史设置。
     this.storage.noteDAO.protectConflict(fileId, local, remote);
     if (this.syncIPCHandler && this.config.conflictStrategy === 'ask') {
-      const preview = note => note.content.startsWith('FLOTA-LOCK-1:') ? '已上锁' :
+      const preview = note => note.content.startsWith('FLOTA-LOCK-1:') ? tr('已上锁') :
         [note.title, note.content].filter(Boolean).join('\n\n');
       const resolution = await this.syncIPCHandler.requestConflictResolution({
         fileId, fileName: this.getFileName(fileId, localData), fileType: this.getFileType(fileId),
         localVersion: preview(local), remoteVersion: preview(remote), localTime: localEntry.t, remoteTime: remoteEntry.t,
       });
       if (resolution === 'remote') return { operation: 'download' };
-      if (resolution !== 'local' && resolution !== 'both') throw new Error('已取消冲突处理');
+      if (resolution !== 'local' && resolution !== 'both') throw new Error(tr('已取消冲突处理'));
       const copyId = resolution === 'both'
         ? 'conflict-' + crypto.createHash('sha256').update(JSON.stringify([fileId, remoteEntry.h, remoteEntry.t])).digest('hex')
         : null;
@@ -1514,7 +1515,7 @@ class SyncEngine extends EventEmitter {
           this.log(`[Download] ${task.fileId}: 正文与已同步本地版本一致，待提交修复旧索引`);
           return;
         }
-        throw new Error('云端正文与同步索引不一致，保留本地内容并等待重试');
+        throw new Error(tr('云端正文与同步索引不一致，保留本地内容并等待重试'));
       }
 
       if (task.mergedMeta) Object.assign(noteData, task.mergedMeta);
@@ -1536,8 +1537,8 @@ class SyncEngine extends EventEmitter {
 
       if (noteType === 'whiteboard') {
         let scene;
-        try { scene = JSON.parse(content); } catch { throw new Error('云端画布 JSON 损坏，保留本地内容'); }
-        if (!scene || !Array.isArray(scene.elements)) throw new Error('云端画布缺少 elements，保留本地内容');
+        try { scene = JSON.parse(content); } catch { throw new Error(tr('云端画布 JSON 损坏，保留本地内容')); }
+        if (!scene || !Array.isArray(scene.elements)) throw new Error(tr('云端画布缺少 elements，保留本地内容'));
       }
       try {
         await this.downloadNoteAssets(noteData);
@@ -1546,7 +1547,7 @@ class SyncEngine extends EventEmitter {
         const pending = this.loadPendingAssets();
         pending[task.fileId] = ['images', 'attachments'].filter(category => this.config.syncCategories.includes(category));
         this.savePendingAssets(pending);
-        task.assetError = `正文已下载，图片或附件待补全：${error.message}`;
+        task.assetError = tr('正文已下载，图片或附件待补全：{0}', error.message);
       }
       await this.storage.upsertNote(noteData, true, task.expectedLocal);
 
@@ -1566,7 +1567,7 @@ class SyncEngine extends EventEmitter {
   loadPendingAssets() {
     try {
       const pending = JSON.parse(fs.readFileSync(this.getPendingAssetsPath(), 'utf8'));
-      if (!pending || typeof pending !== 'object' || Array.isArray(pending)) throw new Error('资源重试记录损坏');
+      if (!pending || typeof pending !== 'object' || Array.isArray(pending)) throw new Error(tr('资源重试记录损坏'));
       return pending;
     } catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
   }
@@ -1595,7 +1596,7 @@ class SyncEngine extends EventEmitter {
           if (category === 'images') await this.downloadNoteImages(note.content, note.note_type);
           else await this.downloadNoteAttachments(note.content, note.note_type);
           remaining.delete(category);
-        } catch (error) { errors.push({ fileId: id, error: `图片或附件仍待补全：${error.message}` }); }
+        } catch (error) { errors.push({ fileId: id, error: tr('图片或附件仍待补全：{0}', error.message) }); }
       }
       if (remaining.size) pending[id] = [...remaining];
       else delete pending[id];

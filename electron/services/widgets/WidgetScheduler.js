@@ -1,6 +1,7 @@
 // 组件的定时提醒：组件用 flota.schedule 登记，主进程到点发系统通知并通知正在显示的组件。
 // 只保存在本机（不随组件数据同步），避免多台电脑重复提醒。组件没打开、应用在后台时也会提醒。
 
+const { tr } = require('../../utils/mainTr');
 const TICK_MS = 20 * 1000;
 const MAX_PER_INSTANCE = 50;
 // 应用关闭期间错过的提醒：12 小时内补发一次，更早的不再补发
@@ -32,14 +33,14 @@ const nextOccurrence = (at, repeat, now) => {
 
 const normalizeItem = (input = {}, now) => {
   const id = String(input.id || '');
-  if (!ID_RE.test(id)) throw new WidgetScheduleError('INVALID_PARAMS', '提醒 id 只能包含字母、数字、下划线和短横线，最长 64 个字符');
+  if (!ID_RE.test(id)) throw new WidgetScheduleError('INVALID_PARAMS', tr('提醒 id 只能包含字母、数字、下划线和短横线，最长 64 个字符'));
   const at = typeof input.at === 'number' ? input.at : Date.parse(input.at);
-  if (!Number.isFinite(at)) throw new WidgetScheduleError('INVALID_PARAMS', '提醒时间 at 无效');
+  if (!Number.isFinite(at)) throw new WidgetScheduleError('INVALID_PARAMS', tr('提醒时间 at 无效'));
   const repeat = input.repeat ? String(input.repeat) : null;
-  if (repeat && !(repeat in REPEATS)) throw new WidgetScheduleError('INVALID_PARAMS', 'repeat 只能是 hourly / daily / weekly / monthly');
-  if (!repeat && at <= now) throw new WidgetScheduleError('INVALID_PARAMS', '一次性提醒的时间必须晚于现在');
+  if (repeat && !(repeat in REPEATS)) throw new WidgetScheduleError('INVALID_PARAMS', tr('repeat 只能是 hourly / daily / weekly / monthly'));
+  if (!repeat && at <= now) throw new WidgetScheduleError('INVALID_PARAMS', tr('一次性提醒的时间必须晚于现在'));
   const title = String(input.title || '').trim().slice(0, 100);
-  if (!title) throw new WidgetScheduleError('INVALID_PARAMS', '提醒需要 title');
+  if (!title) throw new WidgetScheduleError('INVALID_PARAMS', tr('提醒需要 title'));
   return {
     id,
     at: repeat ? nextOccurrence(at, repeat, now) : at,
@@ -83,7 +84,7 @@ class WidgetScheduler {
   set(widgetId, instanceId, input) {
     const item = normalizeItem(input, this.now());
     const items = this.store.read(widgetId, instanceId).filter((existing) => existing.id !== item.id);
-    if (items.length >= MAX_PER_INSTANCE) throw new WidgetScheduleError('TOO_MANY', `每个实例最多 ${MAX_PER_INSTANCE} 个提醒`);
+    if (items.length >= MAX_PER_INSTANCE) throw new WidgetScheduleError('TOO_MANY', tr('每个实例最多 {0} 个提醒', MAX_PER_INSTANCE));
     this.store.write(widgetId, instanceId, [...items, item]);
     return item;
   }

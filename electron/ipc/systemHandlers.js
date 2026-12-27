@@ -6,6 +6,7 @@ const DatabaseManager = require('../dao/DatabaseManager')
 const { validateImagePath, validateString, validateUrl } = require('../utils/ipcValidator')
 const { getLocalUsageStats } = require('../utils/storageUsage')
 const { registerIpcHandlers } = require('./helpers')
+const { tr } = require('../utils/mainTr')
 
 const RELEASES_PAGE_URL = 'https://github.com/Xperiamol/Flota/releases'
 const LATEST_RELEASE_API_URL = 'https://api.github.com/repos/Xperiamol/Flota/releases/latest'
@@ -143,7 +144,7 @@ const registerSystemHandlers = ({ isDev }) => {
       channel: 'system:open-system-page',
       handler: async (event, page) => {
         const target = SYSTEM_PAGES[page]
-        if (!target) return { success: false, error: '不支持的系统页面' }
+        if (!target) return { success: false, error: tr('不支持的系统页面') }
         await shell.openExternal(target)
         return { success: true }
       }
@@ -234,7 +235,7 @@ const registerSystemHandlers = ({ isDev }) => {
       return `data:image/${mimeType};base64,${imageData.toString('base64')}`
     } catch (error) {
       console.error('读取图片文件失败:', error)
-      throw new Error('读取图片文件失败: ' + error.message)
+      throw new Error(tr('读取图片文件失败: {0}', error.message))
     }
   })
 }

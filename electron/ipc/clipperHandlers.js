@@ -1,6 +1,7 @@
 const { ipcMain, shell, clipboard, app } = require('electron');
 const { getUserDataPath } = require('../utils/userDataPath');
 const { prepareExtensionDir, detectBrowsers, openExtensionsPage } = require('../services/clipper/browserExtension');
+const { tr } = require('../utils/mainTr');
 
 // 浏览器扩展目录：应用自带的扩展复制到用户目录（应用包内的目录在文件选择框里选不到），升级时自动更新
 let extensionDir = null;
@@ -74,14 +75,14 @@ const registerClipperHandlers = ({ getIngress, getClipService, getPluginManager,
   }));
   handle('clipper:create-pairing-code', () => {
     const ingress = getIngress();
-    if (!ingress?.status().running) throw Object.assign(new Error('本地接收服务未启动（端口 47831–47835 可能都被占用）'), { code: 'NOT_RUNNING' });
+    if (!ingress?.status().running) throw Object.assign(new Error(tr('本地接收服务未启动（端口 47831–47835 可能都被占用）')), { code: 'NOT_RUNNING' });
     return ingress.createPairingCode();
   });
   // 安装指引：电脑上有哪些 Chromium 浏览器；在其中一个里打开扩展管理页，并把扩展目录复制到剪贴板（选文件夹时可以直接粘贴）
   handle('clipper:list-browsers', () => detectBrowsers().map(({ id, name, url }) => ({ id, name, url })));
   handle('clipper:open-browser-extensions', async (browserId) => {
     const browser = detectBrowsers().find((item) => item.id === browserId);
-    if (!browser) throw Object.assign(new Error('没有找到这个浏览器'), { code: 'NOT_FOUND' });
+    if (!browser) throw Object.assign(new Error(tr('没有找到这个浏览器')), { code: 'NOT_FOUND' });
     clipboard.writeText(getExtensionDir());
     await openExtensionsPage(browser);
     return { url: browser.url, extensionDir: getExtensionDir() };
@@ -98,7 +99,7 @@ const registerClipperHandlers = ({ getIngress, getClipService, getPluginManager,
   });
   handle('clipper:issue-token', (name) => {
     const ingress = getIngress();
-    if (!ingress?.status().running) throw Object.assign(new Error('本地接收服务未启动'), { code: 'NOT_RUNNING' });
+    if (!ingress?.status().running) throw Object.assign(new Error(tr('本地接收服务未启动')), { code: 'NOT_RUNNING' });
     return { ...ingress.issueToken(name || 'MCP 客户端'), port: ingress.status().port };
   });
   handle('clipper:revoke-client', (clientId) => getIngress()?.revokeClient(clientId) || false);
@@ -116,7 +117,7 @@ const registerClipperHandlers = ({ getIngress, getClipService, getPluginManager,
     return readSettings();
   });
   handle('clipper:clip-url', async (url, options = {}) => {
-    if (!isPluginEnabled()) throw Object.assign(new Error('请先在插件中心启用“网页剪藏”插件'), { code: 'PLUGIN_DISABLED' });
+    if (!isPluginEnabled()) throw Object.assign(new Error(tr('请先在插件中心启用“网页剪藏”插件')), { code: 'PLUGIN_DISABLED' });
     const settings = readSettings();
     return getClipService().clipUrl(url, {
       kind: options.kind === 'bookmark' ? 'bookmark' : 'article',

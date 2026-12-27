@@ -8,6 +8,7 @@
  *
  * 每个会话同一时间只跑一轮；不同会话可以并行。
  */
+const { tr } = require('../../../utils/mainTr');
 const {
   buildMessageMetadata,
   createUserMessage,
@@ -109,8 +110,8 @@ class ConversationSessions {
    * @param {object} params.options         scene / requestPrefix / contextPackage / actionContext / requireConfirmation / defaultTitle
    */
   async send({ conversationId, meta = {}, content, text = '', options = {} }) {
-    if (!conversationId) return { success: false, error: '缺少会话 ID' };
-    if (this.runs.has(conversationId)) return { success: false, error: '这个对话正在生成，请等它结束或先停止' };
+    if (!conversationId) return { success: false, error: tr('缺少会话 ID') };
+    if (this.runs.has(conversationId)) return { success: false, error: tr('这个对话正在生成，请等它结束或先停止') };
     const requestId = `${options.requestPrefix || 'ai'}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     const run = { requestId, controller: new AbortController(), draft: emptyDraft(), lastBroadcastAt: 0, pendingTimer: null };
     this.runs.set(conversationId, run);
@@ -153,7 +154,7 @@ class ConversationSessions {
       this.logger?.error?.('ConversationSessions', 'send failed', { conversationId, error: error.message });
       const latest = this._load(conversationId);
       if (latest) {
-        this._save(conversationId, { messages: [...latest.messages, { role: 'assistant', content: `❌ 发生错误: ${error.message}` }] });
+        this._save(conversationId, { messages: [...latest.messages, { role: 'assistant', content: tr('❌ 发生错误: {0}', error.message) }] });
       }
       return { success: false, error: error.message, requestId };
     } finally {
@@ -169,10 +170,10 @@ class ConversationSessions {
     const { draft } = run;
     const stoppedByUser = Boolean(result?.cancelled);
     const base = stoppedByUser
-      ? (draft.streamContent || result.fullContent || '已停止生成。')
+      ? (draft.streamContent || result.fullContent || tr('已停止生成。'))
       : result?.success
         ? (result.fullContent || draft.streamContent || '')
-        : (draft.streamContent || `❌ ${result?.error || '请求失败'}`);
+        : (draft.streamContent || `❌ ${result?.error || tr('请求失败')}`);
     const assistant = createAssistantMessage({
       content: formatAssistantCompletion(base, result),
       toolCalls: draft.toolCalls,
@@ -225,18 +226,18 @@ class ConversationSessions {
 
   cancel(conversationId) {
     const run = this.runs.get(conversationId);
-    if (!run) return { success: false, error: '没有正在生成的回复' };
+    if (!run) return { success: false, error: tr('没有正在生成的回复') };
     run.controller.abort();
     return { success: true };
   }
 
   /** 重新生成最后一条回复：去掉最后一轮（展示消息与完整记录），用同一条用户消息再问一次 */
   async retry({ conversationId, options = {} }) {
-    if (this.runs.has(conversationId)) return { success: false, error: '这个对话正在生成' };
+    if (this.runs.has(conversationId)) return { success: false, error: tr('这个对话正在生成') };
     const conversation = this._load(conversationId);
-    if (!conversation) return { success: false, error: '对话不存在' };
+    if (!conversation) return { success: false, error: tr('对话不存在') };
     const lastUserIndex = conversation.messages.map((message) => message.role).lastIndexOf('user');
-    if (lastUserIndex < 0) return { success: false, error: '没有可以重新生成的消息' };
+    if (lastUserIndex < 0) return { success: false, error: tr('没有可以重新生成的消息') };
     const lastUser = conversation.messages[lastUserIndex];
     const [transcript] = dropLastTurn(await this._transcriptOf(conversation));
     this._save(conversationId, { messages: conversation.messages.slice(0, lastUserIndex), transcript });
@@ -252,7 +253,7 @@ class ConversationSessions {
   beginAction(conversationId, actionId) {
     const conversation = this._load(conversationId);
     const action = findAction(conversation?.messages, actionId);
-    if (!action || !canExecute(action)) return { success: false, error: '这张卡片已经执行过或已失效' };
+    if (!action || !canExecute(action)) return { success: false, error: tr('这张卡片已经执行过或已失效') };
     this._save(conversationId, { messages: patchAction(conversation.messages, actionId, { status: 'running', error: undefined }) });
     return { success: true, action };
   }
@@ -263,7 +264,7 @@ class ConversationSessions {
    */
   async finishAction(conversationId, actionId, outcome = {}) {
     const conversation = this._load(conversationId);
-    if (!conversation || !findAction(conversation.messages, actionId)) return { success: false, error: '对话或卡片不存在' };
+    if (!conversation || !findAction(conversation.messages, actionId)) return { success: false, error: tr('对话或卡片不存在') };
     const { success, cancelled, message, error, resultNoteId, resultData } = outcome;
     let messages = patchAction(conversation.messages, actionId, {
       status: success ? 'done' : cancelled ? 'cancelled' : 'failed',

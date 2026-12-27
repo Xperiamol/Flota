@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const { encryptValue, decryptValue, isEncryptedValue } = require('../utils/secureValue');
 const OfflineSpeech = require('./stt/OfflineSpeech');
+const { tr } = require('../utils/mainTr');
 
 let uuidv4;
 try { uuidv4 = require('uuid').v4; } catch (_) { uuidv4 = null; }
@@ -105,7 +106,7 @@ class STTService extends EventEmitter {
 
       return {
         success: true,
-        message: '配置已保存'
+        message: tr('配置已保存')
       };
     } catch (error) {
       console.error('Failed to save STT config:', error);
@@ -122,7 +123,7 @@ class STTService extends EventEmitter {
   async testConnection(config) {
     try {
       const { volcAppId, volcToken, volcResourceId } = config;
-      if (!volcAppId || !volcToken) return { success: false, error: '请先配置火山引擎 App ID 和 Access Token' };
+      if (!volcAppId || !volcToken) return { success: false, error: tr('请先配置火山引擎 App ID 和 Access Token') };
       return await this.testVolcengine(volcAppId, volcToken, volcResourceId);
     } catch (error) {
       console.error('Failed to test STT connection:', error);
@@ -164,17 +165,17 @@ class STTService extends EventEmitter {
 
       // 认证通过: 发送无效 URL 后得到 1014/1015(下载/参数无效) 说明 token 已被接受
       if (code === 1000 || code === 1014 || code === 1015) {
-        return { success: true, message: `连接成功（appid=${appId}）` };
+        return { success: true, message: tr('连接成功（appid={0}）', appId) };
       }
       // 明确认证失败
       if (code === 1002 || code === 1001) {
-        return { success: false, error: `认证失败(${code}): token 或 appid 无效 — ${msg}` };
+        return { success: false, error: tr('认证失败({0}): token 或 appid 无效 — {1}', code, msg) };
       }
       // HTTP 层面失败且无可识别的业务码
       if (!response.ok) {
         return { success: false, error: `HTTP ${response.status}: ${msg || response.statusText}` };
       }
-      return { success: false, error: `未知响应 code=${code}: ${msg}` };
+      return { success: false, error: tr('未知响应 code={0}: {1}', code, msg) };
     } catch (error) {
       return { success: false, error: error.message };
     }
@@ -195,7 +196,7 @@ class STTService extends EventEmitter {
       const config = configResult.data;
       
       if (!config.enabled) {
-        return { success: false, error: 'STT功能未启用' };
+        return { success: false, error: tr('STT功能未启用') };
       }
 
       if (config.provider === 'offline') {
@@ -204,7 +205,7 @@ class STTService extends EventEmitter {
       }
 
       if (!config.volcAppId || !config.volcToken) {
-        return { success: false, error: '请先配置火山引擎 App ID 和 Access Token' };
+        return { success: false, error: tr('请先配置火山引擎 App ID 和 Access Token') };
       }
 
       return await this.transcribeVolcengine(config, audioFile, options);
@@ -222,8 +223,8 @@ class STTService extends EventEmitter {
    */
   async transcribeVolcengine(config, audioFile, options = {}) {
     try {
-      if (!config.volcAppId || !config.volcToken) throw new Error('请先配置火山引擎 App ID 和 Access Token');
-      if (!WSClass) throw new Error('WebSocket 模块 (ws) 不可用，请运行 npm install ws');
+      if (!config.volcAppId || !config.volcToken) throw new Error(tr('请先配置火山引擎 App ID 和 Access Token'));
+      if (!WSClass) throw new Error(tr('WebSocket 模块 (ws) 不可用，请运行 npm install ws'));
 
       const cluster = config.volcResourceId || 'volcengine_short_sentence';
 
@@ -238,7 +239,7 @@ class STTService extends EventEmitter {
           fmt = supported[ext];
         } else {
           const wavBuf = this._convertToWav(audioFile);
-          if (!wavBuf) throw new Error(`不支持 ${ext} 格式，且 ffmpeg 不可用。请安装 ffmpeg 或使用 wav/mp3/ogg 格式。`);
+          if (!wavBuf) throw new Error(tr('不支持 {0} 格式，且 ffmpeg 不可用。请安装 ffmpeg 或使用 wav/mp3/ogg 格式。', ext));
           audioBuffer = wavBuf;
           fmt = 'wav';
         }
@@ -246,7 +247,7 @@ class STTService extends EventEmitter {
         audioBuffer = audioFile;
         fmt = 'wav';
       } else {
-        throw new Error('不支持的音频文件类型');
+        throw new Error(tr('不支持的音频文件类型'));
       }
 
       function buildFrame(msgType, flags, serial, compress, payload) {
@@ -258,7 +259,7 @@ class STTService extends EventEmitter {
 
       function parseFrame(data) {
         const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
-        if (buf.length < 4) throw new Error('帧太短');
+        if (buf.length < 4) throw new Error(tr('帧太短'));
         const hdrSize  = (buf[0] & 0x0F) * 4;
         const msgType  = (buf[1] >> 4) & 0x0F;
         const compress = buf[2] & 0x0F;
@@ -271,7 +272,7 @@ class STTService extends EventEmitter {
 
         // 错误帧: header + errorCode(4) + payloadSize(4) + payload
         if (msgType === 0xf) {
-          if (buf.length < hdrSize + 8) throw new Error('错误帧太短');
+          if (buf.length < hdrSize + 8) throw new Error(tr('错误帧太短'));
           const errCode = buf.readUInt32BE(hdrSize);
           const pSize   = buf.readUInt32BE(hdrSize + 4);
           const start   = hdrSize + 8;
@@ -308,7 +309,7 @@ class STTService extends EventEmitter {
         let result = null;
         let segments = [];
         let settled = false;
-        const timer = setTimeout(() => { ws.terminate(); if (!settled) { settled = true; reject(new Error('识别超时（120s）')); } }, 120_000);
+        const timer = setTimeout(() => { ws.terminate(); if (!settled) { settled = true; reject(new Error(tr('识别超时（120s）'))); } }, 120_000);
 
         const done = (err) => {
           clearTimeout(timer);
@@ -326,7 +327,7 @@ class STTService extends EventEmitter {
             const code = json.code ?? -1;
             const seq  = json.sequence ?? 0;
             console.log(`[STT] resp code=${code} seq=${seq}`);
-            if (code !== 1000) { done(new Error(`识别失败(${code}): ${json.message || ''}`)); return; }
+            if (code !== 1000) { done(new Error(tr('识别失败({0}): {1}', code, json.message || ''))); return; }
             const arr = json.result;
             if (arr?.length > 0 && arr[0].text) {
               result = arr[0].text;
@@ -338,8 +339,8 @@ class STTService extends EventEmitter {
           } catch (e) { done(e); }
         });
 
-        ws.on('error', (err) => done(new Error(`WebSocket 错误: ${err.message}`)));
-        ws.on('close', () => { if (!settled) done(result ? null : new Error('连接关闭但未收到识别结果')); });
+        ws.on('error', (err) => done(new Error(tr('WebSocket 错误: {0}', err.message))));
+        ws.on('close', () => { if (!settled) done(result ? null : new Error(tr('连接关闭但未收到识别结果'))); });
       });
     } catch (error) {
       console.error('Volcengine transcribe failed:', error);

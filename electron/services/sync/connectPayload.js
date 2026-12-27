@@ -9,6 +9,7 @@
  *     t?: { i: 火山引擎 AppID, k: Access Token, r: 资源 ID } }
  * 内容没有加密（手机离线也要能解开），所以二维码只在用户点开时显示、一分钟后自动隐藏，并提醒不要截图转发。
  */
+const { tr } = require('../../utils/mainTr');
 const VERSION = 1;
 
 /** 手机版支持的 AI 服务商；其他（如 Anthropic 格式）手机上暂时用不了，不带过去 */
@@ -16,15 +17,15 @@ const PHONE_PROVIDERS = new Set(['openai', 'deepseek', 'qwen', 'custom']);
 
 /** AI 设置能不能带到手机：不能时返回原因 */
 const aiUnavailableReason = (ai) => {
-  if (!ai?.apiKey) return '还没填 API Key';
+  if (!ai?.apiKey) return tr('还没填 API Key');
   const anthropic = ai.provider === 'anthropic' || (ai.provider === 'custom' && ai.apiFormat === 'anthropic');
-  if (anthropic || !PHONE_PROVIDERS.has(ai.provider)) return '手机版暂不支持 Anthropic 格式';
+  if (anthropic || !PHONE_PROVIDERS.has(ai.provider)) return tr('手机版暂不支持 Anthropic 格式');
   return null;
 };
 
 /** 语音转文字能不能带到手机：手机版只支持火山引擎云端识别 */
 const sttUnavailableReason = (stt) => {
-  if (!stt?.volcAppId || !stt?.volcToken) return '还没填火山引擎配置（离线识别不能带到手机）';
+  if (!stt?.volcAppId || !stt?.volcToken) return tr('还没填火山引擎配置（离线识别不能带到手机）');
   return null;
 };
 

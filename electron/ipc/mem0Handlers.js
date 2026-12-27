@@ -154,7 +154,7 @@ const registerMem0Handlers = (services) => {
       channel: 'mem0:update',
       handler: async (_event, { memoryId, content }) => {
         try {
-          if (!String(content || '').trim()) return { success: false, error: '记忆内容不能为空' };
+          if (!String(content || '').trim()) return { success: false, error: tr('记忆内容不能为空') };
           return await services.mem0Service.updateMemory(memoryId, String(content).trim());
         } catch (error) {
           console.error('更新记忆失败:', error);
@@ -219,7 +219,7 @@ const registerMem0Handlers = (services) => {
       channel: 'mem0:set-setting',
       handler: async (_event, { key, value }) => {
         // 只开放界面上有的开关
-        if (!['auto_memory'].includes(key)) return { success: false, error: '不支持的设置项' };
+        if (!['auto_memory'].includes(key)) return { success: false, error: tr('不支持的设置项') };
         try {
           services.mem0Service.setSetting(key, value);
           return { success: true };
@@ -244,7 +244,7 @@ const registerMem0Handlers = (services) => {
       handler: async () => {
         try {
           if (!services.mem0Service?.isAvailable()) {
-            return { success: false, error: 'Mem0 未初始化' };
+            return { success: false, error: tr('Mem0 未初始化') };
           }
           const result = await services.mem0Service.cleanupMemories('current_user');
           return { success: true, ...result };

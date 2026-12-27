@@ -3,6 +3,7 @@ const { getUserDataPath } = require('../utils/userDataPath');
 const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
+const { tr } = require('../utils/mainTr')
 
 class ImageService {
   constructor() {
@@ -36,14 +37,14 @@ class ImageService {
       const filePath = path.join(this.imagesDir, fileName)
       
       // 写入文件
-      if (!buffer?.length) throw new Error('图片内容为空')
+      if (!buffer?.length) throw new Error(tr('图片内容为空'))
       await writeFileAtomic(filePath, buffer)
       
       // 返回相对路径，用于markdown引用
       return `images/${fileName}`
     } catch (error) {
       console.error('保存图片失败:', error)
-      throw new Error('保存图片失败')
+      throw new Error(tr('保存图片失败'))
     }
   }
 
@@ -54,7 +55,7 @@ class ImageService {
       return await this.saveImage(buffer, originalName)
     } catch (error) {
       console.error('从路径保存图片失败:', error)
-      throw new Error('保存图片失败')
+      throw new Error(tr('保存图片失败'))
     }
   }
 
@@ -112,7 +113,7 @@ class ImageService {
         const base64 = buffer.toString('base64')
         return `data:${mimeType};base64,${base64}`
       }
-      throw new Error('图片文件不存在')
+      throw new Error(tr('图片文件不存在'))
     } catch (error) {
       console.error('读取图片为base64失败:', error)
       throw error
@@ -166,7 +167,7 @@ class ImageService {
     try {
       const fullPath = this.getImagePath(relativePath)
       if (!fs.existsSync(fullPath)) {
-        throw new Error('图片文件不存在')
+        throw new Error(tr('图片文件不存在'))
       }
       
       const buffer = fs.readFileSync(fullPath)

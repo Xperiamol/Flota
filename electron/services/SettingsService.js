@@ -17,18 +17,18 @@ class SettingsService extends EventEmitter {
    * 关键设置的语义校验规则
    */
   static VALIDATION_RULES = {
-    noteHistoryEnabled: v => typeof v === 'boolean' ? null : '历史快照开关必须为布尔值',
-    noteHistoryIntervalSeconds: v => Number.isInteger(v) && v >= 30 && v <= 3600 ? null : '快照间隔须为 30–3600 秒的整数',
-    noteHistoryLimit: v => Number.isInteger(v) && v >= 1 && v <= 500 ? null : '历史版本数量须为 1–500 的整数',
-    ai_api_url: (v) => !v || /^https?:\/\/.+/.test(v) ? null : 'API地址必须以 http:// 或 https:// 开头',
-    ai_temperature: (v) => { const n = Number(v); return n >= 0 && n <= 2 ? null : '温度参数必须在 0-2 之间'; },
-    ai_limit_max_tokens: (v) => typeof v === 'boolean' || v === 'true' || v === 'false' ? null : '最大输出限制开关必须为布尔值',
-    ai_max_tokens: (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 128000 ? null : 'Token数必须为 1-128000 的整数'; },
-    auto_save_interval: (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1000 && n <= 300000 ? null : '自动保存间隔必须在 1000-300000ms 之间'; },
+    noteHistoryEnabled: v => typeof v === 'boolean' ? null : tr('历史快照开关必须为布尔值'),
+    noteHistoryIntervalSeconds: v => Number.isInteger(v) && v >= 30 && v <= 3600 ? null : tr('快照间隔须为 30–3600 秒的整数'),
+    noteHistoryLimit: v => Number.isInteger(v) && v >= 1 && v <= 500 ? null : tr('历史版本数量须为 1–500 的整数'),
+    ai_api_url: (v) => !v || /^https?:\/\/.+/.test(v) ? null : tr('API地址必须以 http:// 或 https:// 开头'),
+    ai_temperature: (v) => { const n = Number(v); return n >= 0 && n <= 2 ? null : tr('温度参数必须在 0-2 之间'); },
+    ai_limit_max_tokens: (v) => typeof v === 'boolean' || v === 'true' || v === 'false' ? null : tr('最大输出限制开关必须为布尔值'),
+    ai_max_tokens: (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 128000 ? null : tr('Token数必须为 1-128000 的整数'); },
+    auto_save_interval: (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1000 && n <= 300000 ? null : tr('自动保存间隔必须在 1000-300000ms 之间'); },
 
-    sync_interval: (v) => { const n = Number(v); return Number.isInteger(n) && n >= 30000 ? null : '同步间隔不能少于 30 秒'; },
-    window_width: (v) => { const n = Number(v); return Number.isInteger(n) && n >= 400 ? null : '窗口宽度最小 400'; },
-    window_height: (v) => { const n = Number(v); return Number.isInteger(n) && n >= 300 ? null : '窗口高度最小 300'; },
+    sync_interval: (v) => { const n = Number(v); return Number.isInteger(n) && n >= 30000 ? null : tr('同步间隔不能少于 30 秒'); },
+    window_width: (v) => { const n = Number(v); return Number.isInteger(n) && n >= 400 ? null : tr('窗口宽度最小 400'); },
+    window_height: (v) => { const n = Number(v); return Number.isInteger(n) && n >= 300 ? null : tr('窗口高度最小 300'); },
   };
 
   /**
@@ -75,7 +75,7 @@ class SettingsService extends EventEmitter {
       if (!setting) {
         return {
           success: false,
-          error: '设置不存在'
+          error: tr('设置不存在')
         };
       }
       
@@ -169,7 +169,7 @@ class SettingsService extends EventEmitter {
       if (!this.settingDAO.validateValue(value, type)) {
         return {
           success: false,
-          error: `无效的${type}类型值`
+          error: tr('无效的{0}类型值', type)
         };
       }
 
@@ -266,7 +266,7 @@ class SettingsService extends EventEmitter {
       if (!success) {
         return {
           success: false,
-          error: '设置不存在'
+          error: tr('设置不存在')
         };
       }
       
@@ -277,7 +277,7 @@ class SettingsService extends EventEmitter {
       
       return {
         success: true,
-        message: '设置已删除'
+        message: tr('设置已删除')
       };
     } catch (error) {
       console.error('删除设置失败:', error);

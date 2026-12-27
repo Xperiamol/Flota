@@ -1,6 +1,7 @@
 const fs = require('fs')
 const fsp = fs.promises
 const path = require('path')
+const { tr } = require('./mainTr')
 
 async function pathExists(targetPath) {
   try {
@@ -92,12 +93,12 @@ async function getLocalUsageStats(userDataPath) {
   ]
 
   const categories = [
-    { id: 'database', label: '数据库', sizeBytes: await getPathsSize(databasePaths) },
-    { id: 'images', label: '图片与壁纸', sizeBytes: await getPathsSize(imagesPaths) },
-    { id: 'audio', label: '音频', sizeBytes: await getPathsSize(audioPaths) },
-    { id: 'plugins', label: '插件', sizeBytes: await getPathsSize(pluginsPaths) },
-    { id: 'sync', label: '同步缓存', sizeBytes: await getPathsSize(syncPaths) },
-    { id: 'appFiles', label: '日志与状态', sizeBytes: await getPathsSize(appFilesPaths) },
+    { id: 'database', label: tr('数据库'), sizeBytes: await getPathsSize(databasePaths) },
+    { id: 'images', label: tr('图片与壁纸'), sizeBytes: await getPathsSize(imagesPaths) },
+    { id: 'audio', label: tr('音频'), sizeBytes: await getPathsSize(audioPaths) },
+    { id: 'plugins', label: tr('插件'), sizeBytes: await getPathsSize(pluginsPaths) },
+    { id: 'sync', label: tr('同步缓存'), sizeBytes: await getPathsSize(syncPaths) },
+    { id: 'appFiles', label: tr('日志与状态'), sizeBytes: await getPathsSize(appFilesPaths) },
   ]
 
   const totalBytes = await getPathSize(userDataPath)
@@ -131,7 +132,7 @@ async function getLocalUsageStats(userDataPath) {
       : null,
     categories: [
       ...categories,
-      { id: 'other', label: '其他', sizeBytes: otherBytes },
+      { id: 'other', label: tr('其他'), sizeBytes: otherBytes },
     ],
     updatedAt: Date.now(),
   }

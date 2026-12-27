@@ -130,7 +130,7 @@ class BackupService {
       const source = result.filePaths[0];
       const names = await listZip(source);
       if (!names.includes('flota.db')) {
-        return { success: false, error: '无效的备份文件：缺少数据库' };
+        return { success: false, error: tr('无效的备份文件：缺少数据库') };
       }
 
       // 1. 先解到临时目录并校验，坏的备份不能把现有数据换掉
@@ -140,9 +140,9 @@ class BackupService {
       const check = new Database(stagedDb);
       try {
         const ok = check.pragma('quick_check', { simple: true });
-        if (ok !== 'ok') throw new Error(`备份里的数据库已损坏（${ok}）`);
+        if (ok !== 'ok') throw new Error(tr('备份里的数据库已损坏（{0}）', ok));
         const hasNotes = check.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='notes'").get();
-        if (!hasNotes) throw new Error('备份里的数据库不是 Flota 的数据');
+        if (!hasNotes) throw new Error(tr('备份里的数据库不是 Flota 的数据'));
         // 把旧备份里的 WAL 合进主文件，替换后只需一个文件
         check.pragma('wal_checkpoint(TRUNCATE)');
         check.pragma('journal_mode = DELETE');

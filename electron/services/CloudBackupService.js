@@ -29,12 +29,12 @@ class CloudBackupService {
     return { success: true, data: { busy: this.busy, targets: this.targets.map(({ password, ...target }) => ({ ...target, hasPassword: Boolean(password) })) } };
   }
   saveTarget(input) {
-    if (this.busy) throw new Error('正在备份，请完成后再修改网盘');
+    if (this.busy) throw new Error(tr('正在备份，请完成后再修改网盘'));
     const previous = this.targets.find(target => target.id === input.id);
     const password = input.password === undefined ? previous?.password : encryptValue(input.password);
-    if (!/^https?:\/\//i.test(input.baseUrl || '') || !input.username?.trim() || !password) throw new Error('请填写完整的 WebDAV 地址、用户名和应用密码');
+    if (!/^https?:\/\//i.test(input.baseUrl || '') || !input.username?.trim() || !password) throw new Error(tr('请填写完整的 WebDAV 地址、用户名和应用密码'));
     const rootPath = '/' + (input.rootPath || 'Flota-backups').split('/').filter(Boolean).join('/') + '/';
-    if (rootPath.split('/').includes('..')) throw new Error('备份文件夹不能包含 ..');
+    if (rootPath.split('/').includes('..')) throw new Error(tr('备份文件夹不能包含 ..'));
     const target = { ...previous, id: previous?.id || crypto.randomUUID(), name: input.name?.trim() || '备份网盘',
       baseUrl: input.baseUrl.trim().replace(/\/+$/, ''), rootPath, username: input.username.trim(), password, auto: Boolean(input.auto) };
     if (previous && ['baseUrl', 'rootPath', 'username'].some(key => target[key] !== previous[key])) {
@@ -45,7 +45,7 @@ class CloudBackupService {
     return this.getConfig();
   }
   removeTarget(id) {
-    if (this.busy) throw new Error('正在备份，请完成后再移除网盘');
+    if (this.busy) throw new Error(tr('正在备份，请完成后再移除网盘'));
     this.targets = this.targets.filter(item => item.id !== id); this.persist();
     return this.getConfig();
   }
@@ -57,9 +57,9 @@ class CloudBackupService {
     if (due.length && !this.busy) await this.run(due.map(target => target.id));
   }
   async run(ids = this.targets.map(target => target.id)) {
-    if (this.busy) throw new Error('正在备份，请稍候');
+    if (this.busy) throw new Error(tr('正在备份，请稍候'));
     const targets = this.targets.filter(target => ids.includes(target.id));
-    if (!targets.length) throw new Error('请先添加备份网盘');
+    if (!targets.length) throw new Error(tr('请先添加备份网盘'));
     this.busy = true;
     let dir;
     try {
@@ -85,7 +85,7 @@ class CloudBackupService {
               .filter(fileName => fileName.startsWith(this.prefix) && fileName.endsWith('.zip')).sort().reverse();
             for (const old of files.slice(5)) await client.delete(target.rootPath + old);
             target.warning = '';
-          } catch (error) { target.warning = '备份已完成，旧备份轮换暂未完成：' + error.message; }
+          } catch (error) { target.warning = tr('备份已完成，旧备份轮换暂未完成：{0}', error.message); }
           results.push({ id: target.id, success: true });
         } catch (error) {
           target.error = error.message;
@@ -93,7 +93,7 @@ class CloudBackupService {
         }
         this.persist();
       }
-      return { success: results.every(item => item.success), data: results, error: results.some(item => !item.success) ? '部分网盘备份未完成，已保留其他网盘的成功备份' : undefined };
+      return { success: results.every(item => item.success), data: results, error: results.some(item => !item.success) ? tr('部分网盘备份未完成，已保留其他网盘的成功备份') : undefined };
     } finally {
       if (dir) fs.rmSync(dir, { recursive: true, force: true });
       this.busy = false;
@@ -101,7 +101,7 @@ class CloudBackupService {
   }
   async downloadLatest(id) {
     const target = this.targets.find(item => item.id === id);
-    if (!target?.lastFile) throw new Error('这个网盘还没有成功备份');
+    if (!target?.lastFile) throw new Error(tr('这个网盘还没有成功备份'));
     const result = await dialog.showSaveDialog({ title: tr('保存备份'), defaultPath: target.lastFile, filters: [{ name: tr('Flota 备份'), extensions: ['zip'] }] });
     if (result.canceled) return { success: true, cancelled: true };
     const data = await this.client(target).downloadBinary(target.rootPath + target.lastFile);

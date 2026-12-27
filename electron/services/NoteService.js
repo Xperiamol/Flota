@@ -5,6 +5,7 @@ const { createCanvasSummaries } = require('./canvasSummaries');
 const { EventEmitter } = require('events');
 const { toStoredTime } = require('../utils/fileTimes');
 const { isLockedNote, isLockedContent } = require('../utils/notePrivacy.mjs');
+const { tr } = require('../utils/mainTr');
 
 class NoteService extends EventEmitter {
   constructor() {
@@ -33,7 +34,7 @@ class NoteService extends EventEmitter {
    * 创建新笔记
    */
   async createNote(noteData, { external = false } = {}) {
-    if (external && isLockedContent(noteData?.content)) return { success: false, error: '笔记已上锁' };
+    if (external && isLockedContent(noteData?.content)) return { success: false, error: tr('笔记已上锁') };
     try {
       // 确保noteData存在并设置默认值
       const safeNoteData = {
@@ -88,7 +89,7 @@ class NoteService extends EventEmitter {
       if (!note || (!includeLocked && isLockedNote(note))) {
         return {
           success: false,
-          error: '笔记不存在'
+          error: tr('笔记不存在')
         };
       }
       
@@ -128,14 +129,14 @@ class NoteService extends EventEmitter {
     // 修改创建时间（日历里拖动、信息面板里编辑）：统一存成 UTC 的 SQLite 时间格式，不允许晚于现在
     if (normalizedData.created_at !== undefined) {
       const date = new Date(normalizedData.created_at);
-      if (Number.isNaN(date.getTime())) return { success: false, error: '创建时间格式不正确' };
-      if (date.getTime() > Date.now() + 60 * 1000) return { success: false, error: '创建时间不能晚于现在' };
+      if (Number.isNaN(date.getTime())) return { success: false, error: tr('创建时间格式不正确') };
+      if (date.getTime() > Date.now() + 60 * 1000) return { success: false, error: tr('创建时间不能晚于现在') };
       normalizedData.created_at = date.toISOString().replace('T', ' ').slice(0, 19);
     }
 
     const blocked = () => external && (isLockedNote(this.noteDAO.findById(id)) || isLockedContent(normalizedData.content));
     try {
-      if (blocked()) return { success: false, error: '笔记已上锁' };
+      if (blocked()) return { success: false, error: tr('笔记已上锁') };
       // A stale editor must never overwrite a lock applied from another window.
       if (normalizedData.expectedVaultContent !== undefined || normalizedData.content !== undefined) {
         const current = this.noteDAO.findById(id);
@@ -143,7 +144,7 @@ class NoteService extends EventEmitter {
         delete normalizedData.expectedVaultContent;
         if ((expected !== undefined && current?.content !== expected) ||
             (isLockedNote(current) && current.content !== normalizedData.content && expected !== current.content)) {
-          return { success: false, error: '笔记已上锁或已更新，请重新打开' };
+          return { success: false, error: tr('笔记已上锁或已更新，请重新打开') };
         }
       }
       // 清除自动保存定时器
@@ -153,7 +154,7 @@ class NoteService extends EventEmitter {
       if (!note) {
         return {
           success: false,
-          error: '笔记不存在'
+          error: tr('笔记不存在')
         };
       }
       
@@ -174,10 +175,10 @@ class NoteService extends EventEmitter {
 
         if (repairResult.success) {
           try {
-            if (blocked()) return { success: false, error: '笔记已上锁' };
+            if (blocked()) return { success: false, error: tr('笔记已上锁') };
             const retriedNote = this.noteDAO.update(id, normalizedData, { includeLocked: !external });
             if (!retriedNote) {
-              return { success: false, error: '笔记不存在' };
+              return { success: false, error: tr('笔记不存在') };
             }
 
             if (!silent) {
@@ -246,7 +247,7 @@ class NoteService extends EventEmitter {
       if (!success) {
         return {
           success: false,
-          error: '笔记不存在'
+          error: tr('笔记不存在')
         };
       }
       
@@ -256,7 +257,7 @@ class NoteService extends EventEmitter {
       this.emit('note-deleted', { id });
       return {
         success: true,
-        message: '笔记已删除'
+        message: tr('笔记已删除')
       };
     } catch (error) {
       console.error('删除笔记失败:', error);
@@ -276,7 +277,7 @@ class NoteService extends EventEmitter {
       if (!success) {
         return {
           success: false,
-          error: '笔记不存在'
+          error: tr('笔记不存在')
         };
       }
       
@@ -314,7 +315,7 @@ class NoteService extends EventEmitter {
       if (!success) {
         return {
           success: false,
-          error: '笔记不存在'
+          error: tr('笔记不存在')
         };
       }
       
@@ -324,7 +325,7 @@ class NoteService extends EventEmitter {
       this.emit('note-permanent-deleted', { id });
       return {
         success: true,
-        message: '笔记已永久删除'
+        message: tr('笔记已永久删除')
       };
     } catch (error) {
       console.error('永久删除笔记失败:', error);
@@ -508,7 +509,7 @@ class NoteService extends EventEmitter {
       if (!note) {
         return {
           success: false,
-          error: '笔记不存在'
+          error: tr('笔记不存在')
         };
       }
       
@@ -535,7 +536,7 @@ class NoteService extends EventEmitter {
       this.emit('notes-batch-updated', { ids, updates });
       return {
         success: true,
-        message: `已更新 ${ids.length} 条笔记`
+        message: tr('已更新 {0} 条笔记', ids.length)
       };
     } catch (error) {
       console.error('批量更新笔记失败:', error);
@@ -559,7 +560,7 @@ class NoteService extends EventEmitter {
       this.emit('notes-batch-deleted', { ids });
       return {
         success: true,
-        message: `已删除 ${ids.length} 条笔记`
+        message: tr('已删除 {0} 条笔记', ids.length)
       };
     } catch (error) {
       console.error('批量删除笔记失败:', error);
@@ -580,7 +581,7 @@ class NoteService extends EventEmitter {
       this.emit('notes-batch-restored', { ids });
       return {
         success: true,
-        message: `已恢复 ${ids.length} 条笔记`
+        message: tr('已恢复 {0} 条笔记', ids.length)
       };
     } catch (error) {
       console.error('批量恢复笔记失败:', error);
@@ -604,7 +605,7 @@ class NoteService extends EventEmitter {
       this.emit('notes-batch-permanent-deleted', { ids });
       return {
         success: true,
-        message: `已永久删除 ${ids.length} 条笔记`
+        message: tr('已永久删除 {0} 条笔记', ids.length)
       };
     } catch (error) {
       console.error('批量永久删除笔记失败:', error);
@@ -737,7 +738,7 @@ class NoteService extends EventEmitter {
       // 可以扩展其他格式的导出
       return {
         success: false,
-        error: '不支持的导出格式'
+        error: tr('不支持的导出格式')
       };
     } catch (error) {
       console.error('导出笔记失败:', error);
@@ -756,7 +757,7 @@ class NoteService extends EventEmitter {
       if (!data.notes || !Array.isArray(data.notes)) {
         return {
           success: false,
-          error: '无效的导入数据格式'
+          error: tr('无效的导入数据格式')
         };
       }
       
@@ -775,11 +776,11 @@ class NoteService extends EventEmitter {
             created_at: noteData.created_at || noteData.createdAt,
             updated_at: noteData.updated_at || noteData.updatedAt
           });
-          if (!result?.success) throw new Error(result?.error || '创建失败');
+          if (!result?.success) throw new Error(result?.error || tr('创建失败'));
           successCount++;
         } catch (error) {
           errorCount++;
-          errors.push(`导入笔记失败: ${error.message}`);
+          errors.push(tr('导入笔记失败: {0}', error.message));
         }
       }
       
@@ -810,14 +811,14 @@ class NoteService extends EventEmitter {
       if (!Array.isArray(noteIds) || noteIds.length === 0) {
         return {
           success: false,
-          error: '无效的笔记ID列表'
+          error: tr('无效的笔记ID列表')
         };
       }
 
       if (!Array.isArray(tags)) {
         return {
           success: false,
-          error: '无效的标签列表'
+          error: tr('无效的标签列表')
         };
       }
 
@@ -831,7 +832,7 @@ class NoteService extends EventEmitter {
         try {
           const existingNote = this.noteDAO.findById(noteId);
           if (!existingNote) {
-            errors.push(`笔记 ${noteId} 不存在`);
+            errors.push(tr('笔记 {0} 不存在', noteId));
             continue;
           }
 
@@ -855,7 +856,7 @@ class NoteService extends EventEmitter {
           // 标签使用次数由 NoteDAO.update 按实际笔记重算
           if (result) updatedCount++;
         } catch (error) {
-          errors.push(`更新笔记 ${noteId} 失败: ${error.message}`);
+          errors.push(tr('更新笔记 {0} 失败: {1}', noteId, error.message));
         }
       }
 

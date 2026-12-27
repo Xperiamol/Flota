@@ -13,7 +13,7 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
   const handle = (channel, fn, { withEvent = false } = {}) => {
     ipcMain.handle(channel, async (event, ...args) => {
       const service = getWidgetService();
-      if (!service) return { success: false, error: '组件服务尚未就绪', code: 'NOT_READY' };
+      if (!service) return { success: false, error: tr('组件服务尚未就绪'), code: 'NOT_READY' };
       try {
         return ok(await (withEvent ? fn(service, event, ...args) : fn(service, ...args)));
       } catch (error) {
@@ -58,7 +58,7 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
   // ---- 固定在桌面的组件 ----
   const desktop = (channel, fn) => ipcMain.handle(channel, async (_event, ...args) => {
     const manager = getDesktopWidgets();
-    if (!manager) return { success: false, error: '桌面组件尚未就绪', code: 'NOT_READY' };
+    if (!manager) return { success: false, error: tr('桌面组件尚未就绪'), code: 'NOT_READY' };
     try {
       return ok(await fn(manager, ...args));
     } catch (error) {
@@ -126,7 +126,7 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
   };
   const findStoreEntry = async (storeId) => {
     const entry = (await storeEntries()).find((item) => item.id === storeId);
-    if (!entry) throw Object.assign(new Error('商店中没有这个组件'), { code: 'NOT_FOUND' });
+    if (!entry) throw Object.assign(new Error(tr('商店中没有这个组件')), { code: 'NOT_FOUND' });
     return entry;
   };
   const resolveStorePath = (entry) => getPluginManager().resolveRegistrySourcePath(entry);

@@ -272,7 +272,7 @@ const registerExportHandlers = () => {
       return { success: true }
     } catch (error) {
       console.error('[note:share-image] 分享失败:', error?.message)
-      return { success: false, error: error?.message || '分享失败' }
+      return { success: false, error: error?.message || tr('分享失败') }
     }
   })
 
@@ -280,7 +280,7 @@ const registerExportHandlers = () => {
     try {
       const { format, title, markdown = '', html = '', attachments = [] } = payload
       const meta = FORMAT_META[format]
-      if (!meta) return { success: false, error: `不支持的导出格式：${format}` }
+      if (!meta) return { success: false, error: tr('不支持的导出格式：{0}', format) }
 
       const baseName = sanitizeFileName(title)
       const win = BrowserWindow.fromWebContents(event.sender)
@@ -295,7 +295,7 @@ const registerExportHandlers = () => {
       const filePath = saveResult.filePath
 
       if (format === 'batch') {
-        if (!Array.isArray(payload.documents) || !payload.documents.length) throw new Error('未选择笔记')
+        if (!Array.isArray(payload.documents) || !payload.documents.length) throw new Error(tr('未选择笔记'))
         const zipEntries = []
         const used = new Set()
         for (const doc of payload.documents) {
@@ -323,7 +323,7 @@ const registerExportHandlers = () => {
           filePath,
           attachmentCount: bundleResult.attachmentCount,
           warning: bundleResult.missing.length
-            ? `${bundleResult.missing.length} 个附件未找到，详情见资料包内导出说明`
+            ? tr('{0} 个附件未找到，详情见资料包内导出说明', bundleResult.missing.length)
             : '',
         }
       }
@@ -331,7 +331,7 @@ const registerExportHandlers = () => {
       return { success: true, filePath }
     } catch (error) {
       console.error('[note:export-document] 导出失败:', error)
-      return { success: false, error: error?.message || '导出失败' }
+      return { success: false, error: error?.message || tr('导出失败') }
     }
   })
 }

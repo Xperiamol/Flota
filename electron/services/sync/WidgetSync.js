@@ -19,6 +19,7 @@ const { isDeepStrictEqual } = require('util');
 const { writeFileAtomicSync } = require('../../utils/atomicFile');
 const hashUtils = require('./utils/hash');
 const WidgetDAO = require('../../dao/WidgetDAO');
+const { tr } = require('../../utils/mainTr');
 
 const MANIFEST_VERSION = 2;
 
@@ -139,11 +140,11 @@ class WidgetSync {
     if (action === 'download') {
       const code = remote.d ? (this.dao.getWidget(id, { includeDeleted: true })?.code || '') : await this.client.downloadText(`${this.dir}code/${id}.html`);
       if (!remote.d && this.hash([remote.name, code, remote.pinned, false, remote.source, remote.storeId]) !== remote.h) {
-        throw new Error(`云端组件代码与索引不一致：${id}`);
+        throw new Error(tr('云端组件代码与索引不一致：{0}', id));
       }
       const current = this.dao.getWidget(id, { includeDeleted: true });
       if (!isDeepStrictEqual(current ? this.widgetEntry(current) : undefined, local)) {
-        throw new Error(`下载期间组件已在本地修改：${id}`);
+        throw new Error(tr('下载期间组件已在本地修改：{0}', id));
       }
       this.dao.upsertWidgetFromSync({
         id, name: remote.name, code, source: remote.source, storeId: remote.storeId, pinned: remote.pinned,
@@ -190,7 +191,7 @@ class WidgetSync {
     if (remoteHash && remoteHash !== this.hash([])) {
       const remote = await this.client.downloadJson(`${this.dir}data/${id}.json`);
       const records = validateWidgetData(remote);
-      if (this.hash(records) !== remoteHash) throw new Error(`云端组件数据与索引不一致：${id}`);
+      if (this.hash(records) !== remoteHash) throw new Error(tr('云端组件数据与索引不一致：{0}', id));
       const applied = this.dao.mergeFromSync(id, records);
       if (applied > 0) {
         notifyRenderer('widget:data-changed', { instanceId: id, collection: '*', at: Date.now() });
@@ -240,7 +241,7 @@ class WidgetSync {
         result.widgets[id] = await this.syncWidget(id, remote.widgets[id], localWidgets[id], cache.widgets[id], stats);
       } catch (error) {
         stats.errors++;
-        stats.errorDetails.push(`组件 ${id}: ${error.message}`);
+        stats.errorDetails.push(tr('组件 {0}: {1}', id, error.message));
         failed.widgets.add(id);
         if (remote.widgets[id]) result.widgets[id] = remote.widgets[id];
       }
@@ -255,7 +256,7 @@ class WidgetSync {
         result.instances[id] = { ...entry, dh };
       } catch (error) {
         stats.errors++;
-        stats.errorDetails.push(`实例 ${id}: ${error.message}`);
+        stats.errorDetails.push(tr('实例 {0}: {1}', id, error.message));
         failed.instances.add(id);
         if (remote.instances[id]) result.instances[id] = remote.instances[id];
       }
@@ -281,7 +282,7 @@ class WidgetSync {
       for (const [id, entry] of Object.entries(result[kind])) {
         if (!failed[kind].has(id) && !isDeepStrictEqual(entry, remote[kind][id])) {
           if (!isDeepStrictEqual(latest[kind][id], remote[kind][id]) && !isDeepStrictEqual(latest[kind][id], entry)) {
-            throw new Error(`组件索引在同步期间变化：${id}，等待重新合并`);
+            throw new Error(tr('组件索引在同步期间变化：{0}，等待重新合并', id));
           }
           merged[kind][id] = entry;
         }

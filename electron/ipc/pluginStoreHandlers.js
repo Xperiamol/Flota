@@ -1,6 +1,7 @@
 const { ipcMain, shell, app } = require('electron')
 const fs = require('fs')
 const path = require('path')
+const { tr } = require('../utils/mainTr')
 
 const SIMPLE = {
   'plugin-store:list-available':  { method: 'listAvailablePlugins',  fallback: [] },
@@ -32,7 +33,7 @@ const registerPluginStoreHandlers = (ensurePluginManager, validateRelativePath) 
     try {
       const manager = ensurePluginManager()
       const pluginPath = manager.getPluginPath(pluginId)
-      if (!pluginPath) return { success: false, error: '插件未安装' }
+      if (!pluginPath) return { success: false, error: tr('插件未安装') }
       await shell.openPath(pluginPath)
       return { success: true }
     } catch (error) {
@@ -59,14 +60,14 @@ const registerPluginStoreHandlers = (ensurePluginManager, validateRelativePath) 
     try {
       const manager = ensurePluginManager()
       const pluginPath = manager.getPluginPath(pluginId)
-      if (!pluginPath) return { success: false, error: '插件未安装' }
+      if (!pluginPath) return { success: false, error: tr('插件未安装') }
 
       const safeSub = validateRelativePath(filePath.replace(/^\//, ''))
       const fullPath = path.join(pluginPath, safeSub)
       if (!fullPath.startsWith(path.resolve(pluginPath))) {
-        return { success: false, error: '路径不合法' }
+        return { success: false, error: tr('路径不合法') }
       }
-      if (!fs.existsSync(fullPath)) return { success: false, error: '文件不存在' }
+      if (!fs.existsSync(fullPath)) return { success: false, error: tr('文件不存在') }
 
       const content = fs.readFileSync(fullPath, 'utf8')
       return { success: true, content, baseUrl: `file://${pluginPath}/` }

@@ -1,5 +1,6 @@
 const { saveWindow } = require('../utils/saveWindows')
 const { ipcMain, BrowserWindow } = require('electron')
+const { tr } = require('../utils/mainTr')
 
 const getEventWindow = (event) => BrowserWindow.fromWebContents(event.sender)
 
@@ -89,7 +90,7 @@ const registerWindowHandlers = (windowManager) => {
     'window:toggle-dev-tools': async (event) => {
       try {
         const window = BrowserWindow.fromWebContents(event.sender)
-        if (!window) return { success: false, error: '窗口不存在' }
+        if (!window) return { success: false, error: tr('窗口不存在') }
         if (window.webContents.isDevToolsOpened()) {
           window.webContents.closeDevTools()
         } else {

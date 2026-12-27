@@ -110,6 +110,7 @@ const EMBEDDING_MODELS = {
   },
 };
 const modelDownload = require('./modelDownload');
+const { tr } = require('../utils/mainTr');
 
 const REINDEX_BATCH = 16;
 
@@ -396,7 +397,7 @@ class Mem0Service extends EventEmitter {
     let root = this._findModelRoot(modelId);
     let allowRemote = false;
     if (!root) {
-      if (modelId !== LEGACY_MODEL) throw new Error(`模型 ${modelId} 尚未下载`);
+      if (modelId !== LEGACY_MODEL) throw new Error(tr('模型 {0} 尚未下载', modelId));
       // 开发环境没预下载随包模型时，允许从网络拉一次（与旧版行为一致）
       root = this._userModelsPath();
       allowRemote = true;
@@ -446,8 +447,8 @@ class Mem0Service extends EventEmitter {
   getModels() {
     return Object.entries(EMBEDDING_MODELS).map(([id, cfg]) => ({
       id,
-      label: cfg.label,
-      description: cfg.description,
+      label: tr(cfg.label),
+      description: tr(cfg.description),
       sizeMB: cfg.sizeMB,
       bundled: cfg.bundled,
       installed: !!this._findModelRoot(id),
@@ -460,9 +461,9 @@ class Mem0Service extends EventEmitter {
    */
   async downloadModel(modelId, sourceDir = null) {
     const cfg = EMBEDDING_MODELS[modelId];
-    if (!cfg || cfg.bundled) throw new Error('该模型无需下载');
+    if (!cfg || cfg.bundled) throw new Error(tr('该模型无需下载'));
     if (this._findModelRoot(modelId)) return { success: true, alreadyInstalled: true };
-    if (this._download) throw new Error('已有模型正在下载');
+    if (this._download) throw new Error(tr('已有模型正在下载'));
 
     const controller = new AbortController();
     this._download = { modelId, loaded: 0, total: cfg.sizeMB * 1024 * 1024, abort: controller };
@@ -479,7 +480,7 @@ class Mem0Service extends EventEmitter {
       return { success: true };
     } catch (error) {
       if (controller.signal.aborted) return { success: false, cancelled: true };
-      throw new Error(`下载失败：${error.message}`);
+      throw new Error(tr('下载失败：{0}', error.message));
     } finally {
       this._download = null;
       this._emitStatus();
@@ -494,8 +495,8 @@ class Mem0Service extends EventEmitter {
    * 切换向量模型：加载新模型后替换，再在后台重算已有记忆的向量。
    */
   async setActiveModel(modelId) {
-    if (!EMBEDDING_MODELS[modelId]) throw new Error('未知模型');
-    if (!this._findModelRoot(modelId) && modelId !== LEGACY_MODEL) throw new Error('模型尚未下载');
+    if (!EMBEDDING_MODELS[modelId]) throw new Error(tr('未知模型'));
+    if (!this._findModelRoot(modelId) && modelId !== LEGACY_MODEL) throw new Error(tr('模型尚未下载'));
     if (!this.db) throw new Error('Mem0 database not ready');
     if (modelId === this.activeModel && this.initialized) return { success: true };
 

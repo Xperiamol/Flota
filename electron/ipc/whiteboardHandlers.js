@@ -3,6 +3,7 @@ const { ipcMain, app } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { getInstance: getImageStorageInstance } = require('../services/ImageStorageService')
+const { tr } = require('../utils/mainTr')
 
 const SIMPLE = {
   'whiteboard:load-images':       { method: 'loadWhiteboardImages' },
@@ -40,7 +41,7 @@ const registerWhiteboardHandlers = () => {
 
   ipcMain.handle('whiteboard:save-preview', async (event, { syncId, pngBase64 }) => {
     try {
-      if (!syncId || !pngBase64) return { success: false, error: '参数缺失' }
+      if (!syncId || !pngBase64) return { success: false, error: tr('参数缺失') }
       const previewDir = path.join(app.getPath('userData'), 'images', 'whiteboard-preview')
       await fs.promises.mkdir(previewDir, { recursive: true })
       const filePath = path.join(previewDir, `${syncId}.png`)

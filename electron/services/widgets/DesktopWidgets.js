@@ -18,6 +18,7 @@
  * （页面上标了 data-desktop-handle 的地方）在鼠标移上去时恢复可点，用来拖动、调外观、关掉穿透。
  */
 const { setStayOnDesktop } = require('./nativeDesktopLayer');
+const { tr } = require('../../utils/mainTr');
 
 const STORAGE_KEY = 'desktop_widgets';
 const RESTORE_KEY = 'desktop_widgets_restore';
@@ -390,8 +391,8 @@ class DesktopWidgets {
     const entryBase = typeof target === 'object' && target?.cardId
       ? { cardId: String(target.cardId) }
       : { instanceId: String(target || '') };
-    if (entryBase.cardId && !HOME_CARD_IDS.has(entryBase.cardId)) throw new Error('没有这张首页卡片');
-    if (entryBase.instanceId && !this._info(entryBase.instanceId)) throw new Error('组件实例不存在');
+    if (entryBase.cardId && !HOME_CARD_IDS.has(entryBase.cardId)) throw new Error(tr('没有这张首页卡片'));
+    if (entryBase.instanceId && !this._info(entryBase.instanceId)) throw new Error(tr('组件实例不存在'));
     const key = keyOf(entryBase);
     const existing = this.windowManager.widgetWindows?.get(key);
     if (existing && !existing.isDestroyed()) {

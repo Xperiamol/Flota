@@ -22,8 +22,8 @@ const registerExternalFileHandlers = ({ externalFileService, showMainWindow }) =
 
   // 导入为笔记（笔记列表的打开按钮、拖放）：渲染层交来文件内容，不涉及路径
   ipcMain.handle('external-file:convert', wrap((_event, bytes, name) => {
-    if (!(bytes instanceof Uint8Array)) throw new Error('文件内容无效')
-    if (bytes.length > MAX_DOCUMENT_BYTES) throw new Error(`文件过大，最多支持 ${MAX_DOCUMENT_BYTES / 1024 / 1024} MB`)
+    if (!(bytes instanceof Uint8Array)) throw new Error(tr('文件内容无效'))
+    if (bytes.length > MAX_DOCUMENT_BYTES) throw new Error(tr('文件过大，最多支持 {0} MB', MAX_DOCUMENT_BYTES / 1024 / 1024))
     return convertDocumentIsolated({ buffer: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length), name: String(name || '') })
   }))
 
@@ -75,7 +75,7 @@ const registerExternalFileHandlers = ({ externalFileService, showMainWindow }) =
   })
 
   ipcMain.handle('external-file:reveal', (_event, filePath) => {
-    if (!externalFileService.isAllowed(filePath)) return { success: false, error: '无权访问该文件' }
+    if (!externalFileService.isAllowed(filePath)) return { success: false, error: tr('无权访问该文件') }
     shell.showItemInFolder(filePath)
     return { success: true }
   })
@@ -91,7 +91,7 @@ const registerExternalFileHandlers = ({ externalFileService, showMainWindow }) =
   // 导入为笔记后，在主窗口中打开这条笔记
   ipcMain.handle('external-file:show-note', (_event, noteId) => {
     const shown = showMainWindow((win) => win.webContents.send('app-menu:command', { command: 'open-note', payload: noteId }))
-    return shown ? { success: true } : { success: false, error: '主窗口不可用' }
+    return shown ? { success: true } : { success: false, error: tr('主窗口不可用') }
   })
 }
 

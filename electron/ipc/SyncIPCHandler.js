@@ -8,6 +8,7 @@ const { getUserDataPath } = require('../utils/userDataPath');
 const { ipcMain, BrowserWindow } = require('electron');
 const { getInstance: getV3SyncService } = require('../services/sync/V3SyncService');
 const path = require('path');
+const { tr } = require('../utils/mainTr');
 
 class SyncIPCHandler {
   constructor() {
@@ -79,7 +80,7 @@ class SyncIPCHandler {
       // 否则正在运行的引擎会一直连旧服务器，直到下次重启。
       if (this.v3SyncService.isEnabled) {
         if (this.v3SyncService.isSyncing) {
-          throw new Error('正在同步，请等本次同步结束后再修改');
+          throw new Error(tr('正在同步，请等本次同步结束后再修改'));
         }
         await this.v3SyncService.testConnection(config);
         await this.v3SyncService.saveConnectionConfig(config);
@@ -101,7 +102,7 @@ class SyncIPCHandler {
     this.safeHandle('sync:switch-service', async (_event, _serviceName, config) => {
       // 正在同步时不能换：旧引擎跑完会把旧服务器的 manifest 写回刚清掉的本地缓存
       if (this.v3SyncService.isSyncing) {
-        throw new Error('正在同步，请等本次同步结束后再切换');
+        throw new Error(tr('正在同步，请等本次同步结束后再切换'));
       }
       // 第一步：仅用候选配置测试连接（不落盘）
       await this.v3SyncService.testConnection(config);
@@ -148,7 +149,7 @@ class SyncIPCHandler {
         await require('../utils/saveWindows').saveAllWindows(BrowserWindow.getAllWindows(), { reason: 'sync' })
         const { getInstance: getOfflineSyncQueue } = require('../services/OfflineSyncQueue')
         getOfflineSyncQueue().enqueue({ type: 'manual-sync' })
-        return { success: false, offline: true, error: '当前离线，已加入同步队列' }
+        return { success: false, offline: true, error: tr('当前离线，已加入同步队列') }
       }
       const result = await this.v3SyncService.sync();
       return result;
@@ -157,7 +158,7 @@ class SyncIPCHandler {
     // 强制全量同步
     this.safeHandle('sync:force-full-sync', async () => {
       if (!this.v3SyncService.isEnabled) {
-        throw new Error('V3 同步服务未启用');
+        throw new Error(tr('V3 同步服务未启用'));
       }
       const result = await this.v3SyncService.forceFullSync();
       return result;
@@ -190,7 +191,7 @@ class SyncIPCHandler {
     this.safeHandle('sync:resolve-conflict', async (_event, conflictId, resolution) => {
       const conflict = this.pendingConflicts.get(conflictId);
       if (!conflict) {
-        return { success: false, error: '冲突不存在或已解决' };
+        return { success: false, error: tr('冲突不存在或已解决') };
       }
 
       // 解析用户选择
@@ -199,30 +200,30 @@ class SyncIPCHandler {
         this.pendingConflicts.delete(conflictId);
         return { success: true };
       } else if (resolution === 'cancel') {
-        conflict.reject(new Error('用户取消同步'));
+        conflict.reject(new Error(tr('用户取消同步')));
         this.pendingConflicts.delete(conflictId);
         return { success: true };
       } else {
-        return { success: false, error: '无效的解决方案' };
+        return { success: false, error: tr('无效的解决方案') };
       }
     });
 
     // 下载图片（从云端下载到本地）
     this.safeHandle('sync:download-image', async (_event, relativePath) => {
       if (!this.v3SyncService || !this.v3SyncService.isEnabled) {
-        return { success: false, error: '同步服务未启用' };
+        return { success: false, error: tr('同步服务未启用') };
       }
 
       if (typeof relativePath !== 'string' || !relativePath.trim()) {
-        return { success: false, error: '无效的图片路径' };
+        return { success: false, error: tr('无效的图片路径') };
       }
       const cleaned = relativePath.trim().split('?')[0].replace(/^\.\/+/, '').replace(/^\/+/, '');
       if (!cleaned || cleaned.includes('..') || /[<>*:"|?\\]/.test(cleaned)) {
-        return { success: false, error: '非法的图片相对路径' };
+        return { success: false, error: tr('非法的图片相对路径') };
       }
       const normalizedRelPath = cleaned.startsWith('images/') ? cleaned : `images/${cleaned}`;
       if (!/^images\/(?:(?:whiteboard|whiteboard-preview)\/)?[^/\\]+\.(?:png|jpe?g|gif|webp|svg|bmp)$/i.test(normalizedRelPath)) {
-        return { success: false, error: '不支持同步的图片路径' };
+        return { success: false, error: tr('不支持同步的图片路径') };
       }
 
       try {
@@ -239,7 +240,7 @@ class SyncIPCHandler {
     // 上传图片（从本地上传到云端）
     this.safeHandle('sync:upload-image', async (_event, localPath, relativePath) => {
       if (!this.v3SyncService || !this.v3SyncService.isEnabled) {
-        return { success: false, error: '同步服务未启用' };
+        return { success: false, error: tr('同步服务未启用') };
       }
 
       try {
@@ -291,7 +292,7 @@ class SyncIPCHandler {
       setTimeout(() => {
         if (this.pendingConflicts.has(conflictId)) {
           this.pendingConflicts.delete(conflictId);
-          reject(new Error('冲突解决超时'));
+          reject(new Error(tr('冲突解决超时')));
         }
       }, 5 * 60 * 1000);
     });

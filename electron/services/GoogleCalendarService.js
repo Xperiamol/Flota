@@ -6,6 +6,7 @@ const url = require('url');
 const TodoDAO = require('../dao/TodoDAO');
 const SettingDAO = require('../dao/SettingDAO');
 const { redactTodoDescription } = require('../utils/todoPrivacy');
+const { tr } = require('../utils/mainTr');
 
 // 判断是否为开发环境
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
@@ -171,7 +172,7 @@ class GoogleCalendarService {
       // 尝试启动服务器的内部函数
       const tryStartServer = (portIndex = 0) => {
         if (portIndex >= this.REDIRECT_PORTS.length) {
-          reject(new Error('无法启动 OAuth 服务器：所有端口都已被占用。\n\n请关闭可能占用端口 8888-9999 的程序后重试。'));
+          reject(new Error(tr('无法启动 OAuth 服务器：所有端口都已被占用。\n\n请关闭可能占用端口 8888-9999 的程序后重试。')));
           return;
         }
 
@@ -225,7 +226,7 @@ class GoogleCalendarService {
               <!DOCTYPE html>
               <html>
               <head><meta charset="utf-8"><title>Flota</title></head>
-              <body><p>此窗口可以关闭</p></body>
+              <body><p>${tr('此窗口可以关闭')}</p></body>
               </html>
             `);
               return;
@@ -241,7 +242,7 @@ class GoogleCalendarService {
             <html>
             <head>
               <meta charset="utf-8">
-              <title>授权成功</title>
+              <title>${tr('授权成功')}</title>
               <style>
                 body { font-family: Arial, sans-serif; text-align: center; padding: 50px; }
                 .success { color: #4CAF50; font-size: 24px; margin-bottom: 20px; }
@@ -249,9 +250,9 @@ class GoogleCalendarService {
               </style>
             </head>
             <body>
-              <div class="success">✓ 授权成功！</div>
-              <div class="info">已获得 Google Calendar 访问权限</div>
-              <div class="info" style="margin-top: 20px;">请返回 Flota 继续配置</div>
+              <div class="success">${tr('✓ 授权成功！')}</div>
+              <div class="info">${tr('已获得 Google Calendar 访问权限')}</div>
+              <div class="info" style="margin-top: 20px;">${tr('请返回 Flota 继续配置')}</div>
               <script>setTimeout(() => window.close(), 3000);</script>
             </body>
             </html>
@@ -270,7 +271,7 @@ class GoogleCalendarService {
               console.error('[GoogleCalendar] 授权错误:', queryObject.error);
               console.error('[GoogleCalendar] 错误描述:', errorDesc);
               console.error('[GoogleCalendar] 完整URL:', req.url);
-              reject(new Error(`授权失败: ${errorDesc}\n\n可能原因：\n1. Redirect URI 未在 Google Cloud Console 中配置\n2. 请确保添加 http://localhost:8888/oauth2callback 到授权重定向 URI 列表`));
+              reject(new Error(tr('授权失败: {0}\n\n可能原因：\n1. Redirect URI 未在 Google Cloud Console 中配置\n2. 请确保添加 http://localhost:8888/oauth2callback 到授权重定向 URI 列表', errorDesc)));
               return;
             }
 
@@ -280,7 +281,7 @@ class GoogleCalendarService {
               console.error('[GoogleCalendar] 未收到授权码');
               console.error('[GoogleCalendar] 查询参数:', queryObject);
               console.error('[GoogleCalendar] 完整URL:', req.url);
-              reject(new Error('未收到授权码'));
+              reject(new Error(tr('未收到授权码')));
               return;
             }
 
@@ -338,23 +339,9 @@ class GoogleCalendarService {
 
               // 检查是否是超时错误
               if (tokenError.message === 'TIMEOUT') {
-                reject(new Error('请求超时：连接 Google 服务超过 60 秒。\n\n' +
-                  '可能原因：\n' +
-                  '1. VPN 连接不稳定或速度过慢\n' +
-                  '2. Google 服务响应缓慢\n\n' +
-                  '解决方法：\n' +
-                  '1. 检查 VPN 连接状态\n' +
-                  '2. 尝试更换 VPN 节点\n' +
-                  '3. 稍后重试\n' +
-                  '4. 或使用 CalDAV 方式同步 iCloud 日历'));
+                reject(new Error(tr('请求超时：连接 Google 服务超过 60 秒。\n\n可能原因：\n1. VPN 连接不稳定或速度过慢\n2. Google 服务响应缓慢\n\n解决方法：\n1. 检查 VPN 连接状态\n2. 尝试更换 VPN 节点\n3. 稍后重试\n4. 或使用 CalDAV 方式同步 iCloud 日历')));
               } else if (tokenError.code === 'ETIMEDOUT' || tokenError.message.includes('ETIMEDOUT')) {
-                reject(new Error('网络连接超时：无法访问 Google 服务。\n\n' +
-                  '可能原因：\n' +
-                  '1. Google 服务在部分地区被限制访问\n' +
-                  '2. 需要使用 VPN 或代理\n\n' +
-                  '解决方法：\n' +
-                  '1. 开启 VPN 后重试\n' +
-                  '2. 或使用 CalDAV 方式同步 iCloud 日历'));
+                reject(new Error(tr('网络连接超时：无法访问 Google 服务。\n\n可能原因：\n1. Google 服务在部分地区被限制访问\n2. 需要使用 VPN 或代理\n\n解决方法：\n1. 开启 VPN 后重试\n2. 或使用 CalDAV 方式同步 iCloud 日历')));
               } else {
                 reject(tokenError);
               }
@@ -375,7 +362,7 @@ class GoogleCalendarService {
           // 在系统浏览器中打开授权 URL
           shell.openExternal(authUrl).catch(err => {
             console.error('[GoogleCalendar] 无法打开浏览器:', err);
-            reject(new Error('无法打开浏览器，请手动访问授权链接'));
+            reject(new Error(tr('无法打开浏览器，请手动访问授权链接')));
           });
         });
 
@@ -442,7 +429,7 @@ class GoogleCalendarService {
     console.log('[GoogleCalendar] 完成 OAuth 授权');
 
     if (!this.oauth2Client) {
-      throw new Error('OAuth 客户端未初始化');
+      throw new Error(tr('OAuth 客户端未初始化'));
     }
 
     try {
@@ -474,7 +461,7 @@ class GoogleCalendarService {
       };
     } catch (error) {
       console.error('[GoogleCalendar] 获取 tokens 失败:', error);
-      throw new Error(`授权失败: ${error.message}`);
+      throw new Error(tr('授权失败: {0}', error.message));
     }
   }
 
@@ -546,7 +533,7 @@ class GoogleCalendarService {
       const response = await Promise.race([
         this.calendar.calendarList.list(),
         new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('网络请求超时，请检查网络连接或代理设置')), 30000)
+          setTimeout(() => reject(new Error(tr('网络请求超时，请检查网络连接或代理设置'))), 30000)
         )
       ]);
       const calendars = response.data.items || [];
@@ -617,7 +604,7 @@ class GoogleCalendarService {
    */
   async syncNow() {
     if (this.syncInProgress) {
-      throw new Error('同步正在进行中');
+      throw new Error(tr('同步正在进行中'));
     }
 
     console.log('[GoogleCalendar] 开始同步...');
@@ -633,7 +620,7 @@ class GoogleCalendarService {
 
       const config = await this.getConfig();
       if (!config.calendarId) {
-        throw new Error('未选择日历');
+        throw new Error(tr('未选择日历'));
       }
 
       const result = {
@@ -1049,7 +1036,7 @@ class GoogleCalendarService {
             requestBody: event,
           }),
           new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('更新事件超时')), 15000)
+            setTimeout(() => reject(new Error(tr('更新事件超时'))), 15000)
           )
         ]);
         console.log(`[GoogleCalendar] ✅ 云端事件更新成功`);
@@ -1063,7 +1050,7 @@ class GoogleCalendarService {
             requestBody: event,
           }),
           new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('创建事件超时')), 15000)
+            setTimeout(() => reject(new Error(tr('创建事件超时'))), 15000)
           )
         ]);
         this.syncMappings.set(`todo_${todo.id}`, response.data.id);
@@ -1147,7 +1134,7 @@ class GoogleCalendarService {
               eventId: eventId,
             }),
             new Promise((_, reject) =>
-              setTimeout(() => reject(new Error('删除事件超时')), 15000)
+              setTimeout(() => reject(new Error(tr('删除事件超时'))), 15000)
             )
           ]);
 
@@ -1205,7 +1192,7 @@ class GoogleCalendarService {
           orderBy: 'startTime',
         }),
         new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('网络请求超时，请检查网络连接或代理设置')), 30000)
+          setTimeout(() => reject(new Error(tr('网络请求超时，请检查网络连接或代理设置'))), 30000)
         )
       ]);
 

@@ -90,7 +90,7 @@ class DataImportService extends EventEmitter {
         if (result.canceled) {
           return {
             success: false,
-            error: '用户取消导出'
+            error: tr('用户取消导出')
           };
         }
 
@@ -115,7 +115,7 @@ class DataImportService extends EventEmitter {
         default:
           return {
             success: false,
-            error: '不支持的导出格式'
+            error: tr('不支持的导出格式')
           };
       }
 
@@ -172,7 +172,7 @@ class DataImportService extends EventEmitter {
         if (result.canceled || result.filePaths.length === 0) {
           return {
             success: false,
-            error: '用户取消导入'
+            error: tr('用户取消导入')
           };
         }
 
@@ -205,7 +205,7 @@ class DataImportService extends EventEmitter {
         default:
           return {
             success: false,
-            error: '不支持的文件格式'
+            error: tr('不支持的文件格式')
           };
       }
 
@@ -325,14 +325,14 @@ class DataImportService extends EventEmitter {
           totalImported: totalSuccess,
           totalErrors,
           details: results,
-          message: `成功导入V1数据：${results.notes.successCount}个笔记，${results.todos.successCount}个待办事项${results.settings.success ? '，设置已更新' : ''}`
+          message: tr('成功导入V1数据：{0}个笔记，{1}个待办事项{2}', results.notes.successCount, results.todos.successCount, results.settings.success ? tr('，设置已更新') : '')
         }
       };
     } catch (error) {
       console.error('V1数据导入失败:', error);
       return {
         success: false,
-        error: 'V1数据导入失败: ' + error.message
+        error: tr('V1数据导入失败: {0}', error.message)
       };
     }
   }
@@ -362,7 +362,7 @@ class DataImportService extends EventEmitter {
         if (result.canceled) {
           return {
             success: false,
-            error: '用户取消导出'
+            error: tr('用户取消导出')
           };
         }
 
@@ -410,7 +410,7 @@ class DataImportService extends EventEmitter {
         if (result.canceled || result.filePaths.length === 0) {
           return {
             success: false,
-            error: '用户取消导入'
+            error: tr('用户取消导入')
           };
         }
 
@@ -451,7 +451,7 @@ class DataImportService extends EventEmitter {
       if (result.canceled || result.filePaths.length === 0) {
         return {
           success: false,
-          error: '用户取消导入'
+          error: tr('用户取消导入')
         };
       }
 
@@ -468,7 +468,7 @@ class DataImportService extends EventEmitter {
       if (supportedFiles.length === 0) {
         return {
           success: false,
-          error: '文件夹中没有支持的文件格式'
+          error: tr('文件夹中没有支持的文件格式')
         };
       }
 
@@ -566,12 +566,12 @@ class DataImportService extends EventEmitter {
       
       return {
         success: false,
-        error: '无效的JSON数据格式'
+        error: tr('无效的JSON数据格式')
       };
     } catch (error) {
       return {
         success: false,
-        error: 'JSON解析失败: ' + error.message
+        error: tr('JSON解析失败: {0}', error.message)
       };
     }
   }
@@ -643,7 +643,7 @@ class DataImportService extends EventEmitter {
     } catch (error) {
       return {
         success: false,
-        error: 'V1格式解析失败: ' + error.message
+        error: tr('V1格式解析失败: {0}', error.message)
       };
     }
   }
@@ -655,7 +655,7 @@ class DataImportService extends EventEmitter {
     try {
       return { success: true, data: { notes: await readCsvNotes(content) } };
     } catch (error) {
-      return { success: false, error: 'CSV解析失败: ' + error.message };
+      return { success: false, error: tr('CSV解析失败: {0}', error.message) };
     }
   }
 
@@ -845,7 +845,7 @@ class DataImportService extends EventEmitter {
       });
 
       if (result.canceled || result.filePaths.length === 0) {
-        return { success: false, error: '用户取消导入' };
+        return { success: false, error: tr('用户取消导入') };
       }
 
       vaultPath = result.filePaths[0];
@@ -868,7 +868,7 @@ class DataImportService extends EventEmitter {
       });
 
       if (result.canceled || result.filePaths.length === 0) {
-        return { success: false, error: '用户取消导出' };
+        return { success: false, error: tr('用户取消导出') };
       }
 
       outputPath = result.filePaths[0];
@@ -888,7 +888,7 @@ class DataImportService extends EventEmitter {
     await git('init', '--quiet', '--template=');
     const result = await exporter.export({ exportPath: directory, ...exportOptions });
     if (!result.success) return result;
-    if (result.data?.errorCount) return { success: false, error: '部分笔记导出失败，未提交 Git 快照' };
+    if (result.data?.errorCount) return { success: false, error: tr('部分笔记导出失败，未提交 Git 快照') };
     await git('add', '--all', '--', '.');
     await git('-c', 'user.name=Flota', '-c', 'user.email=backup@localhost', 'commit', '-m', 'Flota Markdown snapshot');
     return result;

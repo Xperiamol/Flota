@@ -109,7 +109,7 @@ class MCPDownloader extends EventEmitter {
             // 等待2秒后重试
             await new Promise(resolve => setTimeout(resolve, 2000));
           } else {
-            throw new Error(`下载失败（已重试${maxRetries}次）: ${error.message}`);
+            throw new Error(tr('下载失败（已重试{0}次）: {1}', maxRetries, error.message));
           }
         }
       }
@@ -169,7 +169,7 @@ class MCPDownloader extends EventEmitter {
         if (response.statusCode !== 200) {
           file.close();
           fs.unlink(destPath).catch(() => {});
-          return reject(new Error(`下载失败: HTTP ${response.statusCode}`));
+          return reject(new Error(tr('下载失败: HTTP {0}', response.statusCode)));
         }
 
         const totalSize = parseInt(response.headers['content-length'], 10);
@@ -206,7 +206,7 @@ class MCPDownloader extends EventEmitter {
         request.destroy();
         file.close();
         fs.unlink(destPath).catch(() => {});
-        reject(new Error('下载超时（5分钟）- 请检查网络连接或代理设置'));
+        reject(new Error(tr('下载超时（5分钟）- 请检查网络连接或代理设置')));
       });
     });
   }

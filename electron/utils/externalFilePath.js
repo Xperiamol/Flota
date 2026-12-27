@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { getUserDataPath } = require('./userDataPath');
+const { tr } = require('./mainTr');
 
 function resolveFilePath(filePath, links = new Set()) {
   try {
@@ -28,7 +29,7 @@ function externalFilePath(filePath) {
     return !relative || (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep));
   };
   if (inside(root, requested) || inside(resolveFilePath(root), resolved)) {
-    throw new Error('应用内部文件不可访问');
+    throw new Error(tr('应用内部文件不可访问'));
   }
   return resolved;
 }

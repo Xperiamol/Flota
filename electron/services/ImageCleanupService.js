@@ -7,6 +7,7 @@ const path = require('path');
 const { UnusedImageScan } = require('./nativeCore');
 const { getUserDataPath } = require('../utils/userDataPath');
 const { vaultPrefix } = require('../utils/notePrivacy.mjs');
+const { tr } = require('../utils/mainTr');
 
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg']);
 const DAY = 24 * 60 * 60 * 1000;
@@ -94,7 +95,7 @@ class ImageCleanupService {
       if (unused.length === 0) return [];
     }
     if (this.hasUnreadableContent() || stamp !== this.contentStamp()) {
-      throw new Error('扫描期间内容有改动，请稍后再试');
+      throw new Error(tr('扫描期间内容有改动，请稍后再试'));
     }
     const names = new Set(unused);
     return images.filter(image => names.has(image.name));

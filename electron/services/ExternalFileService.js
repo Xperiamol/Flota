@@ -5,6 +5,7 @@ const { pathToFileURL } = require('url')
 const { createHash } = require('crypto')
 const { writeFileAtomicSync } = require('../utils/atomicFile')
 const { convertDocumentIsolated } = require('./documents')
+const { tr } = require('../utils/mainTr')
 
 const fileRevision = buffer => createHash('sha256').update(buffer).digest('hex')
 
@@ -108,7 +109,7 @@ const decodeText = (buffer) => {
     try {
       return { text: new TextDecoder('gb18030').decode(buffer), encoding: 'GB18030' }
     } catch {
-      return { text: buffer.toString('utf8'), encoding: 'UTF-8 (有损)' }
+      return { text: buffer.toString('utf8'), encoding: tr('UTF-8 (有损)') }
     }
   }
 }
@@ -203,10 +204,10 @@ const parseWhiteboard = (text) => {
   try {
     data = JSON.parse(text)
   } catch {
-    throw new Error('不是有效的 Excalidraw 文件（JSON 解析失败）')
+    throw new Error(tr('不是有效的 Excalidraw 文件（JSON 解析失败）'))
   }
   if (!data || !Array.isArray(data.elements)) {
-    throw new Error('不是有效的 Excalidraw 文件（缺少 elements）')
+    throw new Error(tr('不是有效的 Excalidraw 文件（缺少 elements）'))
   }
   return {
     elements: data.elements.filter((el) => el && !el.isDeleted),
@@ -275,13 +276,13 @@ class ExternalFileService {
 
   resolveAllowed(filePath) {
     const resolved = path.resolve(String(filePath || ''))
-    if (!this.isAllowed(resolved)) throw new Error('无权访问该文件')
+    if (!this.isAllowed(resolved)) throw new Error(tr('无权访问该文件'))
     return resolved
   }
 
   stageDraft(filePath, draft) {
     const resolved = this.resolveAllowed(filePath)
-    if (draft?.format !== getFormat(resolved)) throw new Error('草稿与文件类型不匹配')
+    if (draft?.format !== getFormat(resolved)) throw new Error(tr('草稿与文件类型不匹配'))
     return this.drafts.stage(resolved, draft)
   }
 
@@ -295,7 +296,7 @@ class ExternalFileService {
       return { ...data, draft: this.drafts.read(data.path) }
     } catch (error) {
       if (error.code === 'ENOENT') throw error
-      return { ...data, draft: null, draftError: `恢复草稿已损坏，已另存为 ${this.drafts.quarantine(data.path)}` }
+      return { ...data, draft: null, draftError: tr('恢复草稿已损坏，已另存为 {0}', this.drafts.quarantine(data.path)) }
     }
   }
 
@@ -303,7 +304,7 @@ class ExternalFileService {
   loadFile(resolved, limit) {
     const stat = fs.statSync(resolved)
     if (stat.size > limit) {
-      throw new Error(`文件过大（${(stat.size / 1024 / 1024).toFixed(1)} MB），最多支持 ${limit / 1024 / 1024} MB`)
+      throw new Error(tr('文件过大（{0} MB），最多支持 {1} MB', (stat.size / 1024 / 1024).toFixed(1), limit / 1024 / 1024))
     }
     const buffer = fs.readFileSync(resolved)
     return {
@@ -345,7 +346,7 @@ class ExternalFileService {
   readFile(filePath) {
     const resolved = this.resolveAllowed(filePath)
     const format = getFormat(resolved)
-    if (!format || format === 'document') throw new Error('不支持的文件格式')
+    if (!format || format === 'document') throw new Error(tr('不支持的文件格式'))
 
     const { buffer, base: info } = this.loadFile(resolved, format === 'whiteboard' ? MAX_WHITEBOARD_BYTES : MAX_TEXT_BYTES)
     const { text: rawText, encoding } = decodeText(buffer)
@@ -393,7 +394,7 @@ class ExternalFileService {
     try {
       fs.accessSync(resolved, fs.constants.W_OK)
     } catch {
-      throw new Error('文件是只读的，无法保存')
+      throw new Error(tr('文件是只读的，无法保存'))
     }
     const stat = fs.statSync(resolved)
     if (!force && (expectedRevision
@@ -409,14 +410,14 @@ class ExternalFileService {
   replaceFile(resolved, previous, buffer) {
     const target = fs.realpathSync(resolved)
     const original = fs.statSync(target)
-    if (original.nlink > 1) throw new Error('文件有多个硬链接，无法安全替换；请另存为独立文件后编辑')
+    if (original.nlink > 1) throw new Error(tr('文件有多个硬链接，无法安全替换；请另存为独立文件后编辑'))
     writeFileAtomicSync(target, buffer, {
       mode: original.mode & 0o777,
       beforeCommit: () => {
         const current = fs.statSync(resolved)
         if (fs.realpathSync(resolved) !== target || current.ino !== original.ino || current.dev !== original.dev ||
           !fs.readFileSync(resolved).equals(previous)) {
-          throw new Error('文件在保存期间被其他程序修改，请重新载入或重试')
+          throw new Error(tr('文件在保存期间被其他程序修改，请重新载入或重试'))
         }
       }
     })
@@ -427,7 +428,7 @@ class ExternalFileService {
   write(filePath, text, options = {}) {
     const resolved = this.resolveAllowed(filePath)
     const format = getFormat(resolved)
-    if (!format || format === 'whiteboard' || format === 'document') throw new Error('不支持的文件格式')
+    if (!format || format === 'whiteboard' || format === 'document') throw new Error(tr('不支持的文件格式'))
     const previous = fs.readFileSync(resolved)
     const conflict = this.checkWritable(resolved, options, previous)
     if (conflict) return conflict
@@ -447,13 +448,13 @@ class ExternalFileService {
   // 白板：只替换 elements / files / 背景色，文件里其他字段（appState 其余项、source 等）原样保留
   writeWhiteboard(filePath, scene = {}, options = {}) {
     const resolved = this.resolveAllowed(filePath)
-    if (getFormat(resolved) !== 'whiteboard') throw new Error('不是白板文件')
+    if (getFormat(resolved) !== 'whiteboard') throw new Error(tr('不是白板文件'))
     const previous = fs.readFileSync(resolved)
     const conflict = this.checkWritable(resolved, options, previous)
     if (conflict) return conflict
 
     if (!Array.isArray(scene.elements) || !scene.files || typeof scene.files !== 'object' || Array.isArray(scene.files)) {
-      throw new Error('白板保存数据不完整')
+      throw new Error(tr('白板保存数据不完整'))
     }
     const text = decodeText(previous).text
     parseWhiteboard(text)

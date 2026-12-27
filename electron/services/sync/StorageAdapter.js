@@ -11,6 +11,7 @@ const DatabaseManager = require('../../dao/DatabaseManager');
 const RepeatUtils = require('../../utils/repeatUtils');
 const hashUtils = require('./utils/hash');
 const { noteHash, noteHashes } = require('../nativeCore');
+const { tr } = require('../../utils/mainTr');
 
 // AI / 联网搜索的“连接配置”与本机 API Key 成对使用，必须留在本机：
 // 否则一台没配置 AI 的设备（新装、移动端）写入的默认 ai_enabled=false 时间戳更新，
@@ -115,7 +116,7 @@ class StorageAdapter {
       const row = this.db.prepare(`SELECT n.content, COALESCE(r.revision, 0) AS revision
         FROM notes n LEFT JOIN sync_note_revisions r ON n.id = r.note_id WHERE n.id = ?`).get(dbId);
       if (!row || row.revision !== revision) {
-        throw Object.assign(new Error('同步期间本地笔记已修改，保留本地内容并在下次同步重新合并'), { code: 'NOTE_CHANGED_DURING_SYNC' });
+        throw Object.assign(new Error(tr('同步期间本地笔记已修改，保留本地内容并在下次同步重新合并')), { code: 'NOTE_CHANGED_DURING_SYNC' });
       }
       return row.content || '';
     };
@@ -290,7 +291,7 @@ class StorageAdapter {
     // 同步读取、比较、写入之间不让出事件循环，防止下载期间的新编辑被覆盖。
     const existing = this.getNoteById(noteData.id, true);
     if (expectedLocal !== undefined && !isDeepStrictEqual(existing, expectedLocal)) {
-      throw new Error('下载期间本地笔记已修改，保留本地内容并在下次同步重新合并');
+      throw new Error(tr('下载期间本地笔记已修改，保留本地内容并在下次同步重新合并'));
     }
 
     if (existing) {
