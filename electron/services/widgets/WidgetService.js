@@ -8,6 +8,7 @@ const { WidgetNet } = require('./WidgetNet');
 const { WidgetScheduler } = require('./WidgetScheduler');
 const { isLockedNote, unlockedNoteSql } = require('../../utils/notePrivacy.mjs');
 const { externalFilePath } = require('../../utils/externalFilePath');
+const { tr } = require('../../utils/mainTr');
 const { redactTodo } = require('../../utils/todoPrivacy');
 
 const COLLECTION_RE = /^[A-Za-z_][\w-]{0,63}$/;
@@ -787,9 +788,9 @@ class WidgetService extends EventEmitter {
       .map((ext) => String(ext).replace(/^\./, '').toLowerCase()).filter((ext) => /^[a-z0-9]{1,10}$/.test(ext));
     const dialog = this.dialog || this.getElectron().dialog;
     const result = await dialog.showOpenDialog({
-      title: '选择文件',
+      title: tr('选择文件'),
       properties: ['openFile', ...(params.multiple ? ['multiSelections'] : [])],
-      filters: accept.length ? [{ name: '支持的文件', extensions: accept }] : undefined,
+      filters: accept.length ? [{ name: tr('支持的文件'), extensions: accept }] : undefined,
     });
     if (result.canceled || !result.filePaths?.length) return [];
     return result.filePaths.slice(0, MAX_PICK_FILES).map((pickedPath) => {
@@ -815,7 +816,7 @@ class WidgetService extends EventEmitter {
     const buffer = params.encoding === 'base64' ? Buffer.from(String(params.content || ''), 'base64') : Buffer.from(String(params.content ?? ''), 'utf8');
     if (buffer.length > MAX_SAVE_BYTES) throw new WidgetError('TOO_LARGE', '保存的内容超过 20MB 上限');
     const dialog = this.dialog || this.getElectron().dialog;
-    const result = await dialog.showSaveDialog({ title: '保存文件', defaultPath: name });
+    const result = await dialog.showSaveDialog({ title: tr('保存文件'), defaultPath: name });
     if (result.canceled || !result.filePath) return { saved: false };
     fs.writeFileSync(externalFilePath(result.filePath), buffer);
     return { saved: true, name: path.basename(result.filePath) };

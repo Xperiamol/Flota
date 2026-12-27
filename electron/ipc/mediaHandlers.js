@@ -3,6 +3,7 @@ const fs = require('fs')
 const path = require('path')
 const { validateString } = require('../utils/ipcValidator')
 const { registerIpcHandlers } = require('./helpers')
+const { tr } = require('../utils/mainTr')
 
 const registerMediaHandlers = (services) => {
   const imageHandler = (methodName, errorMsg, wrapData = true) => async (event, ...args) => {
@@ -37,11 +38,11 @@ const registerMediaHandlers = (services) => {
   ipcMain.handle('image:select-file', async () => {
     try {
       const result = await dialog.showOpenDialog({
-        title: '选择图片',
+        title: tr('选择图片'),
         properties: ['openFile'],
         filters: [
-          { name: '图片文件', extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'] },
-          { name: '所有文件', extensions: ['*'] }
+          { name: tr('图片文件'), extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'] },
+          { name: tr('所有文件'), extensions: ['*'] }
         ]
       })
       if (result.canceled || !result.filePaths.length) {

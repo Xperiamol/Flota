@@ -6,6 +6,7 @@ const AdmZip = require('adm-zip');
 const { EventEmitter } = require('events');
 const { HttpsProxyAgent } = require('https-proxy-agent');
 const ProxyService = require('./ProxyService');
+const { tr } = require('../utils/mainTr');
 
 /**
  * MCP Server 下载和管理服务
@@ -378,10 +379,10 @@ class MCPDownloader extends EventEmitter {
       if (mainWindow && !mainWindow.isDestroyed()) {
         dialog.showMessageBox(mainWindow, {
           type: 'info',
-          title: 'MCP Server 安装完成',
-          message: 'MCP Server 已成功安装',
-          detail: '现在可以在设置中启用 MCP 功能了',
-          buttons: ['确定']
+          title: tr('MCP Server 安装完成'),
+          message: tr('MCP Server 已成功安装'),
+          detail: tr('现在可以在设置中启用 MCP 功能了'),
+          buttons: [tr('确定')]
         });
       }
     });
@@ -390,10 +391,10 @@ class MCPDownloader extends EventEmitter {
       if (mainWindow && !mainWindow.isDestroyed()) {
         dialog.showMessageBox(mainWindow, {
           type: 'error',
-          title: 'MCP Server 安装失败',
-          message: '安装过程中出现错误',
+          title: tr('MCP Server 安装失败'),
+          message: tr('安装过程中出现错误'),
           detail: error.message,
-          buttons: ['确定']
+          buttons: [tr('确定')]
         });
       }
     });

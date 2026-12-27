@@ -2,6 +2,7 @@ const { app } = require('electron')
 const path = require('path')
 const ipcHelpers = require('./helpers')
 const { registerIpcHandlers } = ipcHelpers
+const { tr } = require('../utils/mainTr')
 
 const registerSttHandlers = (services) => {
   const tryCatch = (methodName, errorMsg) =>
@@ -15,7 +16,7 @@ const registerSttHandlers = (services) => {
       try {
         let sourceDir
         if (options?.importLocal === true) {
-          const selected = await require('electron').dialog.showOpenDialog({ title: '选择 Xenova/whisper-tiny 文件夹（含 onnx 子目录）', properties: ['openDirectory'] })
+          const selected = await require('electron').dialog.showOpenDialog({ title: tr('选择 Xenova/whisper-tiny 文件夹（含 onnx 子目录）'), properties: ['openDirectory'] })
           if (selected.canceled) return { cancelled: true }
           sourceDir = selected.filePaths[0]
         }

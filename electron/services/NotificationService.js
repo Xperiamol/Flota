@@ -2,6 +2,7 @@ const EventEmitter = require('events');
 const TimeZoneUtils = require('../utils/timeZoneUtils');
 const { getInstance } = require('../dao/DatabaseManager');
 const { redactTodo } = require('../utils/todoPrivacy');
+const { tr, getMainLanguage } = require('../utils/mainTr');
 
 /**
  * 通知服务类
@@ -171,9 +172,9 @@ class NotificationService extends EventEmitter {
       const displayTime = TimeZoneUtils.formatForDisplay(todo.due_date);
       
       if (isOverdue) {
-        body += ` (已逾期 - ${displayTime})`;
+        body += tr(' (已逾期 - {0})', displayTime);
       } else {
-        body += ` (截止时间: ${displayTime})`;
+        body += tr(' (截止时间: {0})', displayTime);
       }
     }
 
@@ -199,19 +200,20 @@ class NotificationService extends EventEmitter {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const todoDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     
-    const timeStr = date.toLocaleTimeString('zh-CN', { 
+    const locale = getMainLanguage();
+    const timeStr = date.toLocaleTimeString(locale, { 
       hour: '2-digit', 
       minute: '2-digit' 
     });
     
     if (todoDate.getTime() === today.getTime()) {
-      return `今天 ${timeStr}`;
+      return tr('今天 {0}', timeStr);
     } else if (todoDate.getTime() === today.getTime() + 24 * 60 * 60 * 1000) {
-      return `明天 ${timeStr}`;
+      return tr('明天 {0}', timeStr);
     } else if (todoDate.getTime() === today.getTime() - 24 * 60 * 60 * 1000) {
-      return `昨天 ${timeStr}`;
+      return tr('昨天 {0}', timeStr);
     } else {
-      return date.toLocaleString('zh-CN', {
+      return date.toLocaleString(locale, {
         month: '2-digit',
         day: '2-digit',
         hour: '2-digit',

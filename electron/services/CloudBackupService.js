@@ -8,6 +8,7 @@ const { writeFileAtomicSync } = require('../utils/atomicFile');
 const { encryptValue, decryptValue } = require('../utils/secureValue');
 const { getInstance } = require('../utils/DeviceIdManager');
 const WebDAVClient = require('./sync/webdavClient');
+const { tr } = require('../utils/mainTr');
 
 // 主网盘仍负责双向同步；额外网盘只接收独立的完整备份，不参与冲突仲裁。
 class CloudBackupService {
@@ -101,7 +102,7 @@ class CloudBackupService {
   async downloadLatest(id) {
     const target = this.targets.find(item => item.id === id);
     if (!target?.lastFile) throw new Error('这个网盘还没有成功备份');
-    const result = await dialog.showSaveDialog({ title: '保存备份', defaultPath: target.lastFile, filters: [{ name: 'Flota 备份', extensions: ['zip'] }] });
+    const result = await dialog.showSaveDialog({ title: tr('保存备份'), defaultPath: target.lastFile, filters: [{ name: tr('Flota 备份'), extensions: ['zip'] }] });
     if (result.canceled) return { success: true, cancelled: true };
     const data = await this.client(target).downloadBinary(target.rootPath + target.lastFile);
     writeFileAtomicSync(result.filePath, data);

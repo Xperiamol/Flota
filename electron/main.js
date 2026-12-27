@@ -145,6 +145,7 @@ const { getInstance: getLogger } = require('./services/LoggerService')
 const { ExternalFileService, extractFilesFromArgv } = require('./services/ExternalFileService')
 const { registerExternalFileHandlers } = require('./ipc/externalFileHandlers')
 const { installAppMenu } = require('./utils/appMenu')
+const { tr, setMainLanguage } = require('./utils/mainTr')
 
 
 // 保持对窗口对象的全局引用，如果不这样做，当JavaScript对象被垃圾回收时，窗口将自动关闭
@@ -517,7 +518,7 @@ function createWindow() {
 
         new Notification({
           title: 'Flota',
-          body: '应用已最小化到系统托盘，双击托盘图标可重新打开窗口',
+          body: tr('应用已最小化到系统托盘，双击托盘图标可重新打开窗口'),
           icon: fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : undefined
         }).show()
         global.hasShownTrayNotification = true
@@ -531,6 +532,74 @@ function createWindow() {
     // 与此同时，你应该删除相应的元素。
     if (mainWindow === createdWindow) mainWindow = null
   })
+}
+
+// 构建托盘菜单（语言切换时重建）
+function buildTrayMenuTemplate() {
+  return [
+    {
+      label: tr('显示主窗口'),
+      click: () => { showMainWindow() }
+    },
+    {
+      label: tr('隐藏窗口'),
+      click: () => {
+        if (mainWindow) {
+          mainWindow.hide()
+        }
+      }
+    },
+    { type: 'separator' },
+    {
+      label: tr('新建笔记'),
+      accelerator: 'CmdOrCtrl+N',
+      click: () => {
+        showMainWindow((win) => win.webContents.send('create-new-note'))
+      }
+    },
+    {
+      label: tr('快速输入'),
+      accelerator: 'CmdOrCtrl+Shift+N',
+      click: async () => {
+        try {
+          // 创建空白笔记
+          const result = await services.noteService.createNote({
+            title: '',
+            content: '',
+            category: '',
+            tags: []
+          });
+
+          if (result.success && result.data) {
+            // 在独立窗口打开
+            await windowManager.createNoteWindow(result.data.id, { discardIfBlank: true });
+          }
+        } catch (error) {
+          console.error('快速输入失败:', error);
+        }
+      }
+    },
+    { type: 'separator' },
+    {
+      label: tr('设置'),
+      click: () => {
+        showMainWindow((win) => win.webContents.send('open-settings'))
+      }
+    },
+    { type: 'separator' },
+    {
+      label: tr('退出应用'),
+      accelerator: process.platform === 'darwin' ? 'Cmd+Q' : 'Ctrl+Q',
+      click: () => {
+        app.quit()
+      }
+    }
+  ]
+}
+
+function updateTrayMenu() {
+  if (!tray || tray.isDestroyed()) return
+  tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate()))
 }
 
 // 创建系统托盘
@@ -641,68 +710,7 @@ function createTray() {
     tray.setToolTip('Flota')
 
     // 创建托盘菜单
-    const contextMenu = Menu.buildFromTemplate([
-      {
-        label: '显示主窗口',
-        click: () => { showMainWindow() }
-      },
-      {
-        label: '隐藏窗口',
-        click: () => {
-          if (mainWindow) {
-            mainWindow.hide()
-          }
-        }
-      },
-      { type: 'separator' },
-      {
-        label: '新建笔记',
-        accelerator: 'CmdOrCtrl+N',
-        click: () => {
-          showMainWindow((win) => win.webContents.send('create-new-note'))
-        }
-      },
-      {
-        label: '快速输入',
-        accelerator: 'CmdOrCtrl+Shift+N',
-        click: async () => {
-          try {
-            // 创建空白笔记
-            const result = await services.noteService.createNote({
-              title: '',
-              content: '',
-              category: '',
-              tags: []
-            });
-
-            if (result.success && result.data) {
-              // 在独立窗口打开
-              await windowManager.createNoteWindow(result.data.id, { discardIfBlank: true });
-            }
-          } catch (error) {
-            console.error('快速输入失败:', error);
-          }
-        }
-      },
-      { type: 'separator' },
-      {
-        label: '设置',
-        click: () => {
-          showMainWindow((win) => win.webContents.send('open-settings'))
-        }
-      },
-      { type: 'separator' },
-      {
-        label: '退出应用',
-        accelerator: process.platform === 'darwin' ? 'Cmd+Q' : 'Ctrl+Q',
-        click: () => {
-          app.quit()
-        }
-      }
-    ])
-
-    // 设置托盘菜单
-    tray.setContextMenu(contextMenu)
+    updateTrayMenu()
 
     // 双击托盘图标显示/隐藏主窗口
     tray.on('double-click', () => {
@@ -758,6 +766,8 @@ async function initializeServices() {
     // 并行初始化AI/STT/Mem0服务，减少启动时间
     const SettingDAO = require('./dao/SettingDAO')
     const settingDAO = new SettingDAO()
+    // 启动时读取界面语言，菜单与对话框依此选择中英文
+    setMainLanguage(settingDAO.get('language')?.value)
     try {
       const { createRetrievalService } = require('./services/retrieval/service')
       services.retrieval = createRetrievalService({
@@ -924,7 +934,7 @@ async function initializeServices() {
         logger,
         runTask: async (task) => {
           const config = (await services.aiService.getConfig())?.data || {}
-          if (!config.enabled) return { success: false, error: 'AI 功能未开启' }
+          if (!config.enabled) return { success: false, error: tr('AI 功能未开启') }
           const now = new Date().toLocaleString('zh-CN', { hour12: false })
           const text = `【定时任务「${task.title}」自动执行，现在是 ${now}】\n${task.prompt}\n\n（用户此刻不在对话里：直接把事情做完并给出结果，不要反问；需要写入的操作会生成确认卡，等用户回来确认。）`
           return services.conversationSessions.send({
@@ -940,8 +950,8 @@ async function initializeServices() {
           if (!Notification.isSupported()) return
           const firstLine = String(outcome.content || '').replace(/[#*>`_-]+/g, ' ').split('\n').map((line) => line.trim()).find(Boolean) || ''
           const body = outcome.success
-            ? `${outcome.pendingCards ? `有 ${outcome.pendingCards} 项等你确认 · ` : ''}${firstLine.slice(0, 80) || '已完成'}`
-            : `没有完成：${String(outcome.error || '未知原因').slice(0, 80)}`
+            ? `${outcome.pendingCards ? tr('有 {0} 项等你确认 · ', outcome.pendingCards) : ''}${firstLine.slice(0, 80) || tr('已完成')}`
+            : tr('没有完成：{0}', String(outcome.error || tr('未知原因')).slice(0, 80))
           const notification = new Notification({ title: `⏰ ${task.title}`, body, silent: false })
           notification.on('click', () => {
             showMainWindow((win) => win.webContents.send('ai:open-conversation', { conversationId: task.id }))
@@ -1124,11 +1134,25 @@ async function initializeServices() {
 
     // 转发 SettingsService 的设置变更事件到所有渲染进程
     if (services && services.settingsService) {
+      const syncMainLanguage = (language) => {
+        setMainLanguage(language)
+        installAppMenu({ showMainWindow, isDev })
+        updateTrayMenu()
+      }
       services.settingsService.on('setting-changed', (data) => {
         if (data?.key === 'hiddenMode') {
           windowManager.setContentProtection(data.value)
         }
+        if (data?.key === 'language') {
+          syncMainLanguage(data.value)
+        }
         broadcastToAll('setting:changed', data)
+      })
+      services.settingsService.on('settings-reset', () => {
+        syncMainLanguage(services.settingsService.getCachedSetting('language'))
+      })
+      services.settingsService.on('settings-imported', () => {
+        syncMainLanguage(services.settingsService.getCachedSetting('language'))
       })
     }
 
@@ -1421,7 +1445,7 @@ if (!gotTheLock) {
     // 桌面卡片点击：把主窗口拿到前面并打开对应页面（{ view, filterBy?, pluginStore? }）
     ipcMain.handle('app:open-view', (_event, target) => {
       const send = target && typeof target === 'object' ? (win) => win.webContents.send('app:open-view', target) : undefined
-      return showMainWindow(send) ? { success: true } : { success: false, error: '主窗口不可用' }
+      return showMainWindow(send) ? { success: true } : { success: false, error: tr('主窗口不可用') }
     })
     // 恢复固定在桌面的组件（不阻塞启动）
     services.desktopWidgets?.restoreAll().catch((error) => console.warn('[DesktopWidgets] 恢复失败', error?.message))
@@ -1571,7 +1595,7 @@ const { registerClipperHandlers } = require('./ipc/clipperHandlers')
 // 插件商店相关
 const ensurePluginManager = () => {
   if (!pluginManager) {
-    throw new Error('插件管理器尚未初始化')
+    throw new Error(tr('插件管理器尚未初始化'))
   }
   return pluginManager
 }
@@ -1624,9 +1648,9 @@ ipcMain.handle('sync:connect-options', async () => {
     const { sync, ai, stt } = await connectPhoneParts()
     const { aiUnavailableReason, sttUnavailableReason } = require('./services/sync/connectPayload')
     return { success: true, data: {
-      sync: sync ? { available: true, username: sync.username, baseUrl: sync.baseUrl } : { available: false, reason: '还没登录同步账号' },
-      ai: aiUnavailableReason(ai) ? { available: false, reason: aiUnavailableReason(ai) } : { available: true, label: [({ openai: 'OpenAI', deepseek: 'DeepSeek', qwen: '通义千问', custom: '自定义接口' })[ai.provider] || ai.provider, ai.model].filter(Boolean).join(' · ') },
-      stt: sttUnavailableReason(stt) ? { available: false, reason: sttUnavailableReason(stt) } : { available: true, label: '火山引擎' },
+      sync: sync ? { available: true, username: sync.username, baseUrl: sync.baseUrl } : { available: false, reason: tr('还没登录同步账号') },
+      ai: aiUnavailableReason(ai) ? { available: false, reason: aiUnavailableReason(ai) } : { available: true, label: [({ openai: 'OpenAI', deepseek: 'DeepSeek', qwen: tr('通义千问'), custom: tr('自定义接口') })[ai.provider] || ai.provider, ai.model].filter(Boolean).join(' · ') },
+      stt: sttUnavailableReason(stt) ? { available: false, reason: sttUnavailableReason(stt) } : { available: true, label: tr('火山引擎') },
     } }
   } catch (error) {
     return { success: false, error: error?.message || String(error) }
@@ -1726,7 +1750,7 @@ app.on('before-quit', async (event) => {
       console.error('[App] 应用退出清理失败:', error);
       isQuittingApp = false;
       app.isQuiting = false;
-      require('electron').dialog.showErrorBox('尚未退出 Flota', `保存没有完成，请重试。\n${error.message}`);
+      require('electron').dialog.showErrorBox(tr('尚未退出 Flota'), tr('保存没有完成，请重试。\n{0}', error.message));
     }
   }
 });

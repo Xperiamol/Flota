@@ -3,6 +3,7 @@ const SettingDAO = require('../dao/SettingDAO');
 const { EventEmitter } = require('events');
 const path = require('path');
 const fs = require('fs');
+const { tr } = require('../utils/mainTr');
 
 class SettingsService extends EventEmitter {
   constructor() {
@@ -511,10 +512,10 @@ class SettingsService extends EventEmitter {
     
     try {
       const result = await dialog.showOpenDialog({
-        title: '选择壁纸',
+        title: tr('选择壁纸'),
         filters: [
           {
-            name: '图片文件',
+            name: tr('图片文件'),
             extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp']
           }
         ],

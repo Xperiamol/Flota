@@ -3,6 +3,7 @@ const {
   FILE_TYPES, FILE_TYPES_SETTING_KEY, FILE_TYPES_KNOWN_KEY, setEnabledFileTypes, getEnabledFileTypes, getEnabledExtensions
 } = require('../services/ExternalFileService')
 const { convertDocumentIsolated, MAX_DOCUMENT_BYTES } = require('../services/documents')
+const { tr } = require('../utils/mainTr')
 
 const wrap = (fn) => async (...args) => {
   try {
@@ -40,14 +41,14 @@ const registerExternalFileHandlers = ({ externalFileService, showMainWindow }) =
   ipcMain.handle('external-file:show-open-dialog', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender) || showMainWindow()
     const result = await dialog.showOpenDialog(win, {
-      title: '打开文件',
+      title: tr('打开文件'),
       properties: ['openFile', 'multiSelections'],
       // 只列出在「设置 → 笔记与文件」里启用的类型
       filters: [
-        { name: '支持的文件', extensions: getEnabledExtensions() },
+        { name: tr('支持的文件'), extensions: getEnabledExtensions() },
         ...FILE_TYPES
           .filter((type) => getEnabledFileTypes().includes(type.id))
-          .map((type) => ({ name: type.name, extensions: type.extensions })),
+          .map((type) => ({ name: tr(type.name), extensions: type.extensions })),
       ]
     })
     if (result.canceled) return { success: true, data: [] }
@@ -58,7 +59,7 @@ const registerExternalFileHandlers = ({ externalFileService, showMainWindow }) =
   // 设置 → 笔记与文件：可打开的文件类型
   ipcMain.handle('external-file:get-file-types', () => ({
     success: true,
-    data: { types: FILE_TYPES, enabled: getEnabledFileTypes() },
+    data: { types: FILE_TYPES.map((type) => ({ ...type, name: tr(type.name) })), enabled: getEnabledFileTypes() },
   }))
   ipcMain.handle('external-file:set-file-types', (_event, ids) => {
     try {

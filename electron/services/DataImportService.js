@@ -4,6 +4,7 @@ const path = require('path');
 const { dialog } = require('electron');
 const { getFileTimes } = require('../utils/fileTimes');
 const { readCsvNotes } = require('./nativeCore');
+const { tr } = require('../utils/mainTr');
 
 // 导入新的导入导出器
 const ObsidianImporter = require('./importers/ObsidianImporter');
@@ -75,14 +76,14 @@ class DataImportService extends EventEmitter {
       let savePath = filePath;
       if (!savePath) {
         const result = await dialog.showSaveDialog({
-          title: '导出笔记',
+          title: tr('导出笔记'),
           defaultPath: notesResult.filename,
           filters: [
             {
               name: this.supportedFormats[format].name,
               extensions: this.supportedFormats[format].extensions
             },
-            { name: '所有文件', extensions: ['*'] }
+            { name: tr('所有文件'), extensions: ['*'] }
           ]
         });
 
@@ -157,13 +158,13 @@ class DataImportService extends EventEmitter {
 
       if (!importPath) {
         const result = await dialog.showOpenDialog({
-          title: '导入笔记',
+          title: tr('导入笔记'),
           filters: [
-            { name: 'JSON 文件', extensions: ['json'] },
-            { name: 'CSV 文件', extensions: ['csv'] },
-            { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
-            { name: '文本文件', extensions: ['txt'] },
-            { name: '所有文件', extensions: ['*'] }
+            { name: tr('JSON 文件'), extensions: ['json'] },
+            { name: tr('CSV 文件'), extensions: ['csv'] },
+            { name: tr('Markdown 文件'), extensions: ['md', 'markdown'] },
+            { name: tr('文本文件'), extensions: ['txt'] },
+            { name: tr('所有文件'), extensions: ['*'] }
           ],
           properties: ['openFile']
         });
@@ -350,11 +351,11 @@ class DataImportService extends EventEmitter {
       let savePath = filePath;
       if (!savePath) {
         const result = await dialog.showSaveDialog({
-          title: '导出设置',
+          title: tr('导出设置'),
           defaultPath: settingsResult.filename,
           filters: [
-            { name: 'JSON 文件', extensions: ['json'] },
-            { name: '所有文件', extensions: ['*'] }
+            { name: tr('JSON 文件'), extensions: ['json'] },
+            { name: tr('所有文件'), extensions: ['*'] }
           ]
         });
 
@@ -398,10 +399,10 @@ class DataImportService extends EventEmitter {
       let importPath = filePath;
       if (!importPath) {
         const result = await dialog.showOpenDialog({
-          title: '导入设置',
+          title: tr('导入设置'),
           filters: [
-            { name: 'JSON 文件', extensions: ['json'] },
-            { name: '所有文件', extensions: ['*'] }
+            { name: tr('JSON 文件'), extensions: ['json'] },
+            { name: tr('所有文件'), extensions: ['*'] }
           ],
           properties: ['openFile']
         });
@@ -443,7 +444,7 @@ class DataImportService extends EventEmitter {
   async importFolder() {
     try {
       const result = await dialog.showOpenDialog({
-        title: '选择导入文件夹',
+        title: tr('选择导入文件夹'),
         properties: ['openDirectory']
       });
 
@@ -772,13 +773,13 @@ class DataImportService extends EventEmitter {
   async selectFile() {
     try {
       const result = await dialog.showOpenDialog({
-        title: '选择要导入的文件',
+        title: tr('选择要导入的文件'),
         filters: [
-          { name: 'JSON 文件', extensions: ['json'] },
-          { name: '文本文件', extensions: ['txt'] },
-          { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
-          { name: 'CSV 文件', extensions: ['csv'] },
-          { name: '所有文件', extensions: ['*'] }
+          { name: tr('JSON 文件'), extensions: ['json'] },
+          { name: tr('文本文件'), extensions: ['txt'] },
+          { name: tr('Markdown 文件'), extensions: ['md', 'markdown'] },
+          { name: tr('CSV 文件'), extensions: ['csv'] },
+          { name: tr('所有文件'), extensions: ['*'] }
         ],
         properties: ['openFile']
       });
@@ -839,7 +840,7 @@ class DataImportService extends EventEmitter {
     let vaultPath = folderPath;
     if (!vaultPath) {
       const result = await dialog.showOpenDialog({
-        title: '选择 Obsidian Vault 文件夹',
+        title: tr('选择 Obsidian Vault 文件夹'),
         properties: ['openDirectory']
       });
 
@@ -862,7 +863,7 @@ class DataImportService extends EventEmitter {
     let outputPath = exportPath;
     if (!outputPath) {
       const result = await dialog.showOpenDialog({
-        title: '选择导出文件夹',
+        title: tr('选择导出文件夹'),
         properties: ['openDirectory', 'createDirectory']
       });
 

@@ -1,4 +1,5 @@
 const { saveWindow } = require('../utils/saveWindows');
+const { tr } = require('../utils/mainTr');
 const { app, BrowserWindow, screen, shell, nativeTheme } = require('electron');
 const { createDesktopWidgetGlass } = require('./widgets/desktopWidgetGlass');
 const { EventEmitter } = require('events');
@@ -1077,7 +1078,7 @@ class WindowManager extends EventEmitter {
           noteWindow.close();
         } catch (error) {
           console.error('保存失败，保留笔记窗口:', error);
-          require('electron').dialog.showErrorBox('尚未关闭笔记', error.message);
+          require('electron').dialog.showErrorBox(tr('尚未关闭笔记'), error.message);
         } finally { closing = false; }
       });
 

@@ -1,6 +1,7 @@
 const { ipcMain, dialog, BrowserWindow } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { tr } = require('../utils/mainTr');
 
 const ok = (data) => ({ success: true, data });
 const fail = (error) => ({ success: false, error: error?.message || String(error), code: error?.code || 'ERROR' });
@@ -93,9 +94,9 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
   handle('widget:import-file', async (service, event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     const result = await dialog.showOpenDialog(win, {
-      title: '导入组件',
+      title: tr('导入组件'),
       properties: ['openFile'],
-      filters: [{ name: 'Flota 组件', extensions: ['html', 'htm'] }],
+      filters: [{ name: tr('Flota 组件'), extensions: ['html', 'htm'] }],
     });
     if (result.canceled || !result.filePaths?.[0]) return null;
     const code = fs.readFileSync(result.filePaths[0], 'utf-8');
@@ -108,9 +109,9 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
     const win = BrowserWindow.fromWebContents(event.sender);
     const safeName = (widget.name || 'widget').replace(/[\\/:*?"<>|]/g, '_');
     const result = await dialog.showSaveDialog(win, {
-      title: '导出组件',
+      title: tr('导出组件'),
       defaultPath: `${safeName}.flota-widget.html`,
-      filters: [{ name: 'Flota 组件', extensions: ['html'] }],
+      filters: [{ name: tr('Flota 组件'), extensions: ['html'] }],
     });
     if (result.canceled || !result.filePath) return null;
     fs.writeFileSync(result.filePath, widget.code, 'utf-8');
