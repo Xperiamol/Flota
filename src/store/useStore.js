@@ -717,9 +717,11 @@ const useStore = create(
                                     : []
                             const updatedNote = { ...payload, tags }
 
-                            set((state) => ({
-                                notes: state.notes.map(note => note.id === id ? updatedNote : note)
-                            }))
+                            set((state) => {
+                                // 主进程的广播先于这里的回包到达，列表里可能已经是这一版：不换对象，免得整个列表再渲染一遍
+                                if (sameNoteRecord(state.notes.find(note => note.id === id), updatedNote)) return state
+                                return { notes: state.notes.map(note => note.id === id ? updatedNote : note) }
+                            })
 
                             // 增量更新双链索引（仅文本笔记需要扫 [[]]，画布跳过）
                             try {
