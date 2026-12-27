@@ -1,3 +1,4 @@
+import { chipColors } from '../../utils/chipColors.mjs'
 import { tr, locale } from '../../utils/tr.mjs'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation, getCurrentLanguage } from '../../utils/i18n';
@@ -1092,10 +1093,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                   key={idx}
                   label={tag.trim()}
                   size="small"
-                  sx={{
-                    backgroundColor: theme.palette.primary.main + '20',
-                    color: theme.palette.primary.main
-                  }}
+                  sx={chipColors(theme.palette.primary.main, theme.palette.mode === 'dark')}
                 />
               ))}
             </Box>

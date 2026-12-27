@@ -1,3 +1,4 @@
+import { chipColors } from '../../utils/chipColors.mjs'
 import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect, useRef } from 'react';
 import {
@@ -211,18 +212,22 @@ const TagInput = ({
               label={tag}
               size="small"
               onDelete={disabled ? undefined : () => removeTag(tag)}
-              sx={{
-                height: 24,
-                borderRadius: '8px',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: '#fff',
-                backgroundColor: color,
-                '& .MuiChip-deleteIcon': {
-                  color: 'rgba(255,255,255,0.7)',
-                  fontSize: 16,
-                  '&:hover': { color: '#fff' }
-                }
+              sx={(theme) => {
+                // 深色下白字压在亮色上看不清，改成浅底彩字
+                const dark = theme.palette.mode === 'dark';
+                const tone = dark ? chipColors(color, true) : { color: '#fff', backgroundColor: color };
+                return {
+                  height: 24,
+                  borderRadius: '8px',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  ...tone,
+                  '& .MuiChip-deleteIcon': {
+                    color: dark ? tone.color : 'rgba(255,255,255,0.7)',
+                    fontSize: 16,
+                    '&:hover': { color: dark ? tone.color : '#fff' }
+                  }
+                };
               }}
             />
           );

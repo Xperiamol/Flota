@@ -1,3 +1,4 @@
+import { chipColors } from '../../utils/chipColors.mjs'
 import { tr } from '../../utils/tr.mjs'
 import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch'
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -21,7 +22,6 @@ import {
   CircularProgress,
   Checkbox,
   Collapse,
-  alpha
 } from '@mui/material';
 import {
   CheckCircle as CheckCircleIcon,
@@ -1107,26 +1107,24 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                           <Chip
                             label={getPriorityText(todo.priority)}
                             size="small"
-                            sx={{
-                              backgroundColor: `${getPriorityColor(todo.priority)}20`,
-                              color: getPriorityColor(todo.priority),
+                            sx={(theme) => ({
+                              ...chipColors(getPriorityColor(todo.priority), theme.palette.mode === 'dark'),
                               fontSize: '0.675rem',
                               height: 18,
                               borderRadius: 1
-                            }}
+                            })}
                           />
                           {todo.due_date && (
                             <Chip
                               label={formatDate(todo.due_date)}
                               size="small"
-                              sx={{
+                              sx={(theme) => ({
                                 // 截止日期：逾期用错误色，其余跟随主题色（不写死 MUI 默认蓝）
-                                backgroundColor: (theme) => alpha(isOverdue(todo.due_date) ? theme.palette.error.main : theme.palette.primary.main, 0.12),
-                                color: isOverdue(todo.due_date) ? 'error.main' : 'primary.main',
+                                ...chipColors(theme.palette[isOverdue(todo.due_date) ? 'error' : 'primary'].main, theme.palette.mode === 'dark'),
                                 fontSize: '0.675rem',
                                 height: 18,
                                 borderRadius: 1
-                              }}
+                              })}
                             />
                           )}
                           {todo.tags && todo.tags.split(',').filter(tag => tag.trim()).map((tag, index) => (
@@ -1134,13 +1132,12 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                               key={index}
                               label={tag.trim()}
                               size="small"
-                              sx={{
-                                backgroundColor: '#9c27b020',
-                                color: '#9c27b0',
+                              sx={(theme) => ({
+                                ...chipColors('#9c27b0', theme.palette.mode === 'dark'),
                                 fontSize: '0.675rem',
                                 height: 18,
                                 borderRadius: 1
-                              }}
+                              })}
                             />
                           ))}
                         </Box>
