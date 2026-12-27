@@ -150,8 +150,10 @@ const getEditorMarkdown = (editor) => {
   const doc = editor?.state?.doc
   let markdown = doc && markdownByDoc.get(doc)
   if (markdown === undefined) {
-    markdown = postprocessMarkdown(editor?.storage?.markdown?.getMarkdown?.() ?? '')
-    if (doc) markdownByDoc.set(doc, markdown)
+    const raw = editor?.storage?.markdown?.getMarkdown?.()
+    markdown = postprocessMarkdown(raw ?? '')
+    // 没取到或序列化坏了的结果不缓存，下次重新取
+    if (doc && raw != null && !hasNativeCodeGarbage(markdown)) markdownByDoc.set(doc, markdown)
   }
   return markdown
 }
@@ -1642,7 +1644,6 @@ const insertPlainText = (editor, text) => {
   pasteEditorText(editor.view, text, { plain: true })
   editor.view.focus()
 }
-
 
 const isAtUndoBaseline = (editor, baseline) => getEditorMarkdown(editor) === (baseline ?? '')
 

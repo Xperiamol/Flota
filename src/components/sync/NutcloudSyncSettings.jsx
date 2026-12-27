@@ -1215,7 +1215,7 @@ const NutcloudSyncSettings = () => {
           sx={spacing.mb2}
           onClose={() => setMessage(null)}
           action={
-            message.type === 'error' && /认证|密码|401|403|未授权|凭据|连接失败/.test(message.text || '') ? (
+            message.type === 'error' && /认证|密码|password|401|403|未授权|凭据|连接失败/i.test(message.text || '') ? (
               <Button
                 color="inherit"
                 size="small"

@@ -107,7 +107,7 @@ class V3SyncService extends EventEmitter {
     const message = (error.message || error.toString() || '').toLowerCase();
     const status = error.status || error.statusCode;
 
-    if (status === 401 || status === 403 || /unauthor|forbidden|认证|密码|凭据/.test(message)) {
+    if (status === 401 || status === 403 || /unauthor|forbidden|password|认证|密码|凭据/.test(message)) {
       return 'auth';
     }
     if (status === 507 || /quota|insufficient storage|空间|容量/.test(message)) {
