@@ -2882,7 +2882,6 @@ export default {
   "图片数据无法解析": "Couldn't parse image data",
   "图片未保存到本地": "Image wasn't saved locally",
   "无法识别图片格式，请使用 PNG、JPEG、WebP 或 GIF 图片": "Unsupported image format; use PNG, JPEG, WebP or GIF",
-  "<button class=\"delete-btn\" aria-label=\"删除\">×</button>": "<button class=\"delete-btn\" aria-label=\"Delete\">×</button>",
   "createReactRoot: 容器元素不能为空": "createReactRoot: container is required",
   "runtime 不可用": "runtime unavailable",
   "useFlota 必须在 FlotaProvider 内部使用": "useFlota must be used inside FlotaProvider",

@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { parseTags, formatTags } from '../utils/tagUtils'
 import logger from '../utils/logger'
 
-const UNTITLED_TITLES = new Set(['', tr('未命名'), tr('无标题'), tr('新建笔记'), 'Untitled', 'New Note'])
+const UNTITLED_TITLES = new Set(['', '未命名', '无标题', '新建笔记', 'Untitled', 'New Note'])
 const isEmptyTitle = (title) => UNTITLED_TITLES.has(String(title || '').trim())
 
 /**

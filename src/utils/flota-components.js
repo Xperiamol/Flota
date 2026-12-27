@@ -451,7 +451,7 @@ class FlotaChip extends HTMLElement {
       </style>
       <div class="chip">
         <slot></slot>
-        ${deletable ? tr('<button class="delete-btn" aria-label="删除">×</button>') : ''}
+        ${deletable ? `<button class="delete-btn" aria-label="${tr('删除')}">×</button>` : ''}
       </div>
     `
 
