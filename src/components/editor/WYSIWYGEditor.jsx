@@ -2635,6 +2635,10 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
   }
   handleAttachmentUploadRef.current = (...args) => (privateContent ? rejectPrivateAsset() : trackAssetUpload(handleAttachmentUpload(...args)))
 
+  // 只在建编辑器时用得到；直接写在选项里的话，每次重渲染都要把全文预处理一遍
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const initialContent = useMemo(() => preprocessMarkdown(content ?? ''), [noteId])
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -2724,7 +2728,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
     ],
 
     // 以当前笔记内容创建 editor；noteId 变化时重建实例，从根上隔离 undo/redo history。
-    content: preprocessMarkdown(content ?? ''),
+    content: initialContent,
 
     onUpdate: ({ editor: ed, transaction }) => {
       // isSyncingRef 为 true 时：是外部 setContent 触发，不回调 onChange（防循环）
