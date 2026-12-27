@@ -2,7 +2,6 @@ import { tr } from '../../utils/tr.mjs'
 import useGreeting from '../../hooks/useGreeting'
 import QuickPromptShortcuts from './QuickPromptShortcuts'
 import { GENERAL_AI_QUICK_PROMPTS, NOTE_AI_QUICK_PROMPTS, TASK_PLANNING_QUICK_PROMPTS } from '../../utils/aiQuickPrompts'
-import { LoadingAvatarContent } from './aiToolIndicators'
 import AICapabilityTicker from './AICapabilityTicker'
 import { AI_ATTACHMENT_ACCEPT, MAX_AI_ATTACHMENTS, readAIAttachment, buildAttachmentMessage } from '../../utils/aiAttachments'
 import { releasePopoverFocus } from '../../utils/popoverFocus'
@@ -14,7 +13,6 @@ import {
   ButtonBase,
   Chip,
   IconButton,
-  Paper,
   Popover,
   TextField,
   Typography,
@@ -30,73 +28,21 @@ import {
   Stop as StopIcon,
   KeyboardArrowDownRounded as ArrowDownIcon,
   HistoryRounded as HistoryIcon,
-  ContentCopyRounded as CopyIcon,
-  RefreshRounded as RetryIcon,
-  CheckRounded as CopiedIcon,
   OpenInFullRounded as OpenFullIcon
 } from '../common/AppIcons'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import FloatingGlassSurface from '../common/FloatingGlassSurface'
-import FlotaAIIcon from '../common/FlotaAIIcon'
 import FlotaAIOrb from '../common/FlotaAIOrb'
 import { useStore } from '../../store/useStore'
 import { useShallow } from 'zustand/react/shallow'
 import useDraggableFloatingPanel from '../../hooks/useDraggableFloatingPanel'
 import useAIChatSession from '../../hooks/useAIChatSession'
 import { truncateText } from '../../utils/aiContextUtils'
-import { getMessagePendingActions, stripInternalActionAnnotations } from '../../utils/aiCore/pendingActions'
-import PendingActionCard from './PendingActionCard'
-import MemoryUpdateNotice from './MemoryUpdateNotice'
+import { withDraft, isDraftMessage } from '../../utils/aiCore/draftMessage.mjs'
 import { messageText } from '../../utils/aiCore/messageModel'
 import { WHITEBOARD_AI_EXAMPLES } from '../../utils/whiteboardAIPrompts'
 import PanelIconButton from '../common/PanelIconButton'
-import { TypewriterText } from './thinking'
 import { glassSx } from '../../styles/materials'
-
-
-
-const mdComponents = {
-  p: ({ children }) => (
-    <Typography component="div" variant="body2" sx={{ my: 0.4, lineHeight: 1.65 }}>
-      {children}
-    </Typography>
-  ),
-  ul: ({ children }) => <Box component="ul" sx={{ pl: 2.5, my: 0.5 }}>{children}</Box>,
-  ol: ({ children }) => <Box component="ol" sx={{ pl: 2.5, my: 0.5 }}>{children}</Box>,
-  li: ({ children }) => (
-    <Typography component="li" variant="body2" sx={{ lineHeight: 1.65 }}>
-      {children}
-    </Typography>
-  ),
-  code: ({ inline, children }) => inline
-    ? (
-      <Box component="code" sx={(theme) => ({
-        px: 0.6,
-        py: 0.15,
-        borderRadius: 0.75,
-        fontSize: '0.78rem',
-        bgcolor: alpha(theme.palette.text.primary, 0.06),
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace'
-      })}>
-        {children}
-      </Box>
-    )
-    : (
-      <Box component="pre" sx={(theme) => ({
-        my: 0.75,
-        p: 1,
-        borderRadius: 1,
-        overflowX: 'auto',
-        bgcolor: alpha(theme.palette.text.primary, 0.05),
-        fontSize: '0.78rem',
-        lineHeight: 1.55,
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace'
-      })}>
-        <code>{children}</code>
-      </Box>
-    )
-}
+import AssistantReply, { UserMessage, useAnimatedStartIndex } from './AssistantReply'
 
 const PANEL_WIDTH = 400
 const PANEL_BOTTOM_OFFSET = 24
@@ -144,19 +90,18 @@ const AICommandCenter = ({
   selectedNoteIdOverride,
   updateNoteOverride,
   loadNotesOverride,
-  userAvatarOverride,
   onTodoUpdated,
   positionPersistKey = 'flota.aiCommandCenter.position'
 }) => {
   const inputRef = useRef(null)
   const scrollRef = useRef(null)
+  const contentRef = useRef(null)
   const panelRef = useRef(null)
 
   const {
     notes: storeNotes,
     selectedNoteId: storeSelectedNoteId,
     setSelectedNoteId,
-    userAvatar,
     aiConversations,
     aiActiveConvId,
     aiNoteConversationMap,
@@ -174,7 +119,6 @@ const AICommandCenter = ({
     // 只认主窗口正在显示的笔记：在待办、日历等页面打开时不关联任何笔记
     selectedNoteId: getVisibleNoteId(state),
     setSelectedNoteId: state.setSelectedNoteId,
-    userAvatar: state.userAvatar,
     aiConversations: state.aiConversations,
     aiActiveConvId: state.aiActiveConvId,
     aiNoteConversationMap: state.aiNoteConversationMap,
@@ -192,7 +136,6 @@ const AICommandCenter = ({
   const selectedNoteId = selectedNoteIdOverride !== undefined ? selectedNoteIdOverride : storeSelectedNoteId
   const updateNote = updateNoteOverride ?? storeUpdateNote
   const loadNotes = loadNotesOverride ?? storeLoadNotes
-  const resolvedUserAvatar = userAvatarOverride !== undefined ? userAvatarOverride : userAvatar
   const noteConversationId = selectedNoteId == null ? null : aiNoteConversationMap?.[String(selectedNoteId)] || null
   // 选中了笔记 → 只显示该笔记自己的对话（没有则为空，开新对话）。
   // 未选中任何笔记（通用聊天）→ 跟随全局活动对话。
@@ -352,7 +295,7 @@ const AICommandCenter = ({
     executingActionIds,
     awaitingConfirm,
     loading,
-    streamContent,
+    draft,
     activeTool,
     thinkingPhrase,
     send,
@@ -386,6 +329,9 @@ const AICommandCenter = ({
     onSendSettled: () => window.setTimeout(() => inputRef.current?.focus(), 30),
   })
 
+  const allMessages = useMemo(() => withDraft(messages, draft, loading), [messages, draft, loading])
+  const animatedStartIndex = useAnimatedStartIndex(currentConversationId, allMessages.length, loading, open)
+
   useEffect(() => {
     if (!open) return
     setPosition(prev => prev || restorePosition(getDefaultPosition(panelSize)))
@@ -399,6 +345,8 @@ const AICommandCenter = ({
   const [atBottom, setAtBottom] = useState(true)
   const [hasNewBelow, setHasNewBelow] = useState(false)
   const atBottomRef = useRef(true)
+  const loadingRef = useRef(loading)
+  loadingRef.current = loading
   const handleMessagesScroll = useCallback(() => {
     const node = scrollRef.current
     if (!node) return
@@ -418,16 +366,37 @@ const AICommandCenter = ({
     setHasNewBelow(false)
   }, [])
 
+  // 平滑吐字在动画帧里改变内容高度，用 ResizeObserver 观察内容容器才能持续贴底
+  useEffect(() => {
+    if (!open) return undefined
+    const contentNode = contentRef.current
+    if (!contentNode || typeof ResizeObserver !== 'function') return undefined
+    let prevHeight = contentNode.offsetHeight
+    const observer = new ResizeObserver(() => {
+      const scrollNode = scrollRef.current
+      if (!scrollNode) return
+      const nextHeight = contentNode.offsetHeight
+      if (atBottomRef.current) {
+        scrollNode.scrollTop = scrollNode.scrollHeight
+      } else if (nextHeight > prevHeight && loadingRef.current) {
+        setHasNewBelow(true)
+      }
+      prevHeight = nextHeight
+    })
+    observer.observe(contentNode)
+    return () => observer.disconnect()
+  }, [open])
+
   useEffect(() => {
     if (!open) return
     const node = scrollRef.current
     if (!node) return
     if (atBottomRef.current) {
       node.scrollTop = node.scrollHeight
-    } else if (messages.length || streamContent) {
+    } else if (allMessages.length > 0) {
       setHasNewBelow(true)
     }
-  }, [messages, streamContent, open])
+  }, [allMessages.length, open])
 
   // 切换对话或重新打开小窗：直接看到最新一条
   useEffect(() => {
@@ -518,13 +487,16 @@ const AICommandCenter = ({
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
     .slice(0, 30), [aiConversations, currentConversationId, selectedNoteId])
   const lastAssistantIndex = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i -= 1) if (messages[i].role === 'assistant') return i
+    for (let i = allMessages.length - 1; i >= 0; i -= 1) {
+      const m = allMessages[i]
+      if (m.role === 'assistant' && (isDraftMessage(m) || displayMessages.has(m))) return i
+    }
     return -1
-  }, [messages])
+  }, [allMessages, displayMessages])
   const longConversation = messages.length >= 24
 
   const { title: greetingTitle } = useGreeting({ enabled: false })
-  const showQuickPrompts = messages.length === 0 && !loading && !streamContent
+  const showQuickPrompts = allMessages.length === 0
   const compactEmptyState = panelSize.height < 430
   const resolvedPosition = position || getDefaultPosition(panelSize)
 
@@ -665,54 +637,37 @@ const AICommandCenter = ({
           </Box>
         )}
 
-        {messages.map((msg, index) => displayMessages.has(msg) && (
-          <ChatBubble
-            key={index}
-            msg={msg}
-            userAvatar={resolvedUserAvatar}
-            executingActionIds={executingActionIds}
-            onExecuteAction={handleExecuteAction}
-            onDismissAction={handleDismissAction}
-            onRestoreAction={handleRestoreAction}
-            onReviseAction={handleReviseAction}
-            isLastAssistant={index === lastAssistantIndex && !loading}
-            onRetry={handleRetry}
-            onContinue={() => handleSend(tr('继续'))}
-            onUndoMemory={handleUndoMemory}
-          />
-        ))}
-
-        {loading && (
-          <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-            <Avatar sx={(theme) => ({
-              width: 24,
-              height: 24,
-              bgcolor: alpha(theme.palette.primary.main, 0.1),
-              color: theme.palette.primary.main
-            })}>
-              <LoadingAvatarContent activeTool={activeTool} />
-            </Avatar>
-            <Paper elevation={0} sx={(theme) => ({
-              flex: 1,
-              minWidth: 0,
-              px: 1.25,
-              py: 0.75,
-              borderRadius: '8px 8px 8px 2px',
-              bgcolor: alpha(theme.palette.background.paper, theme.palette.mode === 'dark' ? 0.08 : 0.16),
-              boxShadow: `inset 0 0 0 1px ${alpha(theme.palette.common.white, theme.palette.mode === 'dark' ? 0.03 : 0.26)}`,
-              fontSize: 13,
-              lineHeight: 1.65
-            })}>
-              {streamContent
-                ? <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>{stripInternalActionAnnotations(streamContent)}</ReactMarkdown>
-                : (
-                  <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    <TypewriterText text={thinkingPhrase} />
-                  </Box>
-                )}
-            </Paper>
-          </Box>
-        )}
+        <Box ref={contentRef}>
+          {allMessages.map((msg, index) => {
+            const draftItem = isDraftMessage(msg)
+            if (!draftItem && !displayMessages.has(msg)) return null
+            const animateEnter = index >= animatedStartIndex
+            if (msg.role === 'user') {
+              return <UserMessage key={index} msg={msg} compact animateEnter={animateEnter} />
+            }
+            return (
+              <AssistantReply
+                key={index}
+                msg={msg}
+                compact
+                streaming={draftItem}
+                activeTool={draftItem ? activeTool : null}
+                thinkingPhrase={draftItem ? thinkingPhrase : ''}
+                last={index === lastAssistantIndex}
+                animateEnter={animateEnter}
+                loading={loading}
+                executingActionIds={executingActionIds}
+                onExecuteAction={handleExecuteAction}
+                onDismissAction={handleDismissAction}
+                onRestoreAction={handleRestoreAction}
+                onReviseAction={handleReviseAction}
+                onRetry={handleRetry}
+                onContinue={() => handleSend(tr('继续'))}
+                onUndoMemory={handleUndoMemory}
+              />
+            )
+          })}
+        </Box>
       </Box>
 
         {/* 回到底部：上滑查看历史、下面又有新内容时出现；毛玻璃圆钮 */}
@@ -935,143 +890,6 @@ const formatConversationTime = (value) => {
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
   if (date.toDateString() === yesterday.toDateString()) return tr('昨天')
   return `${date.getMonth() + 1}/${date.getDate()}`
-}
-
-// 回复被截断 / 手动停止时，给一个「继续」的快捷入口
-const looksUnfinished = (msg) => msg.stopped || /回复达到.*(上限|限制)/.test(messageText(msg.content))
-const looksFailed = (msg) => /^❌/.test(messageText(msg.content).trim())
-
-// 与小窗标题栏的新建 / 关闭按钮同一个组件：圆角方形，涟漪裁切在按钮内
-const MessageAction = ({ title, onClick, children }) => (
-  <PanelIconButton title={title} size="sm" onClick={onClick} stopDrag={false}>
-    {children}
-  </PanelIconButton>
-)
-
-const ChatBubble = ({ msg, userAvatar, executingActionIds, onExecuteAction, onDismissAction, onRestoreAction, onReviseAction, isLastAssistant, onRetry, onContinue, onUndoMemory }) => {
-  const isUser = msg.role === 'user'
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(messageText(msg.content))
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1400)
-    } catch (_) {
-      // 剪贴板不可用时忽略
-    }
-  }
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', '&:hover .aicc-msg-actions': { opacity: 1 } }}>
-    <Box sx={{
-      display: 'flex',
-      gap: 1,
-      alignItems: 'flex-start',
-      flexDirection: isUser ? 'row-reverse' : 'row'
-    }}>
-      <Avatar
-        src={isUser ? userAvatar : undefined}
-        sx={(theme) => ({
-          width: 24,
-          height: 24,
-          fontSize: 12,
-          bgcolor: isUser ? alpha(theme.palette.text.primary, 0.08) : alpha(theme.palette.primary.main, 0.1),
-          color: isUser ? theme.palette.text.primary : theme.palette.primary.main
-        })}
-      >
-        {isUser
-          ? (userAvatar ? null : tr('我'))
-          : (() => {
-            const runningAction = getMessagePendingActions(msg).find((action) => executingActionIds.has(action.actionId))
-            // 确认后的动作还在执行：头像在对应工具图标与思考跳动点之间切换动画
-            return runningAction
-              ? <LoadingAvatarContent activeTool={runningAction.name} />
-              : <FlotaAIIcon sx={{ fontSize: 16 }} />
-          })()}
-      </Avatar>
-      <Paper elevation={0} sx={(theme) => ({
-        maxWidth: 'calc(100% - 36px)',
-        minWidth: 0,
-        px: 1.25,
-        py: 0.75,
-        borderRadius: isUser ? '8px 8px 2px 8px' : '8px 8px 8px 2px',
-        bgcolor: isUser
-          ? alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.12 : 0.08)
-          : alpha(theme.palette.background.paper, theme.palette.mode === 'dark' ? 0.08 : 0.14),
-        boxShadow: isUser
-          ? 'none'
-          : `inset 0 0 0 1px ${alpha(theme.palette.common.white, theme.palette.mode === 'dark' ? 0.028 : 0.22)}`,
-        color: 'text.primary',
-        fontSize: 13,
-        lineHeight: 1.65,
-        wordBreak: 'break-word',
-        // 只有用户原文需要保留换行；AI 回复是 Markdown，pre-wrap 会把列表项之间的换行渲染成大段空白
-        whiteSpace: isUser ? 'pre-wrap' : 'normal',
-        userSelect: 'text'
-      })}>
-        {(() => {
-          const c = msg.content
-          const text = Array.isArray(c)
-            ? c.filter((p) => p?.type === 'text').map((p) => p.text || '').join('\n')
-            : (c || '')
-          const images = Array.isArray(c) ? c.filter((p) => p?.type === 'image_url') : []
-          return isUser ? (
-            <>
-              {images.length > 0 && (
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: text ? 0.75 : 0 }}>
-                  {images.map((p, i) => (
-                    <Box key={i} component="img" src={p.image_url?.url} sx={{ maxWidth: 140, maxHeight: 140, borderRadius: 1, objectFit: 'cover' }} />
-                  ))}
-                </Box>
-              )}
-              {text && <Typography variant="body2" sx={{ fontSize: 13, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>{text}</Typography>}
-            </>
-          ) : (
-            <Box sx={{ '& > *:first-of-type': { mt: 0 }, '& > *:last-child': { mb: 0 } }}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>{stripInternalActionAnnotations(text)}</ReactMarkdown>
-              {/* 待确认动作卡（统一读取 msg.actions 与历史 toolCalls[].action） */}
-              {getMessagePendingActions(msg).map((action) => (
-                <PendingActionCard
-                  key={action.actionId}
-                  action={action}
-                  compact
-                  executing={executingActionIds.has(action.actionId)}
-                  onExecute={onExecuteAction}
-                  onDismiss={onDismissAction}
-                  onRestore={onRestoreAction}
-                  onRevise={onReviseAction}
-                />
-              ))}
-            </Box>
-          )
-        })()}
-      </Paper>
-      {/* 消息操作：悬停出现；最后一条回复常驻「重新生成」，被截断时给「继续」 */}
-      </Box>
-      {!isUser && (
-      <Box className="aicc-msg-actions" sx={{
-        display: 'flex', alignItems: 'center', gap: 0.25, mt: 0.25,
-        // 与气泡对齐：让出头像的宽度
-        justifyContent: isUser ? 'flex-end' : 'flex-start', pl: isUser ? 0 : '32px', pr: isUser ? '32px' : 0,
-        opacity: isLastAssistant ? 1 : 0, transition: 'opacity 140ms ease',
-        '&:focus-within': { opacity: 1 },
-      }}>
-        <MessageAction title={copied ? tr('已复制') : tr('复制')} onClick={copy}>{copied ? <CopiedIcon /> : <CopyIcon />}</MessageAction>
-        {!isUser && isLastAssistant && <MessageAction title={tr('重新生成')} onClick={onRetry}><RetryIcon /></MessageAction>}
-        {!isUser && isLastAssistant && looksUnfinished(msg) && (
-          <ButtonBase onClick={onContinue} sx={(theme) => ({ ml: 0.5, height: 22, px: 1, borderRadius: '7px', fontSize: 12, fontWeight: 600, color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1) })}>{tr('继续')}</ButtonBase>
-        )}
-        {!isUser && isLastAssistant && looksFailed(msg) && (
-          <ButtonBase onClick={onRetry} sx={(theme) => ({ ml: 0.5, height: 22, px: 1, borderRadius: '7px', fontSize: 12, fontWeight: 600, color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1) })}>{tr('重试')}</ButtonBase>
-        )}
-      </Box>
-      )}
-      {!isUser && msg.memoryUpdates && (
-        <Box sx={{ pl: '32px', minWidth: 0 }}>
-          <MemoryUpdateNotice variant="pill" updates={msg.memoryUpdates} onUndo={() => onUndoMemory?.(msg)} />
-        </Box>
-      )}
-    </Box>
-  )
 }
 
 export default AICommandCenter

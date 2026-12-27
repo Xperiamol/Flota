@@ -1,7 +1,7 @@
 import { tr } from '../../utils/tr.mjs'
 import { useEffect, useState } from 'react'
 import { Box, ButtonBase, Tooltip, Typography } from '@mui/material'
-import { TypewriterText } from './thinking'
+import { ThinkingText } from './thinking'
 
 export const AI_CAPABILITY_EXAMPLES = [
   { label: tr('做组件'), text: tr('做一个读书打卡组件'), detail: tr('描述你想要的工具，AI 帮你生成组件。'), prompt: tr('帮我做一个读书打卡组件：记录每天读了多少页，显示本月的连续打卡天数。') },
@@ -22,6 +22,8 @@ export const AI_CAPABILITY_EXAMPLES = [
   { label: tr('调整设置'), text: tr('调整主题、排版和显示偏好'), detail: tr('说出想调整的设置，确认后直接应用。'), prompt: tr('帮我切换为深色主题，并隐藏编辑器里的阅读时长。先展示具体修改，等我确认后应用。') },
 ]
 
+const ROTATE_MS = 3500
+
 export default function AICapabilityTicker({ onSelect, paused = false, sx }) {
   const [index, setIndex] = useState(0)
   const [visible, setVisible] = useState(!document.hidden)
@@ -31,14 +33,20 @@ export default function AICapabilityTicker({ onSelect, paused = false, sx }) {
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
-  const next = () => setIndex(current => (current + 1) % AI_CAPABILITY_EXAMPLES.length)
+  useEffect(() => {
+    if (!visible || paused) return undefined
+    const id = window.setInterval(() => {
+      setIndex((current) => (current + 1) % AI_CAPABILITY_EXAMPLES.length)
+    }, ROTATE_MS)
+    return () => window.clearInterval(id)
+  }, [visible, paused])
   return <Box data-ai-capability-ticker data-current-capability={item.label} role="group" aria-label={tr('AI 功能示例：{0}', AI_CAPABILITY_EXAMPLES.map(example => example.label).join(tr('、')))}
     sx={{ display: 'flex', alignItems: 'center', gap: 0, minWidth: 0, minHeight: 28, ...sx }}>
     <Tooltip title={item.detail} placement="top">
       <ButtonBase onClick={() => onSelect?.(item.prompt)} aria-label={tr('试试 AI：{0}', item.label)} sx={{ display: 'flex', justifyContent: 'flex-start', gap: .75, px: .75, py: .5, flex: 1, minWidth: 0, borderRadius: '8px', '&:hover': { bgcolor: 'action.hover' }, '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' } }}>
         <Typography component="span" sx={{ color: 'text.secondary', fontSize: 11.5, fontWeight: 400, flexShrink: 0 }}>{tr('试试：')}</Typography>
-        <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', whiteSpace: 'nowrap', '& > span': { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'middle', color: 'primary.main', fontWeight: 500 } }}>
-          {visible ? <TypewriterText key={index} text={item.text} fontSize={12.5} onCycle={next} paused={paused} /> : <Typography component="span" sx={{ fontSize: 12.5 }}>{item.text}</Typography>}
+        <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', whiteSpace: 'nowrap', '& > span': { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'middle' } }}>
+          {visible ? <ThinkingText text={item.text} fontSize={12.5} shimmer={false} sx={{ color: 'primary.main', fontWeight: 500 }} /> : <Typography component="span" sx={{ fontSize: 12.5, color: 'primary.main', fontWeight: 500 }}>{item.text}</Typography>}
         </Box>
       </ButtonBase>
     </Tooltip>

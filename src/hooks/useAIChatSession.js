@@ -25,11 +25,15 @@ const THINKING_ROTATE_MS = 3500
 const EMPTY_DRAFT = { streamContent: '', toolCalls: [], steps: [], activeTool: null }
 const EMPTY_MESSAGES = []
 
-// 工具图标至少显示一段时间，避免一闪而过
-const useStickyActiveTool = (activeTool) => {
+// 工具图标至少显示一段时间，避免一闪而过；一旦正文开始流出或本轮结束立即清除
+const useStickyActiveTool = (activeTool, clearImmediately = false) => {
   const [shown, setShown] = useState(activeTool)
   const shownAtRef = useRef(0)
   useEffect(() => {
+    if (clearImmediately) {
+      setShown(null)
+      return undefined
+    }
     if (activeTool) {
       shownAtRef.current = Date.now()
       setShown(activeTool)
@@ -38,8 +42,8 @@ const useStickyActiveTool = (activeTool) => {
     const remaining = Math.max(0, ACTIVE_TOOL_MIN_DURATION - (Date.now() - shownAtRef.current))
     const timer = window.setTimeout(() => setShown(null), remaining)
     return () => window.clearTimeout(timer)
-  }, [activeTool])
-  return shown
+  }, [activeTool, clearImmediately])
+  return clearImmediately ? null : shown
 }
 
 /**
@@ -78,8 +82,8 @@ export default function useAIChatSession({
   const preparingCancelledRef = useRef(new Set())
   const loading = Boolean(stream) || preparing.has(conversationId)
   const draft = stream?.draft || EMPTY_DRAFT
-  const activeTool = useStickyActiveTool(draft.activeTool)
-  const [thinkingPhrase, setThinkingPhrase] = useState(tr('Thinking… 思考中'))
+  const activeTool = useStickyActiveTool(draft.activeTool, Boolean(draft.streamContent) || !loading)
+  const [thinkingPhrase, setThinkingPhrase] = useState(() => pickThinkingPhrase())
 
   const messagesRef = useRef(messages)
   messagesRef.current = messages
@@ -250,6 +254,7 @@ export default function useAIChatSession({
     executingActionIds,
     awaitingConfirm,
     loading,
+    draft,
     backgroundStreamingId,
     streamContent: draft.streamContent,
     toolCalls: draft.toolCalls,
