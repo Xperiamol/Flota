@@ -1,5 +1,6 @@
 const { getUserDataPath } = require('../../utils/userDataPath');
 const BaseExporter = require('./BaseExporter');
+const { getInstance: getImageStorage } = require('../ImageStorageService');
 const path = require('path');
 const { existsSync } = require('fs');
 
@@ -60,6 +61,10 @@ class ObsidianExporter extends BaseExporter {
       // 获取要导出的笔记
       const notes = await this.getNotes(filters);
       this.stats.totalNotes = notes.length;
+      // 先定好每篇的文件名，正文里的笔记互链才知道指向谁
+      this.notePaths = new Map(notes.map((note) => [note.id, this.getNoteExportPath(note, exportPath)]));
+      this.linkTargets = new Map(notes.flatMap((note) => [note.id, note.sync_id].filter(Boolean)
+        .map((ref) => [String(ref), path.basename(this.notePaths.get(note.id), '.md')])));
       
       this.emit('export-started', { 
         totalNotes: notes.length, 
@@ -139,7 +144,7 @@ class ObsidianExporter extends BaseExporter {
       }
       
       // 确定笔记的保存路径
-      const notePath = this.getNoteExportPath(note, exportPath);
+      const notePath = this.notePaths.get(note.id);
       
       // 处理笔记内容
       let content = note.content || '';
@@ -214,13 +219,14 @@ class ObsidianExporter extends BaseExporter {
         source: 'Flota',
         elements: whiteboardData.elements || [],
         appState: whiteboardData.appState || {},
-        files: whiteboardData.files || {}
+        // 画布里的图片单独存盘，笔记里只有文件名；导出的文件要自带图片
+        files: { ...whiteboardData.files, ...await getImageStorage().loadWhiteboardImages(whiteboardData.fileMap || {}) }
       };
       
       await this.writeFile(excalidrawPath, JSON.stringify(excalidrawContent, null, 2));
       
       // 创建Markdown文件，引用 .excalidraw 文件
-      const notePath = this.getNoteExportPath(note, exportPath);
+      const notePath = this.notePaths.get(note.id);
       
       let content = '';
       
@@ -424,13 +430,15 @@ class ObsidianExporter extends BaseExporter {
    * @returns {Promise<string>} 处理后的内容
    */
   async processImages(content, noteId, attachmentPath) {
-    // 提取所有图片引用
-    const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+    // 图片，以及应用里的录音（可能写成普通链接）
+    const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]*)\]\((app:\/\/audio\/[^)]+)\)/g;
     let match;
     const replacements = [];
     
     while ((match = imageRegex.exec(content)) !== null) {
-      const [fullMatch, alt, imagePath] = match;
+      const [fullMatch] = match;
+      const alt = match[1] ?? match[3];
+      const imagePath = match[2] ?? match[4];
       
       try {
         // 检查是否是本地图片路径（不是 URL）
@@ -464,7 +472,7 @@ class ObsidianExporter extends BaseExporter {
     // 应用所有替换
     let processedContent = content;
     for (const { old, new: newRef } of replacements) {
-      processedContent = processedContent.replace(old, newRef);
+      processedContent = processedContent.replace(old, () => newRef);
     }
     
     return processedContent;
@@ -480,8 +488,20 @@ class ObsidianExporter extends BaseExporter {
   async exportImage(imagePath, attachmentPath, noteId) {
     try {
       const fs = require('fs');
-      const { app } = require('electron');
       
+      if (imagePath.startsWith('app://')) {
+        const root = getUserDataPath();
+        const source = path.resolve(root, decodeURIComponent(imagePath.slice('app://'.length)));
+        const allowed = ['images', 'audio'].some((folder) => source.startsWith(path.join(root, folder) + path.sep));
+        if (!allowed || !fs.existsSync(source)) {
+          this.addWarning(`找不到附件: ${imagePath}`, '跳过导出');
+          return null;
+        }
+        const destPath = path.join(attachmentPath, path.basename(source));
+        await this.copyFile(source, destPath);
+        return destPath;
+      }
+
       // 如果是绝对路径且存在，直接复制
       if (path.isAbsolute(imagePath) && fs.existsSync(imagePath)) {
         const fileName = path.basename(imagePath);
@@ -534,6 +554,12 @@ class ObsidianExporter extends BaseExporter {
         return match;
       }
       
+      if (link.startsWith('app://')) {
+        const target = link.startsWith('app://note/') && this.linkTargets.get(decodeURIComponent(link.slice('app://note/'.length)));
+        // 指向的笔记没导出时，链接在库里打不开，只留文字
+        return target ? `[[${target}|${text}]]` : text;
+      }
+
       // 如果链接和文本相同，使用简单格式
       if (text === link) {
         return `[[${link}]]`;

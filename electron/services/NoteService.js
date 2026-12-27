@@ -717,7 +717,7 @@ class NoteService extends EventEmitter {
       const notesResult = this.noteDAO.findAll({
         includeDeleted,
         category,
-        limit: 10000 // 导出时不限制数量
+        limit: -1
       });
       
       const exportData = {

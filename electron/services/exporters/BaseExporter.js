@@ -10,8 +10,8 @@ class BaseExporter extends BaseProcessor {
   }
 
   async getNotes(filters = {}) {
-    // 默认不包含已删除的笔记
-    const options = { isDeleted: 0, ...filters };
+    // 列表查询默认只给一页（50 条）；导出要全部
+    const options = { limit: -1, ...filters };
     const result = await this.noteService.getNotes(options);
     if (!result.success) throw new Error(result.error || '获取笔记失败');
     return result.data.notes || [];
