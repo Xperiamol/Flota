@@ -65,6 +65,15 @@ test('includes local due dates up to seven days overdue, with a five-item previe
   assert.equal(preview.more, 1)
 })
 
+test('a dismissed today card stays away for that day only', () => {
+  const todos = [{ id: 1, due_date: '2026-12-24' }]
+  const [due] = build({ todos })
+  const handled = new Set([due.key])
+  assert.deepEqual(build({ todos, handled, now: new Date(2026, 11, 24, 23, 50) }), [])
+  const [next] = build({ todos, handled, now: new Date(2026, 11, 25, 9) })
+  assert.deepEqual([next.kind, next.key], ['due', 'due:2026-12-25'])
+})
+
 test('honors handled keys, the latest three sources per day, and preferences', () => {
   const notes = [
     note(1, '- [ ] 买点咖啡'), note(2, '- [ ] 预约牙医'), note(3, '- [ ] 取包裹'),
