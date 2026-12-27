@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { Box, Chip, IconButton, Stack, Typography, alpha, useTheme } from '@mui/material'
 import { AddTask, AttachFile, Brush, CheckCircle, Notes, RadioButtonUnchecked } from '../../common/AppIcons'
 import { glassSx } from '../../../styles/materials'
+import AssistantBubble, { timelineCardWidth } from './AssistantBubble'
 import TimelineAudioPlayers from './TimelineAudioPlayers'
 
 const IMAGE_LIMIT = 4
@@ -10,7 +11,7 @@ const FILE_LIMIT = 2
 
 /** 时间轴里自己记下的一条（笔记、画布或待办）。回调的引用必须稳定，否则 memo 不起作用 */
 function TimelineBubble({
-  item, clock, selected, previewFailed, displayImageSrc, resolvedAudios,
+  item, clock, selected, previewFailed, displayImageSrc, resolvedAudios, assistantItems, assistant,
   onShowDetail, onOpen, onContextMenu, onToggleTodo, onOpenLink, onPreviewImage, onPreviewError,
 }) {
   const theme = useTheme()
@@ -37,7 +38,7 @@ function TimelineBubble({
         onDoubleClick={() => onOpen(item)}
         onContextMenu={(event) => onContextMenu(event, item)}
         sx={{
-          maxWidth: 'min(660px, 74%)',
+          maxWidth: timelineCardWidth,
           display: 'flex',
           flexDirection: 'row-reverse',
           alignItems: 'flex-end',
@@ -49,7 +50,7 @@ function TimelineBubble({
             px: 1.5,
             py: 1.1,
             minWidth: 0,
-            borderRadius: '16px 16px 6px 16px',
+            borderRadius: '16px',
             color: 'text.primary',
             ...glassSx(theme, 'card'),
             ...(selected ? {
@@ -249,6 +250,7 @@ function TimelineBubble({
               <Typography key={tag} sx={{ fontSize: 11 }}>#{tag}</Typography>
             ))}
           </Stack>
+          {assistantItems?.length > 0 && <AssistantBubble items={assistantItems} actions={assistant} />}
         </Box>
       </Box>
     </Box>

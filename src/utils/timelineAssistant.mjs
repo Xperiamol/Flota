@@ -93,6 +93,19 @@ export function sourceKeyOf(item) {
   return `${item.type === 'todo' ? 'todo' : 'note'}:${id}`
 }
 
+export function partitionAssistantItems(items) {
+  const standalone = []
+  const bySource = new Map()
+  for (const item of items) {
+    if (!item.sourceKey) standalone.push(item)
+    else {
+      if (!bySource.has(item.sourceKey)) bySource.set(item.sourceKey, [])
+      bySource.get(item.sourceKey).push(item)
+    }
+  }
+  return { standalone, bySource }
+}
+
 const assistantItem = (kind, key, time, fields = {}) => ({
   id: `assistant:${kind}:${key}`, type: 'assistant', kind, time, ...fields,
 })
@@ -155,8 +168,9 @@ export function buildAssistantItems({ items, notes, todos, handled, replies, pre
   }
 
   if (aiReady && !prefs.reply && !prefs.replyAsked && items.length) {
-    const latest = items.reduce((a, b) => a.time > b.time ? a : b)
-    result.push(assistantItem('invite', 'reply', latest.time + 3))
+    const latest = items.filter((item) => sourceKeyOf(item) && !isLockedContent(item.raw?.content))
+      .reduce((a, b) => !a || b.time > a.time ? b : a, null)
+    if (latest) result.push(assistantItem('invite', 'reply', latest.time + 3, { sourceKey: sourceKeyOf(latest) }))
   }
 
   return result.sort((a, b) => a.time - b.time)

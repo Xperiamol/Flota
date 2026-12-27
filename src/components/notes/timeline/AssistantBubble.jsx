@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Box, Button, ButtonBase, Stack, Typography } from '@mui/material'
+import { Box, Button, ButtonBase, Stack, Typography, alpha } from '@mui/material'
 import { keyframes } from '@mui/system'
-import { Close } from '../../common/AppIcons'
+import { Add, Check, Close, RadioButtonUnchecked } from '../../common/AppIcons'
 import FlotaFace from '../../common/FlotaFace'
 import PanelIconButton from '../../common/PanelIconButton'
+import useStore from '../../../store/useStore'
 import { shortDueLabel } from '../../../utils/todoDisplayUtils'
 
-const arrive = keyframes`
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+export const timelineCardWidth = 'min(660px, 74%)'
+const swept = new Set()
+const sweep = keyframes`
+  0% { transform: translateX(-110%); opacity: 0; }
+  20%, 75% { opacity: 1; }
+  100% { transform: translateX(110%); opacity: 0; }
 `
 
 const typing = keyframes`
@@ -18,56 +22,96 @@ const typing = keyframes`
 
 const textSx = { fontSize: 14, lineHeight: 1.55, overflowWrap: 'anywhere' }
 const labelSx = { fontSize: 12, color: 'text.secondary' }
-const rowSx = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 0.75, py: 0.25 }
-const actionSx = { minWidth: 0, minHeight: 26, px: 0.75, py: 0, fontSize: 12 }
+const gridSx = { display: 'grid', gridTemplateColumns: '22px minmax(0, 1fr) auto', columnGap: '8px', alignItems: 'start' }
+const actionSx = { minWidth: 0, minHeight: 24, p: 0, fontSize: 12 }
 const quietActionSx = { ...actionSx, color: 'text.secondary' }
 const motionQuery = '@media (prefers-reduced-motion: no-preference)'
+const iconSx = { width: 22, height: 22, display: 'grid', placeItems: 'center' }
+const dismissSx = { mr: '-3px', '& svg': { fontSize: 16 } }
 
 const MOODS = { reply: 'calm', pending: 'thinking', followup: 'curious', due: 'attentive', week: 'happy', invite: 'curious' }
 
-export default function AssistantBubble({ item, glassCard, clock, actions, onOpenNote }) {
-  const canDismiss = item.kind === 'reply' || item.kind === 'followup' || item.kind === 'week'
-  const animate = item.fresh && Date.now() - item.at < 1000
+export default function AssistantBubble({ items, glassCard, clock, actions }) {
+  const paper = useStore((state) => state.backgroundPattern === 'paper')
+  if (glassCard) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.25 }}>
+        <Box sx={{ ...glassCard, borderRadius: '16px', maxWidth: timelineCardWidth, px: 1.5, py: 1.1, minWidth: 0 }}>
+          <Hint item={items[0]} clock={clock} actions={actions} />
+        </Box>
+      </Box>
+    )
+  }
+  const isolate = (event) => event.stopPropagation()
+  return (
+    <Box data-assistant-layer="" onClick={isolate} onDoubleClick={isolate} onContextMenu={isolate}
+      sx={(theme) => {
+        const primary = theme.palette.primary.main
+        const purple = theme.palette.mode === 'dark' ? '#a690d8' : '#957ac4'
+        const second = paper ? '#bf915a' : purple
+        return {
+          position: 'relative', cursor: 'default', mt: 1, mx: '-7px', mb: 'calc(6px - 8.8px)',
+          p: '6px', borderRadius: '10px', isolation: 'isolate', overflow: 'hidden',
+          background: `linear-gradient(105deg, ${alpha(primary, .12)}, ${alpha(second, .10)} 53%, transparent)`,
+          '&::before': {
+            content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', padding: '1px', pointerEvents: 'none',
+            background: `linear-gradient(105deg, ${alpha(primary, .32)}, ${alpha(second, .22)}, ${alpha(second, .06)})`,
+            mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', maskComposite: 'exclude',
+          },
+        }
+      }}>
+      {items.map((item) => <Hint key={item.id} item={item} actions={actions} />)}
+    </Box>
+  )
+}
 
-  // 办完一件，笑一下
+function Hint({ item, clock, actions }) {
+  const heading = item.kind === 'due' ? '今天要处理的' : item.kind === 'week' ? '上周小结' : null
+  const canDismiss = item.kind === 'reply' || item.kind === 'week'
+  const [adding, setAdding] = useState(new Set())
+  const [shine, setShine] = useState(false)
   const [cheering, setCheering] = useState(false)
+  const sweepKey = item.at == null ? item.id : `${item.id}:${item.at}`
+
+  useEffect(() => {
+    if (item.kind === 'pending' || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+    if (swept.has(sweepKey)) return
+    const timer = setTimeout(() => {
+      if (swept.has(sweepKey)) return
+      swept.add(sweepKey)
+      setShine(true)
+    }, 420)
+    return () => clearTimeout(timer)
+  }, [item.kind, sweepKey])
+
   useEffect(() => {
     if (!cheering) return undefined
     const timer = setTimeout(() => setCheering(false), 1500)
     return () => clearTimeout(timer)
   }, [cheering])
 
-  return (
-    <Box sx={{ display: 'flex', justifyContent: 'flex-start', mb: 1.25 }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, maxWidth: 'min(560px, 74%)' }}>
-        {/* 脸和关闭按钮都对着第一行字的中线 */}
-        <FlotaFace mood={cheering ? 'happy' : MOODS[item.kind]} playful sx={{ mt: '4px' }} />
-        <Box sx={{
-          ...glassCard,
-          backgroundImage: 'none',
-          borderRadius: '6px 16px 16px 16px',
-          color: 'text.primary',
-          minWidth: 0,
-          px: 1.5,
-          py: 1.1,
-          position: 'relative',
-          '& .assistant-dismiss': { opacity: 0 },
-          '&:hover .assistant-dismiss, &:focus-within .assistant-dismiss': { opacity: 1 },
-          '@media (hover: none)': { '& .assistant-dismiss': { opacity: 1 } },
-          [motionQuery]: animate ? { animation: `${arrive} 180ms ease-out both` } : {},
-        }}>
-          <Stack direction="row" spacing={1} sx={{ mb: 0.35, height: 18, alignItems: 'center', pr: canDismiss ? 2.25 : 0 }}>
-            <Typography sx={{ ...labelSx, fontWeight: 600 }}>Flota</Typography>
-            <Typography sx={labelSx}>{clock}</Typography>
-          </Stack>
-          {canDismiss && (
-            <Box className="assistant-dismiss" sx={{ position: 'absolute', top: 7, right: 6 }}>
-              <PanelIconButton title="关闭消息" size="sm" onClick={() => actions.dismiss(item)}>
-                <Close />
-              </PanelIconButton>
-            </Box>
-          )}
+  async function add(entry) {
+    setAdding((current) => new Set(current).add(entry.key))
+    await actions.convert(entry)
+    setAdding((current) => {
+      const next = new Set(current)
+      next.delete(entry.key)
+      return next
+    })
+  }
 
+  return (
+    <Box data-assistant-kind={item.kind} sx={{ position: 'relative', isolation: 'isolate', '& + &': { mt: 0.75 } }}>
+      <Box sx={gridSx}>
+        <Box sx={iconSx}><FlotaFace size={22} mood={cheering ? 'happy' : MOODS[item.kind]} playful /></Box>
+        <Box sx={{ minWidth: 0 }}>
+          {heading && (
+            <Stack direction="row" spacing={1} alignItems="baseline">
+              <Typography sx={{ ...textSx, fontWeight: 650 }}>{heading}</Typography>
+              <Typography sx={labelSx}>{clock}</Typography>
+            </Stack>
+          )}
+          {item.kind === 'followup' && <Typography sx={{ ...labelSx, lineHeight: '22px' }}>{item.entries.length} 件事可以记成待办</Typography>}
           {item.kind === 'reply' && <Typography sx={{ ...textSx, whiteSpace: 'pre-wrap' }}>{item.text}</Typography>}
 
           {item.kind === 'pending' && (
@@ -81,57 +125,6 @@ export default function AssistantBubble({ item, glassCard, clock, actions, onOpe
             </Stack>
           )}
 
-          {item.kind === 'followup' && (
-            <>
-              <Typography sx={textSx}>这条里提到了要做的事</Typography>
-              {item.entries.map((entry) => (
-                <Box key={entry.key} sx={rowSx}>
-                  <ButtonBase onClick={() => onOpenNote(entry)} sx={{ flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 0.5 }}>
-                    <Typography sx={textSx}>{entry.text}</Typography>
-                  </ButtonBase>
-                  {entry.label && <Typography sx={labelSx}>{entry.label}</Typography>}
-                  <Stack direction="row" spacing={0.25}>
-                    <Button sx={actionSx} onClick={() => actions.convert(entry)}>建待办</Button>
-                    <Button sx={quietActionSx} color="inherit" onClick={() => actions.ignore(entry)}>不用</Button>
-                  </Stack>
-                </Box>
-              ))}
-            </>
-          )}
-
-          {item.kind === 'due' && (
-            <>
-              <Typography sx={textSx}>今天要处理的</Typography>
-              {item.entries.map((todo) => (
-                <Box key={todo.id} sx={rowSx}>
-                  <Typography sx={{ ...textSx, flex: '1 1 auto', minWidth: 0 }}>{todo.content || todo.title || '未命名待办'}</Typography>
-                  <Typography sx={labelSx}>{shortDueLabel(todo)}</Typography>
-                  <Stack direction="row" spacing={0.25}>
-                    <Button sx={actionSx} onClick={() => { setCheering(true); actions.complete(todo.id) }}>完成</Button>
-                    {/* 重复待办改截止日会挪动整个周期，只给完成 */}
-                    {(!todo.repeat_type || todo.repeat_type === 'none') && (
-                      <Button sx={quietActionSx} color="inherit" onClick={() => actions.postpone(todo)}>推到明天</Button>
-                    )}
-                  </Stack>
-                </Box>
-              ))}
-              {item.more > 0 && <Typography sx={labelSx}>还有 {item.more} 件</Typography>}
-            </>
-          )}
-
-          {item.kind === 'week' && (
-            <>
-              <Typography sx={textSx}>{'上周' + [
-                item.written > 0 && `记了 ${item.written} 条笔记`,
-                item.done > 0 && `办完 ${item.done} 件待办`,
-              ].filter(Boolean).join('，')}</Typography>
-              {item.titles.map((title, index) => (
-                <Typography key={index} sx={labelSx} noWrap>✓ {title}</Typography>
-              ))}
-              {item.more > 0 && <Typography sx={labelSx}>还有 {item.more} 件</Typography>}
-            </>
-          )}
-
           {item.kind === 'invite' && (
             <>
               <Typography sx={textSx}>要我在你记下东西后回一句吗？会用你配置的 AI，只发送刚记的那一条。</Typography>
@@ -142,7 +135,55 @@ export default function AssistantBubble({ item, glassCard, clock, actions, onOpe
             </>
           )}
         </Box>
+        {canDismiss && (
+          <PanelIconButton sx={dismissSx} title="关闭消息" size="sm" onClick={() => actions.dismiss(item)}><Close /></PanelIconButton>
+        )}
       </Box>
+      {item.kind === 'followup' && item.entries.map((entry) => {
+        const checked = adding.has(entry.key)
+        return (
+          <Box key={entry.key} sx={{ ...gridSx, mt: 0.75 }}>
+            <ButtonBase disabled={checked} onClick={() => add(entry)} sx={{
+              gridColumn: '1 / 3', display: 'grid', gridTemplateColumns: '22px minmax(0, 1fr)',
+              gap: '8px', alignItems: 'start', textAlign: 'left', borderRadius: 1,
+            }}>
+              <Box sx={{ ...iconSx, color: checked ? 'success.main' : 'primary.main' }}>
+                <Box sx={{ width: 18, height: 18, border: '1px dashed currentColor', borderRadius: '50%', display: 'grid', placeItems: 'center' }}>
+                  {checked ? <Check sx={{ fontSize: 13 }} /> : <Add sx={{ fontSize: 13 }} />}
+                </Box>
+              </Box>
+              <Typography sx={textSx}>{entry.text}{entry.label && <Box component="span" sx={{ ...labelSx, ml: 0.75 }}>{entry.label}</Box>}</Typography>
+            </ButtonBase>
+            <PanelIconButton sx={dismissSx} title="忽略这件事" size="sm" disabled={checked} onClick={() => actions.ignore(entry)}><Close /></PanelIconButton>
+          </Box>
+        )
+      })}
+      {item.kind === 'due' && item.entries.map((todo) => (
+        <Box key={todo.id} sx={{ ...gridSx, mt: 0.75 }}>
+          <PanelIconButton title="完成" size="sm" onClick={() => { setCheering(true); actions.complete(todo.id) }}>
+            <RadioButtonUnchecked />
+          </PanelIconButton>
+          <Box>
+            <Typography sx={textSx}>{todo.content || todo.title || '未命名待办'}</Typography>
+            <Typography sx={{ ...labelSx, color: 'error.main' }}>{shortDueLabel(todo)}</Typography>
+          </Box>
+          {(!todo.repeat_type || todo.repeat_type === 'none') && (
+            <Button sx={quietActionSx} onClick={() => actions.postpone(todo)}>推到明天</Button>
+          )}
+        </Box>
+      ))}
+      {item.kind === 'week' && (
+        <Box sx={{ ml: '30px', mt: 0.5 }}>
+          <Typography sx={textSx}>{[item.written > 0 && `记了 ${item.written} 条笔记`, item.done > 0 && `办完 ${item.done} 件待办`].filter(Boolean).join('，')}</Typography>
+          {item.titles.map((title, index) => <Typography key={index} sx={labelSx} noWrap>✓ {title}</Typography>)}
+        </Box>
+      )}
+      {item.more > 0 && <Typography sx={{ ...labelSx, ml: '30px' }}>还有 {item.more} 件</Typography>}
+      {shine && <Box aria-hidden onAnimationEnd={() => setShine(false)} sx={{
+        pointerEvents: 'none', position: 'absolute', inset: '8px 0 0 30px', zIndex: -1,
+        display: 'none', background: 'linear-gradient(105deg, transparent 25%, rgba(185,155,234,.25), transparent 75%)',
+        [motionQuery]: { display: 'block', animation: `${sweep} 1100ms ease-in-out both` },
+      }} />}
     </Box>
   )
 }

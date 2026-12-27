@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   DIGEST_KEY, PREFS_KEY, REPLIES_KEY, buildAssistantItems, buildReplyMessages,
-  digestAt, parseReply, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
+  digestAt, parseReply, partitionAssistantItems, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
 } from '../../src/utils/timelineAssistant.mjs'
 
 const now = new Date(2026, 11, 24, 10)
@@ -35,6 +35,9 @@ test('groups follow-ups next to their source and excludes locked or absent sourc
   assert.deepEqual(cards.map(({ kind, time }) => [kind, time]), [
     ['followup', items[0].time + 1], ['reply', items[0].time + 2],
   ])
+  const { standalone, bySource } = partitionAssistantItems(cards)
+  assert.deepEqual(standalone, [])
+  assert.deepEqual(bySource.get('note:n1'), cards)
   assert.deepEqual(cards[0].entries.map(({ text }) => text), ['补一下测试', '发一下报价'])
 })
 
@@ -71,6 +74,7 @@ test('honors handled keys, the latest three sources per day, and preferences', (
     'note:n5', 'note:n2', 'note:n3', 'note:n4',
   ])
   assert.equal(answers.at(-1).kind, 'invite')
+  assert.equal(answers.at(-1).sourceKey, 'note:n6')
   assert.equal(answers.at(-1).time, record(notes.at(-1)).time + 3)
   assert.deepEqual(build({
     notes, aiReady: true, todos: [{ due_date: '2026-12-24' }],

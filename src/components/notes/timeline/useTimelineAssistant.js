@@ -15,6 +15,8 @@ const PREFS_EVENT = 'timeline:assistant-prefs'
 const REPLY_EVENT = 'timeline:assistant-reply'
 const requested = new Set()
 const inFlight = new Set()
+const converting = new Set()
+const HANDLED_EVENT = 'timeline:assistant-handled'
 
 function readHandled() {
   try { return new Set(JSON.parse(localStorage.getItem(HANDLED_KEY) || '[]')) } catch { return new Set() }
@@ -30,11 +32,11 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     const now = new Date()
     return { now, digestTime: digestAt(localStorage, now), weekTime: weekAt(localStorage, now) }
   })
-  const freshReplies = useRef(new Map())
   const updatingTodos = useRef(new Set())
-  const converting = useRef(new Set())
 
   useEffect(() => {
+    const syncHandled = () => setHandled(readHandled())
+    window.addEventListener(HANDLED_EVENT, syncHandled)
     const syncPrefs = () => setPrefs(readPrefs(localStorage))
     const syncStorage = ({ key }) => {
       if (key === PREFS_KEY || key === null) syncPrefs()
@@ -43,7 +45,6 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     }
     const syncReply = ({ detail }) => {
       if (detail?.at != null) {
-        freshReplies.current.set(detail.sourceKey, detail.at)
         setReplies(detail.replies)
       }
       setPending(new Set(inFlight))
@@ -52,6 +53,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     window.addEventListener(REPLY_EVENT, syncReply)
     window.addEventListener('storage', syncStorage)
     return () => {
+      window.removeEventListener(HANDLED_EVENT, syncHandled)
       window.removeEventListener(PREFS_EVENT, syncPrefs)
       window.removeEventListener(REPLY_EVENT, syncReply)
       window.removeEventListener('storage', syncStorage)
@@ -92,9 +94,6 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
 
   const assistantItems = useMemo(() => {
     const cards = buildAssistantItems({ items, notes, todos, handled, replies, prefs, aiReady, ...clock })
-    for (const card of cards) {
-      if (card.kind === 'reply' && freshReplies.current.get(card.sourceKey) === card.at) card.fresh = true
-    }
     if (pending.size && prefs.reply) {
       for (const item of items) {
         const sourceKey = sourceKeyOf(item)
@@ -114,11 +113,13 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     }
     try { localStorage.setItem(HANDLED_KEY, JSON.stringify([...next].slice(-500))) } catch { /* Keep the current view responsive. */ }
     setHandled(next)
+    window.dispatchEvent(new Event(HANDLED_EVENT))
   }
 
   async function convert(entry) {
-    if (converting.current.has(entry.key)) return
-    converting.current.add(entry.key)
+    if (converting.has(entry.key)) return
+    converting.add(entry.key)
+    await new Promise((resolve) => setTimeout(resolve, 400))
     markHandled([entry])
     try {
       await createTodo(followUpToTodo(entry))
@@ -130,7 +131,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       markHandled([entry], false)
       notifyError(error?.message || '建待办失败')
     } finally {
-      converting.current.delete(entry.key)
+      converting.delete(entry.key)
     }
   }
 

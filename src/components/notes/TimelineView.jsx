@@ -61,7 +61,7 @@ import { detailPopoverModifiers, placeDetailPopover } from '../../utils/detailPo
 import TodoEditDialog from '../todos/TodoEditDialog'
 import AssistantBubble from './timeline/AssistantBubble'
 import useTimelineAssistant from './timeline/useTimelineAssistant'
-import { sourceKeyOf } from '../../utils/timelineAssistant.mjs'
+import { partitionAssistantItems, sourceKeyOf } from '../../utils/timelineAssistant.mjs'
 import TimelineAudioPlayers from './timeline/TimelineAudioPlayers'
 import TimelineBubble from './timeline/TimelineBubble'
 import TimelineComposer from './timeline/TimelineComposer'
@@ -604,10 +604,13 @@ const TimelineView = ({ onTodoUpdated }) => {
     && (timelineFilter?.quickMode || 'all') === 'all'
     && isDefaultTimelineTypes(timelineFilter?.types)
   const dateRange = timelineFilter?.dateRange || 'all'
+  const { standalone, bySource: sourceHints } = useMemo(
+    () => partitionAssistantItems(showAssistant ? assistantItems : []), [assistantItems, showAssistant]
+  )
   const allGroups = useMemo(() => {
-    const visibleAssistant = showAssistant ? assistantItems.filter((item) => inDateRange(item.time, dateRange)) : []
+    const visibleAssistant = standalone.filter((item) => inDateRange(item.time, dateRange))
     return groupItemsByDay([...timelineItems, ...visibleAssistant].sort((a, b) => a.time - b.time))
-  }, [assistantItems, timelineItems, showAssistant, dateRange])
+  }, [standalone, timelineItems, dateRange])
   const dayCounts = useMemo(
     () => new Map(allGroups.filter((group) => group.records.length).map((group) => [group.key, group.records.length])),
     [allGroups]
@@ -629,8 +632,8 @@ const TimelineView = ({ onTodoUpdated }) => {
     const over = count - renderLimit
     if (over <= RENDER_BATCH) return groups
     const [first, ...rest] = groups
-    const hiddenSources = new Set(first.records.slice(0, over).map(sourceKeyOf))
-    const items = first.items.filter((item) => !hiddenSources.has(item.sourceKey || sourceKeyOf(item)))
+    const hiddenIds = new Set(first.records.slice(0, over).map((item) => item.id))
+    const items = first.items.filter((item) => !hiddenIds.has(item.id))
     return [{ ...first, items, truncated: true }, ...rest]
   }, [allGroups, renderLimit])
   const hasEarlier = groupedItems.length < allGroups.length || Boolean(groupedItems[0]?.truncated)
@@ -1090,16 +1093,7 @@ const TimelineView = ({ onTodoUpdated }) => {
   ), [])
 
   const renderBubble = (item) => (item.type === 'assistant' ? (
-    <AssistantBubble
-      item={item}
-      clock={formatClock(item.time)}
-      glassCard={glassCard}
-      actions={assistant}
-      onOpenNote={(entry) => {
-        closeDetail()
-        handleOpenItem({ type: 'note', rawId: entry.noteId })
-      }}
-    />
+    <AssistantBubble items={[item]} clock={formatClock(item.time)} glassCard={glassCard} actions={assistant} />
   ) : (
     <TimelineBubble
       item={item}
@@ -1108,6 +1102,8 @@ const TimelineView = ({ onTodoUpdated }) => {
       previewFailed={Boolean(failedWhiteboardPreviews[item.whiteboardPreviewUrl])}
       displayImageSrc={getDisplayImageSrc}
       resolvedAudios={resolvedAudios}
+      assistantItems={sourceHints.get(sourceKeyOf(item))}
+      assistant={assistant}
       {...bubbleHandlers}
     />
   ))
