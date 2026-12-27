@@ -53,6 +53,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
   const [handled, setHandled] = useState(readHandled)
   const [aiReady, setAiReady] = useState(false)
   const [pending, setPending] = useState(() => new Set(inFlight))
+  const [leaving, setLeaving] = useState(() => new Set())
   const [clock, setClock] = useState(() => {
     const now = new Date()
     return { now, digestTime: digestAt(localStorage, now), weekTime: weekAt(localStorage, now) }
@@ -73,10 +74,23 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       if (key === HANDLED_KEY || key === null) setHandled(readHandled())
     }
     const syncReply = ({ detail }) => {
-      if (detail?.at != null) {
-        setReplies(detail.replies)
+      if (detail?.at != null) setReplies(detail.replies)
+      if (!detail?.silent) {
+        setPending(new Set(inFlight))
+        return
       }
-      setPending(new Set(inFlight))
+      // 没什么可说：表情先淡掉再收走
+      const change = (on) => setLeaving((current) => {
+        const next = new Set(current)
+        if (on) next.add(detail.silent)
+        else next.delete(detail.silent)
+        return next
+      })
+      change(true)
+      setTimeout(() => {
+        setPending(new Set(inFlight))
+        change(false)
+      }, 240)
     }
     window.addEventListener(PREFS_EVENT, syncPrefs)
     window.addEventListener(REPLY_EVENT, syncReply)
@@ -127,12 +141,13 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       for (const item of items) {
         const sourceKey = sourceKeyOf(item)
         if (pending.has(sourceKey) && !isLockedContent(item.raw?.content)) {
-          cards.push({ id: `assistant:pending:${sourceKey}`, type: 'assistant', kind: 'pending', time: item.time + 2, sourceKey })
+          // 和正式回复用同一个 id：卡片从表情长出来，而不是换一张
+          cards.push({ id: `assistant:reply:${sourceKey}`, type: 'assistant', kind: 'pending', leaving: leaving.has(sourceKey), time: item.time + 2, sourceKey })
         }
       }
     }
     return cards
-  }, [items, notes, todos, handled, replies, reviews, prefs, hintState, aiReady, clock, pending])
+  }, [items, notes, todos, handled, replies, reviews, prefs, hintState, aiReady, clock, pending, leaving])
 
   const shown = useCallback((item) => {
     if (item.kind === 'pending' || item.kind === 'invite') return
@@ -337,7 +352,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     requested.add(sourceKey)
     inFlight.add(sourceKey)
     window.dispatchEvent(new CustomEvent(REPLY_EVENT))
-    let detail
+    let detail = { silent: sourceKey }
     try {
       const { notes, todos } = latest.current
       const context = prefs.useHistory ? { related: await relatedNotes(text, notes), todos } : {}

@@ -1,5 +1,5 @@
 import { tr } from '../../../utils/tr.mjs'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Box, Button, ButtonBase, Stack, Typography, alpha } from '@mui/material'
 import { keyframes } from '@mui/system'
 import { Add, Check, Close, RadioButtonUnchecked } from '../../common/AppIcons'
@@ -56,18 +56,7 @@ const auroraSx = (theme, paper, { fill, edge }) => {
 
 export default function AssistantBubble({ items, clock, actions }) {
   const paper = useStore((state) => state.backgroundPattern === 'paper')
-  if (items[0].kind !== 'followup') {
-    return (
-      <Box sx={{ display: 'flex', mb: 1.25 }}>
-        <Box data-assistant-message="" sx={(theme) => ({
-          ...auroraSx(theme, paper, { fill: theme.palette.mode === 'dark' ? 0.16 : 0.1, edge: 0.55 }),
-          borderRadius: '16px', borderBottomLeftRadius: '6px', maxWidth: timelineCardWidth, px: 1.5, py: 1.1, minWidth: 0,
-        })}>
-          <Hint item={items[0]} clock={clock} actions={actions} />
-        </Box>
-      </Box>
-    )
-  }
+  if (items[0].kind !== 'followup') return <Message item={items[0]} clock={clock} actions={actions} paper={paper} />
   const isolate = (event) => event.stopPropagation()
   return (
     <Box data-assistant-layer="" onClick={isolate} onDoubleClick={isolate} onContextMenu={isolate}
@@ -79,6 +68,89 @@ export default function AssistantBubble({ items, clock, actions }) {
     </Box>
   )
 }
+
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const easing = 'cubic-bezier(0.2, 0, 0, 1)'
+const FRESH_MS = 4000
+
+/** 左边的一条消息。想的时候只有一张脸，想好了卡片从脸那里长出来；没话说就收走。 */
+function Message({ item, clock, actions, paper }) {
+  const rowRef = useRef(null)
+  const cardRef = useRef(null)
+  const contentRef = useRef(null)
+  const thinkingSize = useRef(null)
+  const [shine, setShine] = useState(false)
+  const thinking = item.kind === 'pending'
+
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    const content = contentRef.current
+    const { offsetWidth: width, offsetHeight: height } = card
+    if (thinking) {
+      thinkingSize.current = { width, height }
+      return undefined
+    }
+    const from = thinkingSize.current
+    thinkingSize.current = null
+    if (calm() || (!from && !(Date.now() - item.at < FRESH_MS))) return undefined
+    if (!from) {
+      const enter = card.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing })
+      enter.onfinish = () => setShine(true)
+      return () => enter.cancel()
+    }
+    // 里面的文字先按最终宽度排好，长的过程中不会重新折行
+    content.style.width = `${Math.ceil(content.getBoundingClientRect().width)}px`
+    card.style.overflow = 'hidden'
+    const reset = () => { content.style.width = ''; card.style.overflow = '' }
+    const grow = card.animate([
+      { width: `${from.width}px`, height: `${from.height}px` }, { width: `${width}px`, height: `${height}px` },
+    ], { duration: 340, easing })
+    const reveals = [...content.querySelectorAll('[data-reveal]')].map((node, index) => (
+      node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 120 + Math.min(index, 4) * 45, easing, fill: 'backwards' })))
+    grow.onfinish = () => { reset(); setShine(true) }
+    return () => {
+      grow.cancel()
+      reveals.forEach((animation) => animation.cancel())
+      reset()
+    }
+    // 只在“想完了”的那一刻播
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thinking])
+
+  useEffect(() => {
+    if (!item.leaving || calm()) return undefined
+    const row = rowRef.current
+    row.style.overflow = 'hidden'
+    const leave = row.animate([
+      { height: `${row.offsetHeight}px`, marginBottom: '10px', opacity: 1 }, { height: 0, marginBottom: 0, opacity: 0 },
+    ], { duration: 220, easing, fill: 'forwards' })
+    return () => leave.cancel()
+  }, [item.leaving])
+
+  return (
+    <Box ref={rowRef} sx={{ display: 'flex', alignItems: 'flex-start', mb: 1.25 }}>
+      <Box ref={cardRef} data-assistant-message="" sx={(theme) => ({
+        ...(!thinking && auroraSx(theme, paper, { fill: theme.palette.mode === 'dark' ? 0.16 : 0.1, edge: 0.55 })),
+        boxSizing: 'border-box', borderRadius: '16px', borderBottomLeftRadius: '6px', maxWidth: timelineCardWidth, px: 1.5, py: 1.1, minWidth: 0,
+      })}>
+        <Box ref={contentRef}><Hint item={item} clock={clock} actions={actions} /></Box>
+        {shine && (
+          <Box aria-hidden sx={{ position: 'absolute', inset: 0, zIndex: -1, borderRadius: 'inherit', overflow: 'hidden', pointerEvents: 'none' }}>
+            <Sweep onEnd={() => setShine(false)} />
+          </Box>
+        )}
+      </Box>
+    </Box>
+  )
+}
+
+const Sweep = ({ onEnd }) => (
+  <Box aria-hidden onAnimationEnd={onEnd} sx={{
+    pointerEvents: 'none', position: 'absolute', inset: 0, zIndex: -1,
+    display: 'none', background: 'linear-gradient(105deg, transparent 25%, rgba(185,155,234,.22), transparent 75%)',
+    [motionQuery]: { display: 'block', animation: `${sweep} 1100ms ease-in-out both` },
+  }} />
+)
 
 const AddMark = ({ checked }) => (
   <Box sx={{ ...iconSx, color: checked ? 'success.main' : 'primary.main' }}>
@@ -137,18 +209,15 @@ function Hint({ item, clock, actions }) {
   const [adding, setAdding] = useState(new Set())
   const [shine, setShine] = useState(false)
   const [cheering, setCheering] = useState(false)
-  const sweepKey = item.at == null ? item.id : `${item.id}:${item.at}`
 
   useEffect(() => {
-    if (item.kind === 'pending' || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-    if (swept.has(sweepKey)) return
+    if (item.kind !== 'followup' || calm() || swept.has(id)) return undefined
     const timer = setTimeout(() => {
-      if (swept.has(sweepKey)) return
-      swept.add(sweepKey)
+      swept.add(id)
       setShine(true)
     }, 420)
     return () => clearTimeout(timer)
-  }, [item.kind, sweepKey])
+  }, [item.kind, id])
 
   useEffect(() => {
     if (!cheering) return undefined
@@ -196,7 +265,7 @@ function Hint({ item, clock, actions }) {
       onClickCapture={(event) => { if (menu && !event.target.closest('[role=menu]')) event.stopPropagation() }} sx={{ '--lead': `${lead}px`, position: 'relative', isolation: 'isolate', '& + &': { mt: 0.75 } }}>
       <Box sx={gridSx}>
         <Box sx={iconSx}><FlotaFace size={lead} mood={cheering ? 'cheer' : assistantMood(item)} playful sx={{ my: '-3px' }} /></Box>
-        <Box sx={{ minWidth: 0 }}>
+        <Box data-reveal="" sx={{ minWidth: 0 }}>
           {heading && (
             <Stack direction="row" spacing={1} alignItems="baseline"
               component={item.kind === 'week' ? ButtonBase : 'div'}
@@ -236,7 +305,7 @@ function Hint({ item, clock, actions }) {
       {speaks && item.refs.map((ref) => {
         const label = actions.refLabel(ref)
         return label && (
-          <ButtonBase key={ref} data-assistant-ref="" onClick={() => actions.openRef(ref, item)} sx={{ ...gridSx, width: '100%', textAlign: 'left', borderRadius: 1, mt: 0.75 }}>
+          <ButtonBase key={ref} data-reveal="" data-assistant-ref="" onClick={() => actions.openRef(ref, item)} sx={{ ...gridSx, width: '100%', textAlign: 'left', borderRadius: 1, mt: 0.75 }}>
             <Box sx={{ ...iconSx, color: 'text.secondary' }}><FlotaNoteIcon sx={{ fontSize: 16 }} /></Box>
             <Typography noWrap sx={{ ...labelSx, lineHeight: '22px' }}>{label}</Typography>
           </ButtonBase>
@@ -245,7 +314,7 @@ function Hint({ item, clock, actions }) {
       {speaks && item.suggestions.map((suggestion) => {
         const checked = adding.has(suggestion.text)
         return (
-          <ButtonBase key={suggestion.text} data-assistant-suggestion="" disabled={checked} onClick={() => take(suggestion)}
+          <ButtonBase key={suggestion.text} data-reveal="" data-assistant-suggestion="" disabled={checked} onClick={() => take(suggestion)}
             sx={{ ...gridSx, width: '100%', textAlign: 'left', borderRadius: 1, mt: 0.75 }}>
             <AddMark checked={checked} />
             <Typography sx={textSx}>{suggestion.text}{suggestion.due && <Box component="span" sx={{ ...labelSx, ml: 0.75 }}>{shortDueLabel({ due_date: suggestion.due })}</Box>}</Typography>
@@ -253,7 +322,7 @@ function Hint({ item, clock, actions }) {
         )
       })}
       {speaks && (
-        <Button sx={{ ...actionSx, ml: 'calc(var(--lead) + 8px)', mt: 0.5 }} onClick={() => actions.discuss(item)}>{tr('接着聊')}</Button>
+        <Button data-reveal="" sx={{ ...actionSx, ml: 'calc(var(--lead) + 8px)', mt: 0.5 }} onClick={() => actions.discuss(item)}>{tr('接着聊')}</Button>
       )}
       {item.kind === 'followup' && item.entries.map((entry) => {
         const checked = adding.has(entry.key)
@@ -305,11 +374,7 @@ function Hint({ item, clock, actions }) {
         { label: tr('关闭这类提示'), onClick: setPace('off', tr('已关闭这类提示')) },
         { label: tr('今天先收起'), onClick: setPace('today', tr('今天已收起')), hidden: item.kind !== 'due' && item.kind !== 'followup' },
       ]} />
-      {shine && <Box aria-hidden onAnimationEnd={() => setShine(false)} sx={{
-        pointerEvents: 'none', position: 'absolute', inset: '8px 0 0 calc(var(--lead) + 8px)', zIndex: -1,
-        display: 'none', background: 'linear-gradient(105deg, transparent 25%, rgba(185,155,234,.25), transparent 75%)',
-        [motionQuery]: { display: 'block', animation: `${sweep} 1100ms ease-in-out both` },
-      }} />}
+      {shine && <Sweep onEnd={() => setShine(false)} />}
     </Box>
   )
 }

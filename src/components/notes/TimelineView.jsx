@@ -694,9 +694,14 @@ const TimelineView = ({ onTodoUpdated }) => {
     })
   }, [timelineAudioSources])
 
+  const atBottomRef = useRef(true)
+  // 正在平滑滚回最新：途中离底还远，不能当成用户翻走了
+  const followingRef = useRef(false)
   const scrollToLatest = useCallback((behavior = 'smooth') => {
     const el = scrollRef.current
     if (!el) return
+    atBottomRef.current = true
+    followingRef.current = behavior === 'smooth'
     el.scrollTo({ top: el.scrollHeight, behavior })
   }, [])
 
@@ -704,7 +709,6 @@ const TimelineView = ({ onTodoUpdated }) => {
   // 第一次有内容 / 换了筛选：绘制前直接定位到最新，不出现“从头滚到底”的动画。
   // 停在底部时一直贴底：图片、录音加载完撑高内容也不会把最新一条顶上去。
   // 往上看历史时不打扰；只有自己刚记了一条才平滑滚回最新。
-  const atBottomRef = useRef(true)
   const prependAnchorRef = useRef(null) // 加载更早记录前，距底部的距离
   const jumpToDayRef = useRef(null)
   const filterKey = JSON.stringify(timelineFilter || {})
@@ -744,6 +748,7 @@ const TimelineView = ({ onTodoUpdated }) => {
     const node = dayRefs.current.get(dayKey)
     if (!node) return false
     atBottomRef.current = false
+    followingRef.current = false
     node.scrollIntoView({ block: 'start' })
     setFlashDayKey(dayKey)
     return true
@@ -765,6 +770,7 @@ const TimelineView = ({ onTodoUpdated }) => {
     const needed = allGroups.slice(index).reduce((sum, group) => sum + group.records.length, 0)
     // 跳转期间不贴底：扩大渲染范围会撑高内容，贴底逻辑会把视图拉回最新
     atBottomRef.current = false
+    followingRef.current = false
     if (needed > renderLimit) {
       jumpToDayRef.current = dayKey
       setRenderLimit(needed)
@@ -775,7 +781,9 @@ const TimelineView = ({ onTodoUpdated }) => {
 
   const handleListScroll = useCallback((event) => {
     const el = event.currentTarget
-    atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    if (nearBottom) followingRef.current = false
+    if (!followingRef.current) atBottomRef.current = nearBottom
     if (hasEarlier && el.scrollTop < 240 && prependAnchorRef.current == null) {
       prependAnchorRef.current = el.scrollHeight - el.scrollTop
       setRenderLimit((limit) => limit + RENDER_BATCH)
@@ -795,11 +803,20 @@ const TimelineView = ({ onTodoUpdated }) => {
     const el = scrollRef.current
     if (!content || !el) return undefined
     const observer = new ResizeObserver(() => {
-      if (atBottomRef.current && prependAnchorRef.current == null) el.scrollTop = el.scrollHeight
+      if (followingRef.current) scrollToLatest('smooth')
+      else if (atBottomRef.current && prependAnchorRef.current == null) el.scrollTop = el.scrollHeight
     })
     observer.observe(content)
-    return () => observer.disconnect()
-  }, [])
+    // 自己动手滚了就交还控制
+    const release = () => { followingRef.current = false }
+    el.addEventListener('wheel', release, { passive: true })
+    el.addEventListener('pointerdown', release)
+    return () => {
+      observer.disconnect()
+      el.removeEventListener('wheel', release)
+      el.removeEventListener('pointerdown', release)
+    }
+  }, [scrollToLatest])
 
   useEffect(() => {
     const handleScrollLatest = () => scrollToLatest('smooth')
