@@ -1,10 +1,11 @@
 const { registerIpcHandlers } = require('./helpers')
+const { tr } = require('../utils/mainTr')
 
 const registerShortcutHandlers = (getShortcutService) => {
   const wrap = (methodName, errorMsg) => async (event, ...args) => {
     try {
       const service = getShortcutService()
-      if (!service) throw new Error('快捷键服务未初始化')
+      if (!service) throw new Error(tr('快捷键服务未初始化'))
       const result = await service[methodName](...args)
       return { success: true, data: result }
     } catch (error) {

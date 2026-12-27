@@ -17,6 +17,7 @@ function serviceWith(fsOverrides = {}) {
     if (name === './documents') return require('../../electron/services/documents')
     if (name === 'fs') return fakeFs
     if (name === '../utils/atomicFile') return atomic.module.exports
+    if (name.endsWith('mainTr')) return require('../../electron/utils/mainTr')
     return require(name)
   } }
   vm.runInNewContext(source, context)

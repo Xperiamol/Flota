@@ -3,6 +3,7 @@
  * 一个 HTML 文件就是一个完整组件，同时也是存储格式与分享格式（.flota-widget.html）。
  */
 
+const { tr } = require('../../utils/mainTr');
 const MANIFEST_RE = /<script[^>]*type\s*=\s*["']application\/flota-widget["'][^>]*>([\s\S]*?)<\/script>/i;
 
 const SIZES = ['compact', 'medium', 'full'];
@@ -46,7 +47,7 @@ const parseManifest = (html) => {
   try {
     return { manifest: normalizeManifest(JSON.parse(match[1])), error: null, found: true };
   } catch (error) {
-    return { manifest: normalizeManifest({}), error: `组件清单不是合法 JSON：${error.message}`, found: true };
+    return { manifest: normalizeManifest({}), error: tr('组件清单不是合法 JSON：{0}', error.message), found: true };
   }
 };
 

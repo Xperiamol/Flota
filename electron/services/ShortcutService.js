@@ -1,5 +1,6 @@
 const { globalShortcut } = require('electron');
 const { DEFAULT_SHORTCUTS } = require('../utils/shortcutUtils');
+const { tr } = require('../utils/mainTr');
 
 const PLUGIN_SHORTCUT_SETTING_KEY = 'pluginShortcuts';
 
@@ -314,7 +315,7 @@ class ShortcutService {
     try {
       // 验证快捷键字符串格式
       if (!this.validateAccelerator(accelerator)) {
-        throw new Error(`无效的快捷键格式: ${accelerator}`);
+        throw new Error(tr('无效的快捷键格式: {0}', accelerator));
       }
 
       // 如果已经注册了这个快捷键，先取消注册
@@ -625,7 +626,7 @@ class ShortcutService {
     try {
       const defaultConfig = DEFAULT_SHORTCUTS[shortcutId];
       if (!defaultConfig) {
-        throw new Error(`未找到快捷键配置: ${shortcutId}`);
+        throw new Error(tr('未找到快捷键配置: {0}', shortcutId));
       }
 
       // 获取当前所有快捷键配置

@@ -16,6 +16,7 @@
 
 const { getInstance: getLogger } = require('../LoggerService');
 const { PROVIDER_ENDPOINTS, DEFAULT_PROVIDER } = require('./providers');
+const { tr } = require('../../utils/mainTr');
 const {
   cleanText,
   extractPayloads,
@@ -45,7 +46,7 @@ class WebSearchService {
 
   async _getConfig() {
     const result = await this.aiService.getConfig();
-    if (!result.success) throw new Error(result.error || '获取配置失败');
+    if (!result.success) throw new Error(result.error || tr('获取配置失败'));
     return result.data;
   }
 
@@ -61,13 +62,13 @@ class WebSearchService {
   async testConnection(configOverride = null) {
     const cfg = configOverride ? this._normalizeConfig(configOverride) : await this._getConfig();
     if (!isEnabledSetting(cfg.webSearchEnabled)) {
-      return { success: false, error: '请先开启联网搜索' };
+      return { success: false, error: tr('请先开启联网搜索') };
     }
     if (!cfg.webSearchApiKey) {
-      return { success: false, error: '请先填写联网搜索 API 密钥' };
+      return { success: false, error: tr('请先填写联网搜索 API 密钥') };
     }
     if ((cfg.webSearchProvider || DEFAULT_PROVIDER) === 'custom' && !String(cfg.webSearchApiUrl || '').trim()) {
-      return { success: false, error: '自定义搜索端点不能为空' };
+      return { success: false, error: tr('自定义搜索端点不能为空') };
     }
 
     const result = await this.search('最新 AI 新闻', { count: 3, configOverride: cfg });
@@ -77,8 +78,8 @@ class WebSearchService {
     return {
       success: true,
       message: result.results?.length
-        ? `联网搜索可用，返回 ${result.results.length} 条结果，首条：${first.title || first.url || '无标题'}`
-        : '联网搜索请求成功，但未返回结果',
+        ? tr('联网搜索可用，返回 {0} 条结果，首条：{1}', result.results.length, first.title || first.url || tr('无标题'))
+        : tr('联网搜索请求成功，但未返回结果'),
       results: result.results || []
     };
   }
@@ -110,7 +111,7 @@ class WebSearchService {
    */
   async search(query, opts = {}) {
     const q = String(query || '').trim();
-    if (!q) return { success: false, error: '搜索关键词为空' };
+    if (!q) return { success: false, error: tr('搜索关键词为空') };
 
     let cfg;
     try {
@@ -120,10 +121,10 @@ class WebSearchService {
     }
 
     if (!isEnabledSetting(cfg.webSearchEnabled)) {
-      return { success: false, error: '联网搜索未启用，请在设置中开启' };
+      return { success: false, error: tr('联网搜索未启用，请在设置中开启') };
     }
     if (!cfg.webSearchApiKey) {
-      return { success: false, error: '请先在设置中配置联网搜索 API 密钥' };
+      return { success: false, error: tr('请先在设置中配置联网搜索 API 密钥') };
     }
 
     const endpoint = this._resolveEndpoint(cfg);
@@ -164,7 +165,7 @@ class WebSearchService {
       }
       return { success: true, results };
     } catch (e) {
-      if (e && e.name === 'AbortError') return { success: false, error: '联网搜索已取消' };
+      if (e && e.name === 'AbortError') return { success: false, error: tr('联网搜索已取消') };
       this.logger.error('WebSearch', 'search failed', e);
       return { success: false, error: e.message };
     }

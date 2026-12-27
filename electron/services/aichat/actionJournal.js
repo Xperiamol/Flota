@@ -1,5 +1,6 @@
 const { isLockedNote, vaultPrefix } = require('../../utils/notePrivacy.mjs');
 const { getInstance: getLogger } = require('../LoggerService');
+const { tr } = require('../../utils/mainTr');
 
 const NOTE_CREATES = new Set(['create_note', 'save_document']);
 const NOTE_EDITS = new Set(['edit_note', 'edit_notes']);
@@ -134,7 +135,7 @@ function createActionJournal({ getDb, noteService, todoDAO, now = Date.now }) {
     try {
       return undoInDb(actionId, onChanged);
     } catch (error) {
-      return { success: false, error: `撤销失败：${error.message}` };
+      return { success: false, error: tr('撤销失败：{0}', error.message) };
     }
   }
 
@@ -146,39 +147,39 @@ function createActionJournal({ getDb, noteService, todoDAO, now = Date.now }) {
     let todosChanged = false;
     const result = db.transaction(() => {
       const action = db.prepare('SELECT undone_at FROM ai_action_journal WHERE action_id = ?').get(actionId);
-      if (!action) return { success: false, error: '找不到撤销记录，可能已过期' };
+      if (!action) return { success: false, error: tr('找不到撤销记录，可能已过期') };
       if (action.undone_at != null) return { success: true, already: true };
 
       const entries = db.prepare('SELECT * FROM ai_action_journal_entries WHERE action_id = ? ORDER BY seq').all(actionId);
-      if (!entries.length) return { success: false, error: '找不到可撤销的变更' };
+      if (!entries.length) return { success: false, error: tr('找不到可撤销的变更') };
       const todoIds = new Set(entries.filter((entry) => entry.kind === 'todo').map((entry) => entry.target_id));
       const readTodo = db.prepare('SELECT * FROM todos WHERE id = ? AND is_deleted = 0');
       const readChildren = db.prepare('SELECT id FROM todos WHERE parent_todo_id = ? AND is_deleted = 0');
       for (const { purged, kind, target_id: id, op, after } of entries) {
         const note = kind === 'note';
-        const label = `${note ? '笔记' : '待办'} #${id}`;
+        const label = note ? tr('笔记 #{0}', id) : tr('待办 #{0}', id);
         const row = note ? readNote(db, id) : readTodo.get(id);
         if (purged || !row || (note && isLockedNote(row))) {
-          return { success: false, error: `${label} 已上锁、已删除或不存在，无法撤销` };
+          return { success: false, error: tr('{0} 已上锁、已删除或不存在，无法撤销', label) };
         }
         if (snapshot(row, fieldsFor(kind, op)) !== after) {
-          return { success: false, error: `${label} 在 AI 执行后已被修改，无法撤销` };
+          return { success: false, error: tr('{0} 在 AI 执行后已被修改，无法撤销', label) };
         }
         if (!note && row.sync_id && readChildren.all(row.sync_id).some((child) => !todoIds.has(child.id))) {
-          return { success: false, error: `${label} 已添加子待办，无法撤销` };
+          return { success: false, error: tr('{0} 已添加子待办，无法撤销', label) };
         }
       }
 
       for (const { kind, target_id: id, op, before } of entries) {
         if (kind === 'todo') {
-          if (!todoDAO.softDelete(id)) throw new Error(`无法删除待办 #${id}`);
+          if (!todoDAO.softDelete(id)) throw new Error(tr('无法删除待办 #{0}', id));
           todosChanged = true;
         } else if (op === 'created') {
-          if (!noteDAO.softDelete(id, { includeLocked: false })) throw new Error(`无法删除笔记 #${id}`);
+          if (!noteDAO.softDelete(id, { includeLocked: false })) throw new Error(tr('无法删除笔记 #{0}', id));
           deletedNotes.push(id);
         } else {
           const note = noteDAO.updateInTransaction(id, JSON.parse(before), { includeLocked: false });
-          if (!note) throw new Error(`无法恢复笔记 #${id}`);
+          if (!note) throw new Error(tr('无法恢复笔记 #{0}', id));
           updatedNotes.push(note);
         }
       }

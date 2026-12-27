@@ -2,6 +2,7 @@
 // 每次重定向重新检查；不带 Cookie，限制请求与响应大小、超时和频率。
 const dns = require('dns');
 const net = require('net');
+const { tr } = require('../../utils/mainTr');
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']);
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
@@ -53,9 +54,9 @@ const defaultFetch = () => {
 
 const readLimited = async (response) => {
   const declared = Number(response.headers.get('content-length'));
-  if (declared > MAX_RESPONSE_BYTES) throw new WidgetNetError('NET_RESPONSE_TOO_LARGE', '响应超过 5MB 上限');
+  if (declared > MAX_RESPONSE_BYTES) throw new WidgetNetError('NET_RESPONSE_TOO_LARGE', tr('响应超过 5MB 上限'));
   const buffer = Buffer.from(await response.arrayBuffer());
-  if (buffer.length > MAX_RESPONSE_BYTES) throw new WidgetNetError('NET_RESPONSE_TOO_LARGE', '响应超过 5MB 上限');
+  if (buffer.length > MAX_RESPONSE_BYTES) throw new WidgetNetError('NET_RESPONSE_TOO_LARGE', tr('响应超过 5MB 上限'));
   return buffer;
 };
 
@@ -67,7 +68,7 @@ const decodeBody = (buffer, contentType, responseType) => {
   try {
     return text.trim() ? JSON.parse(text) : null;
   } catch {
-    if (responseType === 'json') throw new WidgetNetError('NET_BAD_JSON', '响应不是合法 JSON');
+    if (responseType === 'json') throw new WidgetNetError('NET_BAD_JSON', tr('响应不是合法 JSON'));
     return text;
   }
 };
@@ -91,20 +92,20 @@ class WidgetNet {
     const entry = this.usage.get(owner);
     const count = entry && entry.minute === minute ? entry.count + 1 : 1;
     this.usage.set(owner, { minute, count });
-    if (count > RATE_LIMIT_PER_MINUTE) throw new WidgetNetError('NET_RATE_LIMITED', '组件联网请求过于频繁，请稍后再试');
+    if (count > RATE_LIMIT_PER_MINUTE) throw new WidgetNetError('NET_RATE_LIMITED', tr('组件联网请求过于频繁，请稍后再试'));
   }
 
   async assertPublicHost(host) {
-    if (net.isIP(host)) throw new WidgetNetError('NET_HOST_NOT_ALLOWED', '不允许直接访问 IP 地址');
+    if (net.isIP(host)) throw new WidgetNetError('NET_HOST_NOT_ALLOWED', tr('不允许直接访问 IP 地址'));
     let addresses;
     try {
       addresses = await this.lookup(host);
     } catch (error) {
-      throw new WidgetNetError('NET_DNS_FAILED', `无法解析域名 ${host}：${error.message}`);
+      throw new WidgetNetError('NET_DNS_FAILED', tr('无法解析域名 {0}：{1}', host, error.message));
     }
     const list = (Array.isArray(addresses) ? addresses : [addresses]).map((item) => (typeof item === 'string' ? item : item?.address));
     if (!list.length || list.some(isPrivateAddress)) {
-      throw new WidgetNetError('NET_PRIVATE_ADDRESS', `${host} 指向本机或局域网地址，已拒绝访问`);
+      throw new WidgetNetError('NET_PRIVATE_ADDRESS', tr('{0} 指向本机或局域网地址，已拒绝访问', host));
     }
   }
 
@@ -115,9 +116,9 @@ class WidgetNet {
   async fetch(params = {}, { owner, hosts }) {
     this.checkRate(owner);
     let method = String(params.method || 'GET').toUpperCase();
-    if (!METHODS.has(method)) throw new WidgetNetError('NET_INVALID', `不支持的请求方法 ${method}`);
+    if (!METHODS.has(method)) throw new WidgetNetError('NET_INVALID', tr('不支持的请求方法 {0}', method));
     let target;
-    try { target = new URL(String(params.url || '')); } catch { throw new WidgetNetError('NET_INVALID', `网址无效：${params.url}`); }
+    try { target = new URL(String(params.url || '')); } catch { throw new WidgetNetError('NET_INVALID', tr('网址无效：{0}', params.url)); }
 
     const headers = {};
     for (const [key, value] of Object.entries(params.headers && typeof params.headers === 'object' ? params.headers : {})) {
@@ -128,17 +129,17 @@ class WidgetNet {
       body = JSON.stringify(body);
       if (!Object.keys(headers).some((key) => key.toLowerCase() === 'content-type')) headers['Content-Type'] = 'application/json';
     }
-    if (typeof body === 'string' && Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw new WidgetNetError('NET_REQUEST_TOO_LARGE', '请求内容超过 1MB 上限');
+    if (typeof body === 'string' && Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw new WidgetNetError('NET_REQUEST_TOO_LARGE', tr('请求内容超过 1MB 上限'));
     if (method === 'GET' || method === 'HEAD') body = undefined;
 
     const fetchImpl = this.fetchImpl || defaultFetch();
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      if (target.protocol !== 'https:') throw new WidgetNetError('NET_INSECURE', '组件只能访问 https 网址');
-      if (target.username || target.password) throw new WidgetNetError('NET_INVALID', '网址不能包含账号密码');
-      if (target.port && target.port !== '443') throw new WidgetNetError('NET_HOST_NOT_ALLOWED', '组件只能访问默认 https 端口');
+      if (target.protocol !== 'https:') throw new WidgetNetError('NET_INSECURE', tr('组件只能访问 https 网址'));
+      if (target.username || target.password) throw new WidgetNetError('NET_INVALID', tr('网址不能包含账号密码'));
+      if (target.port && target.port !== '443') throw new WidgetNetError('NET_HOST_NOT_ALLOWED', tr('组件只能访问默认 https 端口'));
       const host = target.hostname.toLowerCase();
       if (!hostAllowed(host, hosts)) {
-        throw new WidgetNetError('NET_HOST_NOT_ALLOWED', `组件清单的 network 中没有声明 ${host}`);
+        throw new WidgetNetError('NET_HOST_NOT_ALLOWED', tr('组件清单的 network 中没有声明 {0}', host));
       }
       await this.assertPublicHost(host);
 
@@ -172,13 +173,13 @@ class WidgetNet {
         };
       } catch (error) {
         if (error instanceof WidgetNetError) throw error;
-        if (controller.signal.aborted) throw new WidgetNetError('NET_TIMEOUT', '请求超时');
-        throw new WidgetNetError('NET_FAILED', `请求失败：${error.message}`);
+        if (controller.signal.aborted) throw new WidgetNetError('NET_TIMEOUT', tr('请求超时'));
+        throw new WidgetNetError('NET_FAILED', tr('请求失败：{0}', error.message));
       } finally {
         clearTimeout(timer);
       }
     }
-    throw new WidgetNetError('NET_TOO_MANY_REDIRECTS', '重定向次数过多');
+    throw new WidgetNetError('NET_TOO_MANY_REDIRECTS', tr('重定向次数过多'));
   }
 }
 

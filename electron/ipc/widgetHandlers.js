@@ -1,6 +1,7 @@
 const { ipcMain, dialog, BrowserWindow } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { tr } = require('../utils/mainTr');
 
 const ok = (data) => ({ success: true, data });
 const fail = (error) => ({ success: false, error: error?.message || String(error), code: error?.code || 'ERROR' });
@@ -12,7 +13,7 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
   const handle = (channel, fn, { withEvent = false } = {}) => {
     ipcMain.handle(channel, async (event, ...args) => {
       const service = getWidgetService();
-      if (!service) return { success: false, error: '组件服务尚未就绪', code: 'NOT_READY' };
+      if (!service) return { success: false, error: tr('组件服务尚未就绪'), code: 'NOT_READY' };
       try {
         return ok(await (withEvent ? fn(service, event, ...args) : fn(service, ...args)));
       } catch (error) {
@@ -57,7 +58,7 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
   // ---- 固定在桌面的组件 ----
   const desktop = (channel, fn) => ipcMain.handle(channel, async (_event, ...args) => {
     const manager = getDesktopWidgets();
-    if (!manager) return { success: false, error: '桌面组件尚未就绪', code: 'NOT_READY' };
+    if (!manager) return { success: false, error: tr('桌面组件尚未就绪'), code: 'NOT_READY' };
     try {
       return ok(await fn(manager, ...args));
     } catch (error) {
@@ -93,9 +94,9 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
   handle('widget:import-file', async (service, event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     const result = await dialog.showOpenDialog(win, {
-      title: '导入组件',
+      title: tr('导入组件'),
       properties: ['openFile'],
-      filters: [{ name: 'Flota 组件', extensions: ['html', 'htm'] }],
+      filters: [{ name: tr('Flota 组件'), extensions: ['html', 'htm'] }],
     });
     if (result.canceled || !result.filePaths?.[0]) return null;
     const code = fs.readFileSync(result.filePaths[0], 'utf-8');
@@ -108,9 +109,9 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
     const win = BrowserWindow.fromWebContents(event.sender);
     const safeName = (widget.name || 'widget').replace(/[\\/:*?"<>|]/g, '_');
     const result = await dialog.showSaveDialog(win, {
-      title: '导出组件',
+      title: tr('导出组件'),
       defaultPath: `${safeName}.flota-widget.html`,
-      filters: [{ name: 'Flota 组件', extensions: ['html'] }],
+      filters: [{ name: tr('Flota 组件'), extensions: ['html'] }],
     });
     if (result.canceled || !result.filePath) return null;
     fs.writeFileSync(result.filePath, widget.code, 'utf-8');
@@ -125,7 +126,7 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
   };
   const findStoreEntry = async (storeId) => {
     const entry = (await storeEntries()).find((item) => item.id === storeId);
-    if (!entry) throw Object.assign(new Error('商店中没有这个组件'), { code: 'NOT_FOUND' });
+    if (!entry) throw Object.assign(new Error(tr('商店中没有这个组件')), { code: 'NOT_FOUND' });
     return entry;
   };
   const resolveStorePath = (entry) => getPluginManager().resolveRegistrySourcePath(entry);

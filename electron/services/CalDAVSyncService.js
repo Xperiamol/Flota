@@ -5,6 +5,7 @@ const SettingDAO = require('../dao/SettingDAO');
 const { redactTodoDescription } = require('../utils/todoPrivacy');
 const { ipcMain } = require('electron');
 const { encryptValue, decryptValue, isEncryptedValue } = require('../utils/secureValue');
+const { tr } = require('../utils/mainTr');
 
 /**
  * CalDAV 日历同步服务
@@ -154,16 +155,11 @@ class CalDAVSyncService {
       let friendlyMessage = error.message;
 
       if (error.message.includes('ETIMEDOUT') || error.message.includes('ECONNREFUSED')) {
-        friendlyMessage = '连接超时。可能原因：\n' +
-          '1. 服务器地址不正确\n' +
-          '2. 网络连接问题（Google服务可能需要代理）\n' +
-          '3. 防火墙阻止了连接\n\n' +
-          '建议：检查网络连接或尝试使用 iCloud';
+        friendlyMessage = tr('连接超时。可能原因：\n1. 服务器地址不正确\n2. 网络连接问题（Google服务可能需要代理）\n3. 防火墙阻止了连接\n\n建议：检查网络连接或尝试使用 iCloud');
       } else if (error.message.includes('401') || error.message.includes('Unauthorized')) {
-        friendlyMessage = '认证失败：用户名或密码错误\n' +
-          '提示：Google Calendar 需要使用"应用专用密码"而非账户密码';
+        friendlyMessage = tr('认证失败：用户名或密码错误\n提示：Google Calendar 需要使用"应用专用密码"而非账户密码');
       } else if (error.message.includes('404')) {
-        friendlyMessage = '服务器地址不正确或日历不存在';
+        friendlyMessage = tr('服务器地址不正确或日历不存在');
       }
 
       throw new Error(friendlyMessage);
@@ -233,7 +229,7 @@ class CalDAVSyncService {
     const config = await this.getConfig();
 
     if (!config.enabled || !config.serverUrl) {
-      throw new Error('CalDAV 未配置或未启用');
+      throw new Error(tr('CalDAV 未配置或未启用'));
     }
 
     this.davClient = await createDAVClient({
@@ -255,7 +251,7 @@ class CalDAVSyncService {
    */
   async syncNow() {
     if (this.syncInProgress) {
-      throw new Error('同步正在进行中');
+      throw new Error(tr('同步正在进行中'));
     }
 
     console.log('[CalDAV] 开始同步...');

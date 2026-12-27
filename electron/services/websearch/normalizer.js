@@ -32,6 +32,7 @@ function extractPayloads(text) {
   return payloads;
 }
 
+const { tr } = require('../../utils/mainTr');
 /** 从一组 payload 里选出第一条错误信息，没有就返回空串。 */
 function pickMessage(payloads) {
   for (const p of payloads) {
@@ -43,7 +44,7 @@ function pickMessage(payloads) {
 
 /** 失败响应的错误文案。 */
 function extractError(text, status) {
-  return pickMessage(extractPayloads(text)) || `联网搜索失败 (${status})`;
+  return pickMessage(extractPayloads(text)) || tr('联网搜索失败 ({0})', status);
 }
 
 /** 200 但 body 是错误对象的情况（如官方的 invalid_request）。 */
@@ -51,7 +52,7 @@ function extractInlineError(payloads) {
   for (const payload of payloads) {
     const code = payload?.code || payload?.Code || payload?.error_code;
     if (String(code || '').toLowerCase() === 'invalid_request') {
-      return pickMessage([payload]) || '联网搜索请求参数错误';
+      return pickMessage([payload]) || tr('联网搜索请求参数错误');
     }
     if (payload?.success === false) {
       const msg = pickMessage([payload]);

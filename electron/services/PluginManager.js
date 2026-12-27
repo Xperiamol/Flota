@@ -2,6 +2,7 @@ const { getUserDataPath } = require('../utils/userDataPath');
 const { isLockedNote, isLockedContent } = require('../utils/notePrivacy.mjs')
 const { externalFilePath } = require('../utils/externalFilePath')
 const { redactTodoDescription } = require('../utils/todoPrivacy')
+const { tr } = require('../utils/mainTr')
 const path = require('path')
 const fs = require('fs')
 const fsp = require('fs/promises')
@@ -407,13 +408,13 @@ class PluginManager extends EventEmitter {
 
 	validateManifest(manifest) {
 		if (!manifest || typeof manifest !== 'object') {
-			throw new Error('插件 manifest 无效')
+			throw new Error(tr('插件 manifest 无效'))
 		}
 
 		const requiredFields = ['id', 'name', 'version', 'entry']
 		requiredFields.forEach((field) => {
 			if (!manifest[field]) {
-				throw new Error(`插件 manifest 缺少必填字段: ${field}`)
+				throw new Error(tr('插件 manifest 缺少必填字段: {0}', field))
 			}
 		})
 
@@ -421,7 +422,7 @@ class PluginManager extends EventEmitter {
 			const normalized = this.normalizePermissions(manifest.permissions)
 			const invalid = Object.keys(normalized).filter((perm) => !ALLOWED_PERMISSIONS.has(perm))
 			if (invalid.length > 0) {
-				throw new Error(`插件 manifest 请求了不被支持的权限: ${invalid.join(', ')}`)
+				throw new Error(tr('插件 manifest 请求了不被支持的权限: {0}', invalid.join(', ')))
 			}
 			manifest.permissions = normalized
 		} else {
@@ -829,13 +830,13 @@ class PluginManager extends EventEmitter {
 
 	resolveRegistrySourcePath(entry) {
 		if (!entry?.source) {
-			throw new Error('插件仓库条目缺少 source 字段')
+			throw new Error(tr('插件仓库条目缺少 source 字段'))
 		}
 
 		if (entry.source.type === 'directory' || entry.source.type === 'file') {
 			const relativePath = entry.source.path
 			if (!relativePath) {
-				throw new Error('插件仓库条目缺少 source.path')
+				throw new Error(tr('插件仓库条目缺少 source.path'))
 			}
 
 			if (path.isAbsolute(relativePath)) {
@@ -849,7 +850,7 @@ class PluginManager extends EventEmitter {
 			return path.join(baseDir, relativePath)
 		}
 
-		throw new Error(`不支持的插件 source 类型: ${entry.source.type}`)
+		throw new Error(tr('不支持的插件 source 类型: {0}', entry.source.type))
 	}
 
 	async readManifestFromPath(basePath) {
@@ -908,16 +909,16 @@ class PluginManager extends EventEmitter {
 			}
 			
 			if (!sourceManifest) {
-				throw new Error(`插件 ${pluginId} 不在插件仓库中，也未在本地找到`)
+				throw new Error(tr('插件 {0} 不在插件仓库中，也未在本地找到', pluginId))
 			}
 		}
 
 		if (!sourceManifest) {
-			throw new Error('插件源缺少 manifest.json')
+			throw new Error(tr('插件源缺少 manifest.json'))
 		}
 
 		if (sourceManifest.id !== pluginId) {
-			throw new Error(`插件源 manifest (${sourceManifest.id}) 与请求 ID (${pluginId}) 不一致`)
+			throw new Error(tr('插件源 manifest ({0}) 与请求 ID ({1}) 不一致', sourceManifest.id, pluginId))
 		}
 
 		this.validateManifest(sourceManifest)
@@ -979,7 +980,7 @@ class PluginManager extends EventEmitter {
 
 		const pluginRecord = this.installedPlugins.get(pluginId)
 		if (!pluginRecord) {
-			throw new Error(`插件 ${pluginId} 未安装`)
+			throw new Error(tr('插件 {0} 未安装', pluginId))
 		}
 
 		await fsp.rm(pluginRecord.path, { recursive: true, force: true })
@@ -1017,7 +1018,7 @@ class PluginManager extends EventEmitter {
 	async enablePlugin(pluginId) {
 		const state = this.pluginStates.get(pluginId)
 		if (!state) {
-			throw new Error(`插件 ${pluginId} 未安装`) 
+			throw new Error(tr('插件 {0} 未安装', pluginId)) 
 		}
 
 		if (state.enabled) {
@@ -1062,7 +1063,7 @@ class PluginManager extends EventEmitter {
 		const state = this.pluginStates.get(pluginId)
 
 		if (!record || !state) {
-			throw new Error(`插件 ${pluginId} 未安装或状态缺失`)
+			throw new Error(tr('插件 {0} 未安装或状态缺失', pluginId))
 		}
 
 		if (this.pluginWorkers.has(pluginId)) {
@@ -2194,13 +2195,13 @@ class PluginManager extends EventEmitter {
 
 	async executeCommand(pluginId, commandId, payload, options = {}) {
 		if (!this.pluginWorkers.has(pluginId)) {
-			throw new Error('插件未运行或已禁用')
+			throw new Error(tr('插件未运行或已禁用'))
 		}
 		if (payload?.contextType === 'todo') {
 			payload = { ...payload, noteContent: redactTodoDescription(payload.noteContent, this.services.noteDAO) }
 		} else if (isLockedContent(payload?.noteContent) ||
 			(payload?.noteId != null && isLockedNote(this.services.noteDAO?.findById?.(payload.noteId)))) {
-			throw new Error('笔记已上锁')
+			throw new Error(tr('笔记已上锁'))
 		}
 		const worker = this.pluginWorkers.get(pluginId)
 			const requestId = typeof crypto.randomUUID === 'function'
@@ -2224,7 +2225,7 @@ class PluginManager extends EventEmitter {
 			const timeout = setTimeout(() => {
 				if (this.pendingCommandRequests.has(key)) {
 					this.pendingCommandRequests.delete(key)
-					reject(new Error('插件命令执行超时'))
+					reject(new Error(tr('插件命令执行超时')))
 				}
 			}, timeoutDuration)
 
@@ -2308,7 +2309,7 @@ class PluginManager extends EventEmitter {
 			this.emitStoreEvent({ type: 'exit', pluginId, code })
 			
 			// 尝试自动重启插件
-			this.attemptPluginRestart(pluginId, new Error(`插件异常退出，代码: ${code}`)).catch((restartError) => {
+			this.attemptPluginRestart(pluginId, new Error(tr('插件异常退出，代码: {0}', code))).catch((restartError) => {
 				this.logger.error(`[PluginManager] 重启插件 ${pluginId} 失败:`, restartError)
 			})
 		} else {
@@ -2351,7 +2352,7 @@ class PluginManager extends EventEmitter {
 			this.logger.error(
 				`[PluginManager] 插件 ${pluginId} 已达到最大重启次数 (${this.MAX_RESTART_ATTEMPTS})，停止自动重启`
 			)
-			state.lastError = `插件崩溃次数过多，已停止自动重启: ${error.message}`
+			state.lastError = tr('插件崩溃次数过多，已停止自动重启: {0}', error.message)
 			this.emitStoreEvent({
 				type: 'restart-failed',
 				pluginId,
@@ -2394,7 +2395,7 @@ class PluginManager extends EventEmitter {
 			})
 		} catch (restartError) {
 			this.logger.error(`[PluginManager] 重启插件 ${pluginId} 失败:`, restartError)
-			state.lastError = `重启失败: ${restartError.message}`
+			state.lastError = tr('重启失败: {0}', restartError.message)
 			throw restartError
 		}
 	}

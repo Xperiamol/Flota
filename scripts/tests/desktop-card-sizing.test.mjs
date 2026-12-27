@@ -26,6 +26,7 @@ function setup(zoom) {
         BrowserWindow: { fromWebContents: () => win },
       }
       if (name === '../utils/saveWindows') return { saveWindow() {} }
+      if (name === '../utils/mainTr') return { tr: (s) => s }
       throw new Error(`Unexpected module: ${name}`)
     },
   })

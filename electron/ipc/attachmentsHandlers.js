@@ -3,6 +3,7 @@ const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
 const { validateString } = require('../utils/ipcValidator')
+const { tr } = require('../utils/mainTr')
 
 const ATTACHMENT_DEFAULT_MAX_BYTES = 50 * 1024 * 1024  // 默认 50 MB
 
@@ -27,7 +28,7 @@ const registerAttachmentsHandlers = (services) => {
     const max = await getAttachmentMaxBytes()
     if (max > 0 && size > max) {
       const limitMb = Math.round(max / (1024 * 1024))
-      throw new Error(`文件大小 ${(size / 1024 / 1024).toFixed(1)} MB 超过限制 ${limitMb} MB`)
+      throw new Error(tr('文件大小 {0} MB 超过限制 {1} MB', (size / 1024 / 1024).toFixed(1), limitMb))
     }
   }
 
@@ -51,8 +52,8 @@ const registerAttachmentsHandlers = (services) => {
     try {
       validateString(sourcePath, 'sourcePath')
       const stat = await fs.promises.stat(sourcePath).catch(() => null)
-      if (!stat) throw new Error('源文件不存在')
-      if (!stat.isFile()) throw new Error('源不是文件')
+      if (!stat) throw new Error(tr('源文件不存在'))
+      if (!stat.isFile()) throw new Error(tr('源不是文件'))
       await assertAttachmentSize(stat.size)
       const buf = await fs.promises.readFile(sourcePath)
       return { success: true, data: await writeAttachmentBuffer(buf, displayName || path.basename(sourcePath)) }
@@ -79,14 +80,14 @@ const registerAttachmentsHandlers = (services) => {
       validateString(refPath, 'refPath')
       const cleaned = String(refPath).replace(/^app:\/\//, '')
       const m = cleaned.match(/^(attachments|audio|images)\/(.+)$/)
-      if (!m) throw new Error('非法的附件路径')
+      if (!m) throw new Error(tr('非法的附件路径'))
       const subdir = m[1]
       const fileName = m[2]
       if (!fileName || fileName.includes('..') || /[\\/]/.test(fileName)) {
-        throw new Error('非法的附件文件名')
+        throw new Error(tr('非法的附件文件名'))
       }
       const fullPath = path.join(app.getPath('userData'), subdir, fileName)
-      if (!fs.existsSync(fullPath)) throw new Error('附件不存在')
+      if (!fs.existsSync(fullPath)) throw new Error(tr('附件不存在'))
       const errorMessage = await shell.openPath(fullPath)
       if (errorMessage) throw new Error(errorMessage)
       return { success: true }
@@ -102,19 +103,19 @@ const registerAttachmentsHandlers = (services) => {
       validateString(refPath, 'refPath')
       const cleaned = String(refPath).replace(/^app:\/\//, '').replace(/^\.?\//, '')
       const m = cleaned.match(/^(attachments|images)\/(.+)$/)
-      if (!m) throw new Error('非法的附件路径')
+      if (!m) throw new Error(tr('非法的附件路径'))
       const fileName = m[2]
       if (!fileName || fileName.includes('..') || /[\\/]/.test(fileName)) {
-        throw new Error('非法的附件文件名')
+        throw new Error(tr('非法的附件文件名'))
       }
       const fullPath = path.join(app.getPath('userData'), m[1], fileName)
-      if (!fs.existsSync(fullPath)) throw new Error('附件不存在')
+      if (!fs.existsSync(fullPath)) throw new Error(tr('附件不存在'))
       const stat = fs.statSync(fullPath)
-      if (stat.size > 6 * 1024 * 1024) throw new Error('图片过大（>6MB）')
+      if (stat.size > 6 * 1024 * 1024) throw new Error(tr('图片过大（>6MB）'))
       const ext = path.extname(fileName).toLowerCase().slice(1)
       const mimeMap = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' }
       const mime = mimeMap[ext]
-      if (!mime) throw new Error('非图片类型')
+      if (!mime) throw new Error(tr('非图片类型'))
       const buf = await fs.promises.readFile(fullPath)
       return { success: true, data: `data:${mime};base64,${buf.toString('base64')}` }
     } catch (error) {

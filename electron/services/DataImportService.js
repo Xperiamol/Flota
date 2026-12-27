@@ -4,6 +4,7 @@ const path = require('path');
 const { dialog } = require('electron');
 const { getFileTimes } = require('../utils/fileTimes');
 const { readCsvNotes } = require('./nativeCore');
+const { tr } = require('../utils/mainTr');
 
 // 导入新的导入导出器
 const ObsidianImporter = require('./importers/ObsidianImporter');
@@ -75,21 +76,21 @@ class DataImportService extends EventEmitter {
       let savePath = filePath;
       if (!savePath) {
         const result = await dialog.showSaveDialog({
-          title: '导出笔记',
+          title: tr('导出笔记'),
           defaultPath: notesResult.filename,
           filters: [
             {
               name: this.supportedFormats[format].name,
               extensions: this.supportedFormats[format].extensions
             },
-            { name: '所有文件', extensions: ['*'] }
+            { name: tr('所有文件'), extensions: ['*'] }
           ]
         });
 
         if (result.canceled) {
           return {
             success: false,
-            error: '用户取消导出'
+            error: tr('用户取消导出')
           };
         }
 
@@ -114,7 +115,7 @@ class DataImportService extends EventEmitter {
         default:
           return {
             success: false,
-            error: '不支持的导出格式'
+            error: tr('不支持的导出格式')
           };
       }
 
@@ -157,13 +158,13 @@ class DataImportService extends EventEmitter {
 
       if (!importPath) {
         const result = await dialog.showOpenDialog({
-          title: '导入笔记',
+          title: tr('导入笔记'),
           filters: [
-            { name: 'JSON 文件', extensions: ['json'] },
-            { name: 'CSV 文件', extensions: ['csv'] },
-            { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
-            { name: '文本文件', extensions: ['txt'] },
-            { name: '所有文件', extensions: ['*'] }
+            { name: tr('JSON 文件'), extensions: ['json'] },
+            { name: tr('CSV 文件'), extensions: ['csv'] },
+            { name: tr('Markdown 文件'), extensions: ['md', 'markdown'] },
+            { name: tr('文本文件'), extensions: ['txt'] },
+            { name: tr('所有文件'), extensions: ['*'] }
           ],
           properties: ['openFile']
         });
@@ -171,7 +172,7 @@ class DataImportService extends EventEmitter {
         if (result.canceled || result.filePaths.length === 0) {
           return {
             success: false,
-            error: '用户取消导入'
+            error: tr('用户取消导入')
           };
         }
 
@@ -204,7 +205,7 @@ class DataImportService extends EventEmitter {
         default:
           return {
             success: false,
-            error: '不支持的文件格式'
+            error: tr('不支持的文件格式')
           };
       }
 
@@ -324,14 +325,14 @@ class DataImportService extends EventEmitter {
           totalImported: totalSuccess,
           totalErrors,
           details: results,
-          message: `成功导入V1数据：${results.notes.successCount}个笔记，${results.todos.successCount}个待办事项${results.settings.success ? '，设置已更新' : ''}`
+          message: tr('成功导入V1数据：{0}个笔记，{1}个待办事项{2}', results.notes.successCount, results.todos.successCount, results.settings.success ? tr('，设置已更新') : '')
         }
       };
     } catch (error) {
       console.error('V1数据导入失败:', error);
       return {
         success: false,
-        error: 'V1数据导入失败: ' + error.message
+        error: tr('V1数据导入失败: {0}', error.message)
       };
     }
   }
@@ -350,18 +351,18 @@ class DataImportService extends EventEmitter {
       let savePath = filePath;
       if (!savePath) {
         const result = await dialog.showSaveDialog({
-          title: '导出设置',
+          title: tr('导出设置'),
           defaultPath: settingsResult.filename,
           filters: [
-            { name: 'JSON 文件', extensions: ['json'] },
-            { name: '所有文件', extensions: ['*'] }
+            { name: tr('JSON 文件'), extensions: ['json'] },
+            { name: tr('所有文件'), extensions: ['*'] }
           ]
         });
 
         if (result.canceled) {
           return {
             success: false,
-            error: '用户取消导出'
+            error: tr('用户取消导出')
           };
         }
 
@@ -398,10 +399,10 @@ class DataImportService extends EventEmitter {
       let importPath = filePath;
       if (!importPath) {
         const result = await dialog.showOpenDialog({
-          title: '导入设置',
+          title: tr('导入设置'),
           filters: [
-            { name: 'JSON 文件', extensions: ['json'] },
-            { name: '所有文件', extensions: ['*'] }
+            { name: tr('JSON 文件'), extensions: ['json'] },
+            { name: tr('所有文件'), extensions: ['*'] }
           ],
           properties: ['openFile']
         });
@@ -409,7 +410,7 @@ class DataImportService extends EventEmitter {
         if (result.canceled || result.filePaths.length === 0) {
           return {
             success: false,
-            error: '用户取消导入'
+            error: tr('用户取消导入')
           };
         }
 
@@ -443,14 +444,14 @@ class DataImportService extends EventEmitter {
   async importFolder() {
     try {
       const result = await dialog.showOpenDialog({
-        title: '选择导入文件夹',
+        title: tr('选择导入文件夹'),
         properties: ['openDirectory']
       });
 
       if (result.canceled || result.filePaths.length === 0) {
         return {
           success: false,
-          error: '用户取消导入'
+          error: tr('用户取消导入')
         };
       }
 
@@ -467,7 +468,7 @@ class DataImportService extends EventEmitter {
       if (supportedFiles.length === 0) {
         return {
           success: false,
-          error: '文件夹中没有支持的文件格式'
+          error: tr('文件夹中没有支持的文件格式')
         };
       }
 
@@ -565,12 +566,12 @@ class DataImportService extends EventEmitter {
       
       return {
         success: false,
-        error: '无效的JSON数据格式'
+        error: tr('无效的JSON数据格式')
       };
     } catch (error) {
       return {
         success: false,
-        error: 'JSON解析失败: ' + error.message
+        error: tr('JSON解析失败: {0}', error.message)
       };
     }
   }
@@ -642,7 +643,7 @@ class DataImportService extends EventEmitter {
     } catch (error) {
       return {
         success: false,
-        error: 'V1格式解析失败: ' + error.message
+        error: tr('V1格式解析失败: {0}', error.message)
       };
     }
   }
@@ -654,7 +655,7 @@ class DataImportService extends EventEmitter {
     try {
       return { success: true, data: { notes: await readCsvNotes(content) } };
     } catch (error) {
-      return { success: false, error: 'CSV解析失败: ' + error.message };
+      return { success: false, error: tr('CSV解析失败: {0}', error.message) };
     }
   }
 
@@ -772,13 +773,13 @@ class DataImportService extends EventEmitter {
   async selectFile() {
     try {
       const result = await dialog.showOpenDialog({
-        title: '选择要导入的文件',
+        title: tr('选择要导入的文件'),
         filters: [
-          { name: 'JSON 文件', extensions: ['json'] },
-          { name: '文本文件', extensions: ['txt'] },
-          { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
-          { name: 'CSV 文件', extensions: ['csv'] },
-          { name: '所有文件', extensions: ['*'] }
+          { name: tr('JSON 文件'), extensions: ['json'] },
+          { name: tr('文本文件'), extensions: ['txt'] },
+          { name: tr('Markdown 文件'), extensions: ['md', 'markdown'] },
+          { name: tr('CSV 文件'), extensions: ['csv'] },
+          { name: tr('所有文件'), extensions: ['*'] }
         ],
         properties: ['openFile']
       });
@@ -839,12 +840,12 @@ class DataImportService extends EventEmitter {
     let vaultPath = folderPath;
     if (!vaultPath) {
       const result = await dialog.showOpenDialog({
-        title: '选择 Obsidian Vault 文件夹',
+        title: tr('选择 Obsidian Vault 文件夹'),
         properties: ['openDirectory']
       });
 
       if (result.canceled || result.filePaths.length === 0) {
-        return { success: false, error: '用户取消导入' };
+        return { success: false, error: tr('用户取消导入') };
       }
 
       vaultPath = result.filePaths[0];
@@ -862,12 +863,12 @@ class DataImportService extends EventEmitter {
     let outputPath = exportPath;
     if (!outputPath) {
       const result = await dialog.showOpenDialog({
-        title: '选择导出文件夹',
+        title: tr('选择导出文件夹'),
         properties: ['openDirectory', 'createDirectory']
       });
 
       if (result.canceled || result.filePaths.length === 0) {
-        return { success: false, error: '用户取消导出' };
+        return { success: false, error: tr('用户取消导出') };
       }
 
       outputPath = result.filePaths[0];
@@ -887,7 +888,7 @@ class DataImportService extends EventEmitter {
     await git('init', '--quiet', '--template=');
     const result = await exporter.export({ exportPath: directory, ...exportOptions });
     if (!result.success) return result;
-    if (result.data?.errorCount) return { success: false, error: '部分笔记导出失败，未提交 Git 快照' };
+    if (result.data?.errorCount) return { success: false, error: tr('部分笔记导出失败，未提交 Git 快照') };
     await git('add', '--all', '--', '.');
     await git('-c', 'user.name=Flota', '-c', 'user.email=backup@localhost', 'commit', '-m', 'Flota Markdown snapshot');
     return result;

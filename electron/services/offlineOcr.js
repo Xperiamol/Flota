@@ -2,6 +2,7 @@ const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
 const fs = require('node:fs/promises')
 const path = require('node:path')
+const { tr } = require('../utils/mainTr')
 
 // macOS Vision runs on-device. The image path is a positional argument, never script text.
 const script = `
@@ -22,10 +23,10 @@ function run(argv) {
 }`
 module.exports = async (root, src) => {
   const name = /^(?:app:\/\/)?images\/([\w.-]+\.(?:png|jpe?g|webp|heic|tiff?))$/i.exec(src)?.[1]
-  if (!name || process.platform !== 'darwin') throw Error('请选择本地图片')
+  if (!name || process.platform !== 'darwin') throw Error(tr('请选择本地图片'))
   const dir = await fs.realpath(path.join(root, 'images'))
   const file = await fs.realpath(path.join(dir, name))
-  if (path.dirname(file) !== dir || !(await fs.stat(file)).isFile()) throw Error('无效的图片路径')
+  if (path.dirname(file) !== dir || !(await fs.stat(file)).isFile()) throw Error(tr('无效的图片路径'))
   const result = await promisify(execFile)('/usr/bin/osascript', ['-l','JavaScript','-e',script,file], { timeout:45000, maxBuffer:1048576 })
   return result.stdout.trim()
 }

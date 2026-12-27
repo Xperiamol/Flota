@@ -14,6 +14,7 @@ const context = { module: { exports: {} }, Buffer, console, process, setTimeout,
     if (name === './payloadValidation') return require('../../electron/services/sync/payloadValidation')
     if (name.endsWith('userDataPath')) return { getUserDataPath: () => os.tmpdir() }
     if (name === '../../utils/repeatUtils') return require('../../electron/utils/repeatUtils')
+    if (name.endsWith('mainTr')) return require('../../electron/utils/mainTr')
     if (name.startsWith('.')) return {}
     return require(name)
   },
@@ -540,6 +541,7 @@ test('旧格式设置整体写入时，值没变的键保留原时间戳', async
   const adapterContext = { module: { exports: {} }, Buffer, console, process,
     require(name) {
       if (name === './syncSettingsPolicy' || name.endsWith('syncSettingsPolicy')) return require('../../electron/services/sync/syncSettingsPolicy')
+      if (name.endsWith('mainTr')) return require('../../electron/utils/mainTr')
       if (name.startsWith('.')) return {}
       return require(name)
     },

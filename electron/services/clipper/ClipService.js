@@ -4,6 +4,7 @@ const { Worker } = require('worker_threads');
 const { isLockedNote, unlockedNoteSql } = require('../../utils/notePrivacy.mjs');
 const TagService = require('../TagService');
 const clipHtml = require('./clipHtml');
+const { tr } = require('../../utils/mainTr');
 
 const MAX_IMAGES = 40;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -26,7 +27,10 @@ let clipWorkerIdleTimer = null;
 let clipTaskSeq = 0;
 const clipPending = new Map();
 
-const toClipError = (err) => (err?.code ? new ClipError(err.code, err.message) : new Error(err?.message || String(err)));
+const toClipError = (err) => {
+  const message = tr(err?.message || String(err));
+  return err?.code ? new ClipError(err.code, message) : new Error(message);
+};
 
 const shutdownClipWorker = (err = null) => {
   clearTimeout(clipWorkerIdleTimer);
@@ -69,7 +73,7 @@ const ensureClipWorker = () => {
     if (clipWorker === worker) shutdownClipWorker(toClipError(error));
   });
   worker.on('exit', () => {
-    if (clipWorker === worker) shutdownClipWorker(new Error('网页解析进程异常退出'));
+    if (clipWorker === worker) shutdownClipWorker(new Error(tr('网页解析进程异常退出')));
   });
   worker.unref?.();
   clipWorker = worker;
@@ -90,8 +94,8 @@ const runHtmlInWorker = (task) => {
     const id = ++clipTaskSeq;
     const timer = setTimeout(() => {
       clipPending.delete(id);
-      shutdownClipWorker(new ClipError('FETCH_FAILED', '网页解析超时'));
-      reject(new ClipError('FETCH_FAILED', '网页解析超时'));
+      shutdownClipWorker(new ClipError('FETCH_FAILED', tr('网页解析超时')));
+      reject(new ClipError('FETCH_FAILED', tr('网页解析超时')));
     }, CLIP_WORKER_TIMEOUT_MS);
     clipPending.set(id, { resolve, reject, timer });
     worker.postMessage({ id, task });
@@ -139,9 +143,9 @@ class ClipService extends EventEmitter {
     try {
       url = new URL(String(rawUrl || '').trim());
     } catch {
-      throw new ClipError('INVALID_URL', '链接格式不正确');
+      throw new ClipError('INVALID_URL', tr('链接格式不正确'));
     }
-    if (!/^https?:$/.test(url.protocol)) throw new ClipError('INVALID_URL', '只支持 http / https 链接');
+    if (!/^https?:$/.test(url.protocol)) throw new ClipError('INVALID_URL', tr('只支持 http / https 链接'));
     url.hash = '';
     url.hostname = url.hostname.toLowerCase();
     for (const key of [...url.searchParams.keys()]) {
@@ -181,13 +185,13 @@ class ClipService extends EventEmitter {
           'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
         },
       });
-      if (!response.ok) throw new ClipError('FETCH_FAILED', `网页请求失败（${response.status}）`);
+      if (!response.ok) throw new ClipError('FETCH_FAILED', tr('网页请求失败（{0}）', response.status));
       const type = response.headers.get('content-type') || '';
-      if (type && !/html|xml|text\/plain/i.test(type)) throw new ClipError('UNSUPPORTED', `暂不支持剪藏这种内容（${type.split(';')[0]}）`);
+      if (type && !/html|xml|text\/plain/i.test(type)) throw new ClipError('UNSUPPORTED', tr('暂不支持剪藏这种内容（{0}）', type.split(';')[0]));
       return { html: await response.text(), finalUrl: response.url || url };
     } catch (error) {
       if (error instanceof ClipError) throw error;
-      throw new ClipError('FETCH_FAILED', error.name === 'AbortError' ? '网页加载超时' : `网页加载失败：${error.message}`);
+      throw new ClipError('FETCH_FAILED', error.name === 'AbortError' ? tr('网页加载超时') : tr('网页加载失败：{0}', error.message));
     } finally {
       clearTimeout(timer);
     }
@@ -285,8 +289,8 @@ class ClipService extends EventEmitter {
 
     let markdown = typeof clip.markdown === 'string' ? clip.markdown : '';
     if (!markdown && clip.html) markdown = await runHtmlInWorker({ mode: 'htmlToMarkdown', html: clip.html, url: clip.url });
-    if (kind !== 'bookmark' && !markdown.trim()) throw new ClipError('NO_CONTENT', '剪藏内容为空');
-    if (markdown.length > 2 * 1024 * 1024) throw new ClipError('TOO_LARGE', '剪藏内容过大');
+    if (kind !== 'bookmark' && !markdown.trim()) throw new ClipError('NO_CONTENT', tr('剪藏内容为空'));
+    if (markdown.length > 2 * 1024 * 1024) throw new ClipError('TOO_LARGE', tr('剪藏内容过大'));
 
     let imageStats = { localized: 0, total: 0 };
     if (markdown && options.localizeImages !== false) {
@@ -325,7 +329,7 @@ class ClipService extends EventEmitter {
         },
       },
     });
-    if (!result?.success) throw new ClipError('SAVE_FAILED', result?.error || '保存笔记失败');
+    if (!result?.success) throw new ClipError('SAVE_FAILED', result?.error || tr('保存笔记失败'));
     const note = result.data;
     this.broadcast('clipper:clipped', { note, via: options.source || 'app' });
 

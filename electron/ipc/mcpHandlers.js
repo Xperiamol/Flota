@@ -1,4 +1,5 @@
 const { ipcMain } = require('electron');
+const { tr } = require('../utils/mainTr');
 
 /** 简单 IPC handler 工厂 */
 function wrap(ch, fn) {
@@ -21,13 +22,13 @@ function setupMCPHandlers(mcpDownloader, getMainWindow) {
       // 检查是否已安装
       const installed = await mcpDownloader.isInstalled();
       if (installed) {
-        return { success: false, error: 'MCP Server 已安装' };
+        return { success: false, error: tr('MCP Server 已安装') };
       }
 
       // 显示下载对话框
       const shouldDownload = await mcpDownloader.showDownloadDialog(getMainWindow());
       if (!shouldDownload) {
-        return { success: false, error: '用户取消下载' };
+        return { success: false, error: tr('用户取消下载') };
       }
 
       // 监听进度事件并转发给渲染进程
@@ -64,7 +65,7 @@ function setupMCPHandlers(mcpDownloader, getMainWindow) {
       try {
         // 开始下载
         await mcpDownloader.download();
-        return { success: true, data: { message: 'MCP Server 安装成功' } };
+        return { success: true, data: { message: tr('MCP Server 安装成功') } };
       } finally {
         // 清理监听器
         mcpDownloader.removeListener('download-progress', progressListener);
@@ -77,14 +78,14 @@ function setupMCPHandlers(mcpDownloader, getMainWindow) {
   });
 
   // 卸载 MCP Server
-  wrap('mcp:uninstall', () => mcpDownloader.uninstall().then(() => ({ message: 'MCP Server 已卸载' })));
+  wrap('mcp:uninstall', () => mcpDownloader.uninstall().then(() => ({ message: tr('MCP Server 已卸载') })));
 
   // 获取 MCP Server 配置路径
   ipcMain.handle('mcp:getConfigPath', async () => {
     try {
       const installed = await mcpDownloader.isInstalled();
       if (!installed) {
-        return { success: false, error: 'MCP Server 未安装' };
+        return { success: false, error: tr('MCP Server 未安装') };
       }
 
       const launcherPath = mcpDownloader.getLauncherPath();
@@ -95,7 +96,7 @@ function setupMCPHandlers(mcpDownloader, getMainWindow) {
   });
 
   // 清理临时文件
-  wrap('mcp:cleanTemp', () => mcpDownloader.cleanTempFiles().then(() => ({ message: '临时文件已清理' })));
+  wrap('mcp:cleanTemp', () => mcpDownloader.cleanTempFiles().then(() => ({ message: tr('临时文件已清理') })));
 }
 
 module.exports = { setupMCPHandlers };

@@ -6,10 +6,11 @@
  * 超时与用户停止分开处理：超时 → 最终消息 stopReason 'error' 并说明原因；用户停止 → 'aborted'。
  */
 const { loadPi } = require('./piRuntime');
+const { tr } = require('../../utils/mainTr');
 
 const DEFAULT_IDLE_TIMEOUT_MS = 120000;
 
-const timeoutMessage = (ms) => `AI 请求超时（${Math.round(ms / 1000)} 秒没有收到数据），请检查网络或 AI 服务状态`;
+const timeoutMessage = (ms) => tr('AI 请求超时（{0} 秒没有收到数据），请检查网络或 AI 服务状态', Math.round(ms / 1000));
 
 /**
  * @param {object} model     buildModel() 的结果

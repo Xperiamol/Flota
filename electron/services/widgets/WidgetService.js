@@ -8,6 +8,7 @@ const { WidgetNet } = require('./WidgetNet');
 const { WidgetScheduler } = require('./WidgetScheduler');
 const { isLockedNote, unlockedNoteSql } = require('../../utils/notePrivacy.mjs');
 const { externalFilePath } = require('../../utils/externalFilePath');
+const { tr } = require('../../utils/mainTr');
 const { redactTodo } = require('../../utils/todoPrivacy');
 
 const COLLECTION_RE = /^[A-Za-z_][\w-]{0,63}$/;
@@ -213,7 +214,7 @@ class WidgetService extends EventEmitter {
 
   requireWidget(id) {
     const widget = this.dao.getWidget(id);
-    if (!widget) throw new WidgetError('NOT_FOUND', '组件不存在或已删除');
+    if (!widget) throw new WidgetError('NOT_FOUND', tr('组件不存在或已删除'));
     return widget;
   }
 
@@ -222,8 +223,8 @@ class WidgetService extends EventEmitter {
   }
 
   validateCode(code) {
-    if (typeof code !== 'string' || !code.trim()) throw new WidgetError('INVALID_CODE', '组件代码为空');
-    if (code.length > MAX_CODE_SIZE) throw new WidgetError('INVALID_CODE', '组件代码超过 2MB 上限');
+    if (typeof code !== 'string' || !code.trim()) throw new WidgetError('INVALID_CODE', tr('组件代码为空'));
+    if (code.length > MAX_CODE_SIZE) throw new WidgetError('INVALID_CODE', tr('组件代码超过 2MB 上限'));
     const { manifest, error } = parseManifest(code);
     if (error) throw new WidgetError('INVALID_MANIFEST', error);
     return manifest;
@@ -272,7 +273,7 @@ class WidgetService extends EventEmitter {
   rollback(id, version) {
     this.requireWidget(id);
     const target = this.dao.getVersion(id, Number(version));
-    if (!target) throw new WidgetError('NOT_FOUND', `版本 ${version} 不存在`);
+    if (!target) throw new WidgetError('NOT_FOUND', tr('版本 {0} 不存在', version));
     return this.updateWidgetCode(id, target.code, `回滚到版本 ${version}`);
   }
 
@@ -324,9 +325,9 @@ class WidgetService extends EventEmitter {
 
   getInstance(id) {
     const instance = this.dao.getInstance(id, { includeDeleted: true });
-    if (!instance) throw new WidgetError('NOT_FOUND', '实例不存在');
+    if (!instance) throw new WidgetError('NOT_FOUND', tr('实例不存在'));
     const widget = this.dao.getWidget(instance.widgetId, { includeDeleted: true });
-    if (!widget) throw new WidgetError('NOT_FOUND', '组件不存在');
+    if (!widget) throw new WidgetError('NOT_FOUND', tr('组件不存在'));
     return { instance: this.describeInstance(instance), widget: this.describeWidget(widget) };
   }
 
@@ -340,23 +341,23 @@ class WidgetService extends EventEmitter {
 
   renameInstance(id, name) {
     const trimmed = String(name || '').trim().slice(0, 80);
-    if (!trimmed) throw new WidgetError('INVALID_NAME', '实例名称不能为空');
+    if (!trimmed) throw new WidgetError('INVALID_NAME', tr('实例名称不能为空'));
     const instance = this.dao.updateInstance(id, { name: trimmed });
-    if (!instance) throw new WidgetError('NOT_FOUND', '实例不存在');
+    if (!instance) throw new WidgetError('NOT_FOUND', tr('实例不存在'));
     this.emitChanged('instance-renamed');
     return instance;
   }
 
   deleteInstance(id) {
     const instance = this.dao.updateInstance(id, { isDeleted: true, deletedAt: Date.now() });
-    if (!instance) throw new WidgetError('NOT_FOUND', '实例不存在');
+    if (!instance) throw new WidgetError('NOT_FOUND', tr('实例不存在'));
     this.emitChanged('instance-deleted');
     return true;
   }
 
   restoreInstance(id) {
     const instance = this.dao.getInstance(id, { includeDeleted: true });
-    if (!instance) throw new WidgetError('NOT_FOUND', '实例不存在');
+    if (!instance) throw new WidgetError('NOT_FOUND', tr('实例不存在'));
     const widget = this.dao.getWidget(instance.widgetId, { includeDeleted: true });
     if (widget?.isDeleted) this.dao.updateWidget(widget.id, { isDeleted: false, deletedAt: null });
     this.dao.updateInstance(id, { isDeleted: false, deletedAt: null });
@@ -393,7 +394,7 @@ class WidgetService extends EventEmitter {
 
   updateDraft(id, code) {
     const draft = this.drafts.get(id);
-    if (!draft) throw new WidgetError('NOT_FOUND', '组件草稿已过期');
+    if (!draft) throw new WidgetError('NOT_FOUND', tr('组件草稿已过期'));
     this.validateCode(code);
     this.drafts.set(id, { ...draft, code, createdAt: Date.now() });
     return id;
@@ -422,9 +423,9 @@ class WidgetService extends EventEmitter {
    */
   saveDraft(draftId, { instanceName, versionNote } = {}) {
     const draft = this.getDraft(draftId);
-    if (!draft) throw new WidgetError('NOT_FOUND', '组件草稿已过期，请重新生成');
+    if (!draft) throw new WidgetError('NOT_FOUND', tr('组件草稿已过期，请重新生成'));
     if (draft.widgetId) {
-      if (this.dao.latestVersion(draft.widgetId) !== draft.baseVersion) throw new WidgetError('CONFLICT', '生成期间组件已有新版本，草稿已保留，请基于最新版本重新修改');
+      if (this.dao.latestVersion(draft.widgetId) !== draft.baseVersion) throw new WidgetError('CONFLICT', tr('生成期间组件已有新版本，草稿已保留，请基于最新版本重新修改'));
       const result = this.updateWidgetCode(draft.widgetId, draft.code, versionNote || 'AI 修改');
       this.discardDraft(draftId);
       return result;
@@ -752,7 +753,7 @@ class WidgetService extends EventEmitter {
     this.assertPermission(ctx, 'net:fetch');
     const { pending } = this.networkStatus(ctx.widgetId, ctx.manifest);
     if (pending.length) {
-      throw new WidgetError('NETWORK_APPROVAL_REQUIRED', `等待用户允许访问：${pending.join('、')}`);
+      throw new WidgetError('NETWORK_APPROVAL_REQUIRED', tr('等待用户允许访问：{0}', pending.join(', ')));
     }
     try {
       return await this.net.fetch(params, { owner: ctx.widgetId, hosts: ctx.manifest.network });
@@ -765,9 +766,9 @@ class WidgetService extends EventEmitter {
     this.assertPermission(ctx, 'notify');
     const key = `notifyUsage:${today()}`;
     const used = Number(this.getStorage(ctx.widgetId, key, 0)) || 0;
-    if (used >= NOTIFY_DAILY_LIMIT) throw new WidgetError('QUOTA_EXCEEDED', `这个组件今天的通知已达上限（${NOTIFY_DAILY_LIMIT} 条）`);
+    if (used >= NOTIFY_DAILY_LIMIT) throw new WidgetError('QUOTA_EXCEEDED', tr('这个组件今天的通知已达上限（{0} 条）', NOTIFY_DAILY_LIMIT));
     const title = String(params.title || '').trim().slice(0, 100);
-    if (!title) throw new WidgetError('INVALID_PARAMS', '通知需要 title');
+    if (!title) throw new WidgetError('INVALID_PARAMS', tr('通知需要 title'));
     this.setStorage(ctx.widgetId, key, used + 1);
     this.showNotification({ title, body: String(params.body || '').trim().slice(0, 300), widgetId: ctx.widgetId, instanceId: ctx.scopeId });
     return true;
@@ -787,15 +788,15 @@ class WidgetService extends EventEmitter {
       .map((ext) => String(ext).replace(/^\./, '').toLowerCase()).filter((ext) => /^[a-z0-9]{1,10}$/.test(ext));
     const dialog = this.dialog || this.getElectron().dialog;
     const result = await dialog.showOpenDialog({
-      title: '选择文件',
+      title: tr('选择文件'),
       properties: ['openFile', ...(params.multiple ? ['multiSelections'] : [])],
-      filters: accept.length ? [{ name: '支持的文件', extensions: accept }] : undefined,
+      filters: accept.length ? [{ name: tr('支持的文件'), extensions: accept }] : undefined,
     });
     if (result.canceled || !result.filePaths?.length) return [];
     return result.filePaths.slice(0, MAX_PICK_FILES).map((pickedPath) => {
       const filePath = externalFilePath(pickedPath);
       const stat = fs.statSync(filePath);
-      if (stat.size > MAX_FILE_BYTES) throw new WidgetError('TOO_LARGE', `${path.basename(filePath)} 超过 10MB 上限`);
+      if (stat.size > MAX_FILE_BYTES) throw new WidgetError('TOO_LARGE', tr('{0} 超过 10MB 上限', path.basename(filePath)));
       const ext = path.extname(filePath).slice(1).toLowerCase();
       const buffer = fs.readFileSync(filePath);
       const asText = params.as === 'text' || (params.as !== 'base64' && TEXT_EXTENSIONS.has(ext));
@@ -813,9 +814,9 @@ class WidgetService extends EventEmitter {
     this.assertPermission(ctx, 'files');
     const name = path.basename(String(params.name || '导出.txt')).replace(/[\\/:*?"<>|]/g, '_') || '导出.txt';
     const buffer = params.encoding === 'base64' ? Buffer.from(String(params.content || ''), 'base64') : Buffer.from(String(params.content ?? ''), 'utf8');
-    if (buffer.length > MAX_SAVE_BYTES) throw new WidgetError('TOO_LARGE', '保存的内容超过 20MB 上限');
+    if (buffer.length > MAX_SAVE_BYTES) throw new WidgetError('TOO_LARGE', tr('保存的内容超过 20MB 上限'));
     const dialog = this.dialog || this.getElectron().dialog;
-    const result = await dialog.showSaveDialog({ title: '保存文件', defaultPath: name });
+    const result = await dialog.showSaveDialog({ title: tr('保存文件'), defaultPath: name });
     if (result.canceled || !result.filePath) return { saved: false };
     fs.writeFileSync(externalFilePath(result.filePath), buffer);
     return { saved: true, name: path.basename(result.filePath) };
@@ -823,19 +824,19 @@ class WidgetService extends EventEmitter {
 
   toggleTodoTo(id, completed) {
     const todo = this.todoService.getTodoById(id);
-    if (!todo) throw new WidgetError('NOT_FOUND', '待办不存在');
+    if (!todo) throw new WidgetError('NOT_FOUND', tr('待办不存在'));
     if (Boolean(todo.is_completed) === completed && (!todo.repeat_type || todo.repeat_type === 'none')) return todo;
     return this.todoService.toggleTodoComplete(id);
   }
 
   async completeWithAI(ctx, params) {
     this.assertPermission(ctx, 'ai:complete');
-    if (!this.aiService) throw new WidgetError('AI_UNAVAILABLE', 'AI 服务未初始化');
+    if (!this.aiService) throw new WidgetError('AI_UNAVAILABLE', tr('AI 服务未初始化'));
     const owner = ctx.widgetId || ctx.scopeId;
     const usageKey = `aiUsage:${today()}`;
     const used = Number(this.getStorage(owner, usageKey, 0)) || 0;
     if (used >= AI_DAILY_LIMIT) {
-      throw new WidgetError('QUOTA_EXCEEDED', `这个组件今天的 AI 调用已达上限（${AI_DAILY_LIMIT} 次）`);
+      throw new WidgetError('QUOTA_EXCEEDED', tr('这个组件今天的 AI 调用已达上限（{0} 次）', AI_DAILY_LIMIT));
     }
     const messages = Array.isArray(params.messages)
       ? params.messages.filter((m) => m && typeof m.content === 'string' && ['system', 'user', 'assistant'].includes(m.role))
@@ -844,18 +845,18 @@ class WidgetService extends EventEmitter {
         { role: 'user', content: String(params.prompt || '') },
       ];
     if (!messages.some((m) => m.role === 'user' && m.content.trim())) {
-      throw new WidgetError('INVALID_PARAMS', 'AI 调用缺少 prompt');
+      throw new WidgetError('INVALID_PARAMS', tr('AI 调用缺少 prompt'));
     }
     this.setStorage(owner, usageKey, used + 1);
     const result = await this.aiService.chat(messages, { temperature: params.temperature, bypassTokenLimit: true, timeoutMs: 120000 });
-    if (!result?.success) throw new WidgetError('AI_FAILED', result?.error || 'AI 调用失败');
+    if (!result?.success) throw new WidgetError('AI_FAILED', result?.error || tr('AI 调用失败'));
     const content = result.data?.content || '';
     if (!params.json) return content;
     const cleaned = content.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
     try {
       return JSON.parse(cleaned);
     } catch {
-      throw new WidgetError('AI_BAD_JSON', 'AI 返回的内容不是合法 JSON');
+      throw new WidgetError('AI_BAD_JSON', tr('AI 返回的内容不是合法 JSON'));
     }
   }
 

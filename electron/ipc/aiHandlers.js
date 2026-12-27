@@ -9,6 +9,7 @@ const { BrowserWindow } = require('electron');
 const { saveAllWindows } = require('../utils/saveWindows');
 const { registerIpcHandlers, createTryCatchHandler } = require('./helpers');
 const { getInstance: getLogger } = require('../services/LoggerService');
+const { tr } = require('../utils/mainTr');
 
 const registerAIHandlers = (services) => {
   const logger = getLogger();
@@ -31,7 +32,7 @@ const registerAIHandlers = (services) => {
     { channel: 'ai:get-providers', handler: createTryCatchHandler(services, 'aiService', 'getProviders', '获取AI提供商列表失败') },
     { channel: 'ai:chat', handler: async (event, messages, options = {}) => {
       const key = options.requestId ? `${event.sender.id}:${options.requestId}` : null;
-      if (key && activeGenerations.has(key)) return { success: false, error: '请求正在执行' };
+      if (key && activeGenerations.has(key)) return { success: false, error: tr('请求正在执行') };
       const controller = new AbortController();
       if (key) activeGenerations.set(key, controller);
       try {
@@ -44,14 +45,14 @@ const registerAIHandlers = (services) => {
     } },
     // 不经过对话的一次性画布设计（AI 转画布）；用 ai:cancel-chat 带同一个 requestId 停止
     { channel: 'ai:compose-canvas', handler: async (event, requestId, request) => {
-      if (!services.aiChatService) return { success: false, error: 'AI助手服务尚未初始化，请稍后重试' };
+      if (!services.aiChatService) return { success: false, error: tr('AI助手服务尚未初始化，请稍后重试') };
       const key = `${event.sender.id}:${requestId}`;
       const controller = new AbortController();
       activeGenerations.set(key, controller);
       try {
         return { success: true, data: await services.aiChatService.composeCanvas({ request, abortSignal: controller.signal }) };
       } catch (error) {
-        return { success: false, error: controller.signal.aborted ? '已停止生成' : error.message };
+        return { success: false, error: controller.signal.aborted ? tr('已停止生成') : error.message };
       } finally {
         activeGenerations.delete(key);
       }
@@ -65,7 +66,7 @@ const registerAIHandlers = (services) => {
       handler: async (_event, payload) => {
         try {
           if (!services.aiChatService) {
-            return { success: false, error: 'AI助手服务尚未初始化，请稍后重试' };
+            return { success: false, error: tr('AI助手服务尚未初始化，请稍后重试') };
           }
           return await services.aiChatService.autoAnnotate(payload || {});
         } catch (error) {
@@ -78,7 +79,7 @@ const registerAIHandlers = (services) => {
       handler: async (event, actionId, overrides, fallback) => {
         try {
           if (!services.aiChatService) {
-            return { success: false, error: 'AI助手服务尚未初始化，请稍后重试' };
+            return { success: false, error: tr('AI助手服务尚未初始化，请稍后重试') };
           }
           // 确认后执行的动作（如长文写作）把步骤进度推给发起确认的窗口，卡片上实时显示
           const sender = event.sender;
@@ -111,7 +112,7 @@ const registerAIHandlers = (services) => {
       }
     },
     { channel: 'ai:undo-action', handler: async (_event, actionId) => {
-      if (!services.aiChatService) return { success: false, error: 'AI助手服务尚未初始化，请稍后重试' };
+      if (!services.aiChatService) return { success: false, error: tr('AI助手服务尚未初始化，请稍后重试') };
       try {
         // 使用同步时的保存屏障，先落盘其他窗口的笔记编辑。
         await saveAllWindows(BrowserWindow.getAllWindows(), { reason: 'sync' });
@@ -122,12 +123,12 @@ const registerAIHandlers = (services) => {
     } },
     { channel: 'ai:automations-list', handler: async () => {
       const scheduler = services.automationScheduler;
-      return scheduler ? { success: true, data: scheduler.list() } : { success: false, error: '定时任务服务尚未就绪' };
+      return scheduler ? { success: true, data: scheduler.list() } : { success: false, error: tr('定时任务服务尚未就绪') };
     } },
     { channel: 'ai:automations-remove', handler: async (_event, id) => {
       const scheduler = services.automationScheduler;
-      if (!scheduler) return { success: false, error: '定时任务服务尚未就绪' };
-      return scheduler.remove(String(id || '')) ? { success: true } : { success: false, error: '没有找到这个定时任务' };
+      if (!scheduler) return { success: false, error: tr('定时任务服务尚未就绪') };
+      return scheduler.remove(String(id || '')) ? { success: true } : { success: false, error: tr('没有找到这个定时任务') };
     } },
     { channel: 'ai:cancel-pending-action', handler: async (event, actionId) => {
       const controller = runningActions.get(`${event.sender.id}:${actionId}`);
@@ -139,7 +140,7 @@ const registerAIHandlers = (services) => {
       handler: async (_event, actionId, fallback) => {
         try {
           if (!services.aiChatService) {
-            return { success: false, error: 'AI助手服务尚未初始化，请稍后重试' };
+            return { success: false, error: tr('AI助手服务尚未初始化，请稍后重试') };
           }
           const result = services.aiChatService.consumePendingAction(actionId, fallback);
           logger.info('AIChatService', 'consume-pending-action', {
@@ -165,7 +166,7 @@ const sessionHandlers = (services, logger) => {
     channel: name,
     handler: async (_event, ...args) => {
       const sessions = services.conversationSessions;
-      if (!sessions) return { success: false, error: 'AI助手服务尚未初始化，请稍后重试' };
+      if (!sessions) return { success: false, error: tr('AI助手服务尚未初始化，请稍后重试') };
       try {
         return await method(sessions, ...args);
       } catch (error) {

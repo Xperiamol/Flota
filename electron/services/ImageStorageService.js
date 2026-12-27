@@ -2,6 +2,7 @@ const { storeDataUrl } = require('./nativeCore');
 const { getUserDataPath } = require('../utils/userDataPath');
 const fs = require('fs').promises;
 const path = require('path');
+const { tr } = require('../utils/mainTr');
 
 const IMAGE_MIME_TYPES = {
   png: 'image/png',
@@ -91,7 +92,7 @@ class ImageStorageService {
 
     await Promise.all(promises);
     if (failures.length) {
-      throw new Error(`画布图片保存失败（${failures.length} 个）：${failures.join('；')}`);
+      throw new Error(tr('画布图片保存失败（{0} 个）：{1}', failures.length, failures.join('; ')));
     }
     
     console.log(`批量保存完成: ${Object.keys(fileMap).length} 个图片`);

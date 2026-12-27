@@ -15,6 +15,7 @@ const secureValue = require('../../utils/secureValue');
 const DatabaseManager = require('../../dao/DatabaseManager');
 const ImageCleanupService = require('../ImageCleanupService');
 const SyncEngine = require('./SyncEngine');
+const { tr } = require('../../utils/mainTr');
 
 /**
  * V3 同步服务类
@@ -178,15 +179,15 @@ class V3SyncService extends EventEmitter {
 
   validateConnectionConfig(config) {
     if (!config?.credentials?.username) {
-      throw new Error('请填写用户名');
+      throw new Error(tr('请填写用户名'));
     }
 
     if (!config?.credentials?.password) {
-      throw new Error('请填写应用密码');
+      throw new Error(tr('请填写应用密码'));
     }
 
     if (!config?.baseUrl || !/^https?:\/\/.+/i.test(config.baseUrl)) {
-      throw new Error('WebDAV 地址格式不正确');
+      throw new Error(tr('WebDAV 地址格式不正确'));
     }
   }
 
@@ -234,7 +235,7 @@ class V3SyncService extends EventEmitter {
         }
       } else {
         this.status = 'error';
-        this.lastError = `同步完成但有 ${result.errors} 个错误`;
+        this.lastError = tr('同步完成但有 {0} 个错误', result.errors);
         this.lastErrorCategory = 'unknown';
       }
 
@@ -277,7 +278,7 @@ class V3SyncService extends EventEmitter {
    *  - 不写盘（saveConfig 仅在验证通过后调用），避免把错误账户残留到下次启动
    */
   async enable() {
-    if (this.isSyncing || this._preparingSync) throw new Error('请等待当前同步完成');
+    if (this.isSyncing || this._preparingSync) throw new Error(tr('请等待当前同步完成'));
     const nextConfig = this.buildConfigCandidate();
     this.validateConnectionConfig(nextConfig);
 
@@ -340,7 +341,7 @@ class V3SyncService extends EventEmitter {
    * 禁用同步服务
    */
   async disable() {
-    if (this.isSyncing || this._preparingSync) throw new Error('请等待当前同步完成后再关闭同步');
+    if (this.isSyncing || this._preparingSync) throw new Error(tr('请等待当前同步完成后再关闭同步'));
     console.log('[V3SyncService] 禁用同步服务...');
 
     this.isEnabled = false;
@@ -425,7 +426,7 @@ class V3SyncService extends EventEmitter {
    * `options` 参数已废弃，仅为向后兼容保留签名。
    */
   async saveConnectionConfig(configInput = {}, _options = undefined) {
-    if (this.isSyncing || this._preparingSync) throw new Error('请等待当前同步完成后再修改连接');
+    if (this.isSyncing || this._preparingSync) throw new Error(tr('请等待当前同步完成后再修改连接'));
     const nextConfig = this.buildConfigCandidate(configInput);
     this.validateConnectionConfig(nextConfig);
 
@@ -467,11 +468,11 @@ class V3SyncService extends EventEmitter {
    */
   async sync() {
     if (!this.isEnabled || !this.engine) {
-      throw new Error('同步服务未启用');
+      throw new Error(tr('同步服务未启用'));
     }
 
     if (this.isSyncing || this._preparingSync) {
-      throw new Error('同步已在进行中');
+      throw new Error(tr('同步已在进行中'));
     }
 
     this._preparingSync = true;
@@ -492,10 +493,10 @@ class V3SyncService extends EventEmitter {
    */
   async forceFullSync() {
     if (!this.isEnabled || !this.engine) {
-      throw new Error('同步服务未启用');
+      throw new Error(tr('同步服务未启用'));
     }
 
-    if (this.isSyncing || this._preparingSync) throw new Error('同步已在进行中');
+    if (this.isSyncing || this._preparingSync) throw new Error(tr('同步已在进行中'));
     this._preparingSync = true;
     try {
       const { BrowserWindow } = require('electron');
@@ -571,7 +572,7 @@ class V3SyncService extends EventEmitter {
    * @param {string} category - 类别名称：'notes', 'images', 'settings', 'todos'
    */
   enableCategory(category) {
-    if (this.isSyncing || this._preparingSync) throw new Error('请等待当前同步完成后再修改同步类别');
+    if (this.isSyncing || this._preparingSync) throw new Error(tr('请等待当前同步完成后再修改同步类别'));
     if (!this.config.syncCategories) {
       this.config.syncCategories = [];
     }
@@ -592,7 +593,7 @@ class V3SyncService extends EventEmitter {
    * @param {string} category - 类别名称：'notes', 'images', 'settings', 'todos'
    */
   disableCategory(category) {
-    if (this.isSyncing || this._preparingSync) throw new Error('请等待当前同步完成后再修改同步类别');
+    if (this.isSyncing || this._preparingSync) throw new Error(tr('请等待当前同步完成后再修改同步类别'));
     if (!this.config.syncCategories) {
       this.config.syncCategories = [];
     }
@@ -762,7 +763,7 @@ class V3SyncService extends EventEmitter {
    */
   async exportData() {
     if (!this.isEnabled || !this.engine) {
-      throw new Error('同步服务未启用');
+      throw new Error(tr('同步服务未启用'));
     }
 
     // 导出本地数据
@@ -787,7 +788,7 @@ class V3SyncService extends EventEmitter {
    */
   async uploadImage(localPath, relativePath) {
     if (!this.isEnabled || !this.engine) {
-      throw new Error('同步服务未启用');
+      throw new Error(tr('同步服务未启用'));
     }
 
     const fs = require('fs').promises;
@@ -906,7 +907,7 @@ class V3SyncService extends EventEmitter {
    */
   async downloadImage(relativePath, localPath) {
     if (!this.isEnabled || !this.engine) {
-      throw new Error('同步服务未启用');
+      throw new Error(tr('同步服务未启用'));
     }
 
     const fs = require('fs').promises;
@@ -945,7 +946,7 @@ class V3SyncService extends EventEmitter {
    * 清除所有配置和缓存
    */
   clearAll() {
-    if (this.isSyncing || this._preparingSync) throw new Error('请等待当前同步完成后再清除配置');
+    if (this.isSyncing || this._preparingSync) throw new Error(tr('请等待当前同步完成后再清除配置'));
     this.stopAutoSync();
     this.isEnabled = false;
     this.engine = null;

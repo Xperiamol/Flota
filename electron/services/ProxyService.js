@@ -2,6 +2,7 @@ const https = require('https');
 const { performance } = require('perf_hooks');
 const { HttpsProxyAgent } = require('https-proxy-agent');
 const SettingDAO = require('../dao/SettingDAO');
+const { tr } = require('../utils/mainTr');
 
 /**
  * 代理配置服务
@@ -79,7 +80,7 @@ class ProxyService {
       };
       this.applyConfig(normalizedConfig);
 
-      return { success: true, message: '代理配置已保存' };
+      return { success: true, message: tr('代理配置已保存') };
     } catch (error) {
       console.error('[ProxyService] 保存配置失败:', error);
       return { success: false, error: error.message };
@@ -119,7 +120,7 @@ class ProxyService {
         success: true,
         data: {
           latency,
-          message: `代理连接成功！延迟: ${latency}ms`
+          message: tr('代理连接成功！延迟: {0}ms', latency)
         }
       };
     } catch (error) {
@@ -161,17 +162,17 @@ class ProxyService {
           res.resume(); // 消费响应数据
           resolve(latency);
         } else {
-          reject(new Error(`HTTP ${res.statusCode}: 无法访问 Google API`));
+          reject(new Error(tr('HTTP {0}: 无法访问 Google API', res.statusCode)));
         }
       });
 
       req.on('error', (error) => {
-        reject(new Error(`代理连接失败: ${error.message}`));
+        reject(new Error(tr('代理连接失败: {0}', error.message)));
       });
 
       req.on('timeout', () => {
         req.destroy();
-        reject(new Error(`代理连接超时 (${this.TEST_TIMEOUT / 1000}秒)`));
+        reject(new Error(tr('代理连接超时 ({0}秒)', this.TEST_TIMEOUT / 1000)));
       });
 
       req.end();

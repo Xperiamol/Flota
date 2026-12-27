@@ -4,6 +4,7 @@ const os = require('os')
 const path = require('path')
 const { writeZip } = require('../services/archive')
 const { sharePages, measureShareCard, showSharePage } = require('../utils/sharePages')
+const { tr } = require('../utils/mainTr')
 
 // 笔记导出：Markdown / HTML 直接落盘；PDF / PNG 用离屏窗口渲染自包含 HTML 后导出。
 // 渲染层已把图片内联为 base64、并把 CSS 一起拼进 html，所以离屏窗口无需额外协议/资源。
@@ -15,12 +16,12 @@ const sanitizeFileName = (name) => String(name || 'note')
   .slice(0, 80) || 'note'
 
 const FORMAT_META = {
-  md: { ext: 'md', filterName: 'Markdown' },
-  html: { ext: 'html', filterName: 'HTML' },
-  pdf: { ext: 'pdf', filterName: 'PDF' },
-  png: { ext: 'png', filterName: 'PNG 图片' },
-  bundle: { ext: 'zip', filterName: 'Flota 资料包' },
-  batch: { ext: 'zip', filterName: '笔记 ZIP' },
+  md: { ext: 'md', filterName: () => 'Markdown' },
+  html: { ext: 'html', filterName: () => 'HTML' },
+  pdf: { ext: 'pdf', filterName: () => 'PDF' },
+  png: { ext: 'png', filterName: () => tr('PNG 图片') },
+  bundle: { ext: 'zip', filterName: () => tr('Flota 资料包') },
+  batch: { ext: 'zip', filterName: () => tr('笔记 ZIP') },
 }
 
 const writeHtmlToTemp = async (html) => {
@@ -132,7 +133,7 @@ const writeShareFiles = async (title, images) => {
 const saveShareImages = async (window, title, images) => {
   const { canceled, filePath } = await dialog.showSaveDialog(window, {
     defaultPath: `${sanitizeFileName(title)}.png`,
-    filters: [{ name: FORMAT_META.png.filterName, extensions: ['png'] }],
+    filters: [{ name: FORMAT_META.png.filterName(), extensions: ['png'] }],
   })
   if (canceled || !filePath) return { success: false, canceled: true }
   if (images.length === 1) {
@@ -271,7 +272,7 @@ const registerExportHandlers = () => {
       return { success: true }
     } catch (error) {
       console.error('[note:share-image] 分享失败:', error?.message)
-      return { success: false, error: error?.message || '分享失败' }
+      return { success: false, error: error?.message || tr('分享失败') }
     }
   })
 
@@ -279,14 +280,14 @@ const registerExportHandlers = () => {
     try {
       const { format, title, markdown = '', html = '', attachments = [] } = payload
       const meta = FORMAT_META[format]
-      if (!meta) return { success: false, error: `不支持的导出格式：${format}` }
+      if (!meta) return { success: false, error: tr('不支持的导出格式：{0}', format) }
 
       const baseName = sanitizeFileName(title)
       const win = BrowserWindow.fromWebContents(event.sender)
       const saveResult = await dialog.showSaveDialog(win, {
-        title: '导出笔记',
+        title: tr('导出笔记'),
         defaultPath: `${baseName}.${meta.ext}`,
-        filters: [{ name: meta.filterName, extensions: [meta.ext] }],
+        filters: [{ name: meta.filterName(), extensions: [meta.ext] }],
       })
       if (saveResult.canceled || !saveResult.filePath) {
         return { success: false, canceled: true }
@@ -294,7 +295,7 @@ const registerExportHandlers = () => {
       const filePath = saveResult.filePath
 
       if (format === 'batch') {
-        if (!Array.isArray(payload.documents) || !payload.documents.length) throw new Error('未选择笔记')
+        if (!Array.isArray(payload.documents) || !payload.documents.length) throw new Error(tr('未选择笔记'))
         const zipEntries = []
         const used = new Set()
         for (const doc of payload.documents) {
@@ -322,7 +323,7 @@ const registerExportHandlers = () => {
           filePath,
           attachmentCount: bundleResult.attachmentCount,
           warning: bundleResult.missing.length
-            ? `${bundleResult.missing.length} 个附件未找到，详情见资料包内导出说明`
+            ? tr('{0} 个附件未找到，详情见资料包内导出说明', bundleResult.missing.length)
             : '',
         }
       }
@@ -330,7 +331,7 @@ const registerExportHandlers = () => {
       return { success: true, filePath }
     } catch (error) {
       console.error('[note:export-document] 导出失败:', error)
-      return { success: false, error: error?.message || '导出失败' }
+      return { success: false, error: error?.message || tr('导出失败') }
     }
   })
 }

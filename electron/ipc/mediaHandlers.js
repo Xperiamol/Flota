@@ -3,6 +3,7 @@ const fs = require('fs')
 const path = require('path')
 const { validateString } = require('../utils/ipcValidator')
 const { registerIpcHandlers } = require('./helpers')
+const { tr } = require('../utils/mainTr')
 
 const registerMediaHandlers = (services) => {
   const imageHandler = (methodName, errorMsg, wrapData = true) => async (event, ...args) => {
@@ -37,11 +38,11 @@ const registerMediaHandlers = (services) => {
   ipcMain.handle('image:select-file', async () => {
     try {
       const result = await dialog.showOpenDialog({
-        title: '选择图片',
+        title: tr('选择图片'),
         properties: ['openFile'],
         filters: [
-          { name: '图片文件', extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'] },
-          { name: '所有文件', extensions: ['*'] }
+          { name: tr('图片文件'), extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'] },
+          { name: tr('所有文件'), extensions: ['*'] }
         ]
       })
       if (result.canceled || !result.filePaths.length) {
@@ -50,7 +51,7 @@ const registerMediaHandlers = (services) => {
       const filePath = result.filePaths[0]
       const fileName = path.basename(filePath)
       if (!services.imageService.isSupportedImageType(fileName)) {
-        return { success: false, error: '不支持的图片格式' }
+        return { success: false, error: tr('不支持的图片格式') }
       }
       const imagePath = await services.imageService.saveImageFromPath(filePath, fileName)
       return { success: true, data: { imagePath, fileName } }
@@ -69,7 +70,7 @@ const registerMediaHandlers = (services) => {
           if (fs.existsSync(fullPath)) {
             return { success: true, data: fullPath }
           }
-          return { success: false, error: '图片文件不存在' }
+          return { success: false, error: tr('图片文件不存在') }
         } catch (error) {
           console.error('获取图片路径失败:', error)
           return { success: false, error: error.message }
@@ -90,7 +91,7 @@ const registerMediaHandlers = (services) => {
       const audioDir = path.join(app.getPath('userData'), 'audio')
       await fs.promises.mkdir(audioDir, { recursive: true })
       const safeName = path.basename(fileName)
-      if (safeName !== fileName && fileName.includes('..')) throw new Error('文件名不合法')
+      if (safeName !== fileName && fileName.includes('..')) throw new Error(tr('文件名不合法'))
       const filePath = path.join(audioDir, safeName)
       await fs.promises.writeFile(filePath, Buffer.from(buffer))
       return { success: true, data: `audio/${safeName}` }
@@ -112,11 +113,11 @@ const registerMediaHandlers = (services) => {
       }
       const normalized = path.normalize(relativePath)
       if (normalized.startsWith('..') || path.isAbsolute(normalized) || !normalized.startsWith(`audio${path.sep}`)) {
-        return { success: false, error: '音频路径不合法' }
+        return { success: false, error: tr('音频路径不合法') }
       }
       const fullPath = path.join(app.getPath('userData'), normalized)
       if (!fs.existsSync(fullPath)) {
-        return { success: false, error: '录音文件不存在' }
+        return { success: false, error: tr('录音文件不存在') }
       }
       return { success: true, data: `app://${normalized.replace(/\\/g, '/')}` }
     } catch (error) {

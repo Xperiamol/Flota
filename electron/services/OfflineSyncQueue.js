@@ -3,6 +3,7 @@ const path = require('path')
 const { app } = require('electron')
 const { getInstance: getNetworkService } = require('./NetworkService')
 const { writeFileAtomicSync } = require('../utils/atomicFile')
+const { tr } = require('../utils/mainTr')
 
 /**
  * 离线同步队列
@@ -50,7 +51,7 @@ class OfflineSyncQueue {
     try {
       // 触发一次完整同步即可（V3 增量同步会包含所有 pending changes）
       const result = await this._syncFn()
-      if (result?.success !== true) throw new Error(result?.error || '同步尚未全部完成，保留重试队列')
+      if (result?.success !== true) throw new Error(result?.error || tr('同步尚未全部完成，保留重试队列'))
       // 同步期间新入队的操作属于下一轮，不能一起删掉。
       const remaining = this._queue.filter(operation => !batch.has(operation.id))
       this._save(remaining)
@@ -82,10 +83,10 @@ class OfflineSyncQueue {
     try {
       if (fs.existsSync(this._filePath)) {
         this._queue = JSON.parse(fs.readFileSync(this._filePath, 'utf8'))
-        if (!Array.isArray(this._queue)) throw new Error('离线队列格式无效')
+        if (!Array.isArray(this._queue)) throw new Error(tr('离线队列格式无效'))
       }
     } catch (error) {
-      this._loadError = new Error(`无法读取离线同步队列：${error.message}`)
+      this._loadError = new Error(tr('无法读取离线同步队列：{0}', error.message))
       console.error(this._loadError)
       this._queue = []
     }

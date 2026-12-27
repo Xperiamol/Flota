@@ -2,6 +2,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { getInstance: getDatabaseManager } = require('../../dao/DatabaseManager');
+const { tr } = require('../../utils/mainTr');
 
 const PORTS = [47831, 47832, 47833, 47834, 47835];
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
@@ -123,10 +124,10 @@ class IngressService extends EventEmitter {
   pair({ code, name }) {
     const now = Date.now();
     this.pairAttempts = this.pairAttempts.filter((at) => now - at < 60000);
-    if (this.pairAttempts.length >= PAIR_ATTEMPTS_PER_MINUTE) throw new HttpError(429, '尝试次数过多，请一分钟后再试', 'RATE_LIMITED');
+    if (this.pairAttempts.length >= PAIR_ATTEMPTS_PER_MINUTE) throw new HttpError(429, tr('尝试次数过多，请一分钟后再试'), 'RATE_LIMITED');
     this.pairAttempts.push(now);
-    if (!this.pairing || this.pairing.expiresAt < now) throw new HttpError(400, '请先在 Flota 中生成配对码', 'NO_PAIRING');
-    if (String(code || '').trim() !== this.pairing.code) throw new HttpError(401, '配对码不正确', 'BAD_CODE');
+    if (!this.pairing || this.pairing.expiresAt < now) throw new HttpError(400, tr('请先在 Flota 中生成配对码'), 'NO_PAIRING');
+    if (String(code || '').trim() !== this.pairing.code) throw new HttpError(401, tr('配对码不正确'), 'BAD_CODE');
     this.pairing = null;
     const token = crypto.randomBytes(32).toString('hex');
     const client = {
@@ -190,7 +191,7 @@ class IngressService extends EventEmitter {
       req.on('data', (chunk) => {
         size += chunk.length;
         if (size > MAX_BODY_BYTES) {
-          reject(new HttpError(413, '内容过大（上限 20MB）', 'TOO_LARGE'));
+          reject(new HttpError(413, tr('内容过大（上限 20MB）'), 'TOO_LARGE'));
           req.destroy();
           return;
         }
@@ -201,7 +202,7 @@ class IngressService extends EventEmitter {
         try {
           resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
         } catch {
-          reject(new HttpError(400, '请求体不是合法 JSON', 'BAD_JSON'));
+          reject(new HttpError(400, tr('请求体不是合法 JSON'), 'BAD_JSON'));
         }
       });
       req.on('error', reject);
@@ -222,9 +223,9 @@ class IngressService extends EventEmitter {
     const origin = req.headers.origin || '';
     const allowedOrigin = origin && EXTENSION_ORIGIN.test(origin) ? origin : '';
     try {
-      if (origin && !allowedOrigin) throw new HttpError(403, '不允许来自网页的请求', 'FORBIDDEN_ORIGIN');
+      if (origin && !allowedOrigin) throw new HttpError(403, tr('不允许来自网页的请求'), 'FORBIDDEN_ORIGIN');
       // Host 头校验：防 DNS rebinding
-      if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(req.headers.host || '')) throw new HttpError(403, '非法 Host', 'FORBIDDEN_HOST');
+      if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(req.headers.host || '')) throw new HttpError(403, tr('非法 Host'), 'FORBIDDEN_HOST');
 
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {
@@ -248,11 +249,11 @@ class IngressService extends EventEmitter {
       }
 
       const client = this.authenticate(req);
-      if (!client) throw new HttpError(401, '未配对或令牌已失效，请重新配对', 'UNAUTHORIZED');
+      if (!client) throw new HttpError(401, tr('未配对或令牌已失效，请重新配对'), 'UNAUTHORIZED');
 
       // MCP（Streamable HTTP，无状态）：外部 Agent 以令牌访问 Flota 的笔记、待办、剪藏与组件
       if (pathname === '/mcp') {
-        if (!this.createMcpServer) throw new HttpError(404, 'MCP 未启用', 'NOT_FOUND');
+        if (!this.createMcpServer) throw new HttpError(404, tr('MCP 未启用'), 'NOT_FOUND');
         if (req.method !== 'POST') {
           res.writeHead(405, { 'Content-Type': 'application/json', Allow: 'POST' });
           return res.end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed.' }, id: null }));
@@ -277,13 +278,13 @@ class IngressService extends EventEmitter {
       const kindMatch = /^\/v1\/([a-z][a-z0-9-]{0,31})$/.exec(pathname);
       if (req.method === 'POST' && kindMatch) {
         const handler = this.resolveHandler(kindMatch[1]);
-        if (!handler) throw new HttpError(503, kindMatch[1] === 'clip' ? '“网页剪藏”插件未启用，请在 Flota 插件中心启用' : `没有处理 ${kindMatch[1]} 的插件`, 'NO_HANDLER');
+        if (!handler) throw new HttpError(503, kindMatch[1] === 'clip' ? tr('“网页剪藏”插件未启用，请在 Flota 插件中心启用') : tr('没有处理 {0} 的插件', kindMatch[1]), 'NO_HANDLER');
         const body = await this.readBody(req);
         const result = await handler(body, { client: { id: client.id, name: client.name } });
         return this.send(res, 200, result ?? { ok: true }, allowedOrigin);
       }
 
-      throw new HttpError(404, '未知接口', 'NOT_FOUND');
+      throw new HttpError(404, tr('未知接口'), 'NOT_FOUND');
     } catch (error) {
       const status = error.status || (error.code === 'INVALID_URL' || error.code === 'NO_CONTENT' ? 400 : 500);
       if (status >= 500 && status !== 503) console.error('[Ingress] 处理请求失败:', error);

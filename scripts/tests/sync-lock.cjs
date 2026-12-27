@@ -9,7 +9,7 @@ const Database = require('better-sqlite3')
 const repo = path.resolve(__dirname, '../..')
 function load(relative, overrides = {}) {
   const context = { module: { exports: {} }, console, process, Buffer, setTimeout, setImmediate,
-    require(name) { return overrides[name] || (name.startsWith('.') ? {} : require(name)) } }
+    require(name) { return overrides[name] || (name.endsWith('mainTr') ? require(path.join(repo, 'electron/utils/mainTr')) : (name.startsWith('.') ? {} : require(name))) } }
   vm.runInNewContext(fs.readFileSync(path.join(repo, relative), 'utf8'), context)
   return context.module.exports
 }

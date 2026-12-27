@@ -3,6 +3,7 @@ const TagService = require('./TagService');
 const RepeatUtils = require('../utils/repeatUtils');
 const TimeZoneUtils = require('../utils/timeZoneUtils');
 const EventEmitter = require('events');
+const { tr } = require('../utils/mainTr');
 
 // 尝试加载 Electron IPC，如果失败则使用 mock（独立运行模式）
 let ipcMain = null;
@@ -94,7 +95,7 @@ class TodoService extends EventEmitter {
     this._ipc('todo:getPriorityStats', () => this.getPriorityStats())
     this._ipc('todo:getTagSuggestions', async (q) => {
       const result = await this.tagService.getTagSuggestions(q)
-      if (!result.success) throw new Error(result.error || '获取标签建议失败')
+      if (!result.success) throw new Error(result.error || tr('获取标签建议失败'))
       return result.data
     })
     this._ipc('todo:searchTags', (q) => this.tagService.searchTags(q))
@@ -112,7 +113,7 @@ class TodoService extends EventEmitter {
   createTodo(todoData) {
     // 验证必填字段
     if (!todoData.content || todoData.content.trim() === '') {
-      throw new Error('待办事项内容不能为空');
+      throw new Error(tr('待办事项内容不能为空'));
     }
 
     // 处理日期格式：仅包含时间的日期才转 ISO，date-only 保持原样以免误判 has_time
@@ -216,7 +217,7 @@ class TodoService extends EventEmitter {
   updateTodo(id, todoData) {
     const existingTodo = this.todoDAO.findById(id);
     if (!existingTodo) {
-      throw new Error('待办事项不存在');
+      throw new Error(tr('待办事项不存在'));
     }
 
     // 处理日期格式：仅包含时间的日期才转 ISO。date-only 保持原样以免误判 has_time
@@ -264,7 +265,7 @@ class TodoService extends EventEmitter {
   deleteTodo(id) {
     const existingTodo = this.todoDAO.findById(id);
     if (!existingTodo) {
-      throw new Error('待办事项不存在');
+      throw new Error(tr('待办事项不存在'));
     }
 
     // 减少标签使用次数
@@ -301,7 +302,7 @@ class TodoService extends EventEmitter {
   toggleTodoComplete(id) {
     const todo = this.todoDAO.findById(id);
     if (!todo) {
-      throw new Error('待办事项不存在');
+      throw new Error(tr('待办事项不存在'));
     }
 
     // Schedule model: recurring todos track completions instead of is_completed
@@ -354,12 +355,12 @@ class TodoService extends EventEmitter {
    */
   addFocusTime(id, durationSeconds) {
     if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
-      throw new Error('专注时长必须为正数');
+      throw new Error(tr('专注时长必须为正数'));
     }
 
     const existingTodo = this.todoDAO.findById(id);
     if (!existingTodo) {
-      throw new Error('待办事项不存在');
+      throw new Error(tr('待办事项不存在'));
     }
 
     return this.todoDAO.addFocusTime(id, durationSeconds);
