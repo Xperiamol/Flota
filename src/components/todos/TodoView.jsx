@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from '../../utils/i18n';
 import {
   Box,
+  ButtonBase,
   Typography,
   Divider,
   useTheme,
@@ -13,8 +14,11 @@ import {
   ListItemText,
   MenuItem
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import MultiSelectToolbar from '../layout/MultiSelectToolbar';
+import PanelIconButton from '../common/PanelIconButton';
 import {
+  Add as AddIcon,
   CheckCircle as CheckCircleIcon,
   SelectAll as SelectAllIcon,
   Edit as EditIcon,
@@ -32,15 +36,206 @@ import {
   addTodoFocusTime,
   updateTodo
 } from '../../api/todoAPI';
-import { ANIMATIONS, createTransitionString } from '../../utils/animationConfig';
 import useTodoDrag, { buildDateMovePatch } from '../../hooks/useTodoDrag';
+import { useScrollFade } from '../../hooks/useScrollFade';
+import dragManager from '../../utils/DragManager';
 import { rescheduleOptions } from '../../utils/todoReschedule';
 import { useError } from '../common/ErrorProvider';
-import { isTodoCompleted, isTodoOverdue, isFutureRecurringTodo } from '../../utils/todoDisplayUtils';
+import { isTodoCompleted, isTodoOverdue, isFutureRecurringTodo, quadrantRowWeights } from '../../utils/todoDisplayUtils';
 import { useStore } from '../../store/useStore';
 import { deleteTodosWithUndo } from '../../utils/undoableDelete';
 
-const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedChange, onRefresh, onTodoSelect, refreshTrigger = 0 }) => {
+const QuadrantCard = ({
+  quadrant,
+  dark,
+  theme,
+  dragOver,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onCreateInQuadrant,
+  renderTodoItem,
+}) => {
+  const scrollFade = useScrollFade();
+
+  return (
+    <Box
+      data-todo-quadrant={quadrant.key}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      sx={{
+        minHeight: 0,
+        containerType: 'inline-size',
+        '&[data-global-drag-over="true"] > .MuiCard-root': {
+          border: `2px dashed ${quadrant.color}`,
+          boxShadow: `0 0 0 3px ${alpha(quadrant.color, 0.08)}`,
+          backgroundColor: alpha(quadrant.color, dark ? 0.08 : 0.05),
+        },
+      }}
+    >
+      <Card
+        elevation={0}
+        sx={{
+          height: '100%',
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          borderRadius: 1.5,
+          backgroundColor: theme.custom?.surface?.inset,
+          border: '1px solid transparent',
+          overflow: 'hidden',
+          ...(dragOver && {
+            border: `2px dashed ${quadrant.color}`,
+            boxShadow: `0 0 0 3px ${alpha(quadrant.color, 0.08)}`,
+            backgroundColor: alpha(quadrant.color, dark ? 0.08 : 0.05),
+          })
+        }}
+      >
+        <Box
+          data-quadrant-header
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.875,
+            px: 3,
+            pt: 1.5,
+            pb: 1.25,
+            '&:hover .quadrant-add-btn, &:has(.quadrant-add-btn:focus-visible) .quadrant-add-btn': {
+              opacity: 1,
+              pointerEvents: 'auto',
+            },
+            '@media (hover: none)': {
+              '& .quadrant-add-btn': {
+                opacity: 1,
+                pointerEvents: 'auto',
+              },
+            },
+          }}
+        >
+          <Box
+            component="span"
+            data-quadrant-dot
+            sx={{ width: 7, height: 7, borderRadius: 99, flexShrink: 0, bgcolor: quadrant.color }}
+          />
+          <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.875, flex: 1, minWidth: 0 }}>
+            <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600, lineHeight: 1.25, flexShrink: 0 }}>
+              {quadrant.title}
+            </Typography>
+            <Typography variant="caption" noWrap sx={{ flex: 1, minWidth: 0, color: 'text.secondary', lineHeight: 1.2, fontSize: '0.72rem' }}>
+              {quadrant.subtitle}
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+            <PanelIconButton
+              className="quadrant-add-btn"
+              size="sm"
+              title={tr('添加一件')}
+              onClick={() => onCreateInQuadrant?.(quadrant)}
+              sx={{
+                opacity: 0,
+                pointerEvents: 'none',
+                my: '-2px',
+                transition: 'opacity 160ms cubic-bezier(0.2, 0, 0, 1)',
+                '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+              }}
+            >
+              <AddIcon />
+            </PanelIconButton>
+            <Box
+              data-quadrant-count
+              aria-label={tr('{0} 项待办', quadrant.todos.length)}
+              sx={{
+                flexShrink: 0,
+                fontSize: '0.8rem',
+                lineHeight: 1.25,
+                color: 'text.secondary',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {quadrant.todos.length}
+            </Box>
+          </Box>
+        </Box>
+
+        <CardContent sx={{ flex: 1, minHeight: 0, pt: 0, pb: '14px !important', px: 1.5, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          {quadrant.todos.length === 0 ? (
+            <Box
+              sx={{
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <ButtonBase
+                onClick={() => onCreateInQuadrant?.(quadrant)}
+                disableRipple
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  px: 1.25,
+                  py: 0.625,
+                  borderRadius: 1,
+                  color: 'text.secondary',
+                  opacity: 0.56,
+                  fontSize: '0.78rem',
+                  fontWeight: 500,
+                  letterSpacing: '0.01em',
+                  transition: 'opacity 160ms cubic-bezier(0.2, 0, 0, 1)',
+                  '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+                  '&:hover': {
+                    opacity: 1,
+                    color: 'text.primary',
+                    bgcolor: theme.palette.action.hover,
+                  },
+                  '&:focus-visible': {
+                    opacity: 1,
+                    outline: `2px solid ${theme.palette.primary.main}`,
+                    outlineOffset: 2,
+                  },
+                }}
+              >
+                <AddIcon sx={{ fontSize: 15 }} />
+                <span>{tr('添加一件')}</span>
+              </ButtonBase>
+            </Box>
+          ) : (
+            <Box
+              ref={scrollFade.ref}
+              sx={{
+                flex: 1,
+                minHeight: 0,
+                overflowY: 'auto',
+                overflowX: 'hidden',
+                // 滚动条放在卡片右边的留白里，左右边距相等（12 - 10 + 6 + 4 = 12px）
+                scrollbarGutter: 'stable',
+                mr: '-10px',
+                pr: '4px',
+                ...scrollFade.fadeSx,
+              }}
+            >
+              <Box sx={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1fr)',
+                alignContent: 'start',
+                alignItems: 'start',
+                gap: 0.625,
+                '@container (min-width: 640px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+                '& > [aria-hidden="true"]': { gridColumn: '1 / -1' },
+              }}>
+                <ProgressiveItems items={quadrant.todos} renderItem={renderTodoItem} />
+              </Box>
+            </Box>
+          )}
+        </CardContent>
+      </Card>
+    </Box>
+  );
+};
+
+const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedChange, onRefresh, onTodoSelect, onCreateTodo, refreshTrigger = 0 }) => {
   const { t } = useTranslation();
   const { showError, showSuccess } = useError();
   const theme = useTheme();
@@ -507,6 +702,24 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
     });
   }, [todos, filterBy]);
 
+  const handleCreateInQuadrant = useCallback((quadrant) => {
+    onCreateTodo?.({
+      is_important: quadrant.isImportant,
+      is_urgent: quadrant.isUrgent,
+    });
+  }, [onCreateTodo]);
+
+  const targetRowWeights = useMemo(() => quadrantRowWeights(todos), [todos]);
+  const [rowWeights, setRowWeights] = useState(() => quadrantRowWeights(todos));
+
+  useEffect(() => {
+    // 拖拽过程中保持四格行高不变，放手后再随条数过渡
+    if (draggedTodo || dragManager.getDragState().isDragging) return;
+    setRowWeights((prev) => (
+      prev[0] === targetRowWeights[0] && prev[1] === targetRowWeights[1] ? prev : targetRowWeights
+    ));
+  }, [draggedTodo, targetRowWeights]);
+
   // 渲染四象限视图 - 精致 2×2 布局
   const renderQuadrantView = () => {
     if (quadrants.length === 0) return null;
@@ -515,121 +728,36 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
     return (
       <Box sx={{ width: '100%', height: '100%' }}>
         <Box
+          data-quadrant-grid
           sx={{
             display: 'grid',
             gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gridTemplateRows: 'minmax(0, 1fr) minmax(0, 1fr)',
+            gridTemplateRows: `minmax(180px, ${rowWeights[0]}fr) minmax(180px, ${rowWeights[1]}fr)`,
             gap: 1.25,
             height: '100%',
-            minHeight: 460,
+            minHeight: 370,
+            transition: 'grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1)',
+            '@media (prefers-reduced-motion: reduce)': {
+              transition: 'none',
+            },
           }}
         >
             {quadrants.map((quadrant) => (
-              <Box
+              <QuadrantCard
                 key={quadrant.key}
-                data-todo-quadrant={quadrant.key}
+                quadrant={quadrant}
+                dark={dark}
+                theme={theme}
+                dragOver={isDragOver(quadrant.key)}
                 onDragOver={(e) => handleDragOver(e, quadrant.key)}
                 onDragLeave={handleDragLeave}
                 onDrop={(e) => handleDropQuadrant(e, {
                   isImportant: quadrant.isImportant,
                   isUrgent: quadrant.isUrgent
                 })}
-                sx={{
-                  minHeight: 0,
-                  containerType: 'inline-size',
-                  '&[data-global-drag-over="true"] > .MuiCard-root': {
-                    border: `2px dashed ${quadrant.color}`,
-                    boxShadow: `0 0 0 3px ${quadrant.color}12`,
-                    backgroundColor: dark ? `${quadrant.color}14` : `${quadrant.color}0d`,
-                  },
-                }}
-              >
-                <Card
-                  elevation={0}
-                  sx={{
-                    height: '100%',
-                    minHeight: 0,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    borderRadius: 1.5,
-                    backgroundColor: theme.custom?.surface?.inset,
-                    border: '1px solid transparent',
-                    transition: createTransitionString(ANIMATIONS.hover),
-                    overflow: 'hidden',
-                    ...(isDragOver(quadrant.key) && {
-                      border: `2px dashed ${quadrant.color}`,
-                      boxShadow: `0 0 0 3px ${quadrant.color}12`,
-                      backgroundColor: dark ? `${quadrant.color}14` : `${quadrant.color}0d`,
-                    })
-                  }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.875, px: 3, pt: 1.5, pb: 1.25 }}>
-                    <Box component="span" sx={{ width: 7, height: 7, borderRadius: 99, flexShrink: 0, alignSelf: 'center', bgcolor: quadrant.color }} />
-                    <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600, lineHeight: 1.25 }}>
-                      {quadrant.title}
-                    </Typography>
-                    <Typography variant="caption" noWrap sx={{ flex: 1, color: 'text.secondary', lineHeight: 1.2, fontSize: '0.72rem' }}>
-                      {quadrant.subtitle}
-                    </Typography>
-                    <Box
-                      aria-label={tr('{0} 项待办', quadrant.todos.length)}
-                      sx={{
-                        flexShrink: 0,
-                        fontSize: '0.8rem',
-                        color: 'text.secondary',
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      {quadrant.todos.length}
-                    </Box>
-                  </Box>
-
-                  <CardContent sx={{ flex: 1, minHeight: 0, pt: 0, pb: '14px !important', px: 1.5, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                    {quadrant.todos.length === 0 ? (
-                      <Box
-                        sx={{
-                          flex: 1,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          textAlign: 'center',
-                          opacity: 0.44,
-                        }}
-                      >
-                        <Typography variant="caption" sx={{ color: 'text.secondary', letterSpacing: '0.02em' }}>
-                            {t('quadrant.empty')}
-                          </Typography>
-                      </Box>
-                    ) : (
-                      <Box
-                        sx={{
-                          flex: 1,
-                          minHeight: 0,
-                          overflowY: 'auto',
-                          overflowX: 'hidden',
-                          // 滚动条放在卡片右边的留白里，左右边距相等
-                          scrollbarGutter: 'stable',
-                          mr: '-10px',
-                          pr: '4px',
-                        }}
-                      >
-                        <Box sx={{
-                          display: 'grid',
-                          gridTemplateColumns: 'minmax(0, 1fr)',
-                          alignContent: 'start',
-                          alignItems: 'start',
-                          gap: 0.625,
-                          '@container (min-width: 640px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-                          '& > [aria-hidden="true"]': { gridColumn: '1 / -1' },
-                        }}>
-                          <ProgressiveItems items={quadrant.todos} renderItem={renderTodoItem} />
-                        </Box>
-                      </Box>
-                    )}
-                  </CardContent>
-                </Card>
-              </Box>
+                onCreateInQuadrant={handleCreateInQuadrant}
+                renderTodoItem={renderTodoItem}
+              />
             ))}
           </Box>
       </Box>
@@ -753,7 +881,8 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
                 ? { left: 0, right: 0, height: 28, [edge]: 0 }
                 : { top: 28, bottom: 28, width: 28, [edge]: 0 }),
               bgcolor: 'primary.main', opacity: isDragOver('focus-edge') ? 0.18 : 0.04,
-              transition: 'opacity 120ms ease',
+              transition: 'opacity 160ms cubic-bezier(0.2, 0, 0, 1)',
+              '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
             }} />
         ))}
       </Box>

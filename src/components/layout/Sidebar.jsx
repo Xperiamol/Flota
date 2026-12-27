@@ -32,17 +32,11 @@ import RecentNotesRail from './RecentNotesRail';
 import AppContextMenu from '../common/AppContextMenu';
 import { useWidgetStore, ensureWidgetsLoaded, widgetViewId, parseWidgetViewId, openWidgetHome } from '../../store/useWidgetStore';
 import FlotaAIIcon from '../common/FlotaAIIcon';
-import { WidgetGlyph } from '../widgets/widgetIcons';
+import { WidgetGlyph, resolveWidgetIcon } from '../widgets/widgetIcons';
 import { liquidGlassSx, usePaneOpacity } from '../../styles/paneStyles';
 import { createInstanceInteractive } from '../../utils/widgets/widgetActions';
 import { usePluginIcons } from '../../plugins/pluginIcons';
-
-const DynamicIcon = ({ name, ...props }) => {
-  // Hub 是内置兜底图标，也是默认插件用的那个，不为它加载整个图标库
-  const icons = usePluginIcons(Boolean(name) && name !== 'Hub');
-  const Icon = (name && icons?.[name]) || Hub;
-  return <Icon {...props} />;
-};
+import { buildPluginTooltip, findDuplicatePluginIconIds, getPluginInitial } from '../../utils/sidebarPluginIcons.mjs';
 
 // 全局统一动效曲线（Apple "spring-out" 风）
 const NAV_EASING = EASING.standard;
@@ -174,6 +168,12 @@ const Sidebar = () => {
     christmasMode: state.christmasMode,
   })));
   const pluginViews = usePluginViewsBySurface('main:view');
+  // 只有在存在非默认 Hub 图标的插件视图时才按需加载完整图标库
+  const needsPluginIcons = useMemo(
+    () => pluginViews.some((view) => Boolean(view.icon) && view.icon !== 'Hub'),
+    [pluginViews]
+  );
+  const pluginIcons = usePluginIcons(needsPluginIcons);
   // 固定到侧边栏的组件：每个组件一个入口（没有统一的“组件”菜单）
   const allWidgets = useWidgetStore((state) => state.widgets);
   const pinnedWidgets = useMemo(() => allWidgets.filter((widget) => widget.pinned), [allWidgets]);
@@ -223,18 +223,32 @@ const Sidebar = () => {
       label: tr('时间轴'),
       tooltip: tr('时间轴')
     },
-    ...pluginViews.map((view) => ({
-      id: view.navId,
-      icon: <DynamicIcon name={view.icon} />,
-      label: view.title,
-      tooltip: view.tooltip
-    })),
-    ...pinnedWidgets.map((widget) => ({
-      id: widgetViewId(widget.id),
-      icon: <WidgetGlyph icon={widget.manifest?.icon} />,
-      label: widget.name,
-      tooltip: widget.name
-    })),
+    ...pluginViews.map((view) => {
+      const ResolvedIcon = (view.icon && pluginIcons?.[view.icon]) || Hub;
+      // 图标库加载前先按图标名去重，加载后按实际组件去重，涵盖别称与兜底成 Hub 的冲突
+      const iconKey = view.icon ? (pluginIcons ? ResolvedIcon : `plugin:${view.icon}`) : Hub;
+      const label = view.title || view.viewId;
+      return {
+        id: view.navId,
+        icon: <ResolvedIcon />,
+        iconKey,
+        isPluginItem: true,
+        label,
+        tooltip: buildPluginTooltip(label, view.tooltip),
+      };
+    }),
+    ...pinnedWidgets.map((widget) => {
+      const ResolvedIcon = resolveWidgetIcon(widget.manifest?.icon);
+      const label = widget.name || widget.manifest?.name || widget.id;
+      return {
+        id: widgetViewId(widget.id),
+        icon: <WidgetGlyph icon={widget.manifest?.icon} />,
+        iconKey: ResolvedIcon,
+        isPluginItem: true,
+        label,
+        tooltip: buildPluginTooltip(label, widget.name),
+      };
+    }),
     {
       id: 'plugins',
       icon: <Store />,
@@ -262,6 +276,11 @@ const Sidebar = () => {
       return 0;
     });
   }, [menuItems, savedOrder]);
+
+  const duplicatePluginIconIds = useMemo(
+    () => findDuplicatePluginIconIds(orderedMenuItems),
+    [orderedMenuItems]
+  );
 
   const handleMenuClick = (itemId) => {
     setCurrentView(itemId);
@@ -559,9 +578,30 @@ const Sidebar = () => {
               setWidgetMenu({ x: event.clientX, y: event.clientY, widgetId: parseWidgetViewId(item.id) });
             } : undefined}
           >
-            {React.cloneElement(item.icon, {
-              sx: { fontSize: '20px' }
-            })}
+            {duplicatePluginIconIds.has(item.id) ? (
+              <Box
+                component="span"
+                aria-hidden="true"
+                data-plugin-initial
+                sx={{
+                  width: 20,
+                  height: 20,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  lineHeight: 1,
+                  userSelect: 'none',
+                }}
+              >
+                {getPluginInitial(item.label)}
+              </Box>
+            ) : (
+              React.cloneElement(item.icon, {
+                sx: { fontSize: '20px' }
+              })
+            )}
           </NavItem>
         ))}
 

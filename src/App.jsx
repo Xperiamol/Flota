@@ -1139,6 +1139,7 @@ function App() {
   // 处理todo创建，支持预设初始数据
   const handleOpenCreateTodo = (initialData = null) => {
     setInitialTodoData(initialData)
+    setNewTodo(initialData ? { ...initialTodoState, ...initialData } : initialTodoState)
     setShowTodoCreateForm(true)
   }
 
@@ -1398,6 +1399,7 @@ function App() {
                         onShowCompletedChange={setTodoShowCompleted}
                         onRefresh={() => setTodoRefreshTrigger(prev => prev + 1)}
                         onTodoSelect={setSelectedTodo}
+                        onCreateTodo={handleOpenCreateTodo}
                         refreshTrigger={todoRefreshTrigger}
                       />
                     )}

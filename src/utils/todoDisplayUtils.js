@@ -46,6 +46,24 @@ export function isRecurringTodo(todo) {
   return !!(todo.repeat_type && todo.repeat_type !== 'none');
 }
 
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 提取 todo 截止日的本地日期键（YYYY-MM-DD）。
+ * 带时间的 due_date 是 UTC 时间戳，直接截前 10 位在 +8 时区早 8 点前会落到前一天。
+ * @param {object} todo
+ * @returns {string}
+ */
+export function dueDayKey(todo) {
+  const raw = todo?.due_date;
+  if (!raw) return '';
+  const text = String(raw).trim();
+  if (!text) return '';
+  if (DATE_ONLY_RE.test(text)) return text;
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? '' : toDateKey(date);
+}
+
 /**
  * 判断 todo 在当天是否已完成。
  *
@@ -62,12 +80,10 @@ export function isRecurringTodo(todo) {
  * @returns {boolean}
  */
 export function isTodoCompleted(todo) {
+  if (!todo) return false;
   if (isRecurringTodo(todo)) {
-    // due_date > today → 下一周期尚未到来，始终视为未完成
-    if (todo.due_date) {
-      const dueDateStr = String(todo.due_date).substring(0, 10);
-      if (dueDateStr > getTodayStr()) return false;
-    }
+    const dueDateStr = dueDayKey(todo);
+    if (dueDateStr && dueDateStr > getTodayStr()) return false;
     const todayStr = getTodayStr();
     const completions = parseCompletions(todo.completions);
     return completions.includes(todayStr);
@@ -94,7 +110,8 @@ export function parseCompletions(completions) {
 /** 待办会出现在哪些日子（YYYY-MM-DD）：到期日；重复待办再加上每次完成的日子 */
 function todoDateKeys(todo) {
   const keys = new Set(isRecurringTodo(todo) ? parseCompletions(todo.completions) : []);
-  if (todo.due_date) keys.add(toDateKey(new Date(todo.due_date)));
+  const dueKey = dueDayKey(todo);
+  if (dueKey) keys.add(dueKey);
   return keys;
 }
 
@@ -149,9 +166,9 @@ export function isTodoCompletedOnDate(todo, date) {
  * @returns {boolean}
  */
 export function isTodoOverdue(todo) {
-  if (!todo.due_date) return false;
+  const dueDateStr = dueDayKey(todo);
+  if (!dueDateStr) return false;
   if (isTodoCompleted(todo)) return false;
-  const dueDateStr = String(todo.due_date).substring(0, 10);
   return dueDateStr < getTodayStr();
 }
 
@@ -161,8 +178,8 @@ export function isTodoOverdue(todo) {
  * @returns {boolean}
  */
 export function isTodoDueToday(todo) {
-  if (!todo.due_date) return false;
-  const dueDateStr = String(todo.due_date).substring(0, 10);
+  const dueDateStr = dueDayKey(todo);
+  if (!dueDateStr) return false;
   return dueDateStr === getTodayStr();
 }
 
@@ -173,29 +190,54 @@ export function isTodoDueToday(todo) {
  * @returns {boolean}
  */
 export function isFutureRecurringTodo(todo) {
-  if (!isRecurringTodo(todo)) return false;
-  if (!todo.due_date) return false;
-  const dueDateStr = String(todo.due_date).substring(0, 10);
+  if (!todo || !isRecurringTodo(todo)) return false;
+  const dueDateStr = dueDayKey(todo);
+  if (!dueDateStr) return false;
   return dueDateStr > getTodayStr();
 }
 
 const pad2 = (value) => String(value).padStart(2, '0');
-const localDayKey = (date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 
 /**
- * 截止时间的简短写法：今天 / 明天 / 11/7，带时间的加上 15:00
+ * 截止时间的简短写法：今天 / 明天 / 11/7（跨年带年份，如 2025/12/3），带时间的加上 15:00
  * @param {object} todo
  * @returns {string}
  */
 export function shortDueLabel(todo) {
   if (!todo?.due_date) return '';
-  const raw = String(todo.due_date);
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+  const raw = String(todo.due_date).trim();
+  const dateOnly = DATE_ONLY_RE.test(raw);
   const date = dateOnly ? new Date(`${raw}T00:00:00`) : new Date(raw);
   if (Number.isNaN(date.getTime())) return '';
   const today = new Date();
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  const key = localDayKey(date);
-  const day = key === localDayKey(today) ? tr('今天') : key === localDayKey(tomorrow) ? tr('明天') : `${date.getMonth() + 1}/${date.getDate()}`;
+  const key = toDateKey(date);
+  const monthDay = `${date.getMonth() + 1}/${date.getDate()}`;
+  const day = key === toDateKey(today)
+    ? tr('今天')
+    : key === toDateKey(tomorrow)
+      ? tr('明天')
+      : date.getFullYear() !== today.getFullYear()
+        ? `${date.getFullYear()}/${monthDay}`
+        : monthDay;
   return dateOnly ? day : `${day} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+const clampQuadrantWeight = (firstCount, secondCount) => (
+  Math.min(8, Math.max(3, Math.max(firstCount, secondCount)))
+);
+
+/**
+ * 四象限两行的 fr 权重：每行取该行两格较多的条数，夹在 [3, 8]。
+ */
+export function quadrantRowWeights(todosByQuadrant) {
+  const top = clampQuadrantWeight(
+    todosByQuadrant?.urgent_important?.length || 0,
+    todosByQuadrant?.not_urgent_important?.length || 0,
+  );
+  const bottom = clampQuadrantWeight(
+    todosByQuadrant?.urgent_not_important?.length || 0,
+    todosByQuadrant?.not_urgent_not_important?.length || 0,
+  );
+  return [top, bottom];
 }

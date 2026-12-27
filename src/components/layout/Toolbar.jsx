@@ -13,15 +13,16 @@ import {
   ListSubheader,
   Switch,
 } from '@mui/material'
+import { alpha } from '@mui/material/styles'
 import {
   Add as AddIcon,
+  CheckCircle,
+  CheckCircleOutlineRounded,
   DeleteOutlined as DeleteIcon,
   Tune,
   ChevronLeft,
   ChevronRight,
   EditNote as EditNoteIcon,
-  VisibilityRounded as VisibilityIcon,
-  VisibilityOffRounded as VisibilityOffIcon,
   RestoreFromTrashRounded,
   DeleteSweepRounded
 } from '../common/AppIcons'
@@ -315,7 +316,7 @@ const Toolbar = ({
             },
             {
               type: 'checkbox',
-              label: t('todos.showCompleted'),
+              label: tr('已完成'),
               position: 'left',
               key: 'showCompleted'
             }
@@ -335,7 +336,7 @@ const Toolbar = ({
             },
             {
               type: 'checkbox',
-              label: t('todos.showCompleted'),
+              label: tr('已完成'),
               key: 'showCompleted'
             },
             {
@@ -464,58 +465,55 @@ const Toolbar = ({
                 const isCalendarView = currentView === 'calendar';
                 const checked = isCalendarView ? calendarShowCompleted : todoShowCompleted;
                 const onChange = isCalendarView ? onCalendarShowCompletedChange : onTodoShowCompletedChange;
+                const toggleTitle = checked ? tr('隐藏已完成的待办') : tr('显示已完成的待办');
 
                 return (
                   <Tooltip
                     key={index}
-                    title={checked ? tr('隐藏已完成事项') : tr('显示已完成事项')}
+                    title={toggleTitle}
                   >
                     <Button
                       variant="text"
                       disableRipple
-                      aria-label={checked ? tr('隐藏已完成事项') : tr('显示已完成事项')}
+                      aria-label={toggleTitle}
                       aria-pressed={Boolean(checked)}
                       className="titlebar-optional-label"
                       startIcon={checked
-                        ? <VisibilityIcon sx={{ fontSize: '17px !important' }} />
-                        : <VisibilityOffIcon sx={{ fontSize: '17px !important' }} />}
+                        ? <CheckCircle sx={{ fontSize: '16px !important' }} />
+                        : <CheckCircleOutlineRounded sx={{ fontSize: '16px !important' }} />}
                       onClick={() => onChange?.(!checked)}
-                      sx={(theme) => ({
-                        height: 30,
-                        minHeight: 30,
-                        minWidth: 0,
-                        px: 1,
-                        borderRadius: '10px',
-                        border: '1px solid',
-                        borderColor: checked
-                          ? theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(22,22,24,0.09)'
-                          : 'transparent',
-                        bgcolor: checked
-                          ? theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.09)' : 'rgba(22,22,24,0.045)'
-                          : 'transparent',
-                        color: checked ? 'text.primary' : 'text.secondary',
-                        boxShadow: checked
-                          ? theme.palette.mode === 'dark'
-                            ? 'inset 0 1px 0 rgba(255,255,255,0.04)'
-                            : '0 1px 3px rgba(22,22,24,0.045), inset 0 1px 0 rgba(255,255,255,0.65)'
-                          : 'none',
-                        textTransform: 'none',
-                        fontSize: '0.8125rem',
-                        fontWeight: 550,
-                        whiteSpace: 'nowrap',
-                        transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease',
-                        '& .MuiButton-startIcon': {
-                          mr: 0.65,
-                          ml: 0,
-                          color: checked ? 'text.primary' : 'text.disabled',
-                        },
-                        '&:hover': {
-                          bgcolor: theme.palette.mode === 'dark'
-                            ? 'rgba(255,255,255,0.07)'
-                            : 'rgba(22,22,24,0.05)',
-                          color: 'text.primary',
-                        },
-                      })}
+                      sx={(theme) => {
+                        const isDark = theme.palette.mode === 'dark';
+                        return {
+                          height: 30,
+                          minHeight: 30,
+                          minWidth: 0,
+                          px: 1.125,
+                          borderRadius: '10px',
+                          border: 'none',
+                          bgcolor: checked
+                            ? alpha(theme.palette.primary.main, isDark ? 0.16 : 0.1)
+                            : 'transparent',
+                          color: checked ? 'primary.main' : 'text.secondary',
+                          boxShadow: 'none',
+                          textTransform: 'none',
+                          fontSize: '0.8125rem',
+                          fontWeight: checked ? 600 : 500,
+                          whiteSpace: 'nowrap',
+                          transition: 'none',
+                          '& .MuiButton-startIcon': {
+                            mr: 0.625,
+                            ml: 0,
+                            color: 'inherit',
+                          },
+                          '&:hover': {
+                            bgcolor: checked
+                              ? alpha(theme.palette.primary.main, isDark ? 0.22 : 0.15)
+                              : theme.palette.action.hover,
+                            color: checked ? 'primary.main' : 'text.primary',
+                          },
+                        };
+                      }}
                     >
                       <span className="titlebar-label">{button.label}</span>
                     </Button>

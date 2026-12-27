@@ -22,7 +22,7 @@ import {
   Repeat as RepeatIcon,
   Schedule as ScheduleIcon
 } from '../common/AppIcons';
-import { useTheme } from '@mui/material/styles';
+import { alpha, useTheme } from '@mui/material/styles';
 import { format } from 'date-fns';
 import { dateLocale } from '../../utils/dateLocale'
 import {
@@ -447,7 +447,8 @@ const TodoItem = ({
         elevation={0}
         sx={{
           ...getItemStyles(),
-          px: 1.5,
+          // 1px 边框 + 11px 内边距 = 12px，与象限卡片的 12px 外留白相加恰好对齐标题行 24px 基准线
+          px: '11px',
           py: 1.05,
           minHeight: 40,
           display: 'flex',
@@ -457,13 +458,16 @@ const TodoItem = ({
           borderRadius: 1,
           // 分组是灰底，卡片用面板的白，层次分得开
           bgcolor: dark || theme.custom?.onWallpaper ? theme.custom?.surface?.controlHover : 'background.paper',
-          border: `1px solid ${dark ? 'rgba(255,255,255,0.065)' : 'rgba(22,22,24,0.055)'}`,
-          transition: createTransitionString(ANIMATIONS.hover),
+          border: `1px solid ${alpha(theme.palette.text.primary, dark ? 0.07 : 0.06)}`,
+          transition: 'opacity 160ms cubic-bezier(0.2, 0, 0, 1), transform 160ms cubic-bezier(0.2, 0, 0, 1)',
+          '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
           cursor: 'grab',
           '&:active': { cursor: 'grabbing', filter: 'brightness(0.97)' },
           '&:hover': {
-            borderColor: dark ? 'rgba(255,255,255,0.11)' : 'rgba(22,22,24,0.09)',
-            boxShadow: dark ? '0 3px 10px rgba(0,0,0,0.22)' : '0 3px 10px rgba(22,22,24,0.055)'
+            borderColor: alpha(theme.palette.text.primary, dark ? 0.12 : 0.1),
+            boxShadow: dark
+              ? `0 3px 10px ${alpha(theme.palette.common.black, 0.22)}`
+              : `0 3px 10px ${alpha(theme.palette.text.primary, 0.06)}`,
           },
         }}
         onClick={(e) => onClick && onClick(e, todo)}
@@ -475,6 +479,7 @@ const TodoItem = ({
           </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography
+              data-quadrant-card-title
               variant="body2"
               sx={{
                 textDecoration: isCompleted ? 'line-through' : 'none',
@@ -489,7 +494,7 @@ const TodoItem = ({
             </Typography>
           </Box>
           {showSecondaryInfo && dueLabel && (
-            <Typography variant="caption" sx={{
+            <Typography data-quadrant-card-due variant="caption" sx={{
               color: isOverdue ? 'error.main' : (isDueToday ? 'warning.main' : 'text.secondary'),
               fontSize: '0.68rem',
               fontWeight: 600,
