@@ -3,7 +3,7 @@ import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch'
 import { TransitionGroup } from 'react-transition-group'
 import { withFullContent } from '../../utils/noteContent'
 import { selectionAfterRemoval } from '../../utils/noteSelection'
-import NoteRowTransition from './NoteRowTransition'
+import NoteListRow from './NoteRowTransition'
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from '../../utils/i18n'
 import {
@@ -57,7 +57,7 @@ import { DEFAULT_NOTE_SORT, sortNotes } from '../../utils/noteSort.mjs'
 import { formatRelativeNoteTime, parseNoteDate } from '../../utils/noteDateUtils'
 import { usePrefsStore } from '../../store/usePrefsStore'
 import { getNoteDisplayTitle as getNoteDisplayTitleText, getNoteRowPreview } from '../../utils/notePreviewCache'
-import NoteRow, { NOTE_LIST_GUTTER } from './NoteRow'
+import { NOTE_LIST_GUTTER } from './NoteRow'
 import NoteShareMenu from './NoteShareMenu'
 import { fetchNoteById } from '../../api/noteAPI'
 import { isLockedContent } from '../../../electron/utils/notePrivacy.mjs'
@@ -779,15 +779,10 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
               <List sx={{ py: 0, pl: NOTE_LIST_GUTTER, pr: `calc(${NOTE_LIST_GUTTER} - ${NOTE_SCROLLBAR_WIDTH})` }}>
                 <TransitionGroup component={null} enter={false}>
                 {visibleNotes.map((note) => (
-                  <NoteRowTransition key={note.id}>
-                  {note.id === firstRelatedId && (
-                    <Typography component="h3" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary',
-                      pl: (theme) => `calc(${theme.spacing(1.25)} + ${multiSelect.isMultiSelectMode ? 31 : 1}px)`, pt: 1, pb: 0.5 }}>
-                      {t('notes.relatedResults')}
-                    </Typography>
-                  )}
-                  <NoteRow
-                    component="div"
+                  <NoteListRow
+                    key={note.id}
+                    heading={note.id === firstRelatedId ? t('notes.relatedResults') : undefined}
+                    headingInset={multiSelect.isMultiSelectMode ? 31 : 1}
                     note={note}
                     title={getNoteDisplayTitle(note)}
                     preview={noteListPreview ? getNotePreviewText(note) : null}
@@ -799,7 +794,6 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
                     checked={multiSelect.isSelected(note.id)}
                     actions={rowActions}
                   />
-                  </NoteRowTransition>
                 ))}
                 </TransitionGroup>
               </List>
