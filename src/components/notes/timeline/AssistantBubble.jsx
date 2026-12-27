@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Box, Button, ButtonBase, Stack, Typography, alpha } from '@mui/material'
 import { keyframes } from '@mui/system'
 import { Add, Check, Close, RadioButtonUnchecked } from '../../common/AppIcons'
+import AppContextMenu from '../../common/AppContextMenu'
 import FlotaFace from '../../common/FlotaFace'
 import PanelIconButton from '../../common/PanelIconButton'
 import useStore from '../../../store/useStore'
@@ -68,6 +69,34 @@ export default function AssistantBubble({ items, glassCard, clock, actions }) {
 function Hint({ item, clock, actions }) {
   const heading = item.kind === 'due' ? '今天要处理的' : item.kind === 'week' ? '上周小结' : null
   const canDismiss = item.kind === 'reply' || item.kind === 'week'
+  const [menu, setMenu] = useState(null)
+  const press = useRef(null)
+  const cancelPress = () => {
+    clearTimeout(press.current?.timer)
+    press.current = null
+  }
+  const openMenu = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    cancelPress()
+    setMenu({ x: event.clientX, y: event.clientY })
+  }
+  useEffect(() => () => clearTimeout(press.current?.timer), [])
+  const hintRef = useRef(null)
+  const { shown } = actions
+  const currentItem = useRef(item)
+  currentItem.current = item
+  const id = item.id
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      shown(currentItem.current)
+      observer.disconnect()
+    }, { threshold: 0.1 })
+    observer.observe(hintRef.current)
+    return () => observer.disconnect()
+  }, [shown, id])
+
   const [adding, setAdding] = useState(new Set())
   const [shine, setShine] = useState(false)
   const [cheering, setCheering] = useState(false)
@@ -92,7 +121,7 @@ function Hint({ item, clock, actions }) {
 
   async function add(entry) {
     setAdding((current) => new Set(current).add(entry.key))
-    await actions.convert(entry)
+    await actions.convert(entry, item)
     setAdding((current) => {
       const next = new Set(current)
       next.delete(entry.key)
@@ -100,13 +129,29 @@ function Hint({ item, clock, actions }) {
     })
   }
 
+  const less = actions.pace(item) === 'less'
+  const setPace = (pace, message) => () => actions.changePace(item, pace, message)
   return (
-    <Box data-assistant-kind={item.kind} sx={{ position: 'relative', isolation: 'isolate', '& + &': { mt: 0.75 } }}>
+    <Box ref={hintRef} data-assistant-kind={item.kind}
+      onContextMenu={openMenu}
+      onPointerDown={(event) => {
+        if (event.pointerType !== 'touch') return
+        cancelPress()
+        const { clientX: x, clientY: y } = event
+        press.current = { x, y, timer: setTimeout(() => setMenu({ x, y }), 480) }
+      }}
+      onPointerMove={(event) => {
+        if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 8) cancelPress()
+      }}
+      onPointerUp={cancelPress} onPointerCancel={cancelPress}
+      onClickCapture={(event) => { if (menu && !event.target.closest('[role=menu]')) event.stopPropagation() }} sx={{ position: 'relative', isolation: 'isolate', '& + &': { mt: 0.75 } }}>
       <Box sx={gridSx}>
         <Box sx={iconSx}><FlotaFace size={22} mood={cheering ? 'happy' : MOODS[item.kind]} playful /></Box>
         <Box sx={{ minWidth: 0 }}>
           {heading && (
-            <Stack direction="row" spacing={1} alignItems="baseline">
+            <Stack direction="row" spacing={1} alignItems="baseline"
+              component={item.kind === 'week' ? ButtonBase : 'div'}
+              onClick={item.kind === 'week' ? () => actions.feedback(item, true) : undefined}>
               <Typography sx={{ ...textSx, fontWeight: 650 }}>{heading}</Typography>
               <Typography sx={labelSx}>{clock}</Typography>
             </Stack>
@@ -154,13 +199,13 @@ function Hint({ item, clock, actions }) {
               </Box>
               <Typography sx={textSx}>{entry.text}{entry.label && <Box component="span" sx={{ ...labelSx, ml: 0.75 }}>{entry.label}</Box>}</Typography>
             </ButtonBase>
-            <PanelIconButton sx={dismissSx} title="忽略这件事" size="sm" disabled={checked} onClick={() => actions.ignore(entry)}><Close /></PanelIconButton>
+            <PanelIconButton sx={dismissSx} title="忽略这件事" size="sm" disabled={checked} onClick={() => actions.ignore(entry, item)}><Close /></PanelIconButton>
           </Box>
         )
       })}
       {item.kind === 'due' && item.entries.map((todo) => (
         <Box key={todo.id} sx={{ ...gridSx, mt: 0.75 }}>
-          <PanelIconButton title="完成" size="sm" onClick={() => { setCheering(true); actions.complete(todo.id) }}>
+          <PanelIconButton title="完成" size="sm" onClick={() => { setCheering(true); actions.complete(todo.id, item) }}>
             <RadioButtonUnchecked />
           </PanelIconButton>
           <Box>
@@ -168,7 +213,7 @@ function Hint({ item, clock, actions }) {
             <Typography sx={{ ...labelSx, color: 'error.main' }}>{shortDueLabel(todo)}</Typography>
           </Box>
           {(!todo.repeat_type || todo.repeat_type === 'none') && (
-            <Button sx={quietActionSx} onClick={() => actions.postpone(todo)}>推到明天</Button>
+            <Button sx={quietActionSx} onClick={() => actions.postpone(todo, item)}>推到明天</Button>
           )}
         </Box>
       ))}
@@ -179,6 +224,18 @@ function Hint({ item, clock, actions }) {
         </Box>
       )}
       {item.more > 0 && <Typography sx={{ ...labelSx, ml: '30px' }}>还有 {item.more} 件</Typography>}
+      {actions.notice(item) && (
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ ml: '30px', mt: 0.5 }}>
+          <Typography sx={labelSx}>这类提示已调少</Typography>
+          <Button sx={actionSx} onClick={setPace('normal', '已恢复正常')}>恢复</Button>
+        </Stack>
+      )}
+      <AppContextMenu anchor={menu} onClose={() => setMenu(null)} items={[
+        less ? { label: '恢复正常', onClick: setPace('normal', '已恢复正常') }
+          : { label: '少来一点', onClick: setPace('less', '已调少') },
+        { label: '关闭这类提示', onClick: setPace('off', '已关闭这类提示') },
+        { label: '今天先收起', onClick: setPace('today', '今天已收起'), hidden: item.kind !== 'due' && item.kind !== 'followup' },
+      ]} />
       {shine && <Box aria-hidden onAnimationEnd={() => setShine(false)} sx={{
         pointerEvents: 'none', position: 'absolute', inset: '8px 0 0 30px', zIndex: -1,
         display: 'none', background: 'linear-gradient(105deg, transparent 25%, rgba(185,155,234,.25), transparent 75%)',

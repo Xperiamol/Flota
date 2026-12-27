@@ -9,7 +9,14 @@ export const REPLIES_KEY = 'flota.timeline.replies'
 export const DIGEST_KEY = 'flota.timeline.digest'
 export const WEEK_KEY = 'flota.timeline.week'
 
-const DEFAULT_PREFS = { reply: false, followUps: true, due: true, weekly: true, replyAsked: false }
+const DEFAULT_PREFS = { reply: 'off', followUps: 'normal', due: 'normal', weekly: 'normal' }
+export const PACE_OPTIONS = [
+  { value: 'normal', label: '正常' }, { value: 'less', label: '少一点' }, { value: 'off', label: '关闭' },
+]
+const STATE_KEY = 'flota.timeline.assistant-state'
+const FAMILY = { due: 'due', week: 'weekly', followup: 'followUps', reply: 'reply', pending: 'reply', invite: 'reply' }
+export const hintFamily = (item) => FAMILY[item.kind]
+
 
 function readObject(storage, key) {
   try {
@@ -27,13 +34,65 @@ function writeObject(storage, key, value) {
 
 export function readPrefs(storage) {
   const stored = readObject(storage, PREFS_KEY)
-  return Object.fromEntries(Object.entries(DEFAULT_PREFS).map(([key, fallback]) => [
-    key, typeof stored[key] === 'boolean' ? stored[key] : fallback,
-  ]))
+  const prefs = Object.fromEntries(Object.entries(DEFAULT_PREFS).map(([key, fallback]) => {
+    const value = stored[key]
+    const pace = typeof value === 'boolean' ? (value ? 'normal' : 'off') : value
+    return [key, PACE_OPTIONS.some((option) => option.value === pace) ? pace : fallback]
+  }))
+  return { ...prefs, replyAsked: stored.replyAsked === true }
 }
 
 export function writePrefs(storage, patch) {
   return writeObject(storage, PREFS_KEY, { ...readPrefs(storage), ...patch })
+}
+
+export const readHintState = (storage) => readObject(storage, STATE_KEY)
+export const writeHintState = (storage, state) => writeObject(storage, STATE_KEY, state)
+
+export function daysBetween(from, to) {
+  const utc = (day) => Date.parse(`${day}T00:00:00Z`)
+  return (utc(to) - utc(from)) / 86400000
+}
+
+export function canShowDigest(pace, day, lastDay, urgent) {
+  return pace === 'normal' || (pace === 'less' && (lastDay === day || (urgent && (!lastDay || daysBetween(lastDay, day) >= 2))))
+}
+
+export function canShowWeek(pace, week, lastWeek) {
+  return pace === 'normal' || (pace === 'less' && (!lastWeek || week === lastWeek || daysBetween(lastWeek, week) >= 28))
+}
+
+export function canRequestReply(pace, now, count) {
+  const hour = now.getHours()
+  return hour >= 7 && hour < 23 && (pace === 'normal' || (pace === 'less' && count < 2))
+}
+
+export function hintFeedback(state, id, adopted, pace) {
+  const acted = { ...state.acted, [id]: true }
+  const recent = Object.fromEntries(Object.entries(acted).slice(-200))
+  if (adopted) return { ...state, acted: recent, ignored: 0 }
+  if (state.acted?.[id]) return state
+  const ignored = (state.ignored || 0) + 1
+  return { ...state, acted: recent, ignored,
+    autoLess: state.autoLess || (!state.manual && pace === 'normal' && ignored >= 3) }
+}
+
+export function recordHint(state, id, pace) {
+  if (state.lastId === id || state.seen?.includes(id)) return state
+  const next = state.lastId && !state.acted?.[state.lastId]
+    ? hintFeedback(state, state.lastId, false, pace) : state
+  return { ...next, lastId: id, seen: [...(state.seen || []), id].slice(-200),
+    notice: next.autoLess && !state.autoLess ? id : next.autoLess && !next.notice ? id : next.notice }
+}
+
+export const effectivePace = (prefs, state, family) => state[family]?.autoLess ? 'less' : prefs[family]
+
+export function setHintPace(storage, family, pace) {
+  const prefs = readPrefs(storage)
+  const state = readHintState(storage)
+  const next = { ...state[family], manual: true, autoLess: false, notice: null, ignored: 0 }
+  writeHintState(storage, { ...state, [family]: next })
+  return writePrefs(storage, { [family]: pace, ...(family === 'reply' ? { replyAsked: true } : {}) })
 }
 
 export function readReplies(storage) {
@@ -76,9 +135,9 @@ function lastWeek(notes, todos, date) {
   }
   const fromDay = toDateKey(from)
   const toDay = toDateKey(monday)
-  const written = notes.filter((note) => !note.is_deleted && !isGuideNote(note) && inWeek(note.created_at)).length
+  const written = notes.filter((note) => !note.is_deleted && !isLockedContent(note.content) && !isGuideNote(note) && inWeek(note.created_at)).length
   const done = todos.filter((todo) => {
-    if (todo.is_deleted) return false
+    if (todo.is_deleted || isLockedContent(todo.content)) return false
     if (todo.repeat_type && todo.repeat_type !== 'none') {
       return parseCompletions(todo.completions).some((day) => day >= fromDay && day < toDay)
     }
@@ -110,13 +169,17 @@ const assistantItem = (kind, key, time, fields = {}) => ({
   id: `assistant:${kind}:${key}`, type: 'assistant', kind, time, ...fields,
 })
 
-export function buildAssistantItems({ items, notes, todos, handled, replies, prefs, now, digestTime, weekTime, aiReady }) {
+export function buildAssistantItems({ items, notes, todos, handled, replies, prefs, now, digestTime, weekTime, aiReady, hintState = {} }) {
   const date = new Date(now)
   const result = []
+  const today = toDateKey(date)
+  const pace = (family) => effectivePace(prefs, hintState, family)
+  const visible = (family) => pace(family) !== 'off' && hintState[family]?.hiddenDay !== today
   const sources = new Map(items.map((item) => [sourceKeyOf(item), item]))
-  if (prefs.followUps) {
+  if (visible('followUps')) {
     const bySource = new Map()
     for (const entry of extractFollowUps(notes, { todos, handled, now: date })) {
+      if (pace('followUps') === 'less' && !entry.dueDate) continue
       const sourceKey = `note:${entry.noteRef}`
       const source = sources.get(sourceKey)
       if (!source || isLockedContent(source.raw?.content)) continue
@@ -129,30 +192,31 @@ export function buildAssistantItems({ items, notes, todos, handled, replies, pre
     for (const card of [...bySource.values()].sort((a, b) => b.time - a.time)) {
       const day = toDateKey(new Date(card.time - 1))
       const count = dayCounts.get(day) || 0
-      if (count >= 3) continue
+      if (count >= (pace('followUps') === 'less' ? 1 : 3)) continue
       dayCounts.set(day, count + 1)
       result.push(card)
     }
   }
 
-  if (prefs.due) {
-    const today = toDateKey(date)
+  if (visible('due')) {
     const earliest = toDateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() - 7))
     const entries = todos.flatMap((todo) => {
-      if (!todo.due_date || isTodoCompletedOnDate(todo, date)) return []
+      if (todo.is_deleted || isLockedContent(todo.content) || !todo.due_date || isTodoCompletedOnDate(todo, date)) return []
       const due = TimeZoneUtils.toDate(todo.due_date)
       const day = toDateKey(due)
       return day >= earliest && day <= today ? [{ todo, due }] : []
     }).sort((a, b) => a.due - b.due).map(({ todo }) => todo)
-    if (entries.length) {
+    const urgent = entries.some((todo) => toDateKey(TimeZoneUtils.toDate(todo.due_date)) < today
+      || !TimeZoneUtils.isDateOnly(todo.due_date) || todo.is_urgent)
+    if (entries.length && canShowDigest(pace('due'), today, hintState.due?.lastDay, urgent)) {
       result.push(assistantItem('due', today, digestTime, { entries: entries.slice(0, 5), more: Math.max(0, entries.length - 5) }))
     }
   }
 
-  if (prefs.weekly) {
+  if (visible('weekly')) {
     const { key, written, done } = lastWeek(notes, todos, date)
     // 记录太少时不打扰
-    if (written + done.length >= 3 && !handled.has(`week:${key}`)) {
+    if (written + done.length >= 3 && canShowWeek(pace('weekly'), key, hintState.weekly?.lastWeek) && !handled.has(`week:${key}`)) {
       result.push(assistantItem('week', key, weekTime, {
         key: `week:${key}`, written, done: done.length,
         titles: done.slice(0, 3).map((todo) => todo.content), more: Math.max(0, done.length - 3),
@@ -160,14 +224,14 @@ export function buildAssistantItems({ items, notes, todos, handled, replies, pre
     }
   }
 
-  for (const [sourceKey, reply] of Object.entries(replies)) {
+  for (const [sourceKey, reply] of Object.entries(visible('reply') ? replies : {})) {
     const source = sources.get(sourceKey)
     if (source && typeof reply?.text === 'string' && reply.text && !isLockedContent(source.raw?.content)) {
       result.push(assistantItem('reply', sourceKey, source.time + 2, { sourceKey, text: reply.text, at: reply.at }))
     }
   }
 
-  if (aiReady && !prefs.reply && !prefs.replyAsked && items.length) {
+  if (aiReady && prefs.reply === 'off' && !prefs.replyAsked && items.length) {
     const latest = items.filter((item) => sourceKeyOf(item) && !isLockedContent(item.raw?.content))
       .reduce((a, b) => !a || b.time > a.time ? b : a, null)
     if (latest) result.push(assistantItem('invite', 'reply', latest.time + 3, { sourceKey: sourceKeyOf(latest) }))
@@ -176,9 +240,9 @@ export function buildAssistantItems({ items, notes, todos, handled, replies, pre
   return result.sort((a, b) => a.time - b.time)
 }
 
-export function buildReplyMessages(text) {
+export function buildReplyMessages(text, pace) {
   return [
-    { role: 'system', content: '你是 Flota。用户刚随手记下一条内容。只有确实有帮助时回一句话（不超过 60 字）：指出时间冲突或容易忘的事、问一个关键问题、或给一个下一步。不要复述、不要夸奖、不要客套。没什么可说就只回复：无' },
+    { role: 'system', content: '你是 Flota。用户刚随手记下一条内容。只有确实有帮助时回一句话（不超过 60 字）：指出时间冲突或容易忘的事、问一个关键问题、或给一个下一步。不要复述、不要夸奖、不要客套。没什么可说就只回复：无' + (pace === 'less' ? '没有时间冲突或明显遗漏就回复：无' : '') },
     { role: 'user', content: [...text].slice(0, 2000).join('') },
   ]
 }

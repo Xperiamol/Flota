@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   DIGEST_KEY, PREFS_KEY, REPLIES_KEY, buildAssistantItems, buildReplyMessages,
+  canRequestReply, canShowDigest, canShowWeek, effectivePace, hintFeedback, recordHint,
   digestAt, parseReply, partitionAssistantItems, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
 } from '../../src/utils/timelineAssistant.mjs'
 
@@ -27,7 +28,7 @@ test('groups follow-ups next to their source and excludes locked or absent sourc
     note(3, '- [ ] 时间轴里没有我'),
   ]
   const items = notes.slice(0, 2).map(record)
-  const cards = build({ notes, items, replies: {
+  const cards = build({ notes, items, prefs: { ...readPrefs(memoryStorage()), reply: 'normal' }, replies: {
     'note:n1': { text: '先确认时间', at: digestTime },
     'note:n2': { text: '已锁定', at: digestTime },
     'note:n3': { text: '不可见', at: digestTime },
@@ -78,7 +79,7 @@ test('honors handled keys, the latest three sources per day, and preferences', (
   assert.equal(answers.at(-1).time, record(notes.at(-1)).time + 3)
   assert.deepEqual(build({
     notes, aiReady: true, todos: [{ due_date: '2026-12-24' }],
-    prefs: { reply: false, replyAsked: true, followUps: false, due: false },
+    prefs: { reply: 'off', replyAsked: true, followUps: 'off', due: 'off', weekly: 'off' },
   }), [])
   assert.deepEqual(build({ aiReady: true }), [])
 })
@@ -100,10 +101,10 @@ test('stores preferences, caps replies, and keeps one digest timestamp per local
   storage.setItem(PREFS_KEY, '{bad')
   storage.setItem(REPLIES_KEY, '[]')
   storage.setItem(DIGEST_KEY, 'null')
-  assert.deepEqual(readPrefs(storage), { reply: false, followUps: true, due: true, weekly: true, replyAsked: false })
+  assert.deepEqual(readPrefs(storage), { reply: 'off', followUps: 'normal', due: 'normal', weekly: 'normal', replyAsked: false })
   writePrefs(storage, { reply: true })
   writePrefs(storage, { due: false })
-  assert.deepEqual(readPrefs(storage), { reply: true, followUps: true, due: false, weekly: true, replyAsked: false })
+  assert.deepEqual(readPrefs(storage), { reply: 'normal', followUps: 'normal', due: 'off', weekly: 'normal', replyAsked: false })
   assert.deepEqual(readReplies(storage), {})
   assert.equal(sourceKeyOf({ type: 'todo', raw: { sync_id: 't1' }, rawId: 1 }), 'todo:t1')
   assert.equal(sourceKeyOf({ type: 'note', rawId: 1 }), 'note:1')
@@ -141,4 +142,48 @@ test('summarizes last week locally, once enough was recorded, until dismissed', 
   assert.equal(weekAt(storage, new Date(2026, 11, 21, 8)), new Date(2026, 11, 21, 8).getTime())
   assert.equal(weekAt(storage, new Date(2026, 11, 27, 22)), new Date(2026, 11, 21, 8).getTime())
   assert.equal(weekAt(storage, new Date(2026, 11, 28, 7)), new Date(2026, 11, 28, 7).getTime())
+})
+
+test('less pace enforces digest cooldown, four-week summaries and reply quiet hours', () => {
+  assert.ok(canShowDigest('normal', '2026-12-24', null, false))
+  assert.ok(!canShowDigest('off', '2026-12-24', null, true))
+  assert.ok(!canShowDigest('less', '2026-12-24', '2026-12-23', true))
+  assert.ok(!canShowDigest('less', '2026-12-24', '2026-12-22', false))
+  assert.ok(canShowDigest('less', '2026-12-24', '2026-12-22', true))
+  assert.ok(canShowDigest('less', '2026-12-24', '2026-12-24', false))
+  assert.ok(!canShowWeek('less', '2026-12-21', '2026-11-30'))
+  assert.ok(canShowWeek('less', '2026-12-21', '2026-11-23'))
+  assert.ok(canShowWeek('normal', '2026-12-21', '2026-12-14'))
+  for (const hour of [0, 6, 23]) assert.ok(!canRequestReply('normal', new Date(2026, 11, 24, hour), 0))
+  assert.ok(canRequestReply('less', new Date(2026, 11, 24, 7), 1))
+  assert.ok(!canRequestReply('less', now, 2))
+  assert.ok(canRequestReply('normal', now, 2))
+  assert.match(buildReplyMessages('内容', 'less')[0].content, /没有时间冲突或明显遗漏就回复：无/)
+})
+
+test('less pace lists only dated follow-ups, at most one source per day', () => {
+  const notes = [note(1, '- [ ] 明天发报价'), note(2, '- [ ] 明天预约牙医\n- [ ] 查库存'), note(3, '- [ ] 买牛奶')]
+  const prefs = { ...readPrefs(memoryStorage()), followUps: 'less' }
+  const cards = build({ notes, prefs })
+  assert.deepEqual(cards.map((card) => [card.sourceKey, card.entries.map((entry) => entry.text)]), [
+    ['note:n2', ['明天预约牙医']],
+  ])
+})
+
+test('three consecutive ignores reduce normal pace once and manual settings stay fixed', () => {
+  let state = recordHint({}, 'first', 'normal')
+  state = recordHint(state, 'second', 'normal')
+  state = hintFeedback(state, 'second', true, 'normal')
+  assert.equal(state.ignored, 0)
+  state = recordHint(state, 'third', 'normal')
+  state = hintFeedback(state, 'third', false, 'normal')
+  assert.equal(hintFeedback(state, 'third', false, 'normal'), state)
+  state = recordHint(state, 'fourth', 'normal')
+  state = recordHint(state, 'fifth', 'normal')
+  assert.equal(state.ignored, 2)
+  state = recordHint(state, 'sixth', 'normal')
+  assert.equal(state.notice, 'sixth')
+  assert.equal(effectivePace({ due: 'normal' }, { due: state }, 'due'), 'less')
+  assert.ok(!hintFeedback({ ignored: 2, manual: true }, 'third', false, 'normal').autoLess)
+  assert.ok(!hintFeedback({ ignored: 2 }, 'third', false, 'less').autoLess)
 })

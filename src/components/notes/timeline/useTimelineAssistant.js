@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createTodo, toggleTodoComplete, updateTodo } from '../../../api/todoAPI'
 import { isLockedContent } from '../../../../electron/utils/notePrivacy.mjs'
 import { followUpToTodo } from '../../../utils/followUps.mjs'
-import { notifyError, notifySuccess } from '../../../utils/notify'
+import { notifyError, notifySuccess, notifyWithAction } from '../../../utils/notify'
 import { toDateKey } from '../../../utils/todoDisplayUtils'
 import TimeZoneUtils from '../../../utils/timeZoneUtils'
 import {
   PREFS_KEY, REPLIES_KEY, buildAssistantItems, buildReplyMessages, digestAt,
   parseReply, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
+  canRequestReply, effectivePace, hintFamily, hintFeedback, readHintState, recordHint, setHintPace, writeHintState,
 } from '../../../utils/timelineAssistant.mjs'
 
 const HANDLED_KEY = 'flota.followups.handled'
@@ -24,6 +25,7 @@ function readHandled() {
 
 export default function useTimelineAssistant({ items, notes, todos, refreshTodos, onTodoUpdated }) {
   const [prefs, setPrefs] = useState(() => readPrefs(localStorage))
+  const [hintState, setHintState] = useState(() => readHintState(localStorage))
   const [replies, setReplies] = useState(() => readReplies(localStorage))
   const [handled, setHandled] = useState(readHandled)
   const [aiReady, setAiReady] = useState(false)
@@ -37,9 +39,12 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
   useEffect(() => {
     const syncHandled = () => setHandled(readHandled())
     window.addEventListener(HANDLED_EVENT, syncHandled)
-    const syncPrefs = () => setPrefs(readPrefs(localStorage))
+    const syncPrefs = () => {
+      setPrefs(readPrefs(localStorage))
+      setHintState(readHintState(localStorage))
+    }
     const syncStorage = ({ key }) => {
-      if (key === PREFS_KEY || key === null) syncPrefs()
+      if (key === PREFS_KEY || key === 'flota.timeline.assistant-state' || key === null) syncPrefs()
       if (key === REPLIES_KEY || key === null) setReplies(readReplies(localStorage))
       if (key === HANDLED_KEY || key === null) setHandled(readHandled())
     }
@@ -93,8 +98,8 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
   }, [clock])
 
   const assistantItems = useMemo(() => {
-    const cards = buildAssistantItems({ items, notes, todos, handled, replies, prefs, aiReady, ...clock })
-    if (pending.size && prefs.reply) {
+    const cards = buildAssistantItems({ items, notes, todos, handled, replies, prefs, hintState, aiReady, ...clock })
+    if (pending.size && effectivePace(prefs, hintState, 'reply') !== 'off') {
       for (const item of items) {
         const sourceKey = sourceKeyOf(item)
         if (pending.has(sourceKey) && !isLockedContent(item.raw?.content)) {
@@ -103,7 +108,46 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       }
     }
     return cards
-  }, [items, notes, todos, handled, replies, prefs, aiReady, clock, pending])
+  }, [items, notes, todos, handled, replies, prefs, hintState, aiReady, clock, pending])
+
+  const shown = useCallback((item) => {
+    if (item.kind === 'pending' || item.kind === 'invite') return
+    const family = hintFamily(item)
+    const state = readHintState(localStorage)
+    const current = state[family] || {}
+    const next = recordHint(current, item.id, readPrefs(localStorage)[family])
+    if (current === next) return
+    if (item.kind === 'due') next.lastDay = item.id.split(':').at(-1)
+    if (item.kind === 'week') next.lastWeek = item.key.split(':').at(-1)
+    writeHintState(localStorage, { ...state, [family]: next })
+    window.dispatchEvent(new Event(PREFS_EVENT))
+  }, [])
+
+  function feedback(item, adopted) {
+    const family = hintFamily(item)
+    const state = readHintState(localStorage)
+    const next = hintFeedback(state[family] || {}, item.id, adopted, readPrefs(localStorage)[family])
+    writeHintState(localStorage, { ...state, [family]: next })
+    window.dispatchEvent(new Event(PREFS_EVENT))
+  }
+
+  function changePace(item, pace, message) {
+    const family = hintFamily(item)
+    const previous = readPrefs(localStorage)
+    const previousState = readHintState(localStorage)[family] || {}
+    if (pace === 'today') {
+      const state = readHintState(localStorage)
+      writeHintState(localStorage, { ...state, [family]: { ...previousState, hiddenDay: toDateKey(new Date()) } })
+    } else {
+      setHintPace(localStorage, family, pace)
+    }
+    window.dispatchEvent(new Event(PREFS_EVENT))
+    if (message) notifyWithAction(message, { label: '撤销', onClick: () => {
+      writePrefs(localStorage, { [family]: previous[family], ...(family === 'reply' ? { replyAsked: previous.replyAsked } : {}) })
+      writeHintState(localStorage, { ...readHintState(localStorage), [family]: previousState })
+      window.dispatchEvent(new Event(PREFS_EVENT))
+    } })
+  }
 
   function markHandled(entries, done = true) {
     const next = readHandled()
@@ -116,13 +160,14 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     window.dispatchEvent(new Event(HANDLED_EVENT))
   }
 
-  async function convert(entry) {
+  async function convert(entry, item) {
     if (converting.has(entry.key)) return
     converting.add(entry.key)
     await new Promise((resolve) => setTimeout(resolve, 400))
     markHandled([entry])
     try {
       await createTodo(followUpToTodo(entry))
+      feedback(item, true)
       // 时间轴默认不显示未到时间的待办，卡片消失后要说一声东西去哪了
       notifySuccess(entry.label ? `已建待办 · ${entry.label}` : '已建待办')
       await refreshTodos()
@@ -135,11 +180,12 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     }
   }
 
-  async function changeTodo(id, action, message, done) {
+  async function changeTodo(id, action, message, done, item) {
     if (updatingTodos.current.has(id)) return
     updatingTodos.current.add(id)
     try {
       await action()
+      feedback(item, true)
       if (done) notifySuccess(done)
       await refreshTodos()
       onTodoUpdated?.()
@@ -150,7 +196,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     }
   }
 
-  function postpone(todo) {
+  function postpone(todo, item) {
     return changeTodo(todo.id, () => {
       const due = TimeZoneUtils.toDate(todo.due_date)
       const tomorrow = new Date()
@@ -158,15 +204,16 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       due.setFullYear(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate())
       const due_date = TimeZoneUtils.isDateOnly(todo.due_date) ? toDateKey(tomorrow) : due.toISOString()
       return updateTodo(todo.id, { due_date })
-    }, '推迟待办失败', '已推到明天')
+    }, '推迟待办失败', '已推到明天', item)
   }
 
   function chooseReply(reply) {
-    writePrefs(localStorage, { reply, replyAsked: true })
+    setHintPace(localStorage, 'reply', reply)
     window.dispatchEvent(new CustomEvent(PREFS_EVENT))
   }
 
   function dismiss(item) {
+    feedback(item, false)
     if (item.kind === 'reply') setReplies(saveReply(localStorage, item.sourceKey, null))
     if (item.kind === 'followup') markHandled(item.entries)
     if (item.kind === 'week') markHandled([item])
@@ -174,15 +221,22 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
 
   const requestReply = useCallback(async ({ sourceKey, text }) => {
     const ai = window.electronAPI?.ai
-    if (!readPrefs(localStorage).reply || !ai?.chat || !sourceKey || requested.has(sourceKey)
+    const now = new Date()
+    const day = toDateKey(now)
+    const prefs = readPrefs(localStorage)
+    const state = readHintState(localStorage)
+    const pace = effectivePace(prefs, state, 'reply')
+    const count = state.reply?.requestDay === day ? state.reply.requestCount : 0
+    if (!canRequestReply(pace, now, count) || !ai?.chat || !sourceKey || requested.has(sourceKey)
       || Object.hasOwn(readReplies(localStorage), sourceKey) || !shouldRequestReply(text)) return
+    writeHintState(localStorage, { ...state, reply: { ...state.reply, requestDay: day, requestCount: count + 1 } })
     requested.add(sourceKey)
     inFlight.add(sourceKey)
     window.dispatchEvent(new CustomEvent(REPLY_EVENT))
     let detail
     try {
       const requestId = `timeline-assistant-${crypto.randomUUID()}`
-      const result = await ai.chat(buildReplyMessages(text), { maxTokens: 800, temperature: 0.7, timeoutMs: 30000, requestId })
+      const result = await ai.chat(buildReplyMessages(text, pace), { maxTokens: 800, temperature: 0.7, timeoutMs: 30000, requestId })
       const reply = result?.success && parseReply(result.data?.content)
       if (reply) {
         const at = Date.now()
@@ -199,11 +253,19 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
   return {
     assistantItems,
     convert,
-    ignore: (entry) => markHandled([entry]),
-    complete: (id) => changeTodo(id, () => toggleTodoComplete(id), '完成待办失败'),
+    shown,
+    feedback,
+    changePace,
+    pace: (item) => effectivePace(prefs, hintState, hintFamily(item)),
+    notice: (item) => hintState[hintFamily(item)]?.notice === item.id,
+    ignore: (entry, item) => {
+      markHandled([entry])
+      if (item.entries.length === 1) feedback(item, false)
+    },
+    complete: (id, item) => changeTodo(id, () => toggleTodoComplete(id), '完成待办失败', undefined, item),
     postpone,
-    enableReply: () => chooseReply(true),
-    declineReply: () => chooseReply(false),
+    enableReply: () => chooseReply('normal'),
+    declineReply: () => chooseReply('off'),
     dismiss,
     requestReply,
   }

@@ -9,7 +9,6 @@ import {
   Menu,
   MenuItem,
   ListItemText,
-  Switch
 } from '@mui/material'
 import {
   Add as AddIcon,
@@ -34,7 +33,7 @@ import { getPluginCommandIcon } from '../../utils/pluginCommandUtils.jsx'
 import SegmentedControl from '../common/SegmentedControl'
 import PanelIconButton from '../common/PanelIconButton'
 import TitleBar, { windowToolSx } from './TitleBar'
-import { readPrefs, writePrefs } from '../../utils/timelineAssistant.mjs'
+import { effectivePace, PACE_OPTIONS, readHintState, readPrefs, setHintPace } from '../../utils/timelineAssistant.mjs'
 import { t } from '../../utils/i18n'
 
 // 工具栏左侧的文字按钮（新建、随手记、回收站的全部恢复 / 清空）统一尺寸
@@ -107,12 +106,8 @@ const Toolbar = ({
   const timelineFilter = useStore((state) => state.timelineFilter)
   const [assistantMenu, setAssistantMenu] = useState(null)
   const [assistantPrefs, setAssistantPrefs] = useState(() => readPrefs(localStorage))
-  const toggleAssistantPref = (key) => {
-    const prefs = readPrefs(localStorage)
-    setAssistantPrefs(writePrefs(localStorage, {
-      [key]: !prefs[key],
-      ...(key === 'reply' ? { replyAsked: true } : {}),
-    }))
+  const changeAssistantPref = (key, pace) => {
+    setAssistantPrefs(setHintPace(localStorage, key, pace))
     window.dispatchEvent(new CustomEvent('timeline:assistant-prefs'))
   }
   const setTimelineFilter = useStore((state) => state.setTimelineFilter)
@@ -623,10 +618,12 @@ const Toolbar = ({
           </PanelIconButton>
           <Menu anchorEl={assistantMenu} open={Boolean(assistantMenu)} onClose={() => setAssistantMenu(null)}>
             {ASSISTANT_OPTIONS.map(([key, label]) => (
-              <MenuItem key={key} role="menuitemcheckbox" aria-checked={assistantPrefs[key]} onClick={() => toggleAssistantPref(key)}>
+              <Box key={key} sx={{ px: 1.5, py: 0.75, display: 'flex', alignItems: 'center', gap: 2 }}>
                 <ListItemText>{label}</ListItemText>
-                <Switch size="small" checked={assistantPrefs[key]} tabIndex={-1} aria-hidden sx={{ ml: 1, pointerEvents: 'none' }} />
-              </MenuItem>
+                <SegmentedControl size="small" aria-label={label} options={PACE_OPTIONS}
+                  value={effectivePace(assistantPrefs, readHintState(localStorage), key)}
+                  onChange={(pace) => changeAssistantPref(key, pace)} />
+              </Box>
             ))}
           </Menu>
         </>
