@@ -11,7 +11,7 @@ import { settingsRowSx, settingsSectionSx, sectionDescriptionSx, sectionTitleSx 
 const formatTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 
 const Row = ({ primary, secondary, children }) => (
-  <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
+  <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
     <ListItemText primary={primary} secondary={secondary} sx={{ minWidth: 0 }}
       slotProps={{ primary: { sx: { fontWeight: 650 } }, secondary: { sx: { wordBreak: 'break-all' } } }} />
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, whiteSpace: 'nowrap' }}>{children}</Box>
@@ -106,7 +106,7 @@ export default function ClipperSettings() {
         <Typography variant="caption" sx={{ ...sectionDescriptionSx, mb: 1.5 }}>
           在扩展弹窗中输入配对码。配对码 5 分钟内有效，只能使用一次。
         </Typography>
-        <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
+        <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
           {pairing ? (
             <>
               <Typography sx={{ fontSize: 30, fontWeight: 700, letterSpacing: 8, fontFamily: 'ui-monospace, Menlo, monospace', color: 'primary.main' }}>
@@ -136,7 +136,7 @@ export default function ClipperSettings() {
         <Typography variant="subtitle1" sx={sectionTitleSx}>剪藏偏好</Typography>
 
         {/* 剪藏用标签归类：每篇剪藏自动打上这些标签，在扩展弹窗里还可以再增减 */}
-        <Box sx={(theme) => ({ ...settingsRowSx(theme) })}>
+        <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme) })}>
           <ListItemText primary="默认标签" secondary="每篇剪藏自动加上这些标签，在笔记列表里按标签就能筛出所有剪藏；扩展弹窗里还可以再增减"
             slotProps={{ primary: { sx: { fontWeight: 650 } } }} sx={{ mt: 0, mb: 1 }} />
           <TagInput

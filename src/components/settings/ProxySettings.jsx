@@ -140,7 +140,7 @@ const ProxySettings = ({ showSnackbar }) => {
     <Box>
       <Box sx={settingsSectionSx}>
 
-        <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
+        <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
           <ListItemText
             primary={t('proxy.proxyStatus')}
             secondary={config.enabled ? t('proxy.enabledWithUrl', { url: getProxyUrl() }) : t('proxy.disabled')}
@@ -148,7 +148,7 @@ const ProxySettings = ({ showSnackbar }) => {
           />
           {config.enabled ? <CheckCircle color="success" /> : <WifiOff color="disabled" />}
         </Box>
-        <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
+        <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
           <ListItemText
             primary={t('proxy.enableProxy')}
             secondary={t('proxy.enableProxyDesc')}
@@ -163,7 +163,7 @@ const ProxySettings = ({ showSnackbar }) => {
         <Typography variant="caption" sx={{ ...sectionDescriptionSx, mb: 2 }}>
           {t('proxy.hostAddressDesc')}
         </Typography>
-        <Box sx={settingsFieldGroupSx}>
+        <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <Box sx={{ ...flex.rowGap2, flexWrap: 'wrap' }}>
             <TextField
               value={config.host}
@@ -185,7 +185,7 @@ const ProxySettings = ({ showSnackbar }) => {
             />
           </Box>
         </Box>
-        <Box sx={settingsFieldGroupSx}>
+        <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700 }}>{t('proxy.commonConfigs')}</Typography>
           <Box sx={{ ...flex.rowGap1, flexWrap: 'wrap' }}>
             <Chip label={t('proxy.clashPort')} size="small" onClick={() => setConfig({ ...config, host: '127.0.0.1', port: '7890' })} sx={{ cursor: 'pointer' }} />

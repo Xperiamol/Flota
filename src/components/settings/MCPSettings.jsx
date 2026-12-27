@@ -192,7 +192,7 @@ export default function MCPSettings({ enabled, onEnabledChange }) {
                 </Box>
 
                 {installed && installInfo && (
-                    <Box sx={settingsFieldGroupSx}>
+                    <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
                         <Typography variant="caption" display="block" gutterBottom>
                             <StorageIcon fontSize="small" sx={{ verticalAlign: 'middle', mr: 0.5 }} />
                             <strong>版本:</strong> {installInfo.version}
@@ -207,7 +207,7 @@ export default function MCPSettings({ enabled, onEnabledChange }) {
                 )}
 
                 {installing && (
-                    <Box sx={settingsFieldGroupSx}>
+                    <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
                         <Typography variant="body2" gutterBottom>
                             {statusMessage || `正在下载并安装... ${progress}%`}
                         </Typography>

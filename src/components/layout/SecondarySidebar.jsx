@@ -2,6 +2,7 @@ import { releasePopoverFocus } from '../../utils/popoverFocus'
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Box,
+  Button,
   useTheme,
   Typography,
   List,
@@ -20,6 +21,7 @@ import {
   alpha
 } from '@mui/material';
 import {
+  Add as AddIcon,
   Settings as SettingsIcon,
   Palette as PaletteIcon,
   GetApp as ImportIcon,
@@ -58,7 +60,7 @@ import TodoList from '../todos/TodoList';
 import MyDayPanel from '../todos/MyDayPanel';
 import { t } from '../../utils/i18n';
 import { confirmAction } from '../../utils/notify';
-import { listSearchFieldSx } from '../../styles/listSearch';
+import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch';
 import { compactGlassPanelSx, thinScrollbarSx } from '../../styles/commonStyles';
 import SegmentedControl from '../common/SegmentedControl';
 import { PANE_GAP, liquidGlassSx, usePaneOpacity } from '../../styles/paneStyles';
@@ -90,13 +92,6 @@ const sidebarScrollableListSx = {
 };
 
 const compactPanelSx = compactGlassPanelSx;
-
-const compactTitleSx = {
-  mb: 1,
-  fontSize: 15,
-  fontWeight: 750,
-  lineHeight: 1.3
-};
 
 const compactSectionLabelSx = {
   mb: 0.75,
@@ -426,6 +421,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
             sx={(themeObj) => ({
               ...compactPanelSx(themeObj),
               ...thinScrollbarSx,
+              pt: LIST_SEARCH_TOP,
               gap: 2,
               scrollbarGutter: 'auto',
               '& > *': { flexShrink: 0 }
@@ -664,7 +660,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
               {SETTINGS_GROUPS.map((group, groupIndex) => (
                 <Box key={group.label || `group-${groupIndex}`} sx={{ mb: 0.75 }}>
                   {group.label ? (
-                    <Typography sx={{ ...compactSectionLabelSx, mt: groupIndex === 0 ? 0 : 0.75 }}>{group.label}</Typography>
+                    <Typography sx={{ ...compactSectionLabelSx, mt: groupIndex === 0 ? 0.5 : 2, mb: 0.5 }}>{group.label}</Typography>
                   ) : <Divider sx={{ my: 1, mx: 1 }} />}
                   {group.items.map((category) => (
                     <ListItemButton
@@ -707,10 +703,21 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
 
         return (
           <Box sx={(theme) => ({
-            ...compactPanelSx(theme)
+            ...compactPanelSx(theme),
+            pt: LIST_SEARCH_TOP,
           })}>
             <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-              <Typography sx={compactTitleSx}>
+              <Button
+                variant="contained"
+                size="small"
+                fullWidth
+                startIcon={<AddIcon />}
+                onClick={() => aiNewChat()}
+                sx={{ height: 32, minHeight: 32, flexShrink: 0, mb: 1.5, borderRadius: 1 }}
+              >
+                新对话
+              </Button>
+              <Typography sx={compactSectionLabelSx}>
                 对话历史
               </Typography>
 

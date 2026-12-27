@@ -6,13 +6,13 @@ export function SettingRow({ primary, secondary, action, disabled = false }) {
   return (
     <ListItem
       data-setting-label={typeof primary === 'string' ? primary : undefined}
-      sx={(theme) => ({
+      className="flota-setting-row" sx={(theme) => ({
         ...settingsRowSx(theme),
         display: 'flex',
         alignItems: 'center',
         gap: 2,
-        opacity: disabled ? 0.45 : 1,
-        transition: 'opacity 160ms ease',
+        // 只让内容变淡，分组卡片的底色保持连续
+        '& > *': { opacity: disabled ? 0.45 : 1, transition: 'opacity 160ms ease' },
       })}
     >
       <ListItemText
@@ -34,7 +34,7 @@ export function SettingBlock({ primary, secondary, children }) {
   return (
     <ListItem
       data-setting-label={primary}
-      sx={(theme) => ({ ...settingsRowSx(theme), display: 'block' })}
+      className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'block' })}
     >
       <Typography sx={{ fontWeight: 500, fontSize: '0.9rem' }}>{primary}</Typography>
       <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25, mb: 1.5 }}>{secondary}</Typography>
@@ -46,7 +46,7 @@ export function SettingBlock({ primary, secondary, children }) {
 /** 设置页里的小分组标题（启动、窗口、笔记列表……） */
 export function SettingGroupLabel({ children, first = false }) {
   return (
-    <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', letterSpacing: '0.02em', mt: first ? 0.5 : 2.5, mb: 0.25, px: 0.5 }}>
+    <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', letterSpacing: '0.02em', mt: first ? 0.5 : 2.5, mb: 0.75, px: 2 }}>
       {children}
     </Typography>
   )

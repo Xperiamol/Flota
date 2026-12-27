@@ -204,12 +204,19 @@ export const settingsSectionSx = () => ({
   backgroundImage: 'none',
 });
 
-// 设置项：分组列表里的一行，行与行之间用细分割线，不再每行套一个框
+// 设置项：相邻的行连成一张分组卡片（底色同首页卡片），行与行之间用细分割线。
+// 用到它的元素都要带 className="flota-setting-row"，靠它判断哪一行是卡片的头和尾
 export const settingsRowSx = (muiTheme) => ({
-  px: 0.5,
-  py: 1.75,
-  borderBottom: `1px solid ${muiTheme.palette.divider}`,
-  '&:last-of-type': { borderBottom: 'none' },
+  px: 2,
+  py: 1.5,
+  backgroundColor: muiTheme.custom?.surface?.inset,
+  borderRadius: '12px',
+  '.flota-setting-row + &': { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  '&:has(+ .flota-setting-row)': {
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    borderBottom: `1px solid ${muiTheme.palette.divider}`,
+  },
 });
 
 export const settingsFieldGroupSx = (muiTheme) => ({

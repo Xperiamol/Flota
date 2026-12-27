@@ -19,7 +19,7 @@ const typing = keyframes`
 const textSx = { fontSize: 14, lineHeight: 1.55, overflowWrap: 'anywhere' }
 const labelSx = { fontSize: 12, color: 'text.secondary' }
 const rowSx = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 0.75, py: 0.25 }
-const actionSx = { minWidth: 0, px: 0.75, fontSize: 12 }
+const actionSx = { minWidth: 0, minHeight: 26, px: 0.75, py: 0, fontSize: 12 }
 const quietActionSx = { ...actionSx, color: 'text.secondary' }
 const motionQuery = '@media (prefers-reduced-motion: no-preference)'
 

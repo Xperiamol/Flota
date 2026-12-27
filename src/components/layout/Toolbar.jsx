@@ -16,7 +16,7 @@ import {
   Add as AddIcon,
   Delete as DeleteIcon,
   ArrowBackRounded as NotesBackIcon,
-  AutoAwesome,
+  Tune,
   ChevronLeft,
   ChevronRight,
   EditNote as EditNoteIcon,
@@ -26,7 +26,6 @@ import {
   DeleteSweepRounded
 } from '../common/AppIcons'
 import { openTrashSettings, useTrashActions } from '../notes/TrashView'
-import { FlotaCalendarIcon as Today } from '../common/FlotaIcons'
 import FlotaAIIcon from '../common/FlotaAIIcon'
 import { useStore } from '../../store/useStore'
 import { useWidgetStore, parseWidgetViewId } from '../../store/useWidgetStore'
@@ -240,11 +239,6 @@ const Toolbar = ({
     }
   };
 
-  const calendarTodayButtonSx = {
-    ...calendarNavButtonSx,
-    color: 'primary.main',
-    ml: 0.5,
-  };
 
   /** 日历导航按钮组 */
   const CalendarNavButtons = ({ button }) => (
@@ -266,11 +260,9 @@ const Toolbar = ({
           <ChevronRight />
         </IconButton>
       </Tooltip>
-      <Tooltip title={t('common.today')}>
-        <IconButton aria-label={t('common.today')} onClick={goToToday} size="small" color="primary" sx={calendarTodayButtonSx}>
-          <Today />
-        </IconButton>
-      </Tooltip>
+      <Button variant="outlined" size="small" onClick={goToToday} sx={TOOLBAR_PILL_SX}>
+        {t('common.today')}
+      </Button>
     </Box>
   );
 
@@ -366,13 +358,6 @@ const Toolbar = ({
           title: '时间轴',
           createButtonText: null,
           createAction: null,
-          showDeletedButton: false
-        };
-      case 'ai':
-        return {
-          title: 'FlotaAI',
-          createButtonText: '新对话',
-          createAction: () => useStore.getState().aiNewChat(),
           showDeletedButton: false
         };
       default:
@@ -512,6 +497,19 @@ const Toolbar = ({
             >
               {t('toolbar.newNote')}
             </Button>
+          </Tooltip>
+        )}
+
+        {/* 回收站按钮 - 仅在笔记视图显示 */}
+        {viewConfig.showDeletedButton && (
+          <Tooltip title={showDeleted ? '返回笔记' : `回收站${deletedNotesCount ? `（${deletedNotesCount}）` : ''}`}>
+            <IconButton size="small" onClick={onToggleDeleted} aria-label={showDeleted ? '返回笔记' : '回收站'} aria-pressed={Boolean(showDeleted)} color={showDeleted ? 'primary' : 'default'}>
+              {/* 只显示小圆点：数字徽标会让人误以为是未读消息 */}
+              <Badge variant="dot" invisible={showDeleted || !deletedNotesCount} color="default"
+                sx={{ '& .MuiBadge-dot': { bgcolor: 'text.disabled', minWidth: 6, height: 6 } }}>
+                {showDeleted ? <NotesBackIcon fontSize="small" /> : <DeleteIcon fontSize="small" />}
+              </Badge>
+            </IconButton>
           </Tooltip>
         )}
 
@@ -692,7 +690,7 @@ const Toolbar = ({
             size="small"
             variant="outlined"
             onClick={handleTimelineScrollLatest}
-            sx={{ height: 32, minHeight: 32, boxSizing: 'border-box', px: 1.25, mr: 0.5, fontSize: '0.8125rem' }}
+            sx={TOOLBAR_PILL_SX}
           >
             最新
           </Button>
@@ -708,7 +706,7 @@ const Toolbar = ({
                 setAssistantMenu(event.currentTarget)
               }}
             >
-              <AutoAwesome />
+              <Tune />
             </PanelIconButton>
             <Menu anchorEl={assistantMenu} open={Boolean(assistantMenu)} onClose={() => setAssistantMenu(null)}>
               {ASSISTANT_OPTIONS.map(([key, label]) => (
@@ -792,20 +790,6 @@ const Toolbar = ({
             </Button>
           </Tooltip>
         )}
-
-        {/* 回收站按钮 - 仅在笔记视图显示 */}
-        {viewConfig.showDeletedButton && (
-          <Tooltip title={showDeleted ? '返回笔记' : `回收站${deletedNotesCount ? `（${deletedNotesCount}）` : ''}`}>
-            <IconButton size="small" onClick={onToggleDeleted} aria-label={showDeleted ? '返回笔记' : '回收站'} aria-pressed={Boolean(showDeleted)} color={showDeleted ? 'primary' : 'default'}>
-              {/* 只显示小圆点：数字徽标会让人误以为是未读消息 */}
-              <Badge variant="dot" invisible={showDeleted || !deletedNotesCount} color="default"
-                sx={{ '& .MuiBadge-dot': { bgcolor: 'text.disabled', minWidth: 6, height: 6 } }}>
-                {showDeleted ? <NotesBackIcon fontSize="small" /> : <DeleteIcon fontSize="small" />}
-              </Badge>
-            </IconButton>
-          </Tooltip>
-        )}
-
       </Box>
     </MuiToolbar>
   )

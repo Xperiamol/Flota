@@ -95,7 +95,7 @@ import { notifyAINoteIdsUpdated } from './utils/aiCore/noteRefresh'
 
 // 有二级侧栏的页面：标题栏上显示收起按钮
 const LIST_PANE_VIEWS = new Set(['notes', 'todo', 'calendar', 'timeline', 'settings', 'plugins', 'ai'])
-const TOOLBARLESS_VIEWS = new Set(['profile', 'vault', 'settings', 'plugins'])
+const TOOLBARLESS_VIEWS = new Set(['profile', 'vault', 'settings', 'plugins', 'ai'])
 
 function App() {
   const { theme, primaryColor, notes, loadNotes, currentView, initializeSettings, setCurrentView, createNote, batchDeleteNotes, batchCompleteTodos, batchRestoreNotes, batchPermanentDeleteNotes, getAllTags, batchSetTags, selectedNoteId, setSelectedNoteId, updateNoteInList, aiDeleteConvs, aiCommandCenterEnabled, aiCommandCenterOpen, setAiCommandCenterOpen, noteNavigatorOpen, setNoteNavigatorOpen, maskOpacity, backgroundPattern, patternOpacity, wallpaperPath } = useStore(useShallow((state) => ({
@@ -1162,7 +1162,8 @@ function App() {
           {/* 自定义标题栏 */}
           <TitleBar sidebarToggle={LIST_PANE_VIEWS.has(currentView)
             ? { open: visibleSecondarySidebar, onToggle: toggleSecondarySidebar }
-            : null} />
+            : null}
+            onNewChat={currentView === 'ai' && !visibleSecondarySidebar ? () => useStore.getState().aiNewChat() : null} />
 
           {/* 主应用区域：左侧栏、二级侧栏、主内容区是放在背景上的三块圆角面板 */}
           <Box sx={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', gap: `${PANE_GAP}px`, px: `${PANE_GAP}px`, pb: `${PANE_GAP}px` }}>

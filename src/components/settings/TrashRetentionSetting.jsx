@@ -3,6 +3,7 @@ import { Box, MenuItem, TextField, Typography } from '@mui/material'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../../store/useStore'
 import { notifyError, notifySuccess } from '../../utils/notify'
+import { SettingRow } from './SettingRow'
 import { sectionDescriptionSx, sectionTitleSx } from '../../styles/commonStyles'
 
 const OPTIONS = [
@@ -36,18 +37,16 @@ export default function TrashRetentionSetting() {
       <Typography variant="caption" sx={{ ...sectionDescriptionSx, mb: 1.5 }}>
         删除的笔记先进入回收站，超过保留时间后自动永久删除。回收站里现在有 {trashCount} 篇笔记。
       </Typography>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 0.5 }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="body2" sx={{ fontWeight: 500 }}>自动清除</Typography>
-          <Typography variant="caption" color="text.secondary">
-            从删除那天开始计算；更新前就在回收站里的笔记，从开启这个功能时开始计算
-          </Typography>
-        </Box>
-        <TextField select size="small" value={policy?.days ?? 30} onChange={(event) => change(Number(event.target.value))}
-          sx={{ minWidth: 160 }} slotProps={{ htmlInput: { 'aria-label': '回收站自动清除时间' } }}>
-          {OPTIONS.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
-        </TextField>
-      </Box>
+      <SettingRow
+        primary="自动清除"
+        secondary="从删除那天开始计算；更新前就在回收站里的笔记，从开启这个功能时开始计算"
+        action={(
+          <TextField select size="small" value={policy?.days ?? 30} onChange={(event) => change(Number(event.target.value))}
+            sx={{ minWidth: 160 }} slotProps={{ htmlInput: { 'aria-label': '回收站自动清除时间' } }}>
+            {OPTIONS.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
+          </TextField>
+        )}
+      />
     </Box>
   )
 }

@@ -418,7 +418,7 @@ const PluginStore = () => {
 	}
 
 	const renderEmptyState = (message) => (
-		<Box sx={(muiTheme) => ({ ...emptyStateSx(muiTheme), mx: 1, my: 1 })}>
+		<Box sx={(muiTheme) => ({ ...emptyStateSx(muiTheme), mx: 1, my: 0.5 })}>
 			<Typography variant="body1" sx={{ fontWeight: 650, color: 'text.primary' }}>{message}</Typography>
 			<Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
 				试试调整搜索关键词或切换分类
@@ -593,7 +593,8 @@ const PluginStore = () => {
 				</Alert>
 			)}
 
-			<Box sx={{ flex: 1, overflow: 'auto', pb: 4 }}>
+			{/* 内容自带 8px 边距给卡片投影用，这里抵消掉，左右才和搜索框对齐 */}
+			<Box sx={{ flex: 1, overflow: 'auto', pb: 4, mx: -1 }}>
 				{isWidgetType && <WidgetStoreSection />}
 
 				{!isWidgetType && pluginStoreFilters.tab === 'local' && renderLocalDev()}

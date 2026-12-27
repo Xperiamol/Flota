@@ -4,10 +4,8 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Box,
   Typography,
-  Avatar,
   Button,
   Alert,
-  Tooltip,
   ButtonBase,
   InputBase,
   LinearProgress,
@@ -15,7 +13,6 @@ import {
 } from '@mui/material';
 import { useShallow } from 'zustand/react/shallow';
 import {
-  Person as PersonIcon,
   Close as CloseIcon,
   WidthFull as WideIcon,
   WidthNormal as NarrowIcon,
@@ -28,7 +25,6 @@ import AppContextMenu from '../common/AppContextMenu';
 import { notifyInfo } from '../../utils/notify';
 import WinterTrim from '../common/WinterTrim';
 import { useStore } from '../../store/useStore';
-import { useTranslation } from '../../utils/i18n';
 import { useError } from '../common/ErrorProvider';
 import FlotaAIIcon from '../common/FlotaAIIcon';
 import HomeWidgetCard from '../widgets/HomeWidgetCard';
@@ -122,13 +118,9 @@ const HomeGridItem = ({ wide, fullWidth, editing, dragOver, onDragStart, onDragO
 };
 
 const Profile = () => {
-  const { t } = useTranslation();
   const { showError } = useError();
-  const { userAvatar, primaryColor, setCurrentView, setSettingsTabValue, setTodoNavigationRequest } = useStore(useShallow((state) => ({
-    userAvatar: state.userAvatar,
-    primaryColor: state.primaryColor,
+  const { setCurrentView, setTodoNavigationRequest } = useStore(useShallow((state) => ({
     setCurrentView: state.setCurrentView,
-    setSettingsTabValue: state.setSettingsTabValue,
     setTodoNavigationRequest: state.setTodoNavigationRequest,
   })));
   // 待办在别处改了（桌面卡片、待办页、AI）时刷新首页卡片
@@ -164,11 +156,6 @@ const Profile = () => {
       state.loadNotes();
     }
   }, []);
-
-  const handleEditProfile = () => {
-    setSettingsTabValue(1);
-    setCurrentView('settings');
-  };
 
   const handleTodoFilterNavigation = (filterBy) => {
     setTodoNavigationRequest({ filterBy, viewMode: 'focus', showCompleted: false });
@@ -275,12 +262,6 @@ const Profile = () => {
                 编辑首页
               </ButtonBase>
             )}
-            <Tooltip title={t('profile.editProfile')}>
-              <ButtonBase onClick={handleEditProfile} aria-label={t('profile.editProfile')}
-                sx={{ borderRadius: '999px', p: 0.25, '&:hover': { bgcolor: 'action.hover' } }}>
-                <Avatar src={userAvatar} sx={{ width: 34, height: 34, bgcolor: primaryColor }}><PersonIcon fontSize="small" /></Avatar>
-              </ButtonBase>
-            </Tooltip>
           </Box>
         </Box>
 

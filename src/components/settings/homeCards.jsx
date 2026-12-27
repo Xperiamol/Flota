@@ -264,15 +264,16 @@ export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }) {
     const due = dueLabel(todo, todo.overdue)
     return (
       <Box key={todo.id} onClick={stop}
-        sx={{ display: 'flex', alignItems: 'center', minHeight: 34, borderRadius: 1, pr: 0.5, '&:hover': { bgcolor: 'action.hover' }, '&:hover .focus-button': { opacity: 1 } }}>
+        sx={{ display: 'flex', alignItems: 'center', minHeight: 34, borderRadius: 1, pr: 1, position: 'relative', '&:hover': { bgcolor: 'action.hover' }, '&:hover .focus-button, & .focus-button:focus-visible': { opacity: 1 }, '&:hover .due-label, &:has(.focus-button:focus-visible) .due-label': { opacity: 0 } }}>
         <Checkbox size="small" checked={checked} disabled={checked} onChange={() => complete(todo)}
           inputProps={{ 'aria-label': `完成「${todo.content}」` }} sx={{ p: 0.75 }} />
         <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 14, color: checked ? 'text.disabled' : 'text.primary', textDecoration: checked ? 'line-through' : 'none' }}>
           {todo.content}
         </Typography>
-        {due && <Typography sx={{ fontSize: 12, ml: 1, color: todo.overdue ? 'error.main' : 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{due}</Typography>}
+        {/* 日期与卡片右边对齐；悬停时「开始专注」顶替它 */}
+        {due && <Typography className="due-label" sx={{ fontSize: 12, ml: 1, transition: 'opacity 140ms ease', color: todo.overdue ? 'error.main' : 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{due}</Typography>}
         <PanelIconButton title="开始专注" size="sm" className="focus-button" aria-label={`专注「${todo.content}」`} onClick={() => startFocus(todo)}
-          sx={{ ml: 0.5, opacity: 0, '&:focus-visible': { opacity: 1 } }}>
+          sx={{ position: 'absolute', right: 4, opacity: 0 }}>
           <PlayArrowRounded />
         </PanelIconButton>
       </Box>

@@ -418,17 +418,16 @@ const SyncRegistryView = ({ onOpenSettings }) => {
       )}
 
       {/* 一行一个数据类型，行之间用细分割线，与其他设置页一致（不再每行一块白底） */}
-      <List disablePadding>
+      <List disablePadding sx={{ mb: 3 }}>
         {syncRegistry.map((item) => (
           <ListItem
             key={item.id}
             disableGutters
-            sx={(theme) => ({
+            className="flota-setting-row" sx={(theme) => ({
               ...settingsRowSx(theme),
               display: 'flex',
               alignItems: 'center',
               gap: 1.5,
-              px: 0.5,
             })}
           >
             <Box sx={(theme) => ({

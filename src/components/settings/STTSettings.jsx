@@ -235,7 +235,7 @@ const STTSettings = ({ showSnackbar }) => {
       <Box sx={speechCardSx}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}><CloudOutlined color="primary" /><Typography variant="subtitle1" sx={{ ...sectionTitleSx, mb: 0 }}>火山引擎配置</Typography></Box>
 
-        <Box sx={settingsFieldGroupSx}>
+        <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <TextField
             fullWidth
             size="small"
@@ -259,7 +259,7 @@ const STTSettings = ({ showSnackbar }) => {
             )}
           />
         </Box>
-        <Box sx={settingsFieldGroupSx}>
+        <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <TextField
             fullWidth
             size="small"
@@ -271,7 +271,7 @@ const STTSettings = ({ showSnackbar }) => {
             placeholder="控制台获取的令牌"
           />
         </Box>
-        <Box sx={settingsFieldGroupSx}>
+        <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <TextField
             fullWidth
             size="small"

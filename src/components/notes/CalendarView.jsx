@@ -457,7 +457,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        p: { xs: 1, sm: 2 }, // 小屏幕减少内边距
+        p: 1.25,
         overflow: 'hidden'
       }}
     >
@@ -574,7 +574,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                     borderBottom: index < calendarDays.length - 7 ? `1px solid ${theme.palette.divider}` : 'none',
                     backgroundColor: focusRatio > 0
                       ? alpha(theme.palette.primary.main, (theme.palette.mode === 'dark' ? 0.1 : 0.06) + focusRatio * (theme.palette.mode === 'dark' ? 0.3 : 0.2))
-                      : dayInfo.isCurrentMonth ? 'transparent' : theme.palette.action.hover,
+                      : dayInfo.isCurrentMonth ? 'transparent' : alpha(theme.palette.text.primary, 0.018),
                     cursor: viewMode === 'focus' ? 'pointer' : undefined,
                     minHeight: '100px',
                     position: 'relative',
@@ -604,14 +604,12 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                       p: 0.75,
                       backgroundColor: isSelectedDay
                         ? theme.palette.primary.light + '18'
-                        : (dayInfo.isToday
-                          ? theme.palette.primary.light + '10'
-                          : 'transparent'),
+                        : 'transparent',
                       border: '1px solid',
-                      borderColor: dayInfo.isToday || isSelectedDay
+                      borderColor: isSelectedDay
                         ? theme.palette.primary.main
                         : 'transparent',
-                      borderRadius: dayInfo.isToday || isSelectedDay ? '12px' : 0,
+                      borderRadius: isSelectedDay ? '12px' : 0,
                       boxShadow: isSelectedDay ? `inset 0 0 0 1px ${theme.palette.primary.main}22` : 'none',
                       boxSizing: 'border-box',
                       mb: index < calendarDays.length - 7 ? '1px' : 0,
@@ -623,7 +621,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                         backgroundColor: isSelectedDay
                           ? theme.palette.primary.light + '22'
                           : (dayInfo.isCurrentMonth ? theme.palette.action.hover : 'transparent'),
-                        borderColor: dayInfo.isToday || isSelectedDay ? theme.palette.primary.main : theme.palette.divider,
+                        borderColor: isSelectedDay ? theme.palette.primary.main : theme.palette.divider,
                       },
                       overflow: 'hidden', // 防止内容溢出
                       minWidth: 0 // 确保可以收缩
@@ -639,42 +637,29 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                         px: 0.5
                       }}
                     >
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, position: 'relative' }}>
-                        <Typography
-                          variant="body2"
-                          sx={{
-                            color: dayInfo.isCurrentMonth
-                              ? (dayInfo.isToday ? theme.palette.primary.main : theme.palette.text.primary)
-                              : theme.palette.text.disabled,
-                            fontWeight: dayInfo.isToday ? 700 : dayInfo.isCurrentMonth ? 500 : 400,
-                            fontSize: '0.9rem'
-                          }}
-                        >
-                          {dayInfo.date.getDate()}
-                        </Typography>
-                        {/* 今天的强调角标 */}
-                        {dayInfo.isToday && (
-                          <Box
-                            sx={{
-                              width: 6,
-                              height: 6,
-                              borderRadius: '50%',
-                              backgroundColor: theme.palette.primary.main,
-                              animation: 'pulse 2s ease-in-out infinite',
-                              '@keyframes pulse': {
-                                '0%, 100%': {
-                                  opacity: 1,
-                                  boxShadow: `0 0 0 0 ${theme.palette.primary.main}33`
-                                },
-                                '50%': {
-                                  opacity: 0.6,
-                                  boxShadow: `0 0 0 4px ${theme.palette.primary.main}00`
-                                }
-                              }
-                            }}
-                          />
-                        )}
-                      </Box>
+                      {/* 今天是实心圆，选中的那天是描边，两者同时出现也分得清 */}
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          height: 22,
+                          fontSize: '0.875rem',
+                          fontVariantNumeric: 'tabular-nums',
+                          fontWeight: dayInfo.isToday ? 600 : dayInfo.isCurrentMonth ? 500 : 400,
+                          color: dayInfo.isCurrentMonth ? 'text.primary' : 'text.disabled',
+                          ...(dayInfo.isToday && {
+                            width: 22,
+                            ml: -0.5,
+                            borderRadius: '50%',
+                            bgcolor: 'primary.main',
+                            color: 'primary.contrastText',
+                          })
+                        }}
+                      >
+                        {dayInfo.date.getDate()}
+                      </Typography>
 
                       {/* 显示数量指示器 */}
                       {((viewMode === 'todos' && itemsToDisplay.length > 0) ||
@@ -687,8 +672,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                               px: 0.75,
                               borderRadius: 999,
                               backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(22,22,24,0.06)',
-                              color: theme.palette.primary.main,
-                              border: `1px solid ${theme.palette.primary.main}33`,
+                              color: 'text.secondary',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -712,6 +696,8 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                         // 笔记视图只放两条 + 一行汇总，不需要滚动条
                         overflowY: viewMode === 'notes' ? 'hidden' : 'auto',
                         overflowX: 'hidden',
+                        // 格子很小，滚动条会压住文字；仍可用滚轮查看
+                        '&::-webkit-scrollbar': { display: 'none' },
                         minWidth: 0,
                         display: 'flex',
                         flexDirection: 'column',

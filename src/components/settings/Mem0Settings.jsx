@@ -621,7 +621,7 @@ const Mem0Settings = () => {
       {/* ═══ 自动记忆 ═══ */}
       {state !== 'restart' && (<>
       <Box sx={settingsSectionSx}>
-        <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
+        <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
           <ListItemText
             primary="对话后自动记忆"
             secondary="低频筛选长期偏好和身份，至少间隔 5 分钟；临时任务不保存，更新可撤销"
@@ -726,7 +726,7 @@ const Mem0Settings = () => {
                   disablePadding
                   data-menu-open={menu?.memory?.id === memory.id}
                   onContextMenu={(e) => { e.preventDefault(); setMenu({ anchor: { x: e.clientX, y: e.clientY }, memory }); }}
-                  sx={(theme) => ({
+                  className="flota-setting-row" sx={(theme) => ({
                     ...settingsRowSx(theme),
                     ...rowActionRevealSx,
                     position: 'relative',
@@ -790,7 +790,7 @@ const Mem0Settings = () => {
               <Collapse in={showForgotten} timeout={180} unmountOnExit>
                 <List disablePadding>
                   {forgotten.map((memory) => (
-                    <ListItem key={memory.id} sx={(theme) => ({ ...settingsRowSx(theme), gap: 1, flexWrap: 'wrap' })}>
+                    <ListItem key={memory.id} className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), gap: 1, flexWrap: 'wrap' })}>
                       <ListItemText
                         primary={memory.content}
                         secondary={`${Math.max(0, Math.ceil((memory.expires_at - Date.now()) / 86400000))} 天后清除`}

@@ -53,7 +53,7 @@ const AutomationList = ({ disabledSx }) => {
       </Typography>
       {tasks && tasks.length === 0 && <Typography variant="body2" color="text.secondary" sx={disabledSx}>还没有定时任务</Typography>}
       {(tasks || []).map((task) => (
-        <Box key={task.id} sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, ...disabledSx })}>
+        <Box key={task.id} className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, '& > *': disabledSx })}>
           <ListItemText
             primary={task.title}
             secondary={`${REPEAT_LABELS[task.repeat] || task.repeat} · 下次 ${formatRunTime(task.nextRunAt)}${task.lastStatus === 'failed' ? ' · 上次没有完成' : ''}`}
@@ -299,7 +299,7 @@ const AISettings = ({ showSnackbar }) => {
       <Box id="ai-settings-model" sx={{ ...settingsSectionSx(), scrollMarginTop: 16 }}>
         <Typography variant="h6" sx={sectionTitleSx}>模型服务</Typography>
 
-        <Box sx={settingsFieldGroupSx}>
+        <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <FormControl fullWidth size="small">
             <InputLabel>{t('ai.provider')}</InputLabel>
             <Select value={config.provider} label={t('ai.provider')} onChange={(e) => handleProviderChange(e.target.value)}>
@@ -314,7 +314,7 @@ const AISettings = ({ showSnackbar }) => {
             </Select>
           </FormControl>
         </Box>
-        <Box sx={settingsFieldGroupSx}>
+        <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <TextField
             fullWidth
             size="small"
@@ -340,7 +340,7 @@ const AISettings = ({ showSnackbar }) => {
           />
         </Box>
         {config.provider === 'custom' && (
-          <Box sx={settingsFieldGroupSx}>
+          <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
             <FormControl fullWidth size="small">
               <InputLabel>接口格式</InputLabel>
               <Select value={config.apiFormat === 'anthropic' ? 'anthropic' : 'openai'} label="接口格式" onChange={(e) => handleConfigChange('apiFormat', e.target.value)}>
@@ -352,7 +352,7 @@ const AISettings = ({ showSnackbar }) => {
           </Box>
         )}
         {config.provider === 'custom' && (
-          <Box sx={settingsFieldGroupSx}>
+          <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
             <TextField
               fullWidth
               size="small"
@@ -365,7 +365,7 @@ const AISettings = ({ showSnackbar }) => {
             />
           </Box>
         )}
-        <Box sx={settingsFieldGroupSx}>
+        <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           {selectedProvider && selectedProvider.models && selectedProvider.models.length > 0 ? (
             <FormControl fullWidth size="small">
               <InputLabel>{t('ai.model')}</InputLabel>
@@ -414,7 +414,7 @@ const AISettings = ({ showSnackbar }) => {
             />
           </Box>
           <Box sx={{ opacity: isEnabledSetting(config.webSearchEnabled) ? 1 : 0.5, transition: 'opacity 160ms ease' }}>
-          <Box sx={settingsFieldGroupSx}>
+          <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
             <FormControl fullWidth size="small">
               <InputLabel>搜索服务商</InputLabel>
               <Select
@@ -428,7 +428,7 @@ const AISettings = ({ showSnackbar }) => {
               </Select>
             </FormControl>
           </Box>
-          <Box sx={settingsFieldGroupSx}>
+          <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
             <TextField
               fullWidth
               size="small"
@@ -442,7 +442,7 @@ const AISettings = ({ showSnackbar }) => {
             />
           </Box>
           {config.webSearchProvider === 'custom' && (
-            <Box sx={settingsFieldGroupSx}>
+            <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
               <TextField
                 fullWidth
                 size="small"
@@ -455,7 +455,7 @@ const AISettings = ({ showSnackbar }) => {
               />
             </Box>
           )}
-          <Box sx={settingsFieldGroupSx}>
+          <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
             <Typography variant="body2" color="text.secondary" gutterBottom>
               单次返回结果数：{typeof config.webSearchCount === 'number' && !isNaN(config.webSearchCount) ? config.webSearchCount : 5}
             </Typography>
@@ -486,7 +486,7 @@ const AISettings = ({ showSnackbar }) => {
       <Box sx={settingsSectionSx}>
         <Typography variant="h6" sx={sectionTitleSx}>画布</Typography>
 
-        <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, ...disabledSx })}>
+        <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, ...disabledSx })}>
           <ListItemText
             primary="允许 AI 绘制 SVG"
             secondary="开启时 AI 可以在画布里画插画、海报等矢量图；关闭后只用可编辑的图形和文字，也不会改动已有 SVG 的画面"
@@ -506,7 +506,7 @@ const AISettings = ({ showSnackbar }) => {
       <Box sx={settingsSectionSx}>
         <Typography variant="h6" sx={sectionTitleSx}>自动整理</Typography>
 
-        <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, ...disabledSx })}>
+        <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, ...disabledSx })}>
           <ListItemText
             primary="自动 AI 标题"
             secondary="仅当笔记标题为空（或为「未命名」）时生成简洁标题"
@@ -519,7 +519,7 @@ const AISettings = ({ showSnackbar }) => {
             disabled={!config.enabled}
           />
         </Box>
-        <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, ...disabledSx })}>
+        <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, ...disabledSx })}>
           <ListItemText
             primary="自动 AI 标签"
             secondary="根据正文推荐标签；保留你已有的标签，只追加建议供你点击采纳"
@@ -532,7 +532,7 @@ const AISettings = ({ showSnackbar }) => {
             disabled={!config.enabled}
           />
         </Box>
-        <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
+        <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
           <ListItemText
             primary="AI 写问候"
             secondary="每天一次，会把今天的待办标题、最近笔记标题和偏好记忆发给你设置的模型"
@@ -549,7 +549,7 @@ const AISettings = ({ showSnackbar }) => {
       <Box sx={settingsSectionSx}>
         <Typography variant="h6" sx={sectionTitleSx}>入口</Typography>
 
-        <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
+        <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
           <ListItemText
             primary="首页显示「问 FlotaAI」输入框"
             secondary="在首页直接提问；也可以在首页点输入框右侧的 × 隐藏"
@@ -581,7 +581,7 @@ const AISettings = ({ showSnackbar }) => {
             </Box>
           </AccordionSummary>
           <AccordionDetails sx={{ pt: 0 }}>
-            <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, mb: 2 })}>
+            <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, mb: 2 })}>
               <ListItemText
                 primary="自定义温度"
                 secondary="默认关闭，由模型使用自己的默认值。部分模型只接受默认温度，开启后可能报错。"
@@ -593,7 +593,7 @@ const AISettings = ({ showSnackbar }) => {
                 color="primary"
               />
             </Box>
-            <Box sx={{ ...settingsFieldGroupSx, opacity: isEnabledSetting(config.temperatureEnabled) ? 1 : 0.45 }}>
+            <Box className="flota-setting-row" sx={(theme) => ({ ...settingsFieldGroupSx(theme), '& > *': { opacity: isEnabledSetting(config.temperatureEnabled) ? 1 : 0.45 } })}>
               <Typography variant="body2" color="text.secondary" gutterBottom>
                 {t('ai.temperature')}: {typeof config.temperature === 'number' && !isNaN(config.temperature) ? config.temperature : 0.7}
               </Typography>
@@ -609,7 +609,7 @@ const AISettings = ({ showSnackbar }) => {
               />
               <Typography variant="caption" color="text.secondary">{t('ai.temperatureDesc')}</Typography>
             </Box>
-            <Box sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, mb: 2 })}>
+            <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, mb: 2 })}>
               <ListItemText
                 primary="限制最大输出长度"
                 secondary="默认关闭；开启后使用下面的自定义值，关闭时遇到单次输出上限会自动续写。"
@@ -621,7 +621,7 @@ const AISettings = ({ showSnackbar }) => {
                 color="primary"
               />
             </Box>
-            <Box sx={{ ...settingsFieldGroupSx, opacity: isEnabledSetting(config.limitMaxTokens) ? 1 : 0.45 }}>
+            <Box className="flota-setting-row" sx={(theme) => ({ ...settingsFieldGroupSx(theme), '& > *': { opacity: isEnabledSetting(config.limitMaxTokens) ? 1 : 0.45 } })}>
               <Typography variant="body2" color="text.secondary" gutterBottom>
                 {t('ai.maxTokens')}: {typeof config.maxTokens === 'number' && !isNaN(config.maxTokens) ? config.maxTokens : 2000}
               </Typography>

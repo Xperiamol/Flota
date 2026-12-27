@@ -59,6 +59,11 @@ body::after {
   background: transparent;
 }
 
+/* 上下留出余量：滚动条贴着面板边缘时不会盖住圆角 */
+::-webkit-scrollbar-track:vertical {
+  margin-block: 12px;
+}
+
 ::-webkit-scrollbar-thumb {
   background: rgba(150, 150, 150, 0.2);
   border-radius: 3px;

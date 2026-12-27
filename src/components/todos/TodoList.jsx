@@ -61,6 +61,8 @@ const {
 } = zhCN;
 
 const TODO_LIST_GUTTER = '10px';
+// 滚动条占的宽度从行的右边距里扣掉，行的右边才和搜索框对齐
+const TODO_SCROLLBAR_WIDTH = '6px';
 const TODO_ITEM_RADIUS = '12px';
 const COMPLETION_BUTTON_SIZE = 28;
 const COMPLETION_ICON_SIZE = 20;
@@ -934,7 +936,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
         ) : todos.length === 0 ? (
           renderEmptyState()
         ) : (
-          <List sx={{ py: 0, px: TODO_LIST_GUTTER, overflow: 'visible' }}>
+          <List sx={{ py: 0, pl: TODO_LIST_GUTTER, pr: `calc(${TODO_LIST_GUTTER} - ${TODO_SCROLLBAR_WIDTH})`, overflow: 'visible' }}>
             <ProgressiveItems component="li" items={todos} renderItem={(todo) => (
               <Fade key={todo.id} in timeout={200}>
                 <ListItem

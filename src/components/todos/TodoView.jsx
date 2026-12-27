@@ -562,7 +562,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
                     })
                   }}
                 >
-                  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.875, px: 2, pt: 1.5, pb: 1.25 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.875, px: 3, pt: 1.5, pb: 1.25 }}>
                     <Box component="span" sx={{ width: 7, height: 7, borderRadius: 99, flexShrink: 0, alignSelf: 'center', bgcolor: quadrant.color }} />
                     <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600, lineHeight: 1.25 }}>
                       {quadrant.title}
@@ -607,18 +607,10 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
                           minHeight: 0,
                           overflowY: 'auto',
                           overflowX: 'hidden',
-                          pr: 0.35,
-                          scrollbarWidth: 'thin',
-                          scrollbarColor: `${quadrant.color}28 transparent`,
-                          '&::-webkit-scrollbar': { width: 5 },
-                          '&::-webkit-scrollbar-track': { background: 'transparent' },
-                          '&::-webkit-scrollbar-thumb': {
-                            borderRadius: 999,
-                            backgroundColor: `${quadrant.color}24`
-                          },
-                          '&:hover::-webkit-scrollbar-thumb': {
-                            backgroundColor: `${quadrant.color}40`
-                          }
+                          // 滚动条放在卡片右边的留白里，左右边距相等
+                          scrollbarGutter: 'stable',
+                          mr: '-10px',
+                          pr: '4px',
                         }}
                       >
                         <Box sx={{

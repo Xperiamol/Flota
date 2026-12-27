@@ -66,7 +66,8 @@ import { notifyWithAction, reportResult } from '../../utils/notify'
 import { offerNoteUndo } from '../../utils/undoableDelete'
 import { referenceLink } from '../../utils/todoReferences'
 
-const NOTE_SCROLLBAR_COMPENSATION = '8px'
+// 滚动条占的宽度从行的右边距里扣掉，行的右边才和搜索框对齐
+const NOTE_SCROLLBAR_WIDTH = '6px'
 
 const RENDER_BATCH = 150
 
@@ -660,7 +661,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
       <Box
         sx={{
           pl: NOTE_LIST_GUTTER,
-          pr: `calc(${NOTE_LIST_GUTTER} + ${NOTE_SCROLLBAR_COMPENSATION})`,
+          pr: NOTE_LIST_GUTTER,
           pt: LIST_SEARCH_TOP,
           pb: 1,
           flexShrink: 0
@@ -838,7 +839,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
                 </Typography>
               </Box>
             )}
-              <List sx={{ py: 0, px: NOTE_LIST_GUTTER }}>
+              <List sx={{ py: 0, pl: NOTE_LIST_GUTTER, pr: `calc(${NOTE_LIST_GUTTER} - ${NOTE_SCROLLBAR_WIDTH})` }}>
                 <TransitionGroup component={null} enter={false}>
                 {visibleNotes.map((note) => (
                   <NoteRowTransition key={note.id}>

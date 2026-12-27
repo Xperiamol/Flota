@@ -1378,7 +1378,7 @@ const Settings = () => {
                         />
 
                         {/* 个人信息 */}
-                        <ListItem sx={settingsRowSx}>
+                        <ListItem className="flota-setting-row" sx={settingsRowSx}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%' }}>
                                 <Box>
                                     {settings.userAvatar ? (
@@ -1848,14 +1848,10 @@ const Settings = () => {
                         />
                     </Box>
 
-                    <Divider sx={{ my: 3 }} />
-
                     <TrashRetentionSetting />
 
-                    <Divider sx={{ my: 3 }} />
-
                     <Box sx={{ mb: 3 }}>
-                        <Typography variant="h6" sx={sectionTitleSx}>
+                        <Typography variant="h6" sx={{ ...sectionTitleSx, mb: 1.5 }}>
                             本地备份与恢复
                         </Typography>
 
@@ -1892,17 +1888,13 @@ const Settings = () => {
                         </Box>
                     </Box>
 
-                    <Divider sx={{ my: 3 }} />
-
                     <Box sx={{ mb: 3 }}>
-                        <Typography variant="h6" sx={sectionTitleSx}>
+                        <Typography variant="h6" sx={{ ...sectionTitleSx, mb: 1.5 }}>
                             Obsidian 导入导出
                         </Typography>
 
                         <ObsidianImportExport />
                     </Box>
-
-                    <Divider sx={{ my: 3 }} />
 
                     <List disablePadding>
                         <SettingRow

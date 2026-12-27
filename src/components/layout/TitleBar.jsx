@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Close, HorizontalRule, WebAsset } from '../common/AppIcons';
+import { Add as AddIcon, Close, HorizontalRule, WebAsset } from '../common/AppIcons';
 import { Box, Typography, Tooltip } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { PushPinOutlined as PushPinOutlinedIcon } from '../common/AppIcons';
@@ -16,7 +16,7 @@ import { usePageTitle } from '../../utils/pageTitle';
 
 const STANDALONE_TITLES = { todo: '待办', widget: '组件' };
 
-const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false, sidebarToggle = null }) => {
+const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false, sidebarToggle = null, onNewChat = null }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const { titleBarStyle } = useStore(useShallow((state) => ({
@@ -124,6 +124,12 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
             sx={{ width: 28, height: 28, opacity: 0.7, '&:hover': { opacity: 1 } }}
           >
             <SidebarIcon />
+          </PanelIconButton>
+        )}
+        {/* 对话列表收起时，新对话入口移到这里 */}
+        {onNewChat && (
+          <PanelIconButton title="新对话" onClick={onNewChat} sx={{ width: 28, height: 28, opacity: 0.7, '&:hover': { opacity: 1 } }}>
+            <AddIcon />
           </PanelIconButton>
         )}
         <AlwaysOnTopButton
