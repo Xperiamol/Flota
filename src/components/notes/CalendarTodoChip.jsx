@@ -20,9 +20,6 @@ const Chip = styled('div')(({ theme }) => ({
   position: 'relative',
   overflow: 'hidden',
   minHeight: 22,
-  // 格子里滚出可见范围的条目不参与排版绘制
-  contentVisibility: 'auto',
-  containIntrinsicSize: 'auto 30px',
   containerType: 'inline-size',
   transition: createTransitionString(ANIMATIONS.listItem),
   animation: 'calendarChipIn 200ms ease both',

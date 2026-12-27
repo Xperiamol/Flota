@@ -677,6 +677,9 @@ const enUS = {
     important: 'Important',
     empty: 'No items'
   },
+  calendar: {
+    more: '{count} more'
+  },
   profile: {
     title: 'Profile',
     subtitle: 'View your usage statistics and personal settings',

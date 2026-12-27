@@ -689,6 +689,9 @@ const zhCN = {
     important: '重要',
     empty: '暂无待办'
   },
+  calendar: {
+    more: '还有 {count} 项'
+  },
   profile: {
     title: '个人资料',
     subtitle: '查看您的使用统计和个人设置',

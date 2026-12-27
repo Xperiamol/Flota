@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useTranslation } from '../../utils/i18n';
+import { useTranslation, getCurrentLanguage } from '../../utils/i18n';
 import {
   Box,
   Typography,
   Paper,
   Chip,
   Tooltip,
+  Popover,
   IconButton,
   alpha
 } from '@mui/material';
@@ -32,6 +33,7 @@ import useTodoDrag, { formatDateOnly } from '../../hooks/useTodoDrag';
 import { parseISO } from 'date-fns';
 import MarkdownPreview from '../editor/MarkdownPreview';
 import CalendarTodoChip from './CalendarTodoChip';
+import CalendarDayList from './CalendarDayList';
 import { Excalidraw } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import { useError } from '../common/ErrorProvider';
@@ -198,6 +200,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
   }, [notes, todos]);
   const [celebratingTodos, setCelebratingTodos] = useState(new Set());
   const [previewNote, setPreviewNote] = useState(null); // 预览的笔记
+  const [morePopover, setMorePopover] = useState(null); // 「还有 N 项」弹出的当天列表 { date, position }
   const draggedNoteRef = useRef(null); // 正在拖动的笔记（拖到别的日子 = 修改创建日期）
   const [dayDetailsOpen, setDayDetailsOpen] = useState(false); // 控制日详情对话框
   const [selectedDayData, setSelectedDayData] = useState(null); // 选中日期的详细数据
@@ -436,6 +439,29 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
     } else {
       return theme.palette.text.secondary; // 不重要不紧急 - 灰色
     }
+  };
+
+  const renderTodoChip = (todo, date) => (
+    <CalendarTodoChip
+      key={todo.id}
+      content={todo.content}
+      color={getTodoPriorityColor(todo)}
+      done={Boolean(todo._completedOnDate ?? todo.completed)}
+      future={isFutureRecurringTodo(todo)}
+      pending={pendingComplete.has(todo.id)}
+      celebrating={celebratingTodos.has(todo.id)}
+      tooltip={draggedTodo ? '' : todo.content}
+      onToggle={() => handleToggleComplete(todo)}
+      onSelect={() => onTodoSelect?.(todo)}
+      onDragStart={(e) => handleDragStart(e, todo, date)}
+      onDragEnd={handleDragEnd}
+    />
+  );
+
+  // 当天要显示的待办，按那一天的完成状态标记
+  const getDayTodos = (date) => {
+    const day = getTodosForDate(date).map((todo) => ({ ...todo, _completedOnDate: isTodoCompletedOnDate(todo, date) }));
+    return showCompleted ? day : day.filter((todo) => !todo._completedOnDate);
   };
 
   const calendarDays = getCalendarDays();
@@ -708,22 +734,16 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                       }}
                     >
                       {/* 待办视图 */}
-                      {viewMode === 'todos' && itemsToDisplay.map((todo) => (
-                        <CalendarTodoChip
-                          key={todo.id}
-                          content={todo.content}
-                          color={getTodoPriorityColor(todo)}
-                          done={Boolean(todo._completedOnDate ?? todo.completed)}
-                          future={isFutureRecurringTodo(todo)}
-                          pending={pendingComplete.has(todo.id)}
-                          celebrating={celebratingTodos.has(todo.id)}
-                          tooltip={draggedTodo ? '' : todo.content}
-                          onToggle={() => handleToggleComplete(todo)}
-                          onSelect={() => onTodoSelect?.(todo)}
-                          onDragStart={(e) => handleDragStart(e, todo, dayInfo.date)}
-                          onDragEnd={handleDragEnd}
+                      {viewMode === 'todos' && (
+                        <CalendarDayList
+                          items={itemsToDisplay}
+                          renderItem={(todo) => renderTodoChip(todo, dayInfo.date)}
+                          onMore={(event) => {
+                            const rect = event.currentTarget.getBoundingClientRect();
+                            setMorePopover({ date: dayInfo.date, position: { top: rect.bottom + 4, left: rect.left } });
+                          }}
                         />
-                      ))}
+                      )}
 
                       {/* 笔记视图：只放标题——这天写的最多两条（可拖到别的日子改创建日期），其余与「改过的」汇成一行小字；
                           具体时间和完整清单在左侧栏 */}
@@ -816,6 +836,22 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
           </Box>
         </Box>
       </Box>
+
+      <Popover
+        open={Boolean(morePopover)}
+        onClose={() => setMorePopover(null)}
+        anchorReference="anchorPosition"
+        anchorPosition={morePopover?.position}
+      >
+        {morePopover && (
+          <Box sx={{ width: 240, maxHeight: 320, overflowY: 'auto', p: 1, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ px: 0.5 }}>
+              {morePopover.date.toLocaleDateString(getCurrentLanguage(), { month: 'long', day: 'numeric', weekday: 'short' })}
+            </Typography>
+            {getDayTodos(morePopover.date).map((todo) => renderTodoChip(todo, morePopover.date))}
+          </Box>
+        )}
+      </Popover>
 
       {/* 日详情对话框 */}
       <Dialog
