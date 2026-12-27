@@ -23,6 +23,7 @@ import {
   Checkbox,
   Collapse,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import {
   CheckCircle as CheckCircleIcon,
   RadioButtonUnchecked as RadioButtonUncheckedIcon,
@@ -35,12 +36,11 @@ import {
   Schedule as ScheduleIcon
 } from '../common/AppIcons';
 import { FlotaNoteIcon as NoteIcon } from '../common/FlotaIcons';
-import { format, isToday, isPast, parseISO } from 'date-fns';
-import { dateLocale } from '../../utils/dateLocale'
 import { useSearch } from '../../hooks/useSearch';
 import { useSearchManager } from '../../hooks/useSearchManager';
 import { useMultiSelectManager } from '../../hooks/useMultiSelectManager';
 import { useFiltersVisibility } from '../../hooks/useFiltersVisibility';
+import { useScrollFade } from '../../hooks/useScrollFade';
 import { searchTodosAPI } from '../../api/searchAPI';
 import { createNote } from '../../api/noteAPI';
 import FilterContainer from '../filters/FilterContainer';
@@ -58,8 +58,9 @@ const {
 } = getMessages();
 
 const TODO_LIST_GUTTER = '10px';
-// 滚动条占的宽度从行的右边距里扣掉，行的右边才和搜索框对齐
+// 右侧 10px 留白里放 6px 滚动条并离边缘 2px，行悬停底块右边才与搜索框外框齐平且不贴边
 const TODO_SCROLLBAR_WIDTH = '6px';
+const TODO_SCROLLBAR_INSET = '2px';
 const TODO_ITEM_RADIUS = '12px';
 const COMPLETION_BUTTON_SIZE = 28;
 const COMPLETION_ICON_SIZE = 20;
@@ -102,7 +103,7 @@ import {
 import { ANIMATIONS, createAnimationString, createTransitionString, GREEN_SWEEP_KEYFRAMES } from '../../utils/animationConfig';
 import { useStore } from '../../store/useStore';
 import { deleteTodosWithUndo } from '../../utils/undoableDelete';
-import { isTodoCompleted, isFutureRecurringTodo } from '../../utils/todoDisplayUtils';
+import { isTodoCompleted, isTodoOverdue, isFutureRecurringTodo, shortDueLabel } from '../../utils/todoDisplayUtils';
 import logger from '../../utils/logger';
 
 // 简单的 Web Audio API 铃铛声
@@ -200,6 +201,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
 
   // 筛选器可见性状态
   const { filtersVisible, toggleFiltersVisibility } = useFiltersVisibility('todo_filters_visible');
+  const listScrollFade = useScrollFade();
 
   // 使用通用搜索hook
   const { immediateSearch: searchTodos } = useSearch({
@@ -679,7 +681,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
       }
 
       if (selectedTodo.due_date) {
-        noteContent += tr('- 截止日期：{0}\n', formatDate(selectedTodo.due_date));
+        noteContent += tr('- 截止日期：{0}\n', shortDueLabel(selectedTodo));
       }
       if (selectedTodo.tags) {
         noteContent += tr('- 标签：{0}\n', selectedTodo.tags);
@@ -714,33 +716,6 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
   const handleClearSearch = () => {
     setLocalSearchQuery('');
   };
-
-  // 优先级相关函数已移至 priorityUtils.js，这里直接使用导入的函数
-
-  const formatDate = (dateString) => {
-    if (!dateString) return '';
-    try {
-      const date = parseISO(dateString);
-      if (isToday(date)) {
-        return t('common.today');
-      }
-      return format(date, tr('MM月dd日'), { locale: dateLocale });
-    } catch (error) {
-      return '';
-    }
-  };
-
-  const isOverdue = (dateString) => {
-    if (!dateString) return false;
-    try {
-      const date = parseISO(dateString);
-      return isPast(date) && !isToday(date);
-    } catch (error) {
-      return false;
-    }
-  };
-
-
 
   const renderLoadingState = () => (
     <Box sx={{
@@ -894,11 +869,15 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
 
       {/* 待办事项列表 */}
       <Box
+        ref={listScrollFade.ref}
         sx={{
           flex: 1,
-          overflow: 'auto',
+          overflowY: 'auto',
+          overflowX: 'hidden',
           minHeight: 0,
-          scrollbarGutter: 'stable'
+          scrollbarGutter: 'stable',
+          mr: TODO_SCROLLBAR_INSET,
+          ...listScrollFade.fadeSx,
         }}
         onMouseDown={(e) => {
           // 只在非多选模式下且有待办事项时启用拖拽
@@ -923,15 +902,17 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
         ) : todos.length === 0 ? (
           renderEmptyState()
         ) : (
-          <List sx={{ py: 0, pl: TODO_LIST_GUTTER, pr: `calc(${TODO_LIST_GUTTER} - ${TODO_SCROLLBAR_WIDTH})`, overflow: 'visible' }}>
-            <ProgressiveItems component="li" items={todos} renderItem={(todo) => (
+          <List sx={{ pt: 0, pb: 0.75, pl: TODO_LIST_GUTTER, pr: `calc(${TODO_LIST_GUTTER} - ${TODO_SCROLLBAR_WIDTH} - ${TODO_SCROLLBAR_INSET})`, overflow: 'visible' }}>
+            <ProgressiveItems component="li" items={todos} renderItem={(todo) => {
+              const dueLabel = shortDueLabel(todo);
+              return (
               <Fade key={todo.id} in timeout={200}>
                 <ListItem
                   data-todo-id={todo.id}
                   data-select-id={todo.id}
                   disablePadding
                   sx={{
-                    mb: 0.5,
+                    mb: 0.25,
                     position: 'relative',
                     overflow: 'visible',
                     width: '100%',
@@ -944,19 +925,18 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                     onClick={(e) => multiSelect.handleClick(e, todo.id, () => handleTodoClick(todo))}
                     onContextMenu={(e) => multiSelect.handleContextMenu(e, () => handleMenuClick(e, todo))}
                     selected={multiSelect.isMultiSelectMode && multiSelect.isSelected(todo.id)}
-                    sx={{
+                    sx={(theme) => ({
                       width: '100%',
                       maxWidth: 'none',
                       boxSizing: 'border-box',
                       m: '0 !important',
-                      minHeight: 58,
-                      py: 0.875,
-                      px: 1.25,
-                      pr: 0.75,
+                      minHeight: 0,
+                      py: '4px',
+                      px: '10px',
                       borderRadius: TODO_ITEM_RADIUS,
-                      border: '1px solid transparent',
+                      border: 'none',
                       backgroundColor: 'transparent',
-                      transition: 'background-color 160ms ease, border-color 160ms ease',
+                      transition: 'none',
                       position: 'relative',
                       overflow: 'hidden',
                       backgroundClip: 'padding-box',
@@ -972,7 +952,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                           left: 0,
                           right: 0,
                           bottom: 0,
-                          background: 'rgba(76, 175, 80, 0.4)',
+                          background: alpha(theme.palette.success.main, 0.35),
                           transform: 'translateX(-100%)',
                           animation: createAnimationString(ANIMATIONS.completion),
                           zIndex: 0,
@@ -982,20 +962,16 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                         ...GREEN_SWEEP_KEYFRAMES
                       }),
                       '&:hover': {
-                        backgroundColor: (theme) => theme.palette.action.hover,
+                        backgroundColor: theme.palette.action.hover,
                       },
                       '&.Mui-selected': {
-                        backgroundColor: (theme) => theme.palette.mode === 'dark'
-                          ? theme.palette.primary.main + '1F'
-                          : theme.palette.primary.main + '12',
-                        borderColor: (theme) => theme.palette.primary.main + '24',
+                        backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.14 : 0.08),
+                        boxShadow: `inset 0 0 0 1px ${alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.24 : 0.16)}`,
                         '&:hover': {
-                          backgroundColor: (theme) => theme.palette.mode === 'dark'
-                            ? theme.palette.primary.main + '29'
-                            : theme.palette.primary.main + '1A'
+                          backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.18 : 0.12),
                         }
                       }
-                    }}
+                    })}
                   >
                     {multiSelect.isMultiSelectMode && (
                       <ListItemIcon sx={{ minWidth: 30 }}
@@ -1087,9 +1063,15 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                             textDecoration: todo.completed ? 'line-through' : 'none',
                             opacity: todo.completed ? 0.6 : 1,
                             fontSize: '0.875rem',
-                            lineHeight: 1.5,
+                            lineHeight: 1.32,
                             letterSpacing: 0,
-                            fontWeight: 500
+                            fontWeight: 500,
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            wordBreak: 'break-word',
                           }}
                         >
                           {todo.title}
@@ -1099,8 +1081,8 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                         <Box sx={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: 0.5,
-                          mt: 0.25,
+                          gap: '4px',
+                          mt: '4px',
                           flexWrap: 'wrap',
                           maxWidth: '100%'
                         }}>
@@ -1114,16 +1096,17 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                               borderRadius: 1
                             })}
                           />
-                          {todo.due_date && (
+                          {dueLabel && (
                             <Chip
-                              label={formatDate(todo.due_date)}
+                              label={dueLabel}
                               size="small"
                               sx={(theme) => ({
                                 // 截止日期：逾期用错误色，其余跟随主题色（不写死 MUI 默认蓝）
-                                ...chipColors(theme.palette[isOverdue(todo.due_date) ? 'error' : 'primary'].main, theme.palette.mode === 'dark'),
+                                ...chipColors(theme.palette[isTodoOverdue(todo) ? 'error' : 'primary'].main, theme.palette.mode === 'dark'),
                                 fontSize: '0.675rem',
                                 height: 18,
-                                borderRadius: 1
+                                borderRadius: 1,
+                                fontVariantNumeric: 'tabular-nums',
                               })}
                             />
                           )}
@@ -1142,7 +1125,13 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                           ))}
                         </Box>
                       }
-                      sx={{ my: 0, minWidth: 0, flex: 1 }}
+                      sx={{
+                        my: 0,
+                        minWidth: 0,
+                        flex: 1,
+                        // 去掉主题给 secondary 默认加的 marginTop/lineHeight，由色块容器统一 4px 间距
+                        '& .MuiListItemText-secondary': { mt: 0, lineHeight: 1 },
+                      }}
                       slotProps={{ secondary: { component: 'div' } }}
                     />
 
@@ -1196,7 +1185,8 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                   </Collapse>
                 </ListItem>
               </Fade>
-            )} />
+              );
+            }} />
           </List>
         )}
       </Box>
