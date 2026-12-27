@@ -1,9 +1,8 @@
 import { tr, locale } from '../../utils/tr.mjs'
 import { releasePopoverFocus } from '../../utils/popoverFocus'
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
-  Button,
   useTheme,
   Typography,
   List,
@@ -22,7 +21,6 @@ import {
   alpha
 } from '@mui/material';
 import {
-  Add as AddIcon,
   Settings as SettingsIcon,
   Palette as PaletteIcon,
   GetApp as ImportIcon,
@@ -37,6 +35,7 @@ import {
   DeleteOutline as DeleteIcon,
   SelectAll as SelectAllIcon,
   Search as SearchIcon,
+  Close as CloseIcon,
   Notes as NotesIcon,
   AddTask as AddTaskIcon,
   Brush as WhiteboardIcon,
@@ -60,6 +59,7 @@ import CalendarNotesPanel from '../notes/CalendarNotesPanel';
 import TodoList from '../todos/TodoList';
 import MyDayPanel from '../todos/MyDayPanel';
 import { t } from '../../utils/i18n';
+import { messageText } from '../../utils/aiCore/messageModel';
 import { confirmAction } from '../../utils/notify';
 import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch';
 import { compactGlassPanelSx, thinScrollbarSx } from '../../styles/commonStyles';
@@ -214,6 +214,13 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
   const toggleTimelineType = useStore((state) => state.toggleTimelineType);
   const toggleTimelineTag = useStore((state) => state.toggleTimelineTag);
   const resetTimelineFilter = useStore((state) => state.resetTimelineFilter);
+  const [aiQuery, setAiQuery] = useState('');
+  const visibleConversations = useMemo(() => {
+    const query = aiQuery.trim().toLowerCase();
+    if (!query) return aiConversations;
+    return aiConversations.filter((conv) => (conv.title || '').toLowerCase().includes(query)
+      || (conv.messages || []).some((message) => messageText(message.content).toLowerCase().includes(query)));
+  }, [aiConversations, aiQuery]);
   const [aiContextMenu, setAiContextMenu] = useState(null);
   const [aiMultiSelectMode, setAiMultiSelectMode] = useState(false);
   const [aiSelectedConvIds, setAiSelectedConvIds] = useState([]);
@@ -304,7 +311,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
       isActive: aiMultiSelectMode,
       selectedIds: aiSelectedConvIds,
       selectedCount: aiSelectedConvIds.length,
-      totalCount: aiConversations.length,
+      totalCount: visibleConversations.length,
       itemType: 'AI对话'
     });
 
@@ -314,7 +321,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
     }
 
     onMultiSelectRefChange?.({
-      selectAll: () => setAiSelectedConvIds(aiConversations.map((conv) => conv.id)),
+      selectAll: () => setAiSelectedConvIds(visibleConversations.map((conv) => conv.id)),
       selectNone: () => setAiSelectedConvIds([]),
       exitMultiSelectMode: exitAiMultiSelectMode
     });
@@ -322,7 +329,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
     currentView,
     aiMultiSelectMode,
     aiSelectedConvIds,
-    aiConversations,
+    visibleConversations,
     onMultiSelectChange,
     onMultiSelectRefChange,
     clearSharedMultiSelectBridge
@@ -708,18 +715,28 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
             pt: LIST_SEARCH_TOP,
           })}>
             <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-              <Button
-                variant="contained"
-                size="small"
+              <TextField
                 fullWidth
-                startIcon={<AddIcon />}
-                onClick={() => aiNewChat()}
-                sx={{ height: 32, minHeight: 32, flexShrink: 0, mb: 1.5, borderRadius: 1 }}
-              >{tr('新对话')}</Button>
-              <Typography sx={compactSectionLabelSx}>{tr('对话历史')}</Typography>
+                size="small"
+                value={aiQuery}
+                placeholder={tr('搜索对话')}
+                onChange={(event) => setAiQuery(event.target.value)}
+                sx={{ ...listSearchFieldSx, flexShrink: 0, mb: 1 }}
+                slotProps={{
+                  input: {
+                    startAdornment: <InputAdornment position="start"><SearchIcon color="action" /></InputAdornment>,
+                    endAdornment: aiQuery ? (
+                      <InputAdornment position="end">
+                        <IconButton size="small" aria-label={tr('清除搜索')} onClick={() => setAiQuery('')}><CloseIcon /></IconButton>
+                      </InputAdornment>
+                    ) : null,
+                  },
+                  htmlInput: { 'aria-label': tr('搜索对话') },
+                }}
+              />
 
               <List dense disablePadding sx={sidebarScrollableListSx}>
-                {aiConversations.map((conv) => (
+                {visibleConversations.map((conv) => (
                   <ListItemButton
                     key={conv.id}
                     selected={aiMultiSelectMode ? aiSelectedConvIds.includes(conv.id) : conv.id === aiCurrentConvId}
@@ -773,9 +790,9 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                     )}
                   </ListItemButton>
                 ))}
-                {aiConversations.length === 0 && (
+                {visibleConversations.length === 0 && (
                   <Typography variant="caption" color="text.secondary"
-                    sx={{ px: 2, py: 3, display: 'block', textAlign: 'center' }}>{tr('暂无历史对话')}</Typography>
+                    sx={{ px: 2, py: 3, display: 'block', textAlign: 'center' }}>{aiQuery.trim() ? tr('没有匹配的对话') : tr('暂无历史对话')}</Typography>
                 )}
               </List>
             </Box>

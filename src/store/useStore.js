@@ -259,6 +259,14 @@ const useStore = create(
                 },
                 aiNewChat: (options = {}) => {
                     const noteId = options.noteId == null ? null : String(options.noteId)
+                    // 已经有一条还没说过话的空白对话就回到它，连点新建不会攒出一串空条目
+                    const blank = !noteId && !options.mode && !options.title && options.activate !== false
+                        ? get().aiConversations.find((item) => item.messages?.length === 0 && !item.noteId && item.source === 'general' && !item.mode)
+                        : null
+                    if (blank) {
+                        set({ aiActiveConvId: blank.id, selectedNoteId: null })
+                        return blank.id
+                    }
                     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
                     const newConv = {
                         id,

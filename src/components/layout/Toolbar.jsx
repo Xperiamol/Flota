@@ -351,7 +351,7 @@ const Toolbar = ({
           ]
         };
       case 'ai':
-        return sidebarToggle?.open === false ? { createButtonText: tr('新对话'), createAction: () => aiNewChat(), createIconOnly: true } : {};
+        return { createButtonText: t('common.new'), createTooltip: tr('新对话'), createAction: () => { aiNewChat(); window.dispatchEvent(new CustomEvent('ai:focus-input')) } };
       case 'profile':
       case 'vault':
       case 'settings':
@@ -373,7 +373,7 @@ const Toolbar = ({
           showDeletedButton: false
         };
     }
-  }, [currentView, widgetTitle, showDeleted, todoViewMode, calendarShowCompleted, calendarCurrentDate, calendarViewMode, sidebarToggle, aiNewChat,
+  }, [currentView, widgetTitle, showDeleted, todoViewMode, calendarShowCompleted, calendarCurrentDate, calendarViewMode, aiNewChat,
       handleCreateNote, handleCreateTodo, handleCreateEvent, handleQuickInput,
       onTodoViewModeChange, onTodoShowCompletedChange, onCalendarShowCompletedChange, onCalendarViewModeChange, t]);
 
@@ -386,17 +386,17 @@ const Toolbar = ({
 
       {/* 通用新建按钮 */}
       {viewConfig.createButtonText && (
-        <Tooltip title={viewConfig.createButtonText}>
+        <Tooltip title={viewConfig.createTooltip || viewConfig.createButtonText}>
           <Button
             variant="contained"
             size="small"
             startIcon={<AddIcon />}
             onClick={viewConfig.createAction}
-            aria-label={viewConfig.createButtonText}
+            aria-label={viewConfig.createTooltip || viewConfig.createButtonText}
             className="titlebar-create"
-            sx={viewConfig.createIconOnly ? { ...TOOLBAR_PILL_SX, minWidth: 28, px: 0, '& .MuiButton-startIcon': { m: 0 } } : TOOLBAR_PILL_SX}
+            sx={TOOLBAR_PILL_SX}
           >
-            {!viewConfig.createIconOnly && <span className="titlebar-label">{viewConfig.createButtonText}</span>}
+            <span className="titlebar-label">{viewConfig.createButtonText}</span>
           </Button>
         </Tooltip>
       )}

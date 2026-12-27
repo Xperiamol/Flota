@@ -230,6 +230,13 @@ export default function AIChatView({ onTodoUpdated }) {
     })
   }, [])
 
+  // 工具栏「新建」之后直接能打字
+  useEffect(() => {
+    const focusInput = () => window.requestAnimationFrame(() => inputRef.current?.focus())
+    window.addEventListener('ai:focus-input', focusInput)
+    return () => window.removeEventListener('ai:focus-input', focusInput)
+  }, [])
+
   // 发送：组装多模态内容（文字 + 图片），其余交给共用会话逻辑
   const handleSend = useCallback((customPrompt) => {
     const text = (customPrompt || input).trim()
