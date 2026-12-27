@@ -45,10 +45,10 @@ const TIMELINE_RANGES = [
 ]
 
 const ASSISTANT_OPTIONS = [
-  ['reply', '记完回一句（用 AI）'],
-  ['followUps', '待跟进提醒'],
-  ['due', '今天到期'],
-  ['weekly', '每周小结'],
+  ['due', '今天要处理的'],
+  ['followUps', '笔记里的事'],
+  ['weekly', '上周小结'],
+  ['reply', '记下后回一句（用 AI）'],
 ]
 
 const TOOLBAR_PILL_SX = {

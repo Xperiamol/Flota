@@ -15,10 +15,10 @@ export const PACE_OPTIONS = [
 ]
 // 设置菜单里只显示当前所选那一档的说明
 export const PACE_NOTES = {
-  reply: { normal: '值得回的才回', less: '每天最多 2 次', off: '不再回复' },
-  followUps: { normal: '每天最多 3 张', less: '每天最多 1 张，只列写了日期的事', off: '不再提示' },
-  due: { normal: '有到期或逾期时，每天一次', less: '逾期、定了钟点或紧急时，至少隔 2 天', off: '不再提示' },
-  weekly: { normal: '每周一次', less: '每 4 周一次', off: '不再提示' },
+  reply: { normal: '值得回的才回', less: '每天最多 2 次', off: '已关闭' },
+  followUps: { normal: '每天最多 3 张', less: '每天最多 1 张，只列写了日期的事', off: '已关闭' },
+  due: { normal: '有到期或逾期时，每天一次', less: '逾期、定了钟点或紧急时，至少隔 2 天', off: '已关闭' },
+  weekly: { normal: '每周一次', less: '每 4 周一次', off: '已关闭' },
 }
 // 这两类放着不理算一次忽略；小结和回复看一眼就够了
 const IGNORABLE = new Set(['due', 'followUps'])
@@ -226,8 +226,8 @@ export function buildAssistantItems({ items, notes, todos, handled, replies, pre
     }).sort((a, b) => a.due - b.due).map(({ todo }) => todo)
     const urgent = entries.some((todo) => toDateKey(TimeZoneUtils.toDate(todo.due_date)) < today
       || !TimeZoneUtils.isDateOnly(todo.due_date) || todo.is_urgent)
-    if (entries.length && canShowDigest(pace('due'), today, hintState.due?.lastDay, urgent)) {
-      result.push(assistantItem('due', today, digestTime, { entries: entries.slice(0, 5), more: Math.max(0, entries.length - 5) }))
+    if (entries.length && !handled.has(`due:${today}`) && canShowDigest(pace('due'), today, hintState.due?.lastDay, urgent)) {
+      result.push(assistantItem('due', today, digestTime, { key: `due:${today}`, entries: entries.slice(0, 5), more: Math.max(0, entries.length - 5) }))
     }
   }
 

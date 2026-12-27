@@ -33,6 +33,11 @@ const NOTE_PASSTHROUGH = {
 const registerNoteHandlers = (services) => {
   registerIpcHandlers([
     {
+      // 分享时要从正文里去掉的双链目标：上锁或在回收站的笔记；和公开笔记同名的只认 id
+      channel: 'note:share-private-targets',
+      handler: async () => ({ success: true, data: services.noteDAO.findSharePrivateTargets() })
+    },
+    {
       channel: 'note:get-revision',
       handler: async () => ({ success: true, data: services.noteDAO.getRevision() })
     },

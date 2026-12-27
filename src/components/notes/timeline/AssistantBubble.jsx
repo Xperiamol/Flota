@@ -6,7 +6,11 @@ import AppContextMenu from '../../common/AppContextMenu'
 import FlotaFace from '../../common/FlotaFace'
 import PanelIconButton from '../../common/PanelIconButton'
 import { useStore } from '../../../store/useStore'
-import { shortDueLabel } from '../../../utils/todoDisplayUtils'
+import { shortDueLabel, toDateKey } from '../../../utils/todoDisplayUtils'
+import TimeZoneUtils from '../../../utils/timeZoneUtils'
+
+// 只有过了日子的才标红，今天的用和四象限一样的橙色
+const dueTone = (todo) => toDateKey(TimeZoneUtils.toDate(todo.due_date)) < toDateKey(new Date()) ? 'error.main' : 'warning.main'
 
 export const timelineCardWidth = 'min(660px, 74%)'
 const swept = new Set()
@@ -68,7 +72,7 @@ export default function AssistantBubble({ items, glassCard, clock, actions }) {
 
 function Hint({ item, clock, actions }) {
   const heading = item.kind === 'due' ? '今天要处理的' : item.kind === 'week' ? '上周小结' : null
-  const canDismiss = item.kind === 'reply' || item.kind === 'week'
+  const canDismiss = item.kind === 'reply' || item.kind === 'week' || item.kind === 'due'
   const [menu, setMenu] = useState(null)
   const press = useRef(null)
   const cancelPress = () => {
@@ -222,7 +226,7 @@ function Hint({ item, clock, actions }) {
           </PanelIconButton>
           <Box>
             <Typography sx={textSx}>{todo.content || todo.title || '未命名待办'}</Typography>
-            <Typography sx={{ ...labelSx, color: 'error.main' }}>{shortDueLabel(todo)}</Typography>
+            <Typography sx={{ ...labelSx, color: dueTone(todo) }}>{shortDueLabel(todo)}</Typography>
           </Box>
           {(!todo.repeat_type || todo.repeat_type === 'none') && (
             <Button sx={quietActionSx} onClick={() => actions.postpone(todo, item)}>推到明天</Button>

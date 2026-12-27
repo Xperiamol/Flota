@@ -31,12 +31,13 @@ export default function SlidingHighlight({ selector, color, radius, shadow = 'no
       }
       const from = host.getBoundingClientRect()
       const rect = next.getBoundingClientRect()
-      // 进场动画会缩放祖先元素，换算回布局尺寸
-      const scale = host.offsetWidth ? from.width / host.offsetWidth : 1
+      // 进场动画会缩放祖先元素，换算回布局尺寸；菜单弹出时横竖比例不一样，分开算
+      const scaleX = host.offsetWidth ? from.width / host.offsetWidth : 1
+      const scaleY = host.offsetHeight ? from.height / host.offsetHeight : 1
       pill.style.transition = animate && shown ? TRANSITION : 'none'
-      pill.style.width = `${rect.width / scale}px`
-      pill.style.height = `${rect.height / scale}px`
-      pill.style.transform = `translate(${(rect.left - from.left) / scale - host.clientLeft + host.scrollLeft}px, ${(rect.top - from.top) / scale - host.clientTop + host.scrollTop}px)`
+      pill.style.width = `${rect.width / scaleX}px`
+      pill.style.height = `${rect.height / scaleY}px`
+      pill.style.transform = `translate(${(rect.left - from.left) / scaleX - host.clientLeft + host.scrollLeft}px, ${(rect.top - from.top) / scaleY - host.clientTop + host.scrollTop}px)`
       pill.style.opacity = 1
       shown = true
     }

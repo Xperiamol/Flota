@@ -39,3 +39,22 @@ export const plainText = (title, markdown) => {
   if (!heading || body.split('\n')[0].trim() === heading) return body
   return [heading, body].filter(Boolean).join('\n\n')
 }
+
+const decode = (value) => {
+  try { return decodeURIComponent(value) } catch { return value }
+}
+
+/** 指向上锁或回收站笔记的双链整段去掉，标题也不留；规则与手机版一致 */
+export const redactPrivateLinks = (markdown, targets = []) => {
+  const text = String(markdown || '')
+  if (!targets.length) return text
+  const ids = new Set(targets.flatMap(({ id, sync_id: syncId }) => [id, syncId]).filter(Boolean).map(String))
+  const titles = new Set(targets.map(({ title }) => String(title || '').trim().toLowerCase()).filter(Boolean))
+  return text
+    .replace(/!?\[(?:\\.|[^\]\\\n])*\]\(<?app:\/\/(?:note|whiteboard)\/([^\s)>#?]+)[^)\n]*\)/g, (match, id) => ids.has(decode(id)) ? '' : match)
+    .replace(/<a\b[^>]*?\bhref=["']app:\/\/(?:note|whiteboard)\/([^\s"'>#?]+)[^>]*>[\s\S]*?<\/a>/gi, (match, id) => ids.has(decode(id)) ? '' : match)
+    .replace(WIKI, (match, inner) => {
+      const target = decode(inner.split('|')[0].split('#')[0].trim().replace(/^app:\/\/(?:note|whiteboard)\//, ''))
+      return ids.has(target) || titles.has(target.toLowerCase()) ? '' : match
+    })
+}

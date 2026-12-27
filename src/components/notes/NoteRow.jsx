@@ -52,7 +52,7 @@ const NoteRow = memo(function NoteRow({
       }}
     >
       <ListItemButton
-        selected={selected}
+        selected={multiSelectMode ? checked : selected}
         onClick={(e) => actions.onClick(e, note)}
         onContextMenu={(e) => actions.onContextMenu(e, note)}
         onMouseDown={actions.onMouseDown ? (e) => actions.onMouseDown(e, note) : undefined}
@@ -84,14 +84,7 @@ const NoteRow = memo(function NoteRow({
             '&:hover': {
               backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.2 : 0.1),
             }
-          },
-          ...(multiSelectMode && checked && {
-            backgroundColor: 'action.selected',
-            borderColor: theme.palette.primary.main,
-            '&:hover': {
-              backgroundColor: 'action.selected'
-            }
-          })
+          }
         })}
       >
         {multiSelectMode && (

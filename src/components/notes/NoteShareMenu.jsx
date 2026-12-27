@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Divider, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material'
 import { Check } from '../common/AppIcons'
 import { buildExportHtml } from '../../utils/noteExport'
-import { plainText } from '../../utils/noteShare.mjs'
+import { plainText, redactPrivateLinks } from '../../utils/noteShare.mjs'
 import { parseNoteDate } from '../../utils/noteDateUtils'
 import { notifyError, notifySuccess } from '../../utils/notify'
 import { isLockedContent } from '../../../electron/utils/notePrivacy.mjs'
@@ -20,9 +20,12 @@ export default function NoteShareMenu({ anchorEl, onClose, loadNote, children })
   const share = async (target) => {
     onClose()
     try {
-      const note = await loadNote()
-      if (isLockedContent(note.content)) throw new Error('解锁后才能分享')
-      const title = String(note.title || '').trim()
+      const loaded = await loadNote()
+      if (isLockedContent(loaded.content)) throw new Error('解锁后才能分享')
+      const targets = await window.electronAPI.notes.sharePrivateTargets()
+      if (!targets?.success) throw new Error('分享失败，请重试')
+      const note = { ...loaded, content: redactPrivateLinks(loaded.content, targets.data) }
+      const title = redactPrivateLinks(loaded.title, targets.data).trim()
       const shownTitle = title === '无标题' || title === '未命名笔记' ? '' : title
       if (target === 'text') {
         await navigator.clipboard.writeText(plainText(shownTitle, note.content))

@@ -214,7 +214,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     feedback(item, false)
     if (item.kind === 'reply') setReplies(saveReply(localStorage, item.sourceKey, null))
     if (item.kind === 'followup') markHandled(item.entries)
-    if (item.kind === 'week') markHandled([item])
+    if (item.kind === 'week' || item.kind === 'due') markHandled([item])
   }
 
   const requestReply = useCallback(async ({ sourceKey, text }) => {

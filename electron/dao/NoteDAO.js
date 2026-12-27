@@ -3,7 +3,7 @@ const SettingDAO = require('./SettingDAO');
 const TagService = require('../services/TagService');
 const ChangeLogDAO = require('./ChangeLogDAO');
 const crypto = require('crypto');
-const { isLockedContent, isLockedNote, unlockedNoteSql } = require('../utils/notePrivacy.mjs');
+const { isLockedContent, isLockedNote, unlockedNoteSql, unlockedNoteSqlFor } = require('../utils/notePrivacy.mjs');
 const HISTORY_FIELDS = ['title', 'content', 'tags', 'category', 'note_type', 'meta'];
 const historySnapshot = note => Object.fromEntries(HISTORY_FIELDS.map(key => [key, note[key] ?? null]));
 const historyRevision = note => crypto.createHash('sha256').update(JSON.stringify(historySnapshot(note))).digest('hex');
@@ -80,6 +80,17 @@ class NoteDAO {
    */
   getDB() {
     return this.dbManager.getDatabase();
+  }
+
+  findSharePrivateTargets() {
+    // 标题和某篇公开笔记相同就留空：双链按标题认目标，不能误删公开的
+    return this.getDB().prepare(`
+      SELECT id, sync_id, CASE WHEN EXISTS (
+        SELECT 1 FROM notes AS open
+        WHERE open.is_deleted = 0 AND ${unlockedNoteSqlFor('open.content')} AND lower(trim(open.title)) = lower(trim(notes.title))
+      ) THEN NULL ELSE title END AS title
+      FROM notes WHERE is_deleted = 1 OR NOT (${unlockedNoteSqlFor('content')})
+    `).all();
   }
 
   getRevision() {

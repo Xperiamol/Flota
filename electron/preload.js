@@ -108,6 +108,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     export: inv('note:export'),
     exportDocument: inv('note:export-document'),
     shareImage: inv('note:share-image'),
+    sharePrivateTargets: inv('note:share-private-targets'),
     import: inv('note:import'),
     onNoteCreated: listen('note:created'),
     onNoteUpdated: listen('note:updated'),

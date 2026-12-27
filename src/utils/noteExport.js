@@ -1,6 +1,7 @@
 import { createMarkdownRenderer, prepareMarkdownForDisplay } from '../markdown/index.js'
 import { sanitizeMarkdownHtml } from '../markdown/sanitizeHtml.js'
 import markdownCss from '../markdown/markdown.css?raw'
+import highlightCss from 'highlight.js/styles/github.css?raw'
 import { imageAPI } from '../api/imageAPI'
 
 // 把笔记 markdown 渲染为「自包含」HTML 文档：内联图片为 base64 + 内嵌样式。
@@ -117,7 +118,8 @@ export const buildExportHtml = async (
   { title = '', content = '', tags = '', theme = 'light' } = {},
   { linkAttachments = false, attachmentManifest = null, card = null } = {},
 ) => {
-  const bodyHtml = renderMarkdownToFragment(content)
+  // 编辑器在表格、代码后面留的空行不进成品
+  const bodyHtml = renderMarkdownToFragment(String(content || '').replace(/(?:\s|&nbsp;|<br\s*\/?>)+$/i, ''))
 
   // 在临时容器里内联图片
   const holder = document.createElement('div')
@@ -163,6 +165,7 @@ body { display: flow-root; }
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(title || '未命名笔记')}</title>
 <style>
+${highlightCss}
 ${markdownCss}
 html, body { margin: 0; padding: 0; background: ${pageBg}; }
 body {
@@ -191,6 +194,35 @@ body {
 .export-attachment-name { overflow-wrap: anywhere; font-size: 13px; color: ${pageColor}; }
 .export-attachment-hint { margin-top: 2px; font-size: 10px; color: ${isDark ? '#9d9da5' : '#6e6e76'}; }
 .markdown-preview, .export-body { color: ${pageColor}; }
+.export-body h1, .export-body h2, .export-body h3, .export-body h4 { color: ${titleColor}; line-height: 1.4; margin: 1.2em 0 .5em; }
+.export-body h1 { font-size: 22px; }
+.export-body h2 { font-size: 19px; }
+.export-body h3 { font-size: 17px; }
+.export-body h4 { font-size: 15px; }
+.export-body p { margin: .6em 0; }
+.export-body ul, .export-body ol { margin: .6em 0; padding-left: 1.6em; }
+.export-body .contains-task-list { padding-left: 0; }
+.export-body .task-list-item { list-style: none; }
+.export-body input[type="checkbox"] {
+  appearance: none; width: 16px; height: 16px; margin: 0 8px 0 0; box-sizing: border-box; vertical-align: -2px;
+  border: 1.5px solid ${isDark ? '#7b7b84' : '#a3a3ad'}; border-radius: 5px;
+}
+.export-body input[type="checkbox"]:checked {
+  border-color: ${tagColor};
+  background: ${tagColor} url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='${isDark ? '%23161618' : 'white'}' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.4l3 3 6-6.6'/%3E%3C/svg%3E") center / 13px no-repeat;
+}
+.export-body blockquote { margin: .9em 0; padding: 2px 0 2px 14px; border-left: 3px solid ${tagColor}; color: ${isDark ? '#b4b4bc' : '#5b5b64'}; }
+.export-body table { border-collapse: collapse; width: 100%; margin: .9em 0; font-size: 14px; }
+.export-body th, .export-body td { border: 1px solid ${isDark ? '#3a3a40' : '#e2e2e6'}; padding: 7px 11px; text-align: left; overflow-wrap: anywhere; }
+.export-body th { background: ${isDark ? '#232327' : '#f5f5f7'}; font-weight: 600; }
+.export-body code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .9em; padding: 2px 5px; border-radius: 5px; background: ${isDark ? '#26262b' : '#f1f1f4'}; }
+.export-body pre { margin: .9em 0; padding: 12px 14px; border-radius: 10px; background: ${isDark ? '#1f1f23' : '#f6f6f8'}; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.export-body .hljs { background: none; }
+.export-body blockquote > :first-child { margin-top: 0; }
+.export-body blockquote > :last-child { margin-bottom: 0; }
+.export-body pre code { padding: 0; background: none; font-size: 13px; }
+.export-body hr { border: 0; border-top: 1px solid ${isDark ? '#3a3a40' : '#e2e2e6'}; margin: 1.4em 0; }
+.export-body > :last-child { margin-bottom: 0; }
 ${cardCss}</style>
 </head>
 <body>

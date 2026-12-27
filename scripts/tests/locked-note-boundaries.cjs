@@ -66,6 +66,15 @@ async function main() {
         .run(locked.title, locked.content, locked.tags, id)
     }
   }
+  await check('share targets cover locked notes without hiding public namesakes', async () => {
+    const target = noteDAO.findSharePrivateTargets().find(row => row.id === locked.id)
+    assert.ok(target, 'locked note must be listed')
+    const title = locked.title
+    assert.equal(target.title, title)
+    const twin = (await noteService.createNote({ title, content: 'public' })).data
+    assert.equal(noteDAO.findSharePrivateTargets().find(row => row.id === locked.id).title, null)
+    noteDAO.getDB().prepare('DELETE FROM notes WHERE id = ?').run(twin.id)
+  })
   await check('current note handlers', async () => {
     for (const [name, args] of [
       ['get_current_note', {}], ['read_current_note', {}],
