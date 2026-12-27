@@ -1,4 +1,4 @@
-const { ipcMain, dialog, BrowserWindow, app } = require('electron')
+const { ipcMain, dialog, BrowserWindow, app, clipboard, nativeImage, ShareMenu } = require('electron')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
@@ -82,6 +82,40 @@ const exportPng = async (html, filePath) => {
     const image = await win.webContents.capturePage()
     await fs.promises.writeFile(filePath, image.toPNG())
   })
+}
+
+// 分享图片固定 1080 宽：用设备模拟指定缩放，结果不随屏幕是否 Retina 变化，也不受屏幕高度限制
+const SHARE_WIDTH = 540
+const SHARE_MAX_HEIGHT = 8000
+const renderShareImage = (html) => renderInOffscreenWindow(html, async (win) => {
+  const cdp = win.webContents.debugger
+  cdp.attach()
+  const emulate = (height) => cdp.sendCommand('Emulation.setDeviceMetricsOverride',
+    { width: SHARE_WIDTH, height, deviceScaleFactor: 2, mobile: false })
+  await emulate(100)
+  const height = await win.webContents.executeJavaScript(
+    'Math.ceil(document.querySelector(".export-root").getBoundingClientRect().bottom + 32)'
+  )
+  if (height > SHARE_MAX_HEIGHT) throw new Error('图片太长，换成文字试试')
+  await emulate(height)
+  const { data } = await cdp.sendCommand('Page.captureScreenshot', {
+    format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: SHARE_WIDTH, height, scale: 1 },
+  })
+  return Buffer.from(data, 'base64')
+})
+
+// 系统分享只收文件路径；接收方何时读完无从得知，所以留到下次分享时清理一天前的
+const writeShareFile = async (title, data) => {
+  const root = path.join(app.getPath('temp'), 'flota-share')
+  await fs.promises.mkdir(root, { recursive: true })
+  for (const name of await fs.promises.readdir(root)) {
+    const dir = path.join(root, name)
+    const stat = await fs.promises.stat(dir).catch(() => null)
+    if (stat && Date.now() - stat.mtimeMs > 86400000) await fs.promises.rm(dir, { recursive: true, force: true })
+  }
+  const file = path.join(await fs.promises.mkdtemp(path.join(root, 's-')), `${sanitizeFileName(title)}.png`)
+  await fs.promises.writeFile(file, data)
+  return file
 }
 
 const sanitizeBundleEntryName = (displayName, sourceName) => {
@@ -186,6 +220,22 @@ const exportBundle = async ({ title, html, markdown, attachments }, filePath) =>
 }
 
 const registerExportHandlers = () => {
+  ipcMain.handle('note:share-image', async (event, { target, title, html } = {}) => {
+    try {
+      const data = await renderShareImage(html)
+      if (target === 'clipboard') {
+        clipboard.writeImage(nativeImage.createFromBuffer(data))
+      } else {
+        const filePath = await writeShareFile(title, data)
+        new ShareMenu({ filePaths: [filePath] }).popup({ window: BrowserWindow.fromWebContents(event.sender) })
+      }
+      return { success: true }
+    } catch (error) {
+      console.error('[note:share-image] 分享失败:', error?.message)
+      return { success: false, error: error?.message || '分享失败' }
+    }
+  })
+
   ipcMain.handle('note:export-document', async (event, payload = {}) => {
     try {
       const { format, title, markdown = '', html = '', attachments = [] } = payload

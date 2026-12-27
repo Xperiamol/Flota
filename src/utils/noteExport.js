@@ -115,7 +115,7 @@ const renderMarkdownToFragment = (markdown) => {
  */
 export const buildExportHtml = async (
   { title = '', content = '', tags = '', theme = 'light' } = {},
-  { linkAttachments = false, attachmentManifest = null } = {},
+  { linkAttachments = false, attachmentManifest = null, card = null } = {},
 ) => {
   const bodyHtml = renderMarkdownToFragment(content)
 
@@ -140,6 +140,21 @@ export const buildExportHtml = async (
   const pageColor = isDark ? '#e6e6e8' : '#1f2937'
   const titleColor = isDark ? '#fafafa' : '#111827'
   const tagColor = isDark ? '#93c5fd' : '#2563eb'
+
+  // 分享图片：按 540px 排版、2 倍输出成 1080 宽，四周 32px（成图 64px）的圆角卡片；样式与手机版一致
+  const cardCss = card ? `
+html, body { background: ${isDark ? '#0e0e10' : '#f1f1f4'}; }
+body { display: flow-root; }
+.export-root { max-width: none; margin: 32px; padding: 24px 22px; border-radius: 18px; background: ${pageBg}; overflow: hidden; }
+.export-body > :first-child { margin-top: 0; }
+.export-body > :last-child { margin-bottom: 0; }
+.export-date { font-size: 12px; color: ${isDark ? '#9d9da5' : '#6e6e76'}; margin: 0 0 16px; }
+` : ''
+  const headingHtml = card && !card.heading ? '' : [
+    card && !title ? '' : `<h1 class="export-title">${escapeHtml(title || '未命名笔记')}</h1>`,
+    card?.date ? `<div class="export-date">${escapeHtml(card.date)}</div>` : '',
+    tagsHtml,
+  ].join('')
 
   return `<!DOCTYPE html>
 <html lang="zh-CN" data-theme="${isDark ? 'dark' : 'light'}">
@@ -176,12 +191,11 @@ body {
 .export-attachment-name { overflow-wrap: anywhere; font-size: 13px; color: ${pageColor}; }
 .export-attachment-hint { margin-top: 2px; font-size: 10px; color: ${isDark ? '#9d9da5' : '#6e6e76'}; }
 .markdown-preview, .export-body { color: ${pageColor}; }
-</style>
+${cardCss}</style>
 </head>
 <body>
 <div class="export-root">
-  <h1 class="export-title">${escapeHtml(title || '未命名笔记')}</h1>
-  ${tagsHtml}
+  ${headingHtml}
   <div class="export-body markdown-preview">${inlinedBody}</div>
 </div>
 </body>

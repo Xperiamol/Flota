@@ -107,6 +107,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getActivityHeatmap: inv('note:get-activity-heatmap'),
     export: inv('note:export'),
     exportDocument: inv('note:export-document'),
+    shareImage: inv('note:share-image'),
     import: inv('note:import'),
     onNoteCreated: listen('note:created'),
     onNoteUpdated: listen('note:updated'),

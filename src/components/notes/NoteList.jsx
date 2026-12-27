@@ -29,7 +29,8 @@ import {
   Clear as ClearIcon,
   Restore as RestoreIcon,
   DeleteForever as DeleteForeverIcon,
-  WebAsset as WindowIcon
+  WebAsset as WindowIcon,
+  Share as ShareIcon
 } from '../common/AppIcons'
 import { FlotaPinIcon as PinIcon, FlotaNoteIcon as NoteIcon, FlotaTodoIcon as TodoIcon } from '../common/FlotaIcons'
 import { useStore } from '../../store/useStore'
@@ -56,6 +57,9 @@ import { formatRelativeNoteTime, parseNoteDate } from '../../utils/noteDateUtils
 import { usePrefsStore } from '../../store/usePrefsStore'
 import { getNoteDisplayTitle as getNoteDisplayTitleText, getNoteRowPreview } from '../../utils/notePreviewCache'
 import NoteRow, { NOTE_LIST_GUTTER } from './NoteRow'
+import NoteShareMenu from './NoteShareMenu'
+import { fetchNoteById } from '../../api/noteAPI'
+import { isLockedContent } from '../../../electron/utils/notePrivacy.mjs'
 import { notifyWithAction, reportResult } from '../../utils/notify'
 import { offerNoteUndo } from '../../utils/undoableDelete'
 import { referenceLink } from '../../utils/todoReferences'
@@ -105,6 +109,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
   const [showEmpty, setShowEmpty] = useState(false)
   const [anchorEl, setAnchorEl] = useState(null)
   const [selectedNote, setSelectedNote] = useState(null)
+  const [share, setShare] = useState(null) // { el, id }
   const [isTransitioning, setIsTransitioning] = useState(false)
   const [selectedTagFilters, setSelectedTagFilters] = useState([])
   // 笔记新增筛选维度
@@ -901,6 +906,16 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
                 </ListItemIcon>
                 <ListItemText>{t('notes.convertToTodo')}</ListItemText>
               </MenuItem>,
+              <MenuItem key="share" disabled={isLockedContent(selectedNote?.content) || selectedNote?.note_type === 'whiteboard'}
+                onClick={() => {
+                  setShare({ el: anchorEl, id: selectedNote.id })
+                  handleMenuClose()
+                }}>
+                <ListItemIcon>
+                  <ShareIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>{isLockedContent(selectedNote?.content) ? '解锁后才能分享' : '分享'}</ListItemText>
+              </MenuItem>,
               <MenuItem key="duplicate" onClick={handleDuplicateNote}>
                 <ListItemIcon>
                   <CopyIcon fontSize="small" />
@@ -917,6 +932,18 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
             ]
           )}
       </Menu >
+
+      <NoteShareMenu
+        anchorEl={share?.el}
+        onClose={() => setShare(null)}
+        loadNote={async () => {
+          await window.__saveBeforeClose?.()
+          const result = await fetchNoteById(share.id)
+          const note = result?.data || result
+          if (!note?.id) throw new Error('读取笔记失败，请重试')
+          return { ...note, tags: Array.isArray(note.tags) ? note.tags.join(',') : note.tags }
+        }}
+      />
 
     </Box >
   )

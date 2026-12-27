@@ -94,6 +94,7 @@ import { replaceDataImagesInMarkdown } from '../../utils/dataUrlImage'
 import { insertIntoTextarea, placeCursorAfterInsert } from '../../utils/textareaInsert'
 import { useRecentNotes } from '../../store/useRecentNotes'
 import { exportNoteAs } from '../../utils/noteExport'
+import NoteShareMenu from '../notes/NoteShareMenu'
 import { editorScrollbarSx } from '../../styles/commonStyles'
 import SegmentedControl from '../common/SegmentedControl'
 import { glassSx, glassSxFor } from '../../styles/materials'
@@ -2223,29 +2224,30 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     >
       {vaultDialog}
       {noteType !== 'whiteboard' && (
-        <Menu
+        <NoteShareMenu
           anchorEl={exportMenuAnchor}
-          open={Boolean(exportMenuAnchor)}
           onClose={() => setExportMenuAnchor(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          loadNote={async () => {
+            try { await saveNow?.() } catch {}
+            return { title, content, tags, created_at: currentNote?.created_at }
+          }}
         >
-          <MenuItem disabled={exporting} onClick={() => handleExportNote('png')}>
-            <ListItemText primary="导出图片 (PNG)" />
+          <MenuItem key="png" disabled={exporting} onClick={() => handleExportNote('png')}>
+            <ListItemText inset primary="导出图片 (PNG)" />
           </MenuItem>
-          <MenuItem disabled={exporting} onClick={() => handleExportNote('pdf')}>
-            <ListItemText primary="导出 PDF" />
+          <MenuItem key="pdf" disabled={exporting} onClick={() => handleExportNote('pdf')}>
+            <ListItemText inset primary="导出 PDF" />
           </MenuItem>
-          <MenuItem disabled={exporting} onClick={() => handleExportNote('bundle')}>
-            <ListItemText primary="导出资料包 (.zip)" secondary="PDF、HTML、Markdown 与附件" />
+          <MenuItem key="bundle" disabled={exporting} onClick={() => handleExportNote('bundle')}>
+            <ListItemText inset primary="导出资料包 (.zip)" secondary="PDF、HTML、Markdown 与附件" />
           </MenuItem>
-          <MenuItem disabled={exporting} onClick={() => handleExportNote('md')}>
-            <ListItemText primary="导出 Markdown (.md)" />
+          <MenuItem key="md" disabled={exporting} onClick={() => handleExportNote('md')}>
+            <ListItemText inset primary="导出 Markdown (.md)" />
           </MenuItem>
-          <MenuItem disabled={exporting} onClick={() => handleExportNote('html')}>
-            <ListItemText primary="导出 HTML" />
+          <MenuItem key="html" disabled={exporting} onClick={() => handleExportNote('html')}>
+            <ListItemText inset primary="导出 HTML" />
           </MenuItem>
-        </Menu>
+        </NoteShareMenu>
       )}
       {/* 工具栏隐藏时的浮动入口：全屏/minibar/手动折叠都先展开工具栏 */}
       {toolbarsHidden && (
