@@ -619,12 +619,14 @@ const useStore = create(
                 },
 
                 loadNotes: async (options = {}) => {
-                    const version = ++noteSearchVersion
-                    if (get().relatedNoteIds.length) set({ relatedNoteIds: [] })
                     const loadOptions = options || {}
                     // 兼容旧调用：loadNotes({ deleted: true }) 只刷新回收站
                     if (loadOptions.deleted) return get().loadTrash()
                     const { ifChanged = false, ...queryOptions } = loadOptions
+                    // 正在搜索时的后台刷新：重跑这次搜索，不能用完整列表盖掉结果
+                    if (ifChanged && get().searchQuery.trim()) return get().searchNotes(get().searchQuery)
+                    const version = ++noteSearchVersion
+                    if (get().relatedNoteIds.length) set({ relatedNoteIds: [] })
                     const hasOptions = Object.keys(queryOptions).length > 0
                     let currentRevision = null
                     try {
