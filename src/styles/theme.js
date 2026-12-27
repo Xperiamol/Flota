@@ -571,6 +571,14 @@ export const createAppTheme = (mode = 'light', chosenColor = '#1976d2', { onWall
                     }
                 }
             },
+            MuiSnackbar: {
+                styleOverrides: {
+                    // 顶部提示落在 46px 标题栏之下，不盖住栏里的多选按钮；sm 断点要单独覆盖 MUI 自带的 24px
+                    root: ({ ownerState }) => (ownerState.anchorOrigin?.vertical === 'top'
+                        ? { top: 54, '@media (min-width: 600px)': { top: 54 } }
+                        : {}),
+                }
+            },
             MuiSnackbarContent: {
                 styleOverrides: {
                     root: {
