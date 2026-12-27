@@ -107,6 +107,7 @@ export default function AIChatView({ onTodoUpdated }) {
     send,
     cancel: handleCancel,
     cancelConversation,
+    retryLast,
     executeAction: handleExecuteAction,
     dismissAction: handleDismissAction,
     restoreAction: handleRestoreAction,
@@ -462,6 +463,7 @@ export default function AIChatView({ onTodoUpdated }) {
                 onAskFollowUp={handleAskFollowUp}
                 onOpenSource={handleOpenSource}
                 onUndoMemory={handleUndoMemory}
+                onRetry={retryLast}
                 onContinue={handleContinueGeneration}
               />
             )

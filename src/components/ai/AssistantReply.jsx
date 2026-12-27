@@ -146,6 +146,7 @@ export const UserMessage = React.memo(function UserMessage({
           color: 'text.primary',
           wordBreak: 'break-word',
           userSelect: 'text',
+          '& p': { whiteSpace: 'pre-wrap' },
         })}
       >
         {imageParts.length > 0 && (
@@ -378,6 +379,8 @@ const AssistantReply = React.memo(function AssistantReply({
             flexWrap: 'wrap',
             gap: 0.25,
             mt: 0.5,
+            // 24px 按钮里的 14px 图标左右各空 5px，拉回来让图标与正文左缘齐平
+            ml: '-5px',
             minHeight: 24,
             opacity: actionsVisibleAtRest ? 1 : 0,
             pointerEvents: isLive ? 'none' : 'auto',

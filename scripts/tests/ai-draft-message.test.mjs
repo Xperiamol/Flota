@@ -86,3 +86,10 @@ test('重新生成：旧回复移除前不出现双回复，移除后新草稿�
   assert.equal(finished[1], newReply)
   assert.equal(isDraftMessage(finished[1]), false)
 })
+
+test('生成途中多出一条卡片执行结果：草稿继续显示', () => {
+  const history = [{ role: 'user', content: '再想想' }, { role: 'assistant', content: '已创建待办', actionResultFor: 'a1' }]
+  const result = withDraft(history, { streamContent: '接着说', toolCalls: [], steps: [] }, true)
+  assert.equal(result.length, 3)
+  assert.equal(result[2].content, '接着说')
+})

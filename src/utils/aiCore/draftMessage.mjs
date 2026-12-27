@@ -6,7 +6,9 @@ export const isDraftMessage = (msg) => Boolean(msg && msg._draft)
 export function withDraft(messages, draft, loading) {
   const list = Array.isArray(messages) ? messages : []
   if (!loading) return list
-  if (list.length > 0 && list[list.length - 1]?.role === 'assistant') return list
+  // 生成途中确认了一张卡，末尾会多一条执行结果，那不是这一轮的回复
+  const last = list[list.length - 1]
+  if (last?.role === 'assistant' && !last.actionResultFor) return list
   return [
     ...list,
     {

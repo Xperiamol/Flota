@@ -265,11 +265,11 @@ const ReplyMarkdown = React.memo(function ReplyMarkdown({ content, compact = fal
         wordBreak: 'break-word',
         userSelect: 'text',
         cursor: 'text',
-        // 用相邻兄弟间距替代元素自带外边距，确保首尾元素不产生多余留白
-        '& > * + *': { mt: compact ? '0.6em' : '0.7em' },
-        '& > * + h1, & > * + h2': { mt: compact ? '1em' : '1.15em' },
-        '& > * + h3': { mt: compact ? '0.85em' : '0.95em' },
-        '& > h1 + p, & > h2 + p, & > h3 + p': { mt: '0.35em' },
+        // 用相邻兄弟间距替代元素自带外边距，首尾不留白；&& 用来压过子元素自己的 m: 0
+        '&& > * + *': { mt: compact ? '0.6em' : '0.7em' },
+        '&& > * + h1, && > * + h2': { mt: compact ? '1em' : '1.15em' },
+        '&& > * + h3': { mt: compact ? '0.85em' : '0.95em' },
+        '&& > h1 + p, && > h2 + p, && > h3 + p': { mt: '0.35em' },
         '& .reply-caret': {
           display: 'inline-block',
           width: 6,
