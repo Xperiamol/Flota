@@ -36,6 +36,13 @@ const registerNoteHandlers = (services) => {
       channel: 'note:get-revision',
       handler: async () => ({ success: true, data: services.noteDAO.getRevision() })
     },
+    {
+      channel: 'note:related',
+      handler: async (_event, query) => {
+        const results = typeof query === 'string' ? await services.retrieval?.related(query) : []
+        return (results ?? []).map(({ noteId }) => noteId)
+      }
+    },
     { channel: 'note:stage-draft', handler: async (_event, draft) => services.editorDraftService.stage(draft) },
     { channel: 'note:clear-draft', handler: async (_event, draft) => services.editorDraftService.clear(draft) },
     ...Object.entries(NOTE_PASSTHROUGH).map(([channel, methodName]) => ({

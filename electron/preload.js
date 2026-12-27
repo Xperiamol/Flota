@@ -94,6 +94,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     permanentDelete: inv('note:permanent-delete'),
     togglePin: inv('note:toggle-pin'),
     search: inv('note:search'),
+    related: inv('note:related'),
     batchUpdate: inv('note:batch-update'),
     batchDelete: inv('note:batch-delete'),
     batchRestore: inv('note:batch-restore'),

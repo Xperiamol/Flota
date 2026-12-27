@@ -29,6 +29,7 @@ export const batchPermanentDeleteNotes = (ids) => invoke('note:batch-permanent-d
 export const batchSetNoteTags = (params) => invoke('note:batch-set-tags', params);
 
 export const searchNotes = (query, options) => invoke('note:search', query, options);
+export const fetchRelatedNoteIds = (query) => invoke('note:related', query);
 export const fetchNoteStats = () => invoke('note:get-stats');
 export const fetchActivityHeatmap = (days = 90) => invoke('note:get-activity-heatmap', days);
 /** 日期范围内每天改过的笔记：{ 'YYYY-MM-DD': [sync_id, ...] } */

@@ -763,6 +763,7 @@ async function initializeServices() {
       services.retrieval = createRetrievalService({
         getDb: () => dbManager.getDatabase(),
         recordings: require('./services/recordings').store(),
+        embedder: () => services.mem0Service?.noteEmbedder?.() ?? null,
         isEnabled: () => settingDAO.get('retrieval_index_enabled')?.value !== false
       })
     } catch {

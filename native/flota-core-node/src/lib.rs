@@ -8,3 +8,4 @@ mod memory;
 mod retrieval;
 mod sync;
 mod task;
+mod vector;

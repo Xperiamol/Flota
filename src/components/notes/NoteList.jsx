@@ -76,6 +76,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
   const { showError, showSuccess } = useError()
   const {
     notes,
+    relatedNoteIds,
     selectedNoteId,
     isLoading,
     setSelectedNoteId,
@@ -91,6 +92,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     batchPermanentDeleteNotes
   } = useStore(useShallow((state) => ({
     notes: state.notes,
+    relatedNoteIds: state.relatedNoteIds,
     selectedNoteId: state.selectedNoteId,
     isLoading: state.isLoading,
     setSelectedNoteId: state.setSelectedNoteId,
@@ -239,6 +241,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
   const [renderLimit, setRenderLimit] = useState(RENDER_BATCH)
   const loadMoreRef = useRef(null)
   const visibleNotes = useMemo(() => filteredNotes.slice(0, renderLimit), [filteredNotes, renderLimit])
+  const firstRelatedId = visibleNotes.find(note => relatedNoteIds.includes(note.id))?.id
   useEffect(() => {
     setRenderLimit(RENDER_BATCH)
   }, [showDeleted, selectedTagFilters, selectedPinFilters, selectedImageFilters, selectedTimeFilters, selectedTypeFilters])
@@ -318,7 +321,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
   }, [setSearchQuery, loadNotes])
 
   // 使用搜索管理hook解决无限循环问题
-  const { localSearchQuery, setLocalSearchQuery } = useSearchManager({
+  const { localSearchQuery, setLocalSearchQuery: setDebouncedQuery } = useSearchManager({
     searchFunction: searchNotes,
     loadFunction: stableLoadFunction,
     searchCondition: showDeleted ? { deleted: true } : {},
@@ -326,6 +329,11 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     // 切到笔记页时 App 已经加载过笔记，这里不再重复加载；回收站模式仍在挂载时加载
     loadOnMount: showDeleted
   })
+
+  const setLocalSearchQuery = useCallback((query) => {
+    setSearchQuery(query)
+    setDebouncedQuery(query)
+  }, [setSearchQuery, setDebouncedQuery])
 
   // 搜索框挂载时是空的；如果全局还留着上次的搜索词（笔记是搜索结果），清掉并恢复完整列表
   useEffect(() => {
@@ -843,6 +851,12 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
                 <TransitionGroup component={null} enter={false}>
                 {visibleNotes.map((note) => (
                   <NoteRowTransition key={note.id}>
+                  {note.id === firstRelatedId && (
+                    <Typography component="h3" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary',
+                      pl: (theme) => `calc(${theme.spacing(1.25)} + ${multiSelect.isMultiSelectMode ? 31 : 1}px)`, pt: 1, pb: 0.5 }}>
+                      {t('notes.relatedResults')}
+                    </Typography>
+                  )}
                   <NoteRow
                     component="div"
                     note={note}

@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
 import {
     fetchNotesRevision,
+    fetchRelatedNoteIds,
     fetchDeletedNotes,
     emptyTrash as emptyTrashAPI,
     fetchTrashPolicy,
@@ -30,6 +31,7 @@ import logger from '../utils/logger'
 import { useLinkGraph } from './useLinkGraph'
 import { sameNoteRecord } from './noteReuse'
 import { loadNoteList } from './noteLoader'
+import { searchNoteList } from './noteSearch.mjs'
 import { isContentOmitted, withFullContent } from '../utils/noteContent'
 import { shouldSkipReload } from './notesFreshness.mjs'
 
@@ -111,6 +113,8 @@ const deleteConversationsFromDisk = (ids) => {
         .catch((error) => logger.warn?.('[Store] 批量删除 AI 会话失败:', error?.message || error))
 }
 
+let noteSearchVersion = 0
+
 const useStore = create(
     persist(
         devtools(
@@ -129,6 +133,7 @@ const useStore = create(
                 notesLoadedRevision: null,
                 selectedNoteId: null,
                 searchQuery: '',
+                relatedNoteIds: [],
                 // 「在图谱中查看」：知识图谱插件打开时读取并清空 { noteId, at }
                 graphFocusRequest: null,
 
@@ -614,6 +619,8 @@ const useStore = create(
                 },
 
                 loadNotes: async (options = {}) => {
+                    const version = ++noteSearchVersion
+                    if (get().relatedNoteIds.length) set({ relatedNoteIds: [] })
                     const loadOptions = options || {}
                     // 兼容旧调用：loadNotes({ deleted: true }) 只刷新回收站
                     if (loadOptions.deleted) return get().loadTrash()
@@ -626,6 +633,7 @@ const useStore = create(
                     } catch (error) {
                         console.warn('Failed to read notes revision:', error)
                     }
+                    if (version !== noteSearchVersion) return
                     if (shouldSkipReload({
                         ifChanged,
                         hasOptions,
@@ -642,8 +650,10 @@ const useStore = create(
                         // 以前默认只取最近 50 条，老笔记在列表里看不到，按标签也筛不出来。
                         // 只传改过的笔记，画布只带摘要，见 noteLoader
                         const notes = await loadNoteList(() => get().notes, queryOptions)
+                        if (version !== noteSearchVersion) return
                         const patch = {}
                         if (notes !== get().notes) patch.notes = notes
+                        if (get().relatedNoteIds.length) patch.relatedNoteIds = []
                         patch.notesLoadedRevision = hasOptions ? null : currentRevision
                         if (get().isLoading) patch.isLoading = false
                         if (Object.keys(patch).length) set(patch)
@@ -960,17 +970,24 @@ const useStore = create(
                     }
                 },
 
-                setSearchQuery: (query) => set({ searchQuery: query }),
+                setSearchQuery: (query) => {
+                    ++noteSearchVersion
+                    set({ searchQuery: query, relatedNoteIds: [] })
+                },
 
-                // 全文搜索：列表直接换成结果，清空搜索词后由 loadNotes 恢复
                 searchNotes: async (query) => {
-                    set({ searchQuery: query })
+                    const version = ++noteSearchVersion
+                    set({ searchQuery: query, relatedNoteIds: [] })
                     try {
-                        const notes = await loadNoteList(() => get().notes, { query: query.trim(), limit: 2000 })
-                        // 等待期间搜索词又变了，或已经清空
-                        if (get().searchQuery === query) set({ notes, notesLoadedRevision: null })
-                    } catch (error) {
-                        console.error('Failed to search notes:', error)
+                        await searchNoteList(query.trim(), {
+                            isCurrent: () => noteSearchVersion === version && get().searchQuery === query,
+                            load: options => loadNoteList(() => get().notes, options),
+                            getNotes: () => get().notes,
+                            fetchRelated: fetchRelatedNoteIds,
+                            publish: (notes, relatedNoteIds = []) => set({ notes, relatedNoteIds, notesLoadedRevision: null, isLoading: false })
+                        })
+                    } catch {
+                        console.error('Failed to search notes')
                     }
                 },
 

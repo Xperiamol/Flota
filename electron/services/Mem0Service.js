@@ -412,6 +412,18 @@ class Mem0Service extends EventEmitter {
     }
   }
 
+  noteEmbedder() {
+    const { activeModel: model, embedder } = this;
+    if (!this.initialized || !embedder || !EMBEDDING_MODELS[model]?.cjkReliable) return null;
+    return {
+      model,
+      async embed(text, { background = false } = {}) {
+        const { data } = await embedder(text, { pooling: 'mean', normalize: true }, { background });
+        return new Float32Array(data);
+      }
+    };
+  }
+
   async textToVector(text) {
     if (!this.embedder) throw new Error('Embedder not initialized');
     const output = await this.embedder(text, { pooling: 'mean', normalize: true });

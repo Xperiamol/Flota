@@ -1,4 +1,4 @@
-const { indexNotes, RULE_VERSION, indexField, buildQuery, normalizeText: normalize } = require('../nativeCore')
+const { indexNotes, RULE_VERSION, indexField, buildQuery, normalizeText: normalize, VectorIndex } = require('../nativeCore')
 const { fuseRanks } = require('./fusion')
 
 const eligible = alias => `${alias}.is_deleted = 0 AND
@@ -23,12 +23,14 @@ const enqueue = id => `
 `
 const displaced = 'SELECT id FROM notes WHERE sync_id = new.sync_id AND id IS NOT new.id'
 const HAN = /^\p{Script=Han}+$/u
-const triggerNames = ['insert', 'update', 'delete', 'sync_conflict', 'update_conflict']
+const triggerNames = ['insert', 'update', 'delete', 'sync_conflict', 'update_conflict', 'chunk_delete']
 
 function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
   let removed = false
+  let cached
   function install() {
     removed = false
+    cached = undefined
     const build = db.transaction(() => {
       db.exec(`
         CREATE TABLE IF NOT EXISTS retrieval_chunks (
@@ -36,6 +38,12 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
           title_text TEXT, body_text TEXT
         );
         CREATE INDEX IF NOT EXISTS retrieval_chunks_note ON retrieval_chunks(note_id);
+        CREATE TABLE IF NOT EXISTS retrieval_vectors (
+          chunk_id INTEGER PRIMARY KEY, model TEXT NOT NULL, vector BLOB NOT NULL
+        );
+        CREATE TRIGGER IF NOT EXISTS retrieval_chunk_delete AFTER DELETE ON retrieval_chunks BEGIN
+          DELETE FROM retrieval_vectors WHERE chunk_id = old.id;
+        END;
         CREATE VIRTUAL TABLE IF NOT EXISTS retrieval_fts USING fts5(title, body, tokenize='unicode61');
         INSERT INTO retrieval_fts(retrieval_fts, rank) VALUES ('secure-delete', 1);
         CREATE TABLE IF NOT EXISTS retrieval_state (
@@ -84,6 +92,8 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
       )`
       db.exec(`
         DELETE FROM retrieval_chunks WHERE ${stale('retrieval_chunks')};
+        DELETE FROM retrieval_vectors
+        WHERE NOT EXISTS (SELECT 1 FROM retrieval_chunks c WHERE c.id = retrieval_vectors.chunk_id);
         DELETE FROM retrieval_fts
         WHERE NOT EXISTS (SELECT 1 FROM retrieval_chunks c WHERE c.id = retrieval_fts.rowid);
         DELETE FROM retrieval_state WHERE ${stale('retrieval_state')};
@@ -109,11 +119,13 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
 
   function remove() {
     removed = true
+    cached = undefined
     const secureDelete = db.pragma('secure_delete', { simple: true })
     for (const name of triggerNames) db.exec(`DROP TRIGGER IF EXISTS retrieval_${name}`)
     db.pragma('secure_delete = ON')
     try {
       db.exec(`
+        DROP TABLE IF EXISTS retrieval_vectors;
         DROP TABLE IF EXISTS retrieval_fts;
         DROP TABLE IF EXISTS retrieval_chunks;
         DROP TABLE IF EXISTS retrieval_state;
@@ -196,7 +208,89 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
     }).immediate()
   }
 
-  function search(query, { limit = 20 } = {}) {
+  function pendingVectors(model, limit) {
+    if (removed) return []
+    return db.prepare(`
+      SELECT c.id, c.title_text AS titleText, c.body_text AS bodyText
+      FROM retrieval_chunks c JOIN notes n ON n.id = c.note_id
+      LEFT JOIN retrieval_vectors v ON v.chunk_id = c.id AND v.model = ?
+      WHERE v.chunk_id IS NULL AND ${eligible('n')}
+      ORDER BY c.id LIMIT ?
+    `).all(model, limit)
+  }
+
+  function saveVectors(model, rows) {
+    if (removed || !rows.length) return []
+    const save = db.prepare(`
+      INSERT INTO retrieval_vectors(chunk_id, model, vector)
+      SELECT c.id, @model, @vector FROM retrieval_chunks c JOIN notes n ON n.id = c.note_id
+      WHERE c.id = @id AND c.title_text IS @titleText AND c.body_text IS @bodyText AND ${eligible('n')}
+      ON CONFLICT(chunk_id) DO UPDATE SET model = excluded.model, vector = excluded.vector
+    `)
+    const written = db.transaction(() =>
+      rows.filter(row => save.run({ ...row, model }).changes > 0)
+    ).immediate()
+    const ids = written.map(row => row.id)
+    if (cached) {
+      cached.index.remove(ids)
+      if (cached.model === model) {
+        const compatible = written.filter(row => row.vector.length === cached.dimensions)
+        cached.index.insert(compatible.map(row => row.id), Buffer.concat(compatible.map(row => row.vector)))
+      }
+    }
+    return ids
+  }
+
+  function loadVectorIndex(model, dimensions) {
+    if (cached?.model === model && cached.dimensions === dimensions) return cached.index
+    const index = new VectorIndex(dimensions)
+    const batch = db.prepare(`
+      SELECT chunk_id AS id, vector FROM retrieval_vectors
+      WHERE model = ? AND chunk_id > ? AND length(vector) = ?
+      ORDER BY chunk_id LIMIT 512
+    `)
+    let after = 0
+    while (true) {
+      const rows = batch.all(model, after, dimensions)
+      if (!rows.length) break
+      index.insert(rows.map(row => row.id), Buffer.concat(rows.map(row => row.vector)))
+      after = rows.at(-1).id
+    }
+    cached = { model, dimensions, index }
+    return index
+  }
+
+  function semantic(model, vector, { limit = 20, floor = 0.33 } = {}) {
+    if (removed || !vector.length || limit <= 0) return []
+    const index = loadVectorIndex(model, vector.length)
+    const verify = db.prepare(`
+      SELECT c.id, c.note_id, c.payload, c.title_text, c.body_text, n.sync_id
+      FROM retrieval_vectors v JOIN retrieval_chunks c ON c.id = v.chunk_id
+      JOIN notes n ON n.id = c.note_id
+      WHERE v.model = ? AND ${eligible('n')}
+        AND c.id IN (SELECT value FROM json_each(?))
+    `)
+    const hits = index.search(vector, limit * 4, floor)
+    if (!hits.length) return []
+    const rows = new Map(verify.all(model, JSON.stringify(hits.map(hit => hit.id))).map(row => [row.id, row]))
+    index.remove(hits.filter(hit => !rows.has(hit.id)).map(hit => hit.id))
+
+    const candidates = new Map()
+    for (const { id, score } of hits) {
+      const row = rows.get(id)
+      if (!row) continue
+      let note = candidates.get(row.note_id)
+      if (!note) {
+        if (candidates.size === limit) continue
+        note = { localNoteId: String(row.note_id), syncId: row.sync_id, chunks: [], similarity: score }
+        candidates.set(row.note_id, note)
+      }
+      if (note.chunks.length < 2) note.chunks.push(chunkFromRow(row))
+    }
+    return [...candidates.values()]
+  }
+
+  function search(query, { limit = 20, vector = [] } = {}) {
     const { match, literal, exact, fallback, phrases, looseTerms } = buildQuery(query)
     const lexicalFirst = exact.length > 0 || phrases.length > 0
     const minimum = Math.max(1, Math.ceil(looseTerms.length * 0.2))
@@ -217,7 +311,7 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
         note.exact ||= (exact.includes(literal) && note.titleExact) ||
           exact.some(term => literalMatch(titleText, term) || literalMatch(bodyText, term))
       }
-      note.chunks.push({ ...JSON.parse(row.payload), titleText, bodyText })
+      note.chunks.push(chunkFromRow(row))
     }
     if (match) {
       let filter = ''
@@ -276,13 +370,17 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
         collect(row)
       }
     }
-    return fuseRanks({ lexical: [...candidates.values()], lexicalFirst })
+    return fuseRanks({ lexical: [...candidates.values()], vector, lexicalFirst })
       .slice(0, limit).map(({ localNoteId, syncId, score, chunks }) => ({
         noteId: Number(localNoteId), syncId, score, chunks
       }))
   }
 
-  return { install, remove, touch, drain, search }
+  return { install, remove, touch, drain, search, pendingVectors, saveVectors, semantic }
+}
+
+function chunkFromRow(row) {
+  return { ...JSON.parse(row.payload), titleText: row.title_text ?? '', bodyText: row.body_text ?? '' }
 }
 
 function literalMatch(field, term) {

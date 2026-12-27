@@ -624,20 +624,32 @@ class NoteDAO {
    * @param {object} options 筛选条件同 findAll；query 为全文搜索（按相关度排序，最多 limit 条）
    * @param {{ epoch?: string, revisions?: Record<number, number> }} options.known 调用方手里的笔记和它们的修订号
    */
-  findChanged({ known = {}, fullContentIds = [], query = '', limit = 2000, ...options } = {}) {
+  findChanged({ known = {}, fullContentIds = [], ids, query = '', limit = 2000, ...options } = {}) {
     const db = this.getDB();
     return db.transaction(() => {
       const epoch = epochOf(db);
-      const { where, order, params } = this.listQuery(options);
-      const rows = query
-        ? this.searchRows(`id, ${REVISION} AS revision`, query, { ...options, limit })
-        : db.prepare(`SELECT id, ${REVISION} AS revision FROM notes ${where} ${order}`).all(params);
+      let rows;
+      if (Array.isArray(ids)) {
+        rows = db.prepare(`
+          SELECT notes.id, ${REVISION} AS revision FROM json_each(?) requested
+          JOIN notes ON notes.id = requested.value WHERE notes.is_deleted = 0
+          GROUP BY notes.id ORDER BY min(requested.key)
+        `).all(JSON.stringify(ids));
+      } else if (query) {
+        rows = this.searchRows(`id, ${REVISION} AS revision`, query, { ...options, limit });
+      } else {
+        const { where, order, params } = this.listQuery(options);
+        rows = db.prepare(`SELECT id, ${REVISION} AS revision FROM notes ${where} ${order}`).all(params);
+      }
       const revisions = known.epoch === epoch ? known.revisions || {} : {};
       const changed = rows.filter(({ id, revision }) => revisions[id] !== (revision ?? 0)).map(({ id }) => id);
+      const selection = Array.isArray(ids)
+        ? 'JOIN (SELECT key AS position, value AS requested_id FROM json_each(@ids)) requested ON notes.id = requested.requested_id ORDER BY requested.position'
+        : 'WHERE id IN (SELECT value FROM json_each(@ids))';
       return {
         epoch,
         order: rows.map(({ id, revision }) => [id, revision ?? 0]),
-        notes: db.prepare(`SELECT ${this.listColumns(true)} FROM notes WHERE id IN (SELECT value FROM json_each(@ids))`)
+        notes: db.prepare(`SELECT ${this.listColumns(true)} FROM notes ${selection}`)
           .all({ ids: JSON.stringify(changed), fullContentIds: JSON.stringify(fullContentIds) })
       };
     })();

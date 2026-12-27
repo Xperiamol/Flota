@@ -14,6 +14,7 @@ function createEmbedder(options, deps = {}) {
   let idleTimer;
   let localPipeline;
   let nextId = 0;
+  let shortIdle;
   let disposed = false;
 
   function settle(id, error, data) {
@@ -38,10 +39,9 @@ function createEmbedder(options, deps = {}) {
     child = worker;
     worker.on('message', ({ id, ok, data, error }) => {
       if (child !== worker || !pending.has(id)) return;
-      const { type } = pending.get(id);
       settle(id, ok ? null : new Error(error), data);
       if (pending.size === 0) {
-        idleTimer = setTimeout(() => stop(new Error('Embedding worker became idle')), type === 'load' ? Math.min(loadIdleMs, idleMs) : idleMs);
+        idleTimer = setTimeout(() => stop(new Error('Embedding worker became idle')), shortIdle ? Math.min(loadIdleMs, idleMs) : idleMs);
         idleTimer.unref();
       }
     });
@@ -63,7 +63,7 @@ function createEmbedder(options, deps = {}) {
     }
   }
 
-  function request(type, text, pipelineOptions) {
+  function request(type, text, pipelineOptions, { background = false } = {}) {
     return new Promise((resolve, reject) => {
       if (disposed) {
         reject(new Error('Embedder disposed'));
@@ -80,9 +80,10 @@ function createEmbedder(options, deps = {}) {
       }
 
       clearTimeout(idleTimer);
+      shortIdle = type === 'load' || background;
       const worker = child ?? start();
       const timeout = setTimeout(() => stop(new Error('Embedding worker request timed out')), REQUEST_TIMEOUT_MS);
-      pending.set(id, { resolve, reject, timeout, type });
+      pending.set(id, { resolve, reject, timeout });
       try {
         const message = { id, type, options };
         if (type === 'embed') Object.assign(message, { text, pipelineOptions });
@@ -93,7 +94,9 @@ function createEmbedder(options, deps = {}) {
     });
   }
 
-  const embed = async (text, pipelineOptions) => ({ data: await request('embed', text, pipelineOptions) });
+  const embed = async (text, pipelineOptions, requestOptions) => ({
+    data: await request('embed', text, pipelineOptions, requestOptions)
+  });
   embed.ready = () => request('load');
   embed.dispose = () => {
     disposed = true;

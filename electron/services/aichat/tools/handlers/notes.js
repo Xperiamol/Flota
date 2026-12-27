@@ -202,7 +202,7 @@ const search_notes = async (args, _runtime, { noteDAO, retrieval }) => {
   const criteria = { keywords, phrase }
   if (query && retrieval && Number.isSafeInteger(offset)) {
     try {
-      const indexed = await retrieval.search(query, { limit: SEARCH_POOL })
+      const indexed = await (retrieval.searchHybrid ?? retrieval.search).call(retrieval, query, { limit: SEARCH_POOL })
       const hits = mergeSearch(noteDAO, indexed, criteria, offset, limit)
       return JSON.stringify(hits.map(({ note, chunks }) => searchResult(note, keywords, chunks?.slice(0, 2))))
     } catch {
