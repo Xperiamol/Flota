@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Add as AddIcon, Close, HorizontalRule, WebAsset } from '../common/AppIcons';
-import { Box, Typography, Tooltip } from '@mui/material';
+import { Box, Typography, Tooltip, alpha } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { PushPinOutlined as PushPinOutlinedIcon } from '../common/AppIcons';
 import { createTransitionString, ANIMATIONS } from '../../utils/animationConfig';
@@ -12,11 +12,12 @@ import TitleBarAIButton from './TitleBarAIButton';
 import OpenNoteButton from '../notes/OpenNoteButton';
 import PanelIconButton from '../common/PanelIconButton';
 import { FlotaSidebarIcon as SidebarIcon } from '../common/FlotaIcons';
+import { wallpaperControlGlassSx } from '../../styles/paneStyles';
 import { usePageTitle } from '../../utils/pageTitle';
 
 const STANDALONE_TITLES = { todo: '待办', widget: '组件' };
 
-const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false, sidebarToggle = null, onNewChat = null }) => {
+const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false, sidebarToggle = null, left, center, right, hidePageTitle = false, onWallpaper = false }) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const { titleBarStyle } = useStore(useShallow((state) => ({
@@ -87,55 +88,112 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
     }
   };
 
-  return (
+  const windowControls = isMac ? null : (
     <Box
       sx={{
-        width: '100%',
-        height: '32px',
-        backgroundColor: 'transparent',
+        position: 'absolute',
+        right: 0,
+        top: 0,
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center',
-        WebkitAppRegion: 'drag',
-        userSelect: 'none',
-        position: 'relative',
-        zIndex: 1000,
-        // 标题栏直接放在应用背景上
-        background: 'transparent',
+        height: '100%',
+        WebkitAppRegion: 'no-drag',
       }}
     >
-      {/* 左上角窗口工具组 */}
-      <Box
-        sx={{
-          position: 'absolute',
-          left: isMac ? '74px' : '6px',
-          top: '2px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '2px',
-          WebkitAppRegion: 'no-drag',
-        }}
-      >
-        {sidebarToggle && (
-          <PanelIconButton
-            title={sidebarToggle.open ? '收起侧栏' : '展开侧栏'}
-            aria-expanded={sidebarToggle.open}
-            onClick={sidebarToggle.onToggle}
-            sx={{ width: 28, height: 28, opacity: 0.7, '&:hover': { opacity: 1 } }}
-          >
-            <SidebarIcon />
-          </PanelIconButton>
-        )}
-        {/* 对话列表收起时，新对话入口移到这里 */}
-        {onNewChat && (
-          <PanelIconButton title="新对话" onClick={onNewChat} sx={{ width: 28, height: 28, opacity: 0.7, '&:hover': { opacity: 1 } }}>
-            <AddIcon />
-          </PanelIconButton>
-        )}
+      {/* 最小化按钮 */}
+      <Tooltip title={t('toolbar.windowButtons.minimize')} placement="bottom">
+        <Box
+          onClick={handleMinimize}
+          sx={{
+            width: '46px',
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            transition: createTransitionString(ANIMATIONS.button),
+            '&:hover': {
+              backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
+            },
+            '&:active': {
+              backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
+            },
+          }}
+        >
+          <HorizontalRule sx={{ fontSize: 16, color: 'text.primary' }} />
+        </Box>
+      </Tooltip>
+
+      {/* 最大化按钮 */}
+      <Tooltip title={t('toolbar.windowButtons.maximize')} placement="bottom">
+        <Box
+          onClick={handleMaximize}
+          sx={{
+            width: '46px',
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            transition: createTransitionString(ANIMATIONS.button),
+            '&:hover': {
+              backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
+            },
+            '&:active': {
+              backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
+            },
+          }}
+        >
+          <WebAsset sx={{ fontSize: 16, color: 'text.primary' }} />
+        </Box>
+      </Tooltip>
+
+      {/* 关闭按钮 */}
+      <Tooltip title={t('toolbar.windowButtons.close')} placement="bottom">
+        <Box
+          onClick={handleClose}
+          sx={{
+            width: '46px',
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            position: 'relative',
+            zIndex: 10000,
+            transition: createTransitionString(ANIMATIONS.button),
+            '&:hover': {
+              backgroundColor: theme.palette.error.main,
+              '& svg': {
+                color: theme.palette.error.contrastText || '#ffffff',
+              }
+            },
+            '&:active': {
+              backgroundColor: theme.palette.error.dark || '#c50d1d',
+            },
+          }}
+        >
+          <Close sx={{ fontSize: 16, color: 'text.primary' }} />
+        </Box>
+      </Tooltip>
+    </Box>
+  );
+
+  const windowTools = (
+    <>
+      {sidebarToggle && (
+        <PanelIconButton
+          title={sidebarToggle.open ? '收起侧栏' : '展开侧栏'}
+          aria-expanded={sidebarToggle.open}
+          onClick={sidebarToggle.onToggle}
+          sx={windowToolSx}
+        >
+          <SidebarIcon />
+        </PanelIconButton>
+      )}
         <AlwaysOnTopButton
           active={isAlwaysOnTop}
           onClick={handleToggleAlwaysOnTop}
-          theme={theme}
           label={t(`toolbar.windowButtons.${isAlwaysOnTop ? 'unpin' : 'pin'}`)}
         />
         {!isStandalone && <OpenNoteButton />}
@@ -184,101 +242,36 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
             </Box>
           </Tooltip>
         )}
+    </>
+  );
+
+  if (!isStandalone && !isMinibarMode) {
+    return (
+      <MainTitleBar
+        isMac={isMac}
+        windowControls={windowControls}
+        windowTools={windowTools}
+        left={left}
+        center={center || (!hidePageTitle && <Typography noWrap sx={{ fontSize: 13, fontWeight: 500, opacity: 0.8 }}>{pageTitle}</Typography>)}
+        right={right}
+        onWallpaper={onWallpaper}
+      />
+    );
+  }
+
+  return (
+    <Box sx={{
+      width: '100%', height: 32, display: 'flex', alignItems: 'center',
+      justifyContent: 'center', WebkitAppRegion: 'drag', userSelect: 'none',
+      position: 'relative', zIndex: 1000,
+    }}>
+      <Box sx={{
+        position: 'absolute', left: isMac ? '74px' : '6px', top: '2px',
+        display: 'flex', alignItems: 'center', gap: '2px', WebkitAppRegion: 'no-drag',
+      }}>
+        {windowTools}
       </Box>
-
-      {titleBarStyle === 'mac' ? (
-        /* macOS 下不渲染自定义窗口控制按钮（系统自带），避免重复与误导 */
-        null
-      ) : (
-        /* Windows风格的窗口控制按钮 - 右侧 */
-        <Box
-          sx={{
-            position: 'absolute',
-            right: '0',
-            display: 'flex',
-            alignItems: 'center',
-            height: '100%',
-            WebkitAppRegion: 'no-drag',
-          }}
-        >
-          {/* 最小化按钮 */}
-          <Tooltip title={t('toolbar.windowButtons.minimize')} placement="bottom">
-            <Box
-              onClick={handleMinimize}
-              sx={{
-                width: '46px',
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: createTransitionString(ANIMATIONS.button),
-                '&:hover': {
-                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
-                },
-                '&:active': {
-                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
-                },
-              }}
-            >
-              <HorizontalRule sx={{ fontSize: 16, color: 'text.primary' }} />
-            </Box>
-          </Tooltip>
-
-          {/* 最大化按钮 */}
-          <Tooltip title={t('toolbar.windowButtons.maximize')} placement="bottom">
-            <Box
-              onClick={handleMaximize}
-              sx={{
-                width: '46px',
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: createTransitionString(ANIMATIONS.button),
-                '&:hover': {
-                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
-                },
-                '&:active': {
-                  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
-                },
-              }}
-            >
-              <WebAsset sx={{ fontSize: 16, color: 'text.primary' }} />
-            </Box>
-          </Tooltip>
-
-          {/* 关闭按钮 */}
-          <Tooltip title={t('toolbar.windowButtons.close')} placement="bottom">
-            <Box
-              onClick={handleClose}
-              sx={{
-                width: '46px',
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                position: 'relative',
-                zIndex: 10000,
-                transition: createTransitionString(ANIMATIONS.button),
-                '&:hover': {
-                  backgroundColor: theme.palette.error.main,
-                  '& svg': {
-                    color: theme.palette.error.contrastText || '#ffffff',
-                  }
-                },
-                '&:active': {
-                  backgroundColor: theme.palette.error.dark || '#c50d1d',
-                },
-              }}
-            >
-              <Close sx={{ fontSize: 16, color: 'text.primary' }} />
-            </Box>
-          </Tooltip>
-        </Box>
-      )}
+      {windowControls}
 
       {/* 应用标题 - 居中 */}
       {!isMinibarMode && (
@@ -313,7 +306,6 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
             WebkitAppRegion: 'no-drag',
           }}
         >
-          {!isStandalone && !isMinibarMode && <TitleBarAIButton />}
           <SyncStatusIndicator />
         </Box>
       )}
@@ -321,46 +313,124 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
   );
 };
 
-const AlwaysOnTopButton = ({ active, onClick, theme, label }) => (
-  <Tooltip title={label} placement="bottom">
-    <Box
-      onClick={onClick}
-      role="button"
-      aria-pressed={active}
-      aria-label={label}
-      sx={{
-        width: '28px',
-        height: '28px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        cursor: 'pointer',
-        position: 'relative',
-        borderRadius: '7px',
-        color: active ? theme.palette.primary.main : theme.palette.text.secondary,
-        opacity: active ? 1 : 0.58,
-        backgroundColor: active
-          ? (theme.palette.mode === 'dark' ? 'rgba(144, 202, 249, 0.12)' : 'rgba(25, 118, 210, 0.08)')
-          : 'transparent',
-        transition: createTransitionString(ANIMATIONS.button),
-        '&:hover': {
-          opacity: 1,
-          backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
-        },
-        '&:active': {
-          backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
-        },
-      }}
-    >
-      <PushPinOutlinedIcon
-        sx={{
-          fontSize: 14,
-          transform: active ? 'rotate(-35deg)' : 'none',
-          transition: 'transform 160ms ease',
-        }}
-      />
+const COMPACT_BUTTON_SX = {
+  minWidth: 28,
+  px: 0.5,
+  '& > .titlebar-label': { display: 'none' },
+  '& > .MuiButton-startIcon': { m: 0 },
+};
+
+function MainTitleBar({ isMac, windowControls, windowTools, left, center, right, onWallpaper }) {
+  const rowRef = useRef(null);
+  const leftRef = useRef(null);
+  const centerRef = useRef(null);
+  const rightRef = useRef(null);
+  const [pinned, setPinned] = useState(false);
+
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const leftGroup = leftRef.current;
+    const centerGroup = centerRef.current;
+    const rightGroup = rightRef.current;
+    // 只有两侧都有余量时才固定在窗口中线，避免窄窗互相遮挡。
+    const measure = () => {
+      const side = (row.clientWidth - centerGroup.scrollWidth) / 2;
+      const needed = (group) => {
+        const actions = group.querySelector('[data-titlebar-actions]');
+        return group.offsetWidth + (actions ? actions.scrollWidth - actions.clientWidth : 0);
+      };
+      setPinned(Math.max(needed(leftGroup), needed(rightGroup)) + 8 <= side);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    observer.observe(leftGroup);
+    observer.observe(centerGroup);
+    observer.observe(rightGroup);
+    return () => observer.disconnect();
+  }, [center, left, right]);
+
+  return (
+    <Box ref={rowRef} data-main-titlebar sx={(theme) => ({
+      '--flota-window-controls-inset': isMac ? '0px' : '140px',
+      height: 46,
+      flexShrink: 0,
+      display: 'flex',
+      alignItems: 'center',
+      gap: 1,
+      position: 'relative',
+      zIndex: 200,
+      containerType: 'inline-size',
+      WebkitAppRegion: 'drag',
+      userSelect: 'none',
+      '& :is(button, [role="button"], input, .flota-segmented)': { WebkitAppRegion: 'no-drag' },
+      '& .MuiButton-root': { whiteSpace: 'nowrap' },
+      '& .MuiIconButton-root': { width: 28, height: 28, p: 0, flexShrink: 0 },
+      '@container (max-width: 900px)': { '& .titlebar-optional-label': COMPACT_BUTTON_SX },
+      '@container (max-width: 740px)': { '& .titlebar-create': COMPACT_BUTTON_SX },
+      ...(onWallpaper ? {
+        '& .flota-segmented, & :is(.MuiIconButton-root, .MuiButton-text, .MuiButton-outlined)': wallpaperControlGlassSx(theme),
+      } : {}),
+    })}>
+      <Box ref={leftRef} sx={{
+        display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0,
+        pl: isMac ? '74px' : '6px',
+      }}>
+        {windowTools}
+        {left && (
+          <>
+            <Box sx={{ width: '1px', height: 18, bgcolor: 'divider', mx: '8px', flexShrink: 0 }} />
+            <Box data-titlebar-actions sx={{
+              display: 'flex', alignItems: 'center', gap: 1, minWidth: 0,
+              overflowX: 'auto', scrollbarWidth: 'none', py: '3px',
+              '& > *': { flexShrink: 0 }, WebkitAppRegion: 'no-drag',
+            }}>
+              {left}
+            </Box>
+          </>
+        )}
+      </Box>
+      <Box ref={centerRef} sx={{
+        display: 'flex', justifyContent: 'center', alignItems: 'center',
+        minWidth: 0, flexShrink: 0, maxWidth: '25%', mx: 'auto',
+        ...(pinned && { position: 'absolute', left: '50%', transform: 'translateX(-50%)', mx: 0 }),
+      }}>
+        {center}
+      </Box>
+      <Box ref={rightRef} sx={{
+        display: 'flex', alignItems: 'center', gap: '2px', ml: 'auto', flexShrink: 1,
+        pr: 'calc(10px + var(--flota-window-controls-inset))', minWidth: 0,
+      }}>
+        <Box data-titlebar-actions sx={{ display: 'flex', alignItems: 'center', gap: '2px', overflowX: 'auto', scrollbarWidth: 'none', py: '3px', '& > *': { flexShrink: 0 } }}>{right}</Box>
+        <TitleBarAIButton />
+        <SyncStatusIndicator />
+      </Box>
+      {windowControls}
     </Box>
-  </Tooltip>
+  );
+}
+
+export const windowToolSx = (theme, active = false) => ({
+  width: 28,
+  height: 28,
+  flexShrink: 0,
+  borderRadius: '7px',
+  color: active ? 'primary.main' : 'text.secondary',
+  opacity: active ? 1 : 0.58,
+  bgcolor: active ? alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.12 : 0.08) : 'transparent',
+  '&:hover': { opacity: 1, bgcolor: active ? alpha(theme.palette.primary.main, 0.16) : 'action.hover' },
+});
+
+const AlwaysOnTopButton = ({ active, onClick, label }) => (
+  <PanelIconButton title={label} onClick={onClick} aria-pressed={active} sx={(theme) => windowToolSx(theme, active)}>
+    <PushPinOutlinedIcon sx={{
+      fontSize: '14px !important',
+      transform: active ? 'rotate(-35deg)' : 'none',
+      transition: 'transform 160ms ease',
+      '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+    }} />
+  </PanelIconButton>
 );
 
 export default TitleBar;

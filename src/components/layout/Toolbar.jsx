@@ -1,7 +1,6 @@
-import { useMemo, useState, useCallback, useRef, useLayoutEffect } from 'react'
+import { useMemo, useState, useCallback } from 'react'
 import {
   Box,
-  Toolbar as MuiToolbar,
   IconButton,
   Typography,
   Button,
@@ -14,8 +13,7 @@ import {
 } from '@mui/material'
 import {
   Add as AddIcon,
-  Delete as DeleteIcon,
-  ArrowBackRounded as NotesBackIcon,
+  DeleteOutlined as DeleteIcon,
   Tune,
   ChevronLeft,
   ChevronRight,
@@ -31,12 +29,11 @@ import { useStore } from '../../store/useStore'
 import { useWidgetStore, parseWidgetViewId } from '../../store/useWidgetStore'
 import { WidgetToolbarLeft, WidgetToolbarRight } from '../widgets/WidgetToolbar'
 import { useShallow } from 'zustand/react/shallow'
-import DropdownMenu from '../common/DropdownMenu'
 import { executePluginCommand } from '../../api/pluginAPI'
 import { getPluginCommandIcon } from '../../utils/pluginCommandUtils.jsx'
 import SegmentedControl from '../common/SegmentedControl'
-import { wallpaperControlGlassSx } from '../../styles/paneStyles'
 import PanelIconButton from '../common/PanelIconButton'
+import TitleBar, { windowToolSx } from './TitleBar'
 import { readPrefs, writePrefs } from '../../utils/timelineAssistant.mjs'
 import { t } from '../../utils/i18n'
 
@@ -72,8 +69,8 @@ const Toolbar = ({
   todoShowCompleted,
   onTodoShowCompletedChange,
   onCreateTodo,
-  todoSortBy,
-  onTodoSortByChange,
+  sidebarToggle,
+  multiSelectToolbar,
   // 日历相关的props
   calendarCurrentDate,
   onCalendarDateChange,
@@ -139,9 +136,6 @@ const Toolbar = ({
     aiNewChat({ title: '任务规划', mode: 'task-planning' })
     setAiCommandCenterOpen(true)
   }, [aiNewChat, setAiCommandCenterOpen])
-
-  // 移除settingsAnchor状态，改用DropdownMenu组件
-
 
   const handleCreateNote = useCallback(async () => {
     try {
@@ -242,13 +236,13 @@ const Toolbar = ({
 
   /** 日历导航按钮组 */
   const CalendarNavButtons = ({ button }) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
       <Tooltip title={t('common.previous')}>
         <IconButton aria-label={t('common.previous')} onClick={goToPreviousMonth} size="small" sx={calendarNavButtonSx}>
           <ChevronLeft />
         </IconButton>
       </Tooltip>
-      <Box sx={{ minWidth: 112, textAlign: 'center', px: 1, py: 0.5, color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
+      <Box sx={{ minWidth: 112, '@container (max-width: 950px)': { minWidth: 0 }, textAlign: 'center', px: 1, py: 0.5, color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
         <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.875rem' }}>
           {button.currentDate
             ? `${button.currentDate.getFullYear()}年${button.currentDate.getMonth() + 1}月`
@@ -353,6 +347,13 @@ const Toolbar = ({
             }
           ]
         };
+      case 'ai':
+        return sidebarToggle?.open === false ? { createButtonText: '新对话', createAction: () => aiNewChat(), createIconOnly: true } : {};
+      case 'profile':
+      case 'vault':
+      case 'settings':
+      case 'plugins':
+        return {};
       case 'timeline':
         return {
           title: '时间轴',
@@ -369,430 +370,323 @@ const Toolbar = ({
           showDeletedButton: false
         };
     }
-  }, [currentView, widgetTitle, showDeleted, todoViewMode, calendarShowCompleted, calendarCurrentDate, calendarViewMode,
+  }, [currentView, widgetTitle, showDeleted, todoViewMode, calendarShowCompleted, calendarCurrentDate, calendarViewMode, sidebarToggle, aiNewChat,
       handleCreateNote, handleCreateTodo, handleCreateEvent, handleQuickInput,
       onTodoViewModeChange, onTodoShowCompletedChange, onCalendarShowCompletedChange, onCalendarViewModeChange, t]);
 
-  // 中间的视图切换（四象限 / 专注 / 日历模式）要居中在整个工具栏上，而不是左右两组之间的剩余空间：
-  // 左右两侧宽度不同时 mx:auto 会让它偏向一边。放得下时绝对居中，放不下（窗口太窄）时回到正常排布。
-  const toolbarRef = useRef(null)
-  const leftGroupRef = useRef(null)
-  const centerGroupRef = useRef(null)
-  const [centerPinned, setCenterPinned] = useState(false)
-  const hasCenterGroup = currentView === 'timeline' || Boolean(viewConfig.customButtons?.some((button) =>
-    (button.type === 'calendarViewMode' && button.position === 'right') ||
-    (button.type === 'viewToggle' && button.position === 'center')
-  ))
+  const hasLeftActions = Boolean(widgetPageId || viewConfig.createButtonText || viewConfig.showDeletedButton ||
+    viewConfig.customButtons?.some((button) => button.type === 'checkbox') || multiSelectToolbar)
 
-  useLayoutEffect(() => {
-    const toolbar = toolbarRef.current
-    if (!toolbar || !hasCenterGroup || typeof ResizeObserver === 'undefined') {
-      setCenterPinned(false)
-      return undefined
-    }
-    const GAP = 12
-    const measure = () => {
-      const center = centerGroupRef.current
-      const left = leftGroupRef.current
-      if (!center || !left) return
-      const style = window.getComputedStyle(toolbar)
-      const innerWidth = toolbar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-      const rightWidth = [...toolbar.querySelectorAll(':scope > [data-toolbar-right]')]
-        .reduce((sum, el) => sum + el.offsetWidth + GAP, 0)
-      const side = (innerWidth - center.offsetWidth) / 2
-      const fits = side >= left.offsetWidth + GAP && side >= rightWidth
-      setCenterPinned((prev) => (prev === fits ? prev : fits))
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(toolbar)
-    if (leftGroupRef.current) observer.observe(leftGroupRef.current)
-    if (centerGroupRef.current) observer.observe(centerGroupRef.current)
-    toolbar.querySelectorAll(':scope > [data-toolbar-right]').forEach((el) => observer.observe(el))
-    return () => observer.disconnect()
-  }, [hasCenterGroup, currentView, todoViewMode, calendarViewMode])
+  const left = hasLeftActions ? multiSelectToolbar || (
+    <>
+      {widgetPageId && <WidgetToolbarLeft widgetId={widgetPageId} />}
 
-  return (
-    <MuiToolbar
-      ref={toolbarRef}
-      disableGutters
-      sx={(theme) => ({
-        // 工具栏直接放在应用背景上，下面是面板
-        backgroundColor: 'transparent',
-        minHeight: '48px !important',
-        px: 0,
-        py: 0.75,
-        gap: 1,
-        flexWrap: 'wrap',
-        flexShrink: 0,
-        position: 'relative',
-        '& .MuiButton-root': { whiteSpace: 'nowrap' },
-        '& .MuiIconButton-root': { minWidth: 32, minHeight: 32 },
-        // 设了壁纸时，工具栏上没有底色的按钮垫一层轻玻璃，避免文字和图标融进壁纸
-        ...(onWallpaper ? {
-          // 分段控件的按钮不是 MuiButton，只给它的底座垫玻璃
-          '& .flota-segmented': wallpaperControlGlassSx(theme),
-          '& :is(.MuiIconButton-root, .MuiButton-text, .MuiButton-outlined)': {
-            ...wallpaperControlGlassSx(theme),
-            '&:hover': { backgroundColor: theme.palette.mode === 'dark' ? 'rgba(52,52,58,0.7)' : 'rgba(255,255,255,0.8)' },
-          },
-          '& :is(.MuiButton-text, .MuiButton-outlined)': { color: 'text.primary', borderColor: 'transparent' },
-        } : {}),
-      })}
-    >
-      {/* 左侧按钮组 */}
-      <Box ref={leftGroupRef} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        {widgetPageId && <WidgetToolbarLeft widgetId={widgetPageId} />}
+      {/* 通用新建按钮 */}
+      {viewConfig.createButtonText && (
+        <Tooltip title={viewConfig.createButtonText}>
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={<AddIcon />}
+            onClick={viewConfig.createAction}
+            aria-label={viewConfig.createButtonText}
+            className="titlebar-create"
+            sx={viewConfig.createIconOnly ? { ...TOOLBAR_PILL_SX, minWidth: 28, px: 0, '& .MuiButton-startIcon': { m: 0 } } : TOOLBAR_PILL_SX}
+          >
+            {!viewConfig.createIconOnly && <span className="titlebar-label">{viewConfig.createButtonText}</span>}
+          </Button>
+        </Tooltip>
+      )}
 
-        {/* 通用新建按钮 */}
-        {viewConfig.createButtonText && (
-          <Tooltip title={viewConfig.createButtonText}>
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<AddIcon />}
-              onClick={viewConfig.createAction}
-              sx={TOOLBAR_PILL_SX}
-            >
-              {viewConfig.createButtonText}
-            </Button>
-          </Tooltip>
-        )}
+      {/* 回收站：批量操作放在工具栏，与笔记页「新建 / 随手记」同一种按钮；为空时置灰而不隐藏，避免工具栏跳动 */}
+      {currentView === 'notes' && showDeleted && (
+        <>
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={<RestoreFromTrashRounded />}
+            disabled={!deletedNotesCount}
+            onClick={() => restoreAllTrash(useStore.getState().trashNotes)}
+            sx={TOOLBAR_PILL_SX}
+          >
+            全部恢复
+          </Button>
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<DeleteSweepRounded />}
+            disabled={!deletedNotesCount}
+            onClick={() => emptyTrash(deletedNotesCount)}
+            sx={TOOLBAR_PILL_SX}
+          >
+            清空回收站
+          </Button>
+        </>
+      )}
 
-        {/* 回收站：批量操作放在工具栏，与笔记页「新建 / 随手记」同一种按钮；为空时置灰而不隐藏，避免工具栏跳动 */}
-        {currentView === 'notes' && showDeleted && (
-          <>
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<RestoreFromTrashRounded />}
-              disabled={!deletedNotesCount}
-              onClick={() => restoreAllTrash(useStore.getState().trashNotes)}
-              sx={TOOLBAR_PILL_SX}
-            >
-              全部恢复
-            </Button>
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<DeleteSweepRounded />}
-              disabled={!deletedNotesCount}
-              onClick={() => emptyTrash(deletedNotesCount)}
-              sx={TOOLBAR_PILL_SX}
-            >
-              清空回收站
-            </Button>
-          </>
-        )}
+      {/* 快速输入按钮（仅笔记视图） */}
+      {viewConfig.quickInputButton && (
+        <Tooltip title={t('toolbar.newNote')}>
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<EditNoteIcon />}
+            onClick={handleQuickInput}
+            aria-label={t('toolbar.newNote')}
+            className="titlebar-optional-label"
+            sx={TOOLBAR_PILL_SX}
+          >
+            <span className="titlebar-label">{t('toolbar.newNote')}</span>
+          </Button>
+        </Tooltip>
+      )}
 
-        {/* 快速输入按钮（仅笔记视图） */}
-        {viewConfig.quickInputButton && (
-          <Tooltip title={t('toolbar.newNote')}>
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<EditNoteIcon />}
-              onClick={handleQuickInput}
-              sx={TOOLBAR_PILL_SX}
-            >
-              {t('toolbar.newNote')}
-            </Button>
-          </Tooltip>
-        )}
-
-        {/* 回收站按钮 - 仅在笔记视图显示 */}
-        {viewConfig.showDeletedButton && (
-          <Tooltip title={showDeleted ? '返回笔记' : `回收站${deletedNotesCount ? `（${deletedNotesCount}）` : ''}`}>
-            <IconButton size="small" onClick={onToggleDeleted} aria-label={showDeleted ? '返回笔记' : '回收站'} aria-pressed={Boolean(showDeleted)} color={showDeleted ? 'primary' : 'default'}>
-              {/* 只显示小圆点：数字徽标会让人误以为是未读消息 */}
-              <Badge variant="dot" invisible={showDeleted || !deletedNotesCount} color="default"
-                sx={{ '& .MuiBadge-dot': { bgcolor: 'text.disabled', minWidth: 6, height: 6 } }}>
-                {showDeleted ? <NotesBackIcon fontSize="small" /> : <DeleteIcon fontSize="small" />}
-              </Badge>
-            </IconButton>
-          </Tooltip>
-        )}
-
-        {/* 左侧区域的复选框（待办/日历视图） */}
-        {viewConfig.customButtons && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {viewConfig.customButtons
-              .filter(button => button.position === 'left' || (button.type === 'checkbox' && currentView === 'calendar'))
-              .map((button, index) => {
-                if (button.type === 'checkbox') {
-                  const isCalendarView = currentView === 'calendar';
-                  const checked = isCalendarView ? calendarShowCompleted : todoShowCompleted;
-                  const onChange = isCalendarView ? onCalendarShowCompletedChange : onTodoShowCompletedChange;
-
-                  return (
-                    <Tooltip
-                      key={index}
-                      title={checked ? '隐藏已完成事项' : '显示已完成事项'}
-                    >
-                      <Button
-                        variant="text"
-                        disableRipple
-                        aria-pressed={Boolean(checked)}
-                        startIcon={checked
-                          ? <VisibilityIcon sx={{ fontSize: '17px !important' }} />
-                          : <VisibilityOffIcon sx={{ fontSize: '17px !important' }} />}
-                        onClick={() => onChange?.(!checked)}
-                        sx={(theme) => ({
-                          height: 30,
-                          minHeight: 30,
-                          minWidth: 0,
-                          px: 1,
-                          borderRadius: '10px',
-                          border: '1px solid',
-                          borderColor: checked
-                            ? theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(22,22,24,0.09)'
-                            : 'transparent',
-                          bgcolor: checked
-                            ? theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.09)' : 'rgba(22,22,24,0.045)'
-                            : 'transparent',
-                          color: checked ? 'text.primary' : 'text.secondary',
-                          boxShadow: checked
-                            ? theme.palette.mode === 'dark'
-                              ? 'inset 0 1px 0 rgba(255,255,255,0.04)'
-                              : '0 1px 3px rgba(22,22,24,0.045), inset 0 1px 0 rgba(255,255,255,0.65)'
-                            : 'none',
-                          textTransform: 'none',
-                          fontSize: '0.8125rem',
-                          fontWeight: 550,
-                          whiteSpace: 'nowrap',
-                          transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease',
-                          '& .MuiButton-startIcon': {
-                            mr: 0.65,
-                            ml: 0,
-                            color: checked ? 'text.primary' : 'text.disabled',
-                          },
-                          '&:hover': {
-                            bgcolor: theme.palette.mode === 'dark'
-                              ? 'rgba(255,255,255,0.07)'
-                              : 'rgba(22,22,24,0.05)',
-                            color: 'text.primary',
-                          },
-                        })}
-                      >
-                        {button.label}
-                      </Button>
-                    </Tooltip>
-                  );
-                }
-                return null;
-              })}
-          </Box>
-        )}
-      </Box>
-
-
-
-      {/* 居中区域：各页面的视图切换（待办视图、日历视图、时间轴范围）统一放在顶部栏正中 */}
-      {(viewConfig.customButtons || currentView === 'timeline') && (
-        <Box
-          ref={centerGroupRef}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 1,
-            mx: 'auto',
-            ...(centerPinned && {
-              position: 'absolute',
-              left: '50%',
-              top: '50%',
-              transform: 'translate(-50%, -50%)',
-              mx: 0,
-              zIndex: 1
-            })
-          }}
+      {/* 回收站按钮 - 仅在笔记视图显示 */}
+      {viewConfig.showDeletedButton && (
+        <PanelIconButton
+          title="回收站"
+          aria-pressed={Boolean(showDeleted)}
+          onClick={onToggleDeleted}
+          sx={(theme) => windowToolSx(theme, showDeleted)}
         >
-          {currentView === 'timeline' && (
-            <SegmentedControl
-              ariaLabel="时间范围"
-              options={TIMELINE_RANGES}
-              value={timelineFilter?.dateRange || 'all'}
-              onChange={(value) => setTimelineFilter({ dateRange: value })}
-            />
-          )}
-          {(viewConfig.customButtons || [])
-            .filter(button =>
-              (button.type === 'calendarViewMode' && button.position === 'right') ||
-              (button.type === 'viewToggle' && button.position === 'center')
-            )
+          <Badge variant="dot" invisible={showDeleted || !deletedNotesCount} color="primary"
+            sx={{ '& .MuiBadge-dot': { minWidth: 5, height: 5, right: 1, top: 2 } }}>
+            <DeleteIcon sx={{ fontSize: '16px !important' }} />
+          </Badge>
+        </PanelIconButton>
+      )}
+
+      {/* 左侧区域的复选框（待办/日历视图） */}
+      {viewConfig.customButtons && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          {viewConfig.customButtons
+            .filter(button => button.position === 'left' || (button.type === 'checkbox' && currentView === 'calendar'))
             .map((button, index) => {
-              if (button.type === 'calendarViewMode') {
+              if (button.type === 'checkbox') {
+                const isCalendarView = currentView === 'calendar';
+                const checked = isCalendarView ? calendarShowCompleted : todoShowCompleted;
+                const onChange = isCalendarView ? onCalendarShowCompletedChange : onTodoShowCompletedChange;
+
                 return (
-                  <SegmentedControl
+                  <Tooltip
                     key={index}
-                    ariaLabel="日历视图"
-                    options={button.options}
-                    value={calendarViewMode || 'todos'}
-                    onChange={(value) => onCalendarViewModeChange?.(value)}
-                  />
+                    title={checked ? '隐藏已完成事项' : '显示已完成事项'}
+                  >
+                    <Button
+                      variant="text"
+                      disableRipple
+                      aria-label={checked ? '隐藏已完成事项' : '显示已完成事项'}
+                      aria-pressed={Boolean(checked)}
+                      className="titlebar-optional-label"
+                      startIcon={checked
+                        ? <VisibilityIcon sx={{ fontSize: '17px !important' }} />
+                        : <VisibilityOffIcon sx={{ fontSize: '17px !important' }} />}
+                      onClick={() => onChange?.(!checked)}
+                      sx={(theme) => ({
+                        height: 30,
+                        minHeight: 30,
+                        minWidth: 0,
+                        px: 1,
+                        borderRadius: '10px',
+                        border: '1px solid',
+                        borderColor: checked
+                          ? theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(22,22,24,0.09)'
+                          : 'transparent',
+                        bgcolor: checked
+                          ? theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.09)' : 'rgba(22,22,24,0.045)'
+                          : 'transparent',
+                        color: checked ? 'text.primary' : 'text.secondary',
+                        boxShadow: checked
+                          ? theme.palette.mode === 'dark'
+                            ? 'inset 0 1px 0 rgba(255,255,255,0.04)'
+                            : '0 1px 3px rgba(22,22,24,0.045), inset 0 1px 0 rgba(255,255,255,0.65)'
+                          : 'none',
+                        textTransform: 'none',
+                        fontSize: '0.8125rem',
+                        fontWeight: 550,
+                        whiteSpace: 'nowrap',
+                        transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease',
+                        '& .MuiButton-startIcon': {
+                          mr: 0.65,
+                          ml: 0,
+                          color: checked ? 'text.primary' : 'text.disabled',
+                        },
+                        '&:hover': {
+                          bgcolor: theme.palette.mode === 'dark'
+                            ? 'rgba(255,255,255,0.07)'
+                            : 'rgba(22,22,24,0.05)',
+                          color: 'text.primary',
+                        },
+                      })}
+                    >
+                      <span className="titlebar-label">{button.label}</span>
+                    </Button>
+                  </Tooltip>
                 );
-              }
-              if (button.type === 'viewToggle') {
-                return (
-                  <SegmentedControl
-                    key={index}
-                    ariaLabel="待办视图"
-                    options={button.options}
-                    value={todoViewMode}
-                    onChange={(value) => onTodoViewModeChange?.(value)}
-                  />
-                );
-              } else if (button.type === 'calendarNavigation') {
-                return <CalendarNavButtons key={index} button={button} />;
               }
               return null;
             })}
         </Box>
       )}
+    </>
+  ) : null
 
-      {/* 右侧区域 - 日历导航按钮 */}
-      {currentView === 'calendar' && viewConfig.customButtons && (
-        <Box data-toolbar-right sx={{ display: 'flex', alignItems: 'center', gap: 1, ml: 'auto' }}>
-          {viewConfig.customButtons
-            .filter(button => button.type === 'calendarNavigation')
-            .map((button, index) => <CalendarNavButtons key={index} button={button} />)}
-        </Box>
+  const center = !multiSelectToolbar && (viewConfig.customButtons || currentView === 'timeline') ? (
+    <>
+      {currentView === 'timeline' && (
+        <SegmentedControl
+          ariaLabel="时间范围"
+          options={TIMELINE_RANGES}
+          value={timelineFilter?.dateRange || 'all'}
+          onChange={(value) => setTimelineFilter({ dateRange: value })}
+        />
       )}
+      {(viewConfig.customButtons || [])
+        .filter(button =>
+          (button.type === 'calendarViewMode' && button.position === 'right') ||
+          (button.type === 'viewToggle' && button.position === 'center')
+        )
+        .map((button, index) => {
+          if (button.type === 'calendarViewMode') {
+            return (
+              <SegmentedControl
+                key={index}
+                ariaLabel="日历视图"
+                options={button.options}
+                value={calendarViewMode || 'todos'}
+                onChange={(value) => onCalendarViewModeChange?.(value)}
+              />
+            );
+          }
+          if (button.type === 'viewToggle') {
+            return (
+              <SegmentedControl
+                key={index}
+                ariaLabel="待办视图"
+                options={button.options}
+                value={todoViewMode}
+                onChange={(value) => onTodoViewModeChange?.(value)}
+              />
+            );
+          }
+          return null;
+        })}
+    </>
+  ) : null
 
-      {/* 动态标题已移除 */}
+  const right = (
+    <>
+        {currentView === 'calendar' && viewConfig.customButtons
+        .filter(button => button.type === 'calendarNavigation')
+        .map((button) => <CalendarNavButtons key={button.type} button={button} />)}
 
-      {/* 右侧按钮组 */}
-      <Box data-toolbar-right sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 0.5,
-        ml: currentView === 'calendar' ? 0 : 'auto',
-      }}>
-        {widgetPageId && <WidgetToolbarRight widgetId={widgetPageId} />}
+      {widgetPageId && <WidgetToolbarRight widgetId={widgetPageId} />}
 
-        {currentView === 'todo' && (
-          <Tooltip title="使用 FlotaAI 规划和拆解待办" placement="bottom">
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<FlotaAIIcon />}
-              onClick={handleOpenTaskPlanning}
-              aria-label="AI 任务规划"
-              sx={TOOLBAR_PILL_SX}
-            >
-              规划
-            </Button>
-          </Tooltip>
-        )}
-
-        {currentView === 'timeline' && (
+      {currentView === 'todo' && (
+        <Tooltip title="使用 FlotaAI 规划和拆解待办" placement="bottom">
           <Button
             size="small"
             variant="outlined"
-            onClick={handleTimelineScrollLatest}
+            startIcon={<FlotaAIIcon />}
+            onClick={handleOpenTaskPlanning}
+            aria-label="AI 任务规划"
+            className="titlebar-optional-label"
             sx={TOOLBAR_PILL_SX}
           >
-            最新
+            <span className="titlebar-label">规划</span>
           </Button>
-        )}
-        {currentView === 'timeline' && (
-          <>
-            <PanelIconButton
-              title="Flota 的消息"
-              aria-haspopup="menu"
-              aria-expanded={Boolean(assistantMenu)}
-              onClick={(event) => {
-                setAssistantPrefs(readPrefs(localStorage))
-                setAssistantMenu(event.currentTarget)
-              }}
-            >
-              <Tune />
-            </PanelIconButton>
-            <Menu anchorEl={assistantMenu} open={Boolean(assistantMenu)} onClose={() => setAssistantMenu(null)}>
-              {ASSISTANT_OPTIONS.map(([key, label]) => (
-                <MenuItem key={key} role="menuitemcheckbox" aria-checked={assistantPrefs[key]} onClick={() => toggleAssistantPref(key)}>
-                  <ListItemText>{label}</ListItemText>
-                  <Switch size="small" checked={assistantPrefs[key]} tabIndex={-1} aria-hidden sx={{ ml: 1, pointerEvents: 'none' }} />
-                </MenuItem>
-              ))}
-            </Menu>
-          </>
-        )}
+        </Tooltip>
+      )}
 
-        {/* 插件命令按钮 */}
-        {[
-          { view: 'notes', commands: showDeleted ? [] : noteToolbarCommands },
-          { view: 'todo', commands: todoToolbarCommands },
-        ].map(({ view, commands }) =>
-          currentView === view && commands.length > 0 && (
-            <Box key={view} sx={{ display: 'flex', alignItems: 'center', gap: 0.375, mr: 0.375 }}>
-              {commands.map((command) => {
-                const commandKey = `${command.pluginId}:${command.commandId}`
-                const baseLabel = command.description || command.title || command.commandId
-                const shortcutHint =
-                  command?.shortcutBinding?.currentKey ||
-                  command?.shortcutBinding?.defaultKey ||
-                  (typeof command?.shortcut === 'string'
-                    ? command.shortcut
-                    : command?.shortcut?.default || '')
-                const tooltipText = shortcutHint ? `${baseLabel} (${shortcutHint})` : baseLabel
-                return (
-                  <Tooltip key={commandKey} title={tooltipText} placement="bottom">
-                    <span>
-                      <IconButton
-                        size="small"
-                        color="primary"
-                        onClick={() => handlePluginCommandExecute(command)}
-                        disabled={pluginCommandPending === commandKey}
-                        aria-label={command.title}
-                        sx={{ '&.Mui-disabled': { opacity: 0.35 } }}
-                      >
-                        {renderPluginCommandIcon(command)}
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                )
-              })}
-            </Box>
-          )
-        )}
+      {currentView === 'timeline' && (
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={handleTimelineScrollLatest}
+          sx={TOOLBAR_PILL_SX}
+        >
+          最新
+        </Button>
+      )}
+      {currentView === 'timeline' && (
+        <>
+          <PanelIconButton
+            title="Flota 的消息"
+            aria-haspopup="menu"
+            aria-expanded={Boolean(assistantMenu)}
+            onClick={(event) => {
+              setAssistantPrefs(readPrefs(localStorage))
+              setAssistantMenu(event.currentTarget)
+            }}
+          >
+            <Tune />
+          </PanelIconButton>
+          <Menu anchorEl={assistantMenu} open={Boolean(assistantMenu)} onClose={() => setAssistantMenu(null)}>
+            {ASSISTANT_OPTIONS.map(([key, label]) => (
+              <MenuItem key={key} role="menuitemcheckbox" aria-checked={assistantPrefs[key]} onClick={() => toggleAssistantPref(key)}>
+                <ListItemText>{label}</ListItemText>
+                <Switch size="small" checked={assistantPrefs[key]} tabIndex={-1} aria-hidden sx={{ ml: 1, pointerEvents: 'none' }} />
+              </MenuItem>
+            ))}
+          </Menu>
+        </>
+      )}
 
-        {/* 视图特定的右侧按钮 */}
-        {viewConfig.rightButtons && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mr: 0.5 }}>
-            {viewConfig.rightButtons.map((button, index) => {
-              if (button.type === 'sortMenu') {
-                return (
-                  <DropdownMenu
-                    key={index}
-                    icon={<button.icon />}
-                    tooltip={button.label}
-                    options={button.options}
-                    selectedValue={todoSortBy}
-                    onSelect={onTodoSortByChange}
-                  />
-                );
-              }
-              return null;
+      {/* 插件命令按钮 */}
+      {[
+        { view: 'notes', commands: showDeleted ? [] : noteToolbarCommands },
+        { view: 'todo', commands: todoToolbarCommands },
+      ].map(({ view, commands }) =>
+        currentView === view && commands.length > 0 && (
+          <Box key={view} sx={{ display: 'flex', alignItems: 'center', gap: 0.375, mr: 0.375 }}>
+            {commands.map((command) => {
+              const commandKey = `${command.pluginId}:${command.commandId}`
+              const baseLabel = command.description || command.title || command.commandId
+              const shortcutHint =
+                command?.shortcutBinding?.currentKey ||
+                command?.shortcutBinding?.defaultKey ||
+                (typeof command?.shortcut === 'string'
+                  ? command.shortcut
+                  : command?.shortcut?.default || '')
+              const tooltipText = shortcutHint ? `${baseLabel} (${shortcutHint})` : baseLabel
+              return (
+                <Tooltip key={commandKey} title={tooltipText} placement="bottom">
+                  <span>
+                    <IconButton
+                      size="small"
+                      color="primary"
+                      onClick={() => handlePluginCommandExecute(command)}
+                      disabled={pluginCommandPending === commandKey}
+                      aria-label={command.title}
+                      sx={{ '&.Mui-disabled': { opacity: 0.35 } }}
+                    >
+                      {renderPluginCommandIcon(command)}
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              )
             })}
           </Box>
-        )}
+        )
+      )}
 
-        {currentView === 'notes' && showDeleted && (
-          <Tooltip title="回收站设置">
-            <Button
-              variant="text"
-              size="small"
-              onClick={openTrashSettings}
-              sx={{ height: '30px', minHeight: '30px', px: 1.25, borderRadius: '10px', fontSize: '0.75rem', fontWeight: 400, color: 'text.secondary' }}
-            >
-              {deletedNotesCount ? `${deletedNotesCount} 篇 · ` : ''}{trashPolicyDays ? `删除 ${trashPolicyDays} 天后自动清除` : '不自动清除'}
-            </Button>
-          </Tooltip>
-        )}
-      </Box>
-    </MuiToolbar>
+      {currentView === 'notes' && showDeleted && (
+        <Tooltip title="回收站设置">
+          <Button
+            variant="text"
+            size="small"
+            onClick={openTrashSettings}
+            sx={{ height: '30px', minHeight: '30px', px: 1.25, borderRadius: '10px', fontSize: '0.75rem', fontWeight: 400, color: 'text.secondary' }}
+          >
+            {deletedNotesCount ? `${deletedNotesCount} 篇 · ` : ''}{trashPolicyDays ? `删除 ${trashPolicyDays} 天后自动清除` : '不自动清除'}
+          </Button>
+        </Tooltip>
+      )}
+    </>
   )
+
+  return <TitleBar sidebarToggle={sidebarToggle} left={left} center={center} right={right}
+    hidePageTitle={Boolean(multiSelectToolbar)} onWallpaper={onWallpaper} />
 }
 
 export default Toolbar

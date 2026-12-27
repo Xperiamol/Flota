@@ -880,7 +880,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
     >
       <Box
         sx={(themeObj) => ({
-          ...liquidGlassSx(themeObj, { opacity: paneOpacityValue }),
+          ...liquidGlassSx(themeObj, { opacity: paneOpacityValue, overlay }),
           width: displayedWidth,
           height: '100%',
           boxSizing: 'border-box',

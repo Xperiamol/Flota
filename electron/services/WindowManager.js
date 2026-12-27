@@ -89,6 +89,7 @@ class WindowManager extends EventEmitter {
           allowRunningInsecureContent: false
         },
         titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+        trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 17 } : undefined,
         frame: false,
         transparent: false,
         hasShadow: true,

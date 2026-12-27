@@ -35,6 +35,7 @@ import { glassSx } from '../../styles/materials'
  */
 const MultiSelectToolbar = ({
   visible = false,
+  inline = false,
   selectedCount = 0,
   totalCount = 0,
   onSelectAll,
@@ -93,7 +94,7 @@ const MultiSelectToolbar = ({
   return (
     <Fade in={visible} timeout={200}>
       <Box
-        sx={(theme) => ({
+        sx={(theme) => inline ? { color: 'text.primary' } : ({
           borderBottom: 1,
           borderColor: theme.palette.mode === 'dark' ? 'rgba(157,157,165,0.14)' : 'rgba(22,22,24,0.08)',
           ...glassSx(theme, 'bar'),
@@ -103,8 +104,8 @@ const MultiSelectToolbar = ({
         <Toolbar
           variant="dense"
           sx={{
-            minHeight: 40,
-            pl: 1,
+            minHeight: inline ? 36 : 40,
+            pl: inline ? 0 : 1,
             pr: 1.5,
             display: 'flex',
             alignItems: 'center',
@@ -118,7 +119,7 @@ const MultiSelectToolbar = ({
             aria-label="关闭多选"
             sx={{
               color: 'inherit',
-              ml: -1.6,
+              ml: inline ? 0 : -1.6,
               width: 28,
               height: 28,
               flexShrink: 0,

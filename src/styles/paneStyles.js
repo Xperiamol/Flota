@@ -31,42 +31,35 @@ export const usePaneOpacity = () => {
  */
 export const paneBackdropFilter = (theme) => (theme.palette.mode === 'dark' ? BLUR.paneDark : BLUR.paneLight)
 
-/** 面板材质：统一底色、细边框、圆角；半透明时加模糊保证文字可读 */
-export const paneSurfaceSx = (theme, opacity = 1, { radius = PANE_RADIUS } = {}) => ({
-  backgroundColor: opacity >= 1 ? theme.palette.background.paper : alpha(theme.palette.background.paper, opacity),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: `${radius}px`,
-  ...(opacity < 1 ? { backdropFilter: paneBackdropFilter(theme), WebkitBackdropFilter: paneBackdropFilter(theme) } : {}),
-})
-
-/**
- * 液态玻璃材质：用于浮在背景上的外框（左侧栏、二级侧栏、工具栏控件）。
- * 半透明底 + 背景模糊提饱和 + 顶部高光边 + 左上角淡淡的光泽 + 浮起阴影；
- * 正文所在的主内容面板保持实心，保证可读性。
- * 有壁纸或花纹时按遮罩透明度再调整底色浓度。
- */
-export const liquidGlassSx = (theme, { opacity = 1, radius = PANE_RADIUS, elevated = true } = {}) => {
+export const liquidGlassSx = (theme, { opacity = 1, content = false, overlay = false } = {}) => {
   const dark = theme.palette.mode === 'dark'
-  // 底色浓度：无背景时 0.62 / 0.55，有壁纸时随遮罩透明度变化
-  const base = dark ? 0.55 : 0.62
-  const tint = opacity >= 1 ? base : Math.max(0.3, Math.min(0.9, opacity * base / 0.8))
+  const onWallpaper = theme.custom.onWallpaper
+  const base = dark ? 0.68 : 0.59
+  const tint = onWallpaper ? Math.max(dark ? 0.5 : 0.44, opacity * 0.82) : base
+  const surfaceOpacity = Math.min(0.97, tint + (content ? 0.18 : overlay ? 0.30 : 0))
+  const highlight = alpha(theme.palette.common.white, dark ? 0.09 : 0.55)
   return {
-    borderRadius: `${radius}px`,
-    backgroundColor: dark ? `rgba(44,44,48,${tint})` : `rgba(255,255,255,${tint})`,
-    // 光泽：左上角一层很淡的斜向高光，作为背景图层画在内容下面
-    backgroundImage: dark
-      ? 'linear-gradient(135deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0) 42%)'
-      : 'linear-gradient(135deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 45%)',
-    // 有壁纸时与主内容面板用同一种背景处理，侧栏和主区的透感一致
-    backdropFilter: opacity < 1 ? paneBackdropFilter(theme) : BLUR.regular,
-    WebkitBackdropFilter: opacity < 1 ? paneBackdropFilter(theme) : BLUR.regular,
-    border: `1px solid ${dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.75)'}`,
-    boxShadow: [
-      elevated ? (dark ? '0 10px 30px rgba(0,0,0,0.38)' : '0 10px 30px rgba(22,22,24,0.07)') : null,
-      elevated ? (dark ? '0 1px 2px rgba(0,0,0,0.3)' : '0 1px 3px rgba(22,22,24,0.06)') : null,
-      `inset 0 1px 0 ${dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.95)'}`,
-      `inset 0 -1px 0 ${dark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.4)'}`,
-    ].filter(Boolean).join(', '),
+    borderRadius: `${PANE_RADIUS}px`,
+    backgroundColor: alpha(theme.palette.background.paper, surfaceOpacity),
+    backgroundImage: `linear-gradient(135deg, ${highlight}, transparent 45%)`,
+    border: `1px solid ${dark ? theme.palette.divider : alpha(theme.palette.common.white, 0.8)}`,
+    boxShadow: `${theme.custom.surface.shadowSoft}, inset 0 1px 0 ${alpha(theme.palette.common.white, dark ? 0.12 : 0.95)}`,
+    ...(onWallpaper ? {
+      backdropFilter: paneBackdropFilter(theme),
+      WebkitBackdropFilter: paneBackdropFilter(theme),
+    } : {}),
+  }
+}
+
+export const paneBackgroundSx = (theme) => {
+  const dark = theme.palette.mode === 'dark'
+  const primary = theme.palette.primary.main
+  return {
+    backgroundImage: [
+      `radial-gradient(ellipse at top left, ${alpha(primary, dark ? 0.18 : 0.16)}, transparent 62%)`,
+      `radial-gradient(ellipse at bottom right, color-mix(in srgb, ${alpha(primary, dark ? 0.16 : 0.14)}, oklch(from ${primary} l calc(c * 0.7) calc(h + 48) / ${dark ? 0.18 : 0.17}) 72%) 0%, transparent 60%)`,
+    ].join(', '),
+    backgroundColor: dark ? theme.palette.background.default : theme.palette.background.paper,
   }
 }
 

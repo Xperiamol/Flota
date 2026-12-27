@@ -7,7 +7,6 @@ import {
   ThemeProvider,
   CssBaseline,
   Box,
-  AppBar,
   useMediaQuery,
   Dialog,
   DialogTitle,
@@ -28,7 +27,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { usePluginViewByNavId } from './store/usePluginViews'
 import { createAppTheme } from './styles/theme'
 import { generatePatternCSS } from './utils/patternStyles'
-import { PANE_GAP, paneOpacity, paneSurfaceSx } from './styles/paneStyles'
+import { PANE_GAP, paneOpacity, liquidGlassSx, paneBackgroundSx } from './styles/paneStyles'
 import { initI18n } from './utils/i18n'
 import { usePluginIcons } from './plugins/pluginIcons'
 import Toolbar from './components/layout/Toolbar'
@@ -41,7 +40,6 @@ import WidgetHomeView from './components/widgets/WidgetHomeView'
 import WidgetProbeHost from './components/widgets/WidgetProbeHost'
 import { openWidgetHome, parseWidgetViewId } from './store/useWidgetStore'
 import { useHomeStore, isRestorableView } from './store/useHomeStore'
-import TitleBar from './components/layout/TitleBar'
 import Sidebar from './components/layout/Sidebar'
 import MultiSelectToolbar from './components/layout/MultiSelectToolbar'
 import TagSelectionDialog from './components/layout/TagSelectionDialog'
@@ -95,7 +93,6 @@ import { notifyAINoteIdsUpdated } from './utils/aiCore/noteRefresh'
 
 // 有二级侧栏的页面：标题栏上显示收起按钮
 const LIST_PANE_VIEWS = new Set(['notes', 'todo', 'calendar', 'timeline', 'settings', 'plugins', 'ai'])
-const TOOLBARLESS_VIEWS = new Set(['profile', 'vault', 'settings', 'plugins', 'ai'])
 
 function App() {
   const { theme, primaryColor, notes, loadNotes, currentView, initializeSettings, setCurrentView, createNote, batchDeleteNotes, batchCompleteTodos, batchRestoreNotes, batchPermanentDeleteNotes, getAllTags, batchSetTags, selectedNoteId, setSelectedNoteId, updateNoteInList, aiDeleteConvs, aiCommandCenterEnabled, aiCommandCenterOpen, setAiCommandCenterOpen, noteNavigatorOpen, setNoteNavigatorOpen, maskOpacity, backgroundPattern, patternOpacity, wallpaperPath } = useStore(useShallow((state) => ({
@@ -1158,66 +1155,43 @@ function App() {
       <PluginNotificationListener />
         <CssBaseline />
         <DragAnimationProvider>
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-          {/* 自定义标题栏 */}
-          <TitleBar sidebarToggle={LIST_PANE_VIEWS.has(currentView)
-            ? { open: visibleSecondarySidebar, onToggle: toggleSecondarySidebar }
-            : null}
-            onNewChat={currentView === 'ai' && !visibleSecondarySidebar ? () => useStore.getState().aiNewChat() : null} />
-
-          {/* 主应用区域：左侧栏、二级侧栏、主内容区是放在背景上的三块圆角面板 */}
-          <Box sx={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', gap: `${PANE_GAP}px`, px: `${PANE_GAP}px`, pb: `${PANE_GAP}px` }}>
-            {/* 主侧边栏 */}
-            <Sidebar />
-
-            {/* 工具栏和内容区域 */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
-              {/* 顶部工具栏：没有可放的按钮的页面不留空行 */}
-              {!TOOLBARLESS_VIEWS.has(currentView) && (
-              <AppBar
-                position="static"
-                sx={{
-                  backgroundColor: 'transparent',
-                  color: 'text.primary',
-                  boxShadow: 'none'
-                }}
-              >
-                <Toolbar
-                  showDeleted={showDeleted}
-                  onToggleDeleted={() => {
-                    // 回收站有自己的列表和选中项：进出回收站不再清空正在编辑的笔记
-                    const newShowDeleted = !showDeleted;
-                    setShowDeleted(newShowDeleted);
-                    if (newShowDeleted) {
-                      setSecondarySidebarOpen(true);
-                      if (isMobile) setCompactSidebarOpen(true);
-                      useStore.getState().loadTrash();
-                    }
-                  }}
-                  currentView={currentView}
-                  todoViewMode={todoViewMode}
-                  onTodoViewModeChange={setTodoViewMode}
-                  todoShowCompleted={todoShowCompleted}
-                  onTodoShowCompletedChange={setTodoShowCompleted}
-                  onCreateTodo={handleOpenCreateTodo}
-                  todoSortBy={todoSortBy}
-                  onTodoSortByChange={setTodoSortBy}
-                  calendarCurrentDate={calendarCurrentDate}
-                  onCalendarDateChange={setCalendarCurrentDate}
-                  calendarShowCompleted={calendarShowCompleted}
-                  onCalendarShowCompletedChange={setCalendarShowCompleted}
-                  onSelectedDateChange={setSelectedDate}
-                  selectedDate={selectedDate}
-                  calendarViewMode={calendarViewMode}
-                  onCalendarViewModeChange={handleCalendarViewModeChange}
-                />
-              </AppBar>
-              )}
-
-              {/* 多选工具栏 */}
-              {multiSelectState.isActive && (
+        <Box sx={(theme) => ({
+          display: 'flex', flexDirection: 'column', height: '100vh',
+          ...(!backgroundPattern || backgroundPattern === 'none' ? paneBackgroundSx(theme) : {}),
+        })}>
+          <Toolbar
+            showDeleted={showDeleted}
+            onToggleDeleted={() => {
+              // 回收站有自己的列表和选中项：进出回收站不再清空正在编辑的笔记
+              const newShowDeleted = !showDeleted;
+              setShowDeleted(newShowDeleted);
+              if (newShowDeleted) {
+                setSecondarySidebarOpen(true);
+                if (isMobile) setCompactSidebarOpen(true);
+                useStore.getState().loadTrash();
+              }
+            }}
+            currentView={currentView}
+            todoViewMode={todoViewMode}
+            onTodoViewModeChange={setTodoViewMode}
+            todoShowCompleted={todoShowCompleted}
+            onTodoShowCompletedChange={setTodoShowCompleted}
+            onCreateTodo={handleOpenCreateTodo}
+            calendarCurrentDate={calendarCurrentDate}
+            onCalendarDateChange={setCalendarCurrentDate}
+            calendarShowCompleted={calendarShowCompleted}
+            onCalendarShowCompletedChange={setCalendarShowCompleted}
+            onSelectedDateChange={setSelectedDate}
+            selectedDate={selectedDate}
+            calendarViewMode={calendarViewMode}
+            onCalendarViewModeChange={handleCalendarViewModeChange}
+            sidebarToggle={LIST_PANE_VIEWS.has(currentView)
+              ? { open: visibleSecondarySidebar, onToggle: toggleSecondarySidebar }
+              : null}
+            multiSelectToolbar={multiSelectState.isActive && (
                 <MultiSelectToolbar
                   visible={multiSelectState.isActive}
+                  inline
                   exportNoteIds={multiSelectState.itemType === '笔记' ? multiSelectState.selectedIds : undefined}
                   selectedCount={multiSelectState.selectedCount}
                   totalCount={multiSelectState.totalCount}
@@ -1364,8 +1338,16 @@ function App() {
                     ] : []
                   }
                 />
-              )}
+            )}
+          />
 
+          {/* 主应用区域：左侧栏、二级侧栏、主内容区是放在背景上的三块圆角面板 */}
+          <Box sx={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', gap: `${PANE_GAP}px`, px: `${PANE_GAP}px`, pb: `${PANE_GAP}px` }}>
+            {/* 主侧边栏 */}
+            <Sidebar />
+
+            {/* 工具栏和内容区域 */}
+            <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
               {/* 内容区域 */}
               <Box sx={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0, position: 'relative' }}>
                 {isMobile && visibleSecondarySidebar && currentView !== 'vault' && (
@@ -1398,7 +1380,7 @@ function App() {
 
                 {/* 主内容区域 */}
                 <Box className="flota-view-host" sx={(theme) => ({
-                  ...paneSurfaceSx(theme, paneOpacityValue),
+                  ...liquidGlassSx(theme, { opacity: paneOpacityValue, content: true }),
                   flex: 1,
                   overflow: 'hidden',
                   minWidth: 0,

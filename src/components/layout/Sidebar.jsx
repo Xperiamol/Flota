@@ -371,7 +371,6 @@ const Sidebar = () => {
         paddingBottom: '10px',
         position: 'relative',
         zIndex: 100,
-        boxShadow: 'none',
         overflow: 'visible',
         minHeight: 0,
         flexShrink: 0
