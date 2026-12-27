@@ -1,22 +1,17 @@
 const path = require('path');
 const { EventEmitter } = require('events');
+const { Worker } = require('worker_threads');
 const { isLockedNote, unlockedNoteSql } = require('../../utils/notePrivacy.mjs');
 const TagService = require('../TagService');
+const clipHtml = require('./clipHtml');
 
 const MAX_IMAGES = 40;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 20000;
+const CLIP_WORKER_TIMEOUT_MS = 30000;
 const TRACKING_PARAMS = /^(utm_\w+|spm|from|fbclid|gclid|share_source|share_medium|share_token|scene|srcid|sharer_\w+|clicktime|enterid|ref|ref_src|isappinstalled|timestamp|chksm|mpshare|sessionid)$/i;
 const IMAGE_EXT = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp', 'image/svg+xml': '.svg', 'image/avif': '.avif' };
 const DEFAULT_TAGS = ['剪藏'];
-
-// 常见站点的正文容器：Readability 在这些站点上容易丢内容，优先按选择器截取
-const SITE_RULES = [
-  { host: /(^|\.)mp\.weixin\.qq\.com$/, content: '#js_content', title: '#activity-name', byline: '#js_name' },
-  { host: /(^|\.)zhihu\.com$/, content: '.Post-RichText, .RichContent-inner, .RichText', title: '.Post-Title, .QuestionHeader-title' },
-  { host: /(^|\.)juejin\.cn$/, content: '.article-content', title: '.article-title' },
-  { host: /(^|\.)sspai\.com$/, content: '.article-body, .content', title: '.title' },
-];
 
 class ClipError extends Error {
   constructor(code, message) {
@@ -25,12 +20,83 @@ class ClipError extends Error {
   }
 }
 
-const loadParsers = () => ({
-  parseHTML: require('linkedom').parseHTML,
-  Readability: require('@mozilla/readability').Readability,
-  TurndownService: require('turndown'),
-  gfm: require('turndown-plugin-gfm').gfm,
-});
+const CLIP_WORKER_IDLE_MS = 30000;
+let clipWorker = null;
+let clipWorkerIdleTimer = null;
+let clipTaskSeq = 0;
+const clipPending = new Map();
+
+const toClipError = (err) => (err?.code ? new ClipError(err.code, err.message) : new Error(err?.message || String(err)));
+
+const shutdownClipWorker = (err = null) => {
+  clearTimeout(clipWorkerIdleTimer);
+  clipWorkerIdleTimer = null;
+  const worker = clipWorker;
+  clipWorker = null;
+  if (worker) worker.terminate().catch(() => {});
+  if (err) {
+    for (const entry of clipPending.values()) {
+      clearTimeout(entry.timer);
+      entry.reject(err);
+    }
+    clipPending.clear();
+  }
+};
+
+const scheduleIdleShutdown = () => {
+  clearTimeout(clipWorkerIdleTimer);
+  if (clipPending.size === 0 && clipWorker) {
+    // 队列清空后立刻 unref，避免空闲 worker 阻塞测试或进程退出
+    clipWorker.unref?.();
+    clipWorkerIdleTimer = setTimeout(() => shutdownClipWorker(), CLIP_WORKER_IDLE_MS);
+    clipWorkerIdleTimer.unref?.();
+  }
+};
+
+const ensureClipWorker = () => {
+  if (clipWorker) return clipWorker;
+  const worker = new Worker(path.join(__dirname, 'clipWorker.js'));
+  worker.on('message', ({ id, result, error }) => {
+    const entry = clipPending.get(id);
+    if (!entry) return;
+    clipPending.delete(id);
+    clearTimeout(entry.timer);
+    scheduleIdleShutdown();
+    if (error) entry.reject(toClipError(error));
+    else entry.resolve(result);
+  });
+  worker.on('error', (error) => {
+    if (clipWorker === worker) shutdownClipWorker(toClipError(error));
+  });
+  worker.on('exit', () => {
+    if (clipWorker === worker) shutdownClipWorker(new Error('网页解析进程异常退出'));
+  });
+  worker.unref?.();
+  clipWorker = worker;
+  return worker;
+};
+
+const runHtmlInWorker = (task) => {
+  let worker;
+  try {
+    worker = ensureClipWorker();
+  } catch {
+    try { return Promise.resolve(clipHtml.runClipHtmlTask(task)); }
+    catch (err) { return Promise.reject(toClipError(err)); }
+  }
+  return new Promise((resolve, reject) => {
+    clearTimeout(clipWorkerIdleTimer);
+    worker.ref?.();
+    const id = ++clipTaskSeq;
+    const timer = setTimeout(() => {
+      clipPending.delete(id);
+      shutdownClipWorker(new ClipError('FETCH_FAILED', '网页解析超时'));
+      reject(new ClipError('FETCH_FAILED', '网页解析超时'));
+    }, CLIP_WORKER_TIMEOUT_MS);
+    clipPending.set(id, { resolve, reject, timer });
+    worker.postMessage({ id, task });
+  });
+};
 
 const formatDate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
@@ -132,68 +198,16 @@ class ClipService extends EventEmitter {
    * @returns {{ title: string, byline: string, siteName: string, excerpt: string, cover: string, contentHtml: string }}
    */
   parseHtml(html, pageUrl) {
-    const { parseHTML, Readability } = loadParsers();
-    const { document } = parseHTML(html);
-    const meta = (selector) => document.querySelector(selector)?.getAttribute('content')?.trim() || '';
-    const host = (() => { try { return new URL(pageUrl).hostname; } catch { return ''; } })();
-
-    // 懒加载图片：把 data-src 等提升为 src，否则转换后图片为空
-    document.querySelectorAll('img').forEach((img) => {
-      const lazy = img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('data-actualsrc') || img.getAttribute('data-lazy-src');
-      if (lazy && (!img.getAttribute('src') || /^data:/.test(img.getAttribute('src')))) img.setAttribute('src', lazy);
-    });
-
-    const base = {
-      title: meta('meta[property="og:title"]') || document.querySelector('title')?.textContent?.trim() || '',
-      siteName: meta('meta[property="og:site_name"]') || host,
-      excerpt: meta('meta[property="og:description"]') || meta('meta[name="description"]'),
-      cover: meta('meta[property="og:image"]'),
-      byline: meta('meta[name="author"]'),
-    };
-
-    const rule = SITE_RULES.find((item) => item.host.test(host));
-    if (rule) {
-      const node = document.querySelector(rule.content);
-      if (node && node.textContent.trim().length > 50) {
-        return {
-          ...base,
-          title: (rule.title && document.querySelector(rule.title)?.textContent?.trim()) || base.title,
-          byline: (rule.byline && document.querySelector(rule.byline)?.textContent?.trim()) || base.byline,
-          contentHtml: node.innerHTML,
-        };
-      }
+    try {
+      return clipHtml.parseHtml(html, pageUrl);
+    } catch (error) {
+      if (error?.code) throw new ClipError(error.code, error.message);
+      throw error;
     }
-
-    const article = new Readability(document, { charThreshold: 200 }).parse();
-    if (!article || !article.content || (article.textContent || '').trim().length < 50) {
-      throw new ClipError('NO_CONTENT', '没有识别到正文，可以改用浏览器扩展剪藏，或保存为书签');
-    }
-    return {
-      ...base,
-      title: article.title || base.title,
-      byline: article.byline || base.byline,
-      siteName: article.siteName || base.siteName,
-      excerpt: base.excerpt || article.excerpt || '',
-      contentHtml: article.content,
-    };
   }
 
   htmlToMarkdown(contentHtml, pageUrl) {
-    const { parseHTML, TurndownService, gfm } = loadParsers();
-    // 相对链接转绝对链接
-    const { document } = parseHTML(`<!doctype html><html><body><div id="root">${contentHtml}</div></body></html>`);
-    const root = document.getElementById('root');
-    root.querySelectorAll('img[src]').forEach((img) => {
-      try { img.setAttribute('src', new URL(img.getAttribute('src'), pageUrl).toString()); } catch {}
-    });
-    root.querySelectorAll('a[href]').forEach((a) => {
-      try { a.setAttribute('href', new URL(a.getAttribute('href'), pageUrl).toString()); } catch {}
-    });
-    root.querySelectorAll('script, style, noscript, iframe, form, button, svg').forEach((node) => node.remove());
-
-    const turndown = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced', bulletListMarker: '-', emDelimiter: '*' });
-    turndown.use(gfm);
-    return turndown.turndown(root.innerHTML).replace(/\n{3,}/g, '\n\n').trim();
+    return clipHtml.htmlToMarkdown(contentHtml, pageUrl);
   }
 
   // ==================== 图片本地化 ====================
@@ -287,7 +301,7 @@ class ClipService extends EventEmitter {
     }
 
     let markdown = typeof clip.markdown === 'string' ? clip.markdown : '';
-    if (!markdown && clip.html) markdown = this.htmlToMarkdown(clip.html, clip.url);
+    if (!markdown && clip.html) markdown = await runHtmlInWorker({ mode: 'htmlToMarkdown', html: clip.html, url: clip.url });
     if (kind !== 'bookmark' && !markdown.trim()) throw new ClipError('NO_CONTENT', '剪藏内容为空');
     if (markdown.length > 2 * 1024 * 1024) throw new ClipError('TOO_LARGE', '剪藏内容过大');
 
@@ -357,21 +371,18 @@ class ClipService extends EventEmitter {
     }
     const { html, finalUrl } = await this.fetchText(url);
     if (options.kind === 'bookmark') {
-      const parsed = (() => { try { return this.parseHtml(html, finalUrl); } catch { return null; } })();
-      const { parseHTML } = loadParsers();
-      const { document } = parseHTML(html);
-      const meta = (selector) => document.querySelector(selector)?.getAttribute('content')?.trim() || '';
+      const parsed = await runHtmlInWorker({ mode: 'bookmark', html, url: finalUrl });
       return this.saveClip({
         kind: 'bookmark',
         url: finalUrl,
-        title: parsed?.title || meta('meta[property="og:title"]') || document.querySelector('title')?.textContent?.trim(),
-        siteName: parsed?.siteName || meta('meta[property="og:site_name"]'),
-        excerpt: parsed?.excerpt || meta('meta[name="description"]'),
-        cover: parsed?.cover || meta('meta[property="og:image"]'),
+        title: parsed.title,
+        siteName: parsed.siteName,
+        excerpt: parsed.excerpt,
+        cover: parsed.cover,
         target: options.target,
       }, { ...options, allowDuplicate: true });
     }
-    const parsed = this.parseHtml(html, finalUrl);
+    const parsed = await runHtmlInWorker({ mode: 'article', html, url: finalUrl });
     return this.saveClip({
       kind: 'article',
       url: finalUrl,
@@ -380,7 +391,7 @@ class ClipService extends EventEmitter {
       byline: parsed.byline,
       excerpt: parsed.excerpt,
       cover: parsed.cover,
-      markdown: this.htmlToMarkdown(parsed.contentHtml, finalUrl),
+      markdown: parsed.markdown,
       target: options.target,
     }, { ...options, allowDuplicate: true });
   }

@@ -193,26 +193,31 @@ class TagDAO {
       
       const tagCounts = new Map();
       
-      // 统计每个标签的使用次数
-      for (const note of notes) {
-        if (note.tags) {
-          const tags = note.tags.split(',').map(tag => tag.trim()).filter(tag => tag);
-          for (const tag of tags) {
-            tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
-          }
+      // 统计每个标签的使用次数（避免 5000 次 .split().map().filter() 临时数组分配）
+      for (let i = 0; i < notes.length; i++) {
+        const raw = notes[i].tags;
+        if (!raw) continue;
+        let start = 0;
+        while (start <= raw.length) {
+          const comma = raw.indexOf(',', start);
+          const end = comma === -1 ? raw.length : comma;
+          const tag = raw.slice(start, end).trim();
+          if (tag) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+          if (comma === -1) break;
+          start = comma + 1;
         }
       }
       
-      // 3. 更新标签表中的使用次数
-      const updateStmt = db.prepare('UPDATE tags SET usage_count = ?, updated_at = CURRENT_TIMESTAMP WHERE name = ?');
-      const insertStmt = db.prepare('INSERT OR IGNORE INTO tags (name, usage_count, created_at, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)');
+      // 3. 单条 UPSERT 更新标签表中的使用次数（替代每条标签先 INSERT OR IGNORE 再 UPDATE）
+      const upsertStmt = db.prepare(`
+        INSERT INTO tags (name, usage_count, created_at, updated_at)
+        VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        ON CONFLICT(name) DO UPDATE SET usage_count = excluded.usage_count, updated_at = CURRENT_TIMESTAMP
+      `);
       
       let updatedCount = 0;
       for (const [tagName, count] of tagCounts) {
-        // 先尝试插入（如果标签不存在）
-        insertStmt.run(tagName, count);
-        // 然后更新使用次数
-        const result = updateStmt.run(count, tagName);
+        const result = upsertStmt.run(tagName, count);
         if (result.changes > 0) {
           updatedCount++;
         }

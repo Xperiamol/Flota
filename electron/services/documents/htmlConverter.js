@@ -51,6 +51,9 @@ const createTurndown = () => {
   return turndown
 }
 
+let cachedTurndown = null
+const getTurndown = () => (cachedTurndown ||= createTurndown())
+
 /**
  * @param {string} html
  * @param {{ baseDir?: string, resolveImage?: (src: string) => string|null, budget: import('./textUtils').ImageBudget, preferArticle?: boolean }} options
@@ -92,7 +95,7 @@ const htmlToMarkdown = (input, { baseDir, resolveImage, budget, preferArticle = 
     if (!/^(https?:|mailto:|#)/i.test(href)) a.removeAttribute('href')
   })
 
-  const markdown = createTurndown().turndown(root.innerHTML || '')
+  const markdown = getTurndown().turndown(root.innerHTML || '')
   return { title, markdown: collapseBlankLines(markdown) }
 }
 

@@ -6,6 +6,45 @@
 
 const crypto = require('crypto');
 
+const defaultCollator = new Intl.Collator();
+const STANDARD_TODO_KEYS = new Set([
+  'completed_at', 'completions', 'content', 'created_at', 'deleted_at', 'description',
+  'done', 'due_date', 'end_date', 'focus_time_seconds', 'has_time', 'id', 'is_deleted',
+  'is_important', 'is_recurring', 'is_urgent', 'item_type', 'next_due_date',
+  'parent_todo_id', 'repeat_days', 'repeat_interval', 'repeat_type', 'tags',
+]);
+
+function isStandardFlatTodo(todo) {
+  if (!todo || typeof todo !== 'object' || Array.isArray(todo)) return false;
+  let count = 0;
+  for (const key in todo) {
+    if (!Object.prototype.hasOwnProperty.call(todo, key)) continue;
+    if (key === 'updated_at' || key === 'db_id') continue;
+    if (!STANDARD_TODO_KEYS.has(key)) return false;
+    const value = todo[key];
+    if (value === undefined || (value !== null && typeof value === 'object')) return false;
+    count++;
+  }
+  return count === STANDARD_TODO_KEYS.size;
+}
+
+function sortObjectKeysWithout(obj, excludeKeys) {
+  if (obj === null || typeof obj !== 'object') {
+    return obj;
+  }
+  if (Array.isArray(obj)) {
+    return obj.map(item => sortObjectKeysWithout(item, excludeKeys));
+  }
+  const keys = Object.keys(obj).sort();
+  const sorted = {};
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (excludeKeys.length && excludeKeys.includes(key)) continue;
+    sorted[key] = sortObjectKeysWithout(obj[key], excludeKeys);
+  }
+  return sorted;
+}
+
 /**
  * 计算字符串的 MD5 hash
  * @param {string} content - 内容字符串
@@ -32,14 +71,9 @@ function calculateJsonHash(obj, excludeKeys = []) {
     return calculateHash('');
   }
 
-  // 深度克隆并移除排除的键
-  const cleaned = deepCloneWithoutKeys(obj, excludeKeys);
-
-  // 按键排序后序列化
-  const sorted = sortObjectKeys(cleaned);
-  const jsonString = JSON.stringify(sorted);
-
-  return calculateHash(jsonString);
+  // 单次遍历同时过滤排除键并按 key 排序，避免双倍深拷贝
+  const sorted = sortObjectKeysWithout(obj, excludeKeys);
+  return calculateHash(JSON.stringify(sorted));
 }
 
 /**
@@ -55,15 +89,46 @@ function calculateTodosHash(todos) {
     return calculateHash('[]');
   }
 
-  // 排序并清理（移除非同步字段 db_id、updated_at）
-  const cleaned = todos
-    .map(todo => {
-      const { updated_at, db_id, ...rest } = todo;
-      return rest;
-    })
-    .sort((a, b) => a.id.localeCompare(b.id));
+  // 复用 Intl.Collator 与单态已排序对象字面量，保持与 localeCompare + sortObjectKeys 逐字节一致
+  const sorted = todos.slice().sort((a, b) => defaultCollator.compare(a.id, b.id));
+  const cleaned = new Array(sorted.length);
+  for (let i = 0; i < sorted.length; i++) {
+    const t = sorted[i];
+    if (isStandardFlatTodo(t)) {
+      cleaned[i] = {
+        completed_at: t.completed_at,
+        completions: t.completions,
+        content: t.content,
+        created_at: t.created_at,
+        deleted_at: t.deleted_at,
+        description: t.description,
+        done: t.done,
+        due_date: t.due_date,
+        end_date: t.end_date,
+        focus_time_seconds: t.focus_time_seconds,
+        has_time: t.has_time,
+        id: t.id,
+        is_deleted: t.is_deleted,
+        is_important: t.is_important,
+        is_recurring: t.is_recurring,
+        is_urgent: t.is_urgent,
+        item_type: t.item_type,
+        next_due_date: t.next_due_date,
+        parent_todo_id: t.parent_todo_id,
+        repeat_days: t.repeat_days,
+        repeat_interval: t.repeat_interval,
+        repeat_type: t.repeat_type,
+        tags: t.tags,
+      };
+    } else {
+      const { updated_at, db_id, ...rest } = t;
+      void updated_at;
+      void db_id;
+      cleaned[i] = sortObjectKeys(rest);
+    }
+  }
 
-  return calculateJsonHash(cleaned);
+  return calculateHash(JSON.stringify(cleaned));
 }
 
 /**

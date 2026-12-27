@@ -166,6 +166,8 @@ class SyncEngine extends EventEmitter {
 
     this.isSyncing = true;
     this._syncStartedAt = Date.now();
+    this._manifestCacheActive = true;
+    this._manifestCacheValue = undefined;
     const startTime = Date.now();
 
     try {
@@ -250,6 +252,8 @@ class SyncEngine extends EventEmitter {
       this.emit('syncError', error);
       throw error;
     } finally {
+      this._manifestCacheActive = false;
+      this._manifestCacheValue = undefined;
       this.isSyncing = false;
       // #N4：释放跨进程文件锁
       if (lockAcquired) {
@@ -2184,6 +2188,11 @@ class SyncEngine extends EventEmitter {
    * @private
    */
   loadLocalManifest() {
+    // 同步锁内复用本轮已读取的本地 manifest，避免单轮同步反复读盘解析 5-6 次
+    if (this._manifestCacheActive && this._manifestCacheValue !== undefined) {
+      return this._manifestCacheValue;
+    }
+    let result = null;
     if (fs.existsSync(this.localManifestPath)) {
       try {
         const content = fs.readFileSync(this.localManifestPath, 'utf8');
@@ -2197,9 +2206,10 @@ class SyncEngine extends EventEmitter {
           } catch (e) {
             this.logError('重命名损坏 manifest 失败', e);
           }
-          return null;
+          result = null;
+        } else {
+          result = parsed;
         }
-        return parsed;
       } catch (error) {
         this.logError('加载本地 manifest 失败', error);
         // #N2：解析失败时保留损坏文件，便于诊断；同时返回 null 让上层决定是否阻断
@@ -2208,10 +2218,13 @@ class SyncEngine extends EventEmitter {
           fs.renameSync(this.localManifestPath, corruptPath);
           this.log(`[Manifest] 已将损坏的 cached manifest 重命名为 ${corruptPath}`);
         } catch (_) { /* 忽略重命名失败 */ }
-        return null;
+        result = null;
       }
     }
-    return null;
+    if (this._manifestCacheActive) {
+      this._manifestCacheValue = result;
+    }
+    return result;
   }
 
   /**
@@ -2221,6 +2234,9 @@ class SyncEngine extends EventEmitter {
   saveLocalManifest(manifest) {
     try {
       writeFileAtomicSync(this.localManifestPath, JSON.stringify(manifest, null, 2));
+      if (this._manifestCacheActive) {
+        this._manifestCacheValue = manifest;
+      }
     } catch (error) {
       this.logError('保存本地 manifest 失败', error);
       throw error;

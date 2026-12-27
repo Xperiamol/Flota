@@ -449,6 +449,11 @@ class StorageAdapter {
         normalizedData.completions = JSON.stringify(RepeatUtils.mergeCompletions(localCompletions, cloudCompletions));
       }
 
+      // 整表下载 todos.json 时跳过未变化的条目，避免对数千条相同记录执行无意义 UPDATE + SELECT
+      if (skipChangeLog && this._isTodoUnchanged(existing, normalizedData)) {
+        return;
+      }
+
       // 更新
       this.todoDAO.update(
         existing.db_id || existing.id,
@@ -467,6 +472,30 @@ class StorageAdapter {
         { skipChangeLog }
       );
     }
+  }
+
+  _isTodoUnchanged(existing, next) {
+    return existing.content === next.content &&
+      existing.description === next.description &&
+      existing.tags === next.tags &&
+      (existing.done ? 1 : 0) === next.is_completed &&
+      existing.due_date === next.due_date &&
+      existing.end_date === next.end_date &&
+      existing.focus_time_seconds === next.focus_time_seconds &&
+      existing.is_important === next.is_important &&
+      existing.is_urgent === next.is_urgent &&
+      existing.repeat_type === next.repeat_type &&
+      existing.repeat_days === next.repeat_days &&
+      existing.repeat_interval === next.repeat_interval &&
+      existing.next_due_date === next.next_due_date &&
+      existing.is_recurring === next.is_recurring &&
+      existing.parent_todo_id === next.parent_todo_id &&
+      existing.completions === next.completions &&
+      existing.item_type === next.item_type &&
+      existing.has_time === next.has_time &&
+      existing.is_deleted === next.is_deleted &&
+      this.toSQLiteDateTime(existing.completed_at) === next.completed_at &&
+      this.toSQLiteDateTime(existing.updated_at) === next.updated_at;
   }
 
   /**
