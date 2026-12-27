@@ -6,6 +6,7 @@ import { Add, Check, Close, RadioButtonUnchecked } from '../../common/AppIcons'
 import AppContextMenu from '../../common/AppContextMenu'
 import FlotaFace from '../../common/FlotaFace'
 import PanelIconButton from '../../common/PanelIconButton'
+import { assistantMood } from '../../../utils/timelineAssistant.mjs'
 import { useStore } from '../../../store/useStore'
 import { shortDueLabel, toDateKey } from '../../../utils/todoDisplayUtils'
 import TimeZoneUtils from '../../../utils/timeZoneUtils'
@@ -28,21 +29,38 @@ const typing = keyframes`
 
 const textSx = { fontSize: 14, lineHeight: 1.55, overflowWrap: 'anywhere' }
 const labelSx = { fontSize: 12, color: 'text.secondary' }
-const gridSx = { display: 'grid', gridTemplateColumns: '22px minmax(0, 1fr) auto', columnGap: '8px', alignItems: 'start' }
+const gridSx = { display: 'grid', gridTemplateColumns: 'var(--lead) minmax(0, 1fr) auto', columnGap: '8px', alignItems: 'start' }
 const actionSx = { minWidth: 0, minHeight: 24, p: 0, fontSize: 12 }
 const quietActionSx = { ...actionSx, color: 'text.secondary' }
 const motionQuery = '@media (prefers-reduced-motion: no-preference)'
-const iconSx = { width: 22, height: 22, display: 'grid', placeItems: 'center' }
+// 行高固定 22，表情比它大时上下各溢出一点，中线仍对着第一行字
+const iconSx = { width: 'var(--lead)', height: 22, display: 'grid', placeItems: 'center' }
 const dismissSx = { mr: '-3px', '& svg': { fontSize: 16 } }
 
-const MOODS = { reply: 'calm', pending: 'thinking', followup: 'curious', due: 'attentive', week: 'happy', invite: 'curious' }
+// 同一套极光色：叠在卡片上的薄片和左边的气泡都用它，一眼就知道是 Flota
+const auroraSx = (theme, paper, { fill, edge }) => {
+  const primary = theme.palette.primary.main
+  const second = paper ? '#bf915a' : theme.palette.mode === 'dark' ? '#a690d8' : '#957ac4'
+  return {
+    position: 'relative', isolation: 'isolate',
+    background: `linear-gradient(105deg, ${alpha(primary, fill)}, ${alpha(second, fill * 0.83)} 53%, transparent)`,
+    '&::before': {
+      content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', padding: '1px', pointerEvents: 'none',
+      background: `linear-gradient(105deg, ${alpha(primary, edge)}, ${alpha(second, edge * 0.8)} 55%, ${alpha(second, edge * 0.28)})`,
+      mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', maskComposite: 'exclude',
+    },
+  }
+}
 
-export default function AssistantBubble({ items, glassCard, clock, actions }) {
+export default function AssistantBubble({ items, clock, actions }) {
   const paper = useStore((state) => state.backgroundPattern === 'paper')
-  if (glassCard) {
+  if (items[0].kind !== 'followup') {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.25 }}>
-        <Box sx={{ ...glassCard, borderRadius: '16px', maxWidth: timelineCardWidth, px: 1.5, py: 1.1, minWidth: 0 }}>
+      <Box sx={{ display: 'flex', mb: 1.25 }}>
+        <Box data-assistant-message="" sx={(theme) => ({
+          ...auroraSx(theme, paper, { fill: theme.palette.mode === 'dark' ? 0.16 : 0.1, edge: 0.55 }),
+          borderRadius: '16px', borderBottomLeftRadius: '6px', maxWidth: timelineCardWidth, px: 1.5, py: 1.1, minWidth: 0,
+        })}>
           <Hint item={items[0]} clock={clock} actions={actions} />
         </Box>
       </Box>
@@ -51,21 +69,10 @@ export default function AssistantBubble({ items, glassCard, clock, actions }) {
   const isolate = (event) => event.stopPropagation()
   return (
     <Box data-assistant-layer="" onClick={isolate} onDoubleClick={isolate} onContextMenu={isolate}
-      sx={(theme) => {
-        const primary = theme.palette.primary.main
-        const purple = theme.palette.mode === 'dark' ? '#a690d8' : '#957ac4'
-        const second = paper ? '#bf915a' : purple
-        return {
-          position: 'relative', cursor: 'default', mt: 1, mx: '-7px', mb: 'calc(6px - 8.8px)',
-          p: '6px', borderRadius: '10px', isolation: 'isolate', overflow: 'hidden',
-          background: `linear-gradient(105deg, ${alpha(primary, .12)}, ${alpha(second, .10)} 53%, transparent)`,
-          '&::before': {
-            content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', padding: '1px', pointerEvents: 'none',
-            background: `linear-gradient(105deg, ${alpha(primary, .32)}, ${alpha(second, .22)}, ${alpha(second, .06)})`,
-            mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', maskComposite: 'exclude',
-          },
-        }
-      }}>
+      sx={(theme) => ({
+        ...auroraSx(theme, paper, { fill: 0.12, edge: 0.32 }),
+        cursor: 'default', mt: 1, mx: '-7px', mb: 'calc(6px - 8.8px)', p: '6px', borderRadius: '10px', overflow: 'hidden',
+      })}>
       {items.map((item) => <Hint key={item.id} item={item} actions={actions} />)}
     </Box>
   )
@@ -74,6 +81,7 @@ export default function AssistantBubble({ items, glassCard, clock, actions }) {
 function Hint({ item, clock, actions }) {
   const heading = item.kind === 'due' ? tr('今天要处理的') : item.kind === 'week' ? tr('上周小结') : null
   const canDismiss = item.kind === 'reply' || item.kind === 'week' || item.kind === 'due'
+  const lead = item.kind === 'followup' ? 22 : 28
   const [menu, setMenu] = useState(null)
   const press = useRef(null)
   const cancelPress = () => {
@@ -161,9 +169,9 @@ function Hint({ item, clock, actions }) {
         if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 8) cancelPress()
       }}
       onPointerUp={cancelPress} onPointerCancel={cancelPress}
-      onClickCapture={(event) => { if (menu && !event.target.closest('[role=menu]')) event.stopPropagation() }} sx={{ position: 'relative', isolation: 'isolate', '& + &': { mt: 0.75 } }}>
+      onClickCapture={(event) => { if (menu && !event.target.closest('[role=menu]')) event.stopPropagation() }} sx={{ '--lead': `${lead}px`, position: 'relative', isolation: 'isolate', '& + &': { mt: 0.75 } }}>
       <Box sx={gridSx}>
-        <Box sx={iconSx}><FlotaFace size={22} mood={cheering ? 'happy' : MOODS[item.kind]} playful /></Box>
+        <Box sx={iconSx}><FlotaFace size={lead} mood={cheering ? 'cheer' : assistantMood(item)} playful sx={{ my: '-3px' }} /></Box>
         <Box sx={{ minWidth: 0 }}>
           {heading && (
             <Stack direction="row" spacing={1} alignItems="baseline"
@@ -206,7 +214,7 @@ function Hint({ item, clock, actions }) {
         return (
           <Box key={entry.key} sx={{ ...gridSx, mt: 0.75 }}>
             <ButtonBase disabled={checked} onClick={() => add(entry)} sx={{
-              gridColumn: '1 / 3', display: 'grid', gridTemplateColumns: '22px minmax(0, 1fr)',
+              gridColumn: '1 / 3', display: 'grid', gridTemplateColumns: 'var(--lead) minmax(0, 1fr)',
               gap: '8px', alignItems: 'start', textAlign: 'left', borderRadius: 1,
             }}>
               <Box sx={{ ...iconSx, color: checked ? 'success.main' : 'primary.main' }}>
@@ -222,9 +230,11 @@ function Hint({ item, clock, actions }) {
       })}
       {item.kind === 'due' && item.entries.map((todo) => (
         <Box key={todo.id} sx={{ ...gridSx, mt: 0.75 }}>
-          <PanelIconButton title={tr('完成')} size="sm" onClick={() => { setCheering(true); actions.complete(todo.id, item) }}>
-            <RadioButtonUnchecked />
-          </PanelIconButton>
+          <Box sx={iconSx}>
+            <PanelIconButton title={tr('完成')} size="sm" onClick={() => { setCheering(true); actions.complete(todo.id, item) }}>
+              <RadioButtonUnchecked />
+            </PanelIconButton>
+          </Box>
           <Box>
             <Typography sx={textSx}>{todo.content || todo.title || tr('未命名待办')}</Typography>
             <Typography sx={{ ...labelSx, color: dueTone(todo) }}>{shortDueLabel(todo)}</Typography>
@@ -235,14 +245,14 @@ function Hint({ item, clock, actions }) {
         </Box>
       ))}
       {item.kind === 'week' && (
-        <Box sx={{ ml: '30px', mt: 0.5 }}>
+        <Box sx={{ ml: 'calc(var(--lead) + 8px)', mt: 0.5 }}>
           <Typography sx={textSx}>{[item.written > 0 && tr('记了 {0} 条笔记', item.written), item.done > 0 && tr('办完 {0} 件待办', item.done)].filter(Boolean).join(tr('，'))}</Typography>
           {item.titles.map((title, index) => <Typography key={index} sx={labelSx} noWrap>✓ {title}</Typography>)}
         </Box>
       )}
-      {item.more > 0 && <Typography sx={{ ...labelSx, ml: '30px' }}>{tr('还有 {0} 件', item.more)}</Typography>}
+      {item.more > 0 && <Typography sx={{ ...labelSx, ml: 'calc(var(--lead) + 8px)' }}>{tr('还有 {0} 件', item.more)}</Typography>}
       {actions.notice(item) && (
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ ml: '30px', mt: 0.5 }}>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ ml: 'calc(var(--lead) + 8px)', mt: 0.5 }}>
           <Typography sx={labelSx}>{tr('这类提示已调少')}</Typography>
           <Button sx={actionSx} onClick={setPace('normal', tr('已恢复正常'))}>{tr('恢复')}</Button>
         </Stack>
@@ -254,7 +264,7 @@ function Hint({ item, clock, actions }) {
         { label: tr('今天先收起'), onClick: setPace('today', tr('今天已收起')), hidden: item.kind !== 'due' && item.kind !== 'followup' },
       ]} />
       {shine && <Box aria-hidden onAnimationEnd={() => setShine(false)} sx={{
-        pointerEvents: 'none', position: 'absolute', inset: '8px 0 0 30px', zIndex: -1,
+        pointerEvents: 'none', position: 'absolute', inset: '8px 0 0 calc(var(--lead) + 8px)', zIndex: -1,
         display: 'none', background: 'linear-gradient(105deg, transparent 25%, rgba(185,155,234,.25), transparent 75%)',
         [motionQuery]: { display: 'block', animation: `${sweep} 1100ms ease-in-out both` },
       }} />}

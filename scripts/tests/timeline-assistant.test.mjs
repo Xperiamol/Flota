@@ -4,7 +4,7 @@ import {
   DIGEST_KEY, PREFS_KEY, REPLIES_KEY, buildAssistantItems, buildReplyMessages,
   canRequestReply, canShowDigest, canShowWeek, effectivePace, hintFeedback, recordHint,
   readHintState, setHintPace, undoHintPace, writeHintState,
-  digestAt, parseReply, partitionAssistantItems, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
+  assistantMood, digestAt, parseReply, partitionAssistantItems, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
 } from '../../src/utils/timelineAssistant.mjs'
 
 const now = new Date(2026, 11, 24, 10)
@@ -38,8 +38,8 @@ test('groups follow-ups next to their source and excludes locked or absent sourc
     ['followup', items[0].time + 1], ['reply', items[0].time + 2],
   ])
   const { standalone, bySource } = partitionAssistantItems(cards)
-  assert.deepEqual(standalone, [])
-  assert.deepEqual(bySource.get('note:n1'), cards)
+  assert.deepEqual(standalone, [cards[1]])
+  assert.deepEqual(bySource.get('note:n1'), [cards[0]])
   assert.deepEqual(cards[0].entries.map(({ text }) => text), ['补一下测试', '发一下报价'])
 })
 
@@ -233,4 +233,19 @@ test('undo restores only the pace choice and keeps what was recorded meanwhile',
   assert.deepEqual([due.autoLess, due.manual, due.hiddenDay], [true, undefined, '2026-12-01'])
   assert.deepEqual([due.lastId, due.lastDay, due.seen], ['b', '2026-12-02', ['b']])
   assert.equal(weekly.lastId, 'w')
+})
+
+test('表情跟着内容变', () => {
+  const at = new Date(2026, 11, 24, 10).getTime()
+  const reply = (text, time = at) => assistantMood({ kind: 'reply', text, at: time }, now)
+  assert.equal(reply('和牙医的时间冲突了，要不要挪一个？'), 'worried')
+  assert.equal(reply('要带上身份证吗？'), 'curious')
+  assert.equal(reply('恭喜，终于交付了'), 'cheer')
+  assert.equal(reply('可以先列个提纲'), 'calm')
+  assert.equal(reply('可以先列个提纲', new Date(2026, 11, 24, 23, 30).getTime()), 'sleepy')
+  const due = (...days) => assistantMood({ kind: 'due', entries: days.map((due_date) => ({ due_date })), more: 0 }, now)
+  assert.equal(due('2026-12-24', '2026-12-23'), 'attentive')
+  assert.equal(due('2026-12-21', '2026-12-22', '2026-12-23'), 'worried')
+  assert.equal(assistantMood({ kind: 'week', done: 5 }, now), 'proud')
+  assert.equal(assistantMood({ kind: 'week', done: 1 }, now), 'happy')
 })

@@ -1076,7 +1076,6 @@ const TimelineView = ({ onTodoUpdated }) => {
   }
 
   const glassPanel = { ...glassSx(theme, 'popover'), borderColor: theme.palette.divider }
-  const glassCard = glassSx(theme, 'card')
 
   const handlersRef = useRef(null)
   handlersRef.current = {
@@ -1094,7 +1093,7 @@ const TimelineView = ({ onTodoUpdated }) => {
   ), [])
 
   const renderBubble = (item) => (item.type === 'assistant' ? (
-    <AssistantBubble items={[item]} clock={formatClock(item.time)} glassCard={glassCard} actions={assistant} />
+    <AssistantBubble items={[item]} clock={formatClock(item.time)} actions={assistant} />
   ) : (
     <TimelineBubble
       item={item}

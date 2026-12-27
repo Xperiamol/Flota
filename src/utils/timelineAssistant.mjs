@@ -171,17 +171,42 @@ export function sourceKeyOf(item) {
   return `${item.type === 'todo' ? 'todo' : 'note'}:${id}`
 }
 
+/** 能对原记录动手的提示叠在那张卡片上；Flota 说的话单独成一条，排在左边 */
 export function partitionAssistantItems(items) {
   const standalone = []
   const bySource = new Map()
   for (const item of items) {
-    if (!item.sourceKey) standalone.push(item)
+    if (item.kind !== 'followup') standalone.push(item)
     else {
       if (!bySource.has(item.sourceKey)) bySource.set(item.sourceKey, [])
       bySource.get(item.sourceKey).push(item)
     }
   }
   return { standalone, bySource }
+}
+
+const TROUBLE = /冲突|撞|来不及|赶不上|小心|别忘|忘了|逾期|过期/
+const GOOD_NEWS = /恭喜|太好了|真棒|加油|生日快乐|祝/
+
+/** 按内容给 Flota 选表情，规则与手机版 moodOf 一致 */
+export function assistantMood(item, now = new Date()) {
+  const overdue = (item.entries || []).filter((entry) => entry.due_date && toDateKey(TimeZoneUtils.toDate(entry.due_date)) < toDateKey(now)).length
+  switch (item.kind) {
+    case 'due': return overdue + (item.more || 0) >= 3 ? 'worried' : 'attentive'
+    case 'week': return item.done >= 5 ? 'proud' : 'happy'
+    case 'pending': return 'thinking'
+    case 'followup': return 'curious'
+    case 'invite': return 'wink'
+    case 'reply': {
+      const text = item.text || ''
+      if (TROUBLE.test(text)) return 'worried'
+      if (GOOD_NEWS.test(text)) return 'cheer'
+      if (/[？?]\s*$/.test(text)) return 'curious'
+      const hour = new Date(item.at || item.time).getHours()
+      return hour >= 23 || hour < 6 ? 'sleepy' : 'calm'
+    }
+    default: return 'calm'
+  }
 }
 
 const assistantItem = (kind, key, time, fields = {}) => ({
