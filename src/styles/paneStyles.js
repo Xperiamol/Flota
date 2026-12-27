@@ -59,7 +59,8 @@ export const paneBackgroundSx = (theme) => {
       `radial-gradient(ellipse at top left, ${alpha(primary, dark ? 0.18 : 0.16)}, transparent 62%)`,
       `radial-gradient(ellipse at bottom right, color-mix(in srgb, ${alpha(primary, dark ? 0.16 : 0.14)}, oklch(from ${primary} l calc(c * 0.7) calc(h + 48) / ${dark ? 0.18 : 0.17}) 72%) 0%, transparent 60%)`,
     ].join(', '),
-    backgroundColor: dark ? theme.palette.background.default : theme.palette.background.paper,
+    // 浅色底要比面板深一档，渐变淡出的角落里面板边缘才看得清
+    backgroundColor: dark ? theme.palette.background.default : `color-mix(in srgb, ${primary} 4%, ${theme.palette.background.default})`,
   }
 }
 
