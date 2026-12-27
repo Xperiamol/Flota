@@ -96,10 +96,9 @@ import { notifyAINoteIdsUpdated } from './utils/aiCore/noteRefresh'
 const LIST_PANE_VIEWS = new Set(['notes', 'todo', 'calendar', 'timeline', 'settings', 'plugins', 'ai'])
 
 function App() {
-  const { theme, primaryColor, notes, loadNotes, currentView, initializeSettings, setCurrentView, createNote, batchDeleteNotes, batchCompleteTodos, batchRestoreNotes, batchPermanentDeleteNotes, getAllTags, batchSetTags, selectedNoteId, setSelectedNoteId, updateNoteInList, aiDeleteConvs, aiCommandCenterEnabled, aiCommandCenterOpen, setAiCommandCenterOpen, noteNavigatorOpen, setNoteNavigatorOpen, maskOpacity, backgroundPattern, patternOpacity, wallpaperPath } = useStore(useShallow((state) => ({
+  const { theme, primaryColor, loadNotes, currentView, initializeSettings, setCurrentView, createNote, batchDeleteNotes, batchCompleteTodos, batchRestoreNotes, batchPermanentDeleteNotes, getAllTags, batchSetTags, selectedNoteId, setSelectedNoteId, updateNoteInList, aiDeleteConvs, aiCommandCenterEnabled, aiCommandCenterOpen, setAiCommandCenterOpen, noteNavigatorOpen, setNoteNavigatorOpen, maskOpacity, backgroundPattern, patternOpacity, wallpaperPath } = useStore(useShallow((state) => ({
     theme: state.theme,
     primaryColor: state.primaryColor,
-    notes: state.notes,
     loadNotes: state.loadNotes,
     currentView: state.currentView,
     initializeSettings: state.initializeSettings,
@@ -304,10 +303,10 @@ function App() {
     [resolvedTheme, primaryColor, backgroundPattern, wallpaperPath]
   )
 
-  const noteNavigatorContent = useMemo(
-    () => notes.find(n => n.id === selectedNoteId)?.content || '',
-    [notes, selectedNoteId]
-  )
+  // 只在大纲打开时订阅正文：订阅整个笔记列表的话，每次自动保存整个应用都要重新渲染
+  const noteNavigatorContent = useStore((state) => state.noteNavigatorOpen
+    ? state.notes.find(n => n.id === state.selectedNoteId)?.content || ''
+    : '')
 
   // 让 CSS 可以基于真实主题模式做分支（例如 hljs 暗色高亮覆盖）
   useEffect(() => {
