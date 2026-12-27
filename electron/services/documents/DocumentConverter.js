@@ -77,7 +77,7 @@ const convertDocument = async ({ buffer: input, name, baseDir }) => {
     case 'csv': result = office.csvToMarkdown(buffer, ext); break
     case 'pptx': result = await office.pptxToMarkdown(buffer, { budget }); break
     case 'ole-ppt': result = office.binaryPptToMarkdown(buffer); break
-    case 'odt': case 'odp': result = office.odfToMarkdown(buffer, { budget }); break
+    case 'odt': case 'odp': result = await office.odfToMarkdown(buffer, { budget }); break
     case 'epub': result = office.epubToMarkdown(buffer, { budget }); break
     case 'rtf': result = office.rtfToMarkdown(buffer); break
     case 'pdf': result = await require('./pdfConverter').pdfToMarkdown(buffer); break

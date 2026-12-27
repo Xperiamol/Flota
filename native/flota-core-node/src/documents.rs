@@ -1,5 +1,5 @@
 use crate::task::Background;
-use flota_core::documents::{pptx, ConvertedDocument};
+use flota_core::documents::{odf, pptx, ConvertedDocument};
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
@@ -23,6 +23,16 @@ pub fn pptx_to_markdown(buffer: Buffer) -> AsyncTask<Background<NativeDocumentRe
     let bytes = buffer.to_vec();
     Background::new(move || {
         pptx::pptx_to_markdown(&bytes)
+            .map(NativeDocumentResult::from)
+            .map_err(Error::from_reason)
+    })
+}
+
+#[napi(catch_unwind, js_name = "odfToMarkdown")]
+pub fn odf_to_markdown(buffer: Buffer) -> AsyncTask<Background<NativeDocumentResult>> {
+    let bytes = buffer.to_vec();
+    Background::new(move || {
+        odf::odf_to_markdown(&bytes)
             .map(NativeDocumentResult::from)
             .map_err(Error::from_reason)
     })

@@ -298,6 +298,22 @@ test('ODT：标题层级、空格与列表', async () => {
   assert.equal(result.markdown, '## 总结\n\n两个  空格\n\n- 事项')
 })
 
+test('ODT / ODP：嵌套列表、表格、批注跳过、emoji/CRLF 与损坏文件不崩溃', async () => {
+  const odp = zip({
+    mimetype: 'application/vnd.oasis.opendocument.presentation',
+    'Pictures/a.png': PNG,
+    'content.xml': `<?xml version="1.0"?><office:document-content xmlns:office="o" xmlns:text="t" xmlns:table="tb" xmlns:draw="d" xmlns:xlink="x"><office:body><office:presentation>
+      <draw:page draw:name="封面 &lt;1&gt;"><text:p>1. 中文 🚀<office:annotation><text:p>跳过</text:p></office:annotation><draw:frame><draw:image xlink:href="Pictures/a.png"/></draw:frame></text:p>
+      <table:table><table:table-row><table:table-cell><text:p>A</text:p></table:table-cell><table:table-cell><text:p>B</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell><text:p>x|y\r\nz</text:p></table:table-cell><table:table-cell><text:p/></table:table-cell></table:table-row></table:table>
+      </draw:page></office:presentation></office:body></office:document-content>`,
+  })
+  const { markdown } = await convert(odp, 'slides.odp')
+  assert.match(markdown, /^## 封面 \\<1>\n\n1\\\. 中文 🚀\n\n!\[\]\(data:image\/png;base64,[^\n]+\)\n\n\| A \| B \|\n\| --- \| --- \|\n\| x\\\|y<br>z \|   \|$/)
+  const { odfToMarkdown } = require('../../electron/services/nativeCore')
+  await assert.rejects(() => odfToMarkdown(Buffer.from('corrupt')), /OpenDocument/)
+  await assert.rejects(() => odfToMarkdown(zip({ 'content.xml': '<office:document-content><office:body/></office:document-content>' })), /没有内容/)
+})
+
 test('无法识别与加密文档给出明确错误', async () => {
   await assert.rejects(convert(Buffer.from('just bytes'), 'x.docx'), /无法识别/)
   const container = CFB.utils.cfb_new()

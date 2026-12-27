@@ -200,52 +200,10 @@ const binaryPptToMarkdown = (buffer) => {
 
 // ── OpenDocument：odt / odp（ods 走表格） ──
 
-const odfInline = (node) => Array.from(node.childNodes || []).map((child) => {
-  if (child.nodeType === 3) return child.textContent
-  const name = localName(child)
-  if (name === 's') return ' '.repeat(Number(attr(child, 'c') || 1))
-  if (name === 'tab') return '    '
-  if (name === 'line-break') return '\n'
-  if (name === 'note' || name === 'annotation') return ''
-  return odfInline(child)
-}).join('')
-
-const odfBlocks = (node, zip, budget, depth = 0) => elementChildren(node).flatMap((child) => {
-  const name = localName(child)
-  if (name === 'h') return [`${'#'.repeat(Math.min(6, Number(attr(child, 'outline-level') || 1) + 1))} ${escapeInline(odfInline(child).trim())}`]
-  if (name === 'p') {
-    const images = descendants(child, 'image').map((image) => {
-      const href = attr(image, 'href')
-      const data = href && zip.read(href)
-      const src = data && budget.dataUrl(data, mimeOfName(href))
-      return src ? `![](${src})` : ''
-    }).filter(Boolean)
-    const text = odfInline(child).trim()
-    return [text ? escapeLine(text) : '', ...images].filter(Boolean)
-  }
-  if (name === 'list') {
-    return [descendants(child, 'list-item').filter((item) => item.parentNode === child).map((item) => {
-      const [first, ...rest] = odfBlocks(item, zip, budget, depth + 1)
-      return [`${'  '.repeat(depth)}- ${first || ''}`, ...rest].join('\n')
-    }).join('\n')]
-  }
-  if (name === 'table') return [markdownTable(descendants(child, 'table-row').map((row) => descendants(row, 'table-cell').map((cell) => descendants(cell, 'p').map(odfInline).join('\n'))))]
-  if (name === 'page') {
-    const title = attr(child, 'name')
-    return [`## ${escapeInline(title || '幻灯片')}`, ...odfBlocks(child, zip, budget, depth)]
-  }
-  if (['section', 'frame', 'text-box', 'custom-shape', 'g', 'presentation', 'text', 'body'].includes(name)) return odfBlocks(child, zip, budget, depth)
-  return []
-})
-
-const odfToMarkdown = (buffer, { budget }) => {
-  const zip = zipOf(buffer)
-  const content = zip.text('content.xml')
-  if (!content) throw new Error('不是有效的 OpenDocument 文件')
-  const body = descendants(xmlDocument(content), 'body')[0]
-  const blocks = odfBlocks(body, zip, budget).filter(Boolean)
-  if (!blocks.length) throw new Error('文档里没有内容')
-  return { markdown: blocks.join('\n\n') }
+const odfToMarkdown = async (buffer, { budget } = {}) => {
+  const { markdown, skippedImages } = await require('../nativeCore').odfToMarkdown(Buffer.from(buffer))
+  if (budget && skippedImages) budget.skipped += skippedImages
+  return { markdown }
 }
 
 // ── EPUB ──
