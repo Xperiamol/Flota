@@ -4,22 +4,19 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '
 import { usePrefsStore } from '../../store/usePrefsStore'
 
 // 随版本一起改，详细说明在 CHANGELOG.md。
-const VERSION = '4.9.0'
+const VERSION = '4.10.0'
 const SEEN_KEY = 'flota.whatsNewSeen'
 const SECTIONS = [
   [tr('新功能'), [
-    tr('笔记可以分享为图片或文字，长图按段落分张。'),
-    tr('Flota 的话移到时间轴左边，每类提示可单独调频率。'),
-    tr('笔记搜索多出「意思相近」一组（需开启检索索引和向量模型）。'),
-    tr('侧栏、待办和日历视图可以记住上次的状态。'),
-    tr('窗口顶部并成一行，英文界面补全。'),
+    tr('记下一条，Flota 会给看法、解答疑问或建议第一步。'),
+    tr('可以结合以前的记录，指出前后矛盾和时间冲突。'),
+    tr('晚间回顾聊聊当天，每周发现找出反复提到的事。'),
+    tr('建议的步骤点一下变成待办，也可以接着聊。'),
+    tr('以上默认关闭，在时间轴的「Flota 的消息」菜单里打开。'),
   ]],
-  [tr('问题修复'), [
-    tr('列表多选选中看不见的笔记，数量对不上。'),
-    tr('导入 CSV 时，带换行的笔记被拆成好几条。'),
-    tr('云端索引有一条损坏，整次同步就中断。'),
-    tr('后台刷新时，搜索结果变回全部笔记。'),
-    tr('深色模式下部分文字和标签看不清。'),
+  [tr('优化'), [
+    tr('「Flota 的消息」菜单分成两组，看得出哪些会用到 AI。'),
+    tr('节日装饰统一在设置里开关。'),
   ]],
 ]
 
