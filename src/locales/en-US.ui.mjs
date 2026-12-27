@@ -1254,7 +1254,7 @@ export default {
   "↑↓ 导航 · Enter 执行 · Esc 关闭": "↑↓ move · Enter run · Esc close",
   "支持内置与插件命令": "Built-in and plugin commands",
   "关闭多选": "Exit selection",
-  "已选择 {0} 个{1}": "{0} {1} selected",
+  "已选择 {0} 个{1}": "Selected {1}: {0}",
   "取消全选": "Deselect all",
   "设置标签": "Set tags",
   "无标题": "Untitled",
