@@ -19,13 +19,7 @@ import {
   InputAdornment,
   Skeleton,
   Fade,
-  CircularProgress,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogContentText,
-  DialogActions,
-  Button
+  CircularProgress
 } from '@mui/material'
 import {
   Delete as DeleteIcon,
@@ -54,7 +48,6 @@ import zhCN from '../../locales/zh-CN'
 const {
   filters: { placeholder }
 } = zhCN;
-import MultiSelectToolbar from '../layout/MultiSelectToolbar'
 import { useDragAnimation } from '../../hooks/useDragAnimation'
 import { useError } from '../common/ErrorProvider'
 import logger from '../../utils/logger'
@@ -93,10 +86,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     deleteNote,
     createNote,
     restoreNote,
-    togglePinNote,
-    batchDeleteNotes,
-    batchRestoreNotes,
-    batchPermanentDeleteNotes
+    togglePinNote
   } = useStore(useShallow((state) => ({
     notes: state.notes,
     relatedNoteIds: state.relatedNoteIds,
@@ -110,9 +100,6 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     createNote: state.createNote,
     restoreNote: state.restoreNote,
     togglePinNote: state.togglePinNote,
-    batchDeleteNotes: state.batchDeleteNotes,
-    batchRestoreNotes: state.batchRestoreNotes,
-    batchPermanentDeleteNotes: state.batchPermanentDeleteNotes,
   })))
 
   const [showEmpty, setShowEmpty] = useState(false)
@@ -126,13 +113,6 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
   const [selectedTimeFilters, setSelectedTimeFilters] = useState([]) // ['today','7d','30d']
   const [selectedTypeFilters, setSelectedTypeFilters] = useState([]) // ['markdown','whiteboard']
   const [permanentDeleteConfirm, setPermanentDeleteConfirm] = useState(false)
-  const [batchPermanentDeleteConfirm, setBatchPermanentDeleteConfirm] = useState(false)
-  const [confirmDialog, setConfirmDialog] = useState({ 
-    open: false, 
-    type: '', // 'restore' | 'delete'
-    count: 0, 
-    ids: [] 
-  })
   const filterAnchorRef = useRef(null)
 
   // 添加ref防止重复加载
@@ -526,47 +506,6 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
   }, [selectedNote, handleMenuClose, showError])
 
   // 批量操作处理函数
-  const handleBatchRestore = useCallback(async (selectedIds) => {
-    if (selectedIds.length === 0) return
-    setConfirmDialog({ open: true, type: 'restore', count: selectedIds.length, ids: selectedIds })
-  }, [])
-
-  const handleBatchDelete = useCallback(async (selectedIds) => {
-    if (selectedIds.length === 0) return
-    setConfirmDialog({ open: true, type: 'delete', count: selectedIds.length, ids: selectedIds })
-  }, [])
-
-  const handleConfirmAction = useCallback(async () => {
-    const { type, ids } = confirmDialog
-    setConfirmDialog({ open: false, type: '', count: 0, ids: [] })
-    
-    const result = type === 'restore' 
-      ? await batchRestoreNotes(ids)
-      : await batchDeleteNotes(ids, { nextNoteId: selectionAfterRemoval(filteredNotes, selectedNoteId, ids) })
-    
-    if (result.success) {
-      multiSelect.clearSelection()
-    }
-  }, [confirmDialog, batchRestoreNotes, batchDeleteNotes, multiSelect, filteredNotes, selectedNoteId])
-
-  const handleBatchPermanentDelete = useCallback(async (selectedIds) => {
-    if (selectedIds.length === 0) return
-
-    if (!batchPermanentDeleteConfirm) {
-      setBatchPermanentDeleteConfirm(true)
-      setTimeout(() => setBatchPermanentDeleteConfirm(false), 3000)
-    } else {
-      const canDelete = await ensureDeleteSynced()
-      if (!canDelete) {
-        setBatchPermanentDeleteConfirm(false)
-        return
-      }
-
-      const result = await batchPermanentDeleteNotes(selectedIds)
-      if (result.success) multiSelect.clearSelection()
-      setBatchPermanentDeleteConfirm(false)
-    }
-  }, [batchPermanentDeleteNotes, batchPermanentDeleteConfirm, multiSelect, ensureDeleteSynced])
 
   const handleClearSearch = useCallback(() => {
     setLocalSearchQuery('')
@@ -604,14 +543,15 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     },
     onContextMenu: (e, note) => {
       const { multiSelect: ms, handleMenuClick: openMenu } = rowHandlersRef.current
-      ms.handleContextMenu(e, note.id, ms.isMultiSelectMode, () => openMenu(e, note))
+      ms.handleContextMenu(e, () => openMenu(e, note))
     },
     onMouseDown: (e, note) => {
       const { multiSelect: ms, dragHandler: drag } = rowHandlersRef.current
-      // 只在非多选模式下启用拖拽
-      if (!ms.isMultiSelectMode && e.button === 0) drag.handleDragStart(e, note)
+      // 多选时和按着修饰键点选时不拖到独立窗口
+      if (!ms.isMultiSelectMode && e.button === 0 && !e.metaKey && !e.ctrlKey) drag.handleDragStart(e, note)
     },
     onMenuClick: (e, note) => rowHandlersRef.current.handleMenuClick(e, note),
+    onSelectDown: (e, note) => rowHandlersRef.current.multiSelect.startDragSelect(e, note.id),
   }), [])
 
   // 渲染加载状态
@@ -789,40 +729,6 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
           />
         </FilterPopover>
       </Box>
-
-      {/* 多选工具栏 */}
-      {multiSelect.isMultiSelectMode && (
-        <MultiSelectToolbar
-          selectedCount={multiSelect.selectedIds.length}
-          totalCount={filteredNotes.length}
-          itemType="笔记"
-          onSelectAll={() => multiSelect.selectAll(filteredNotes)}
-          onSelectNone={multiSelect.selectNone}
-          onDelete={showDeleted ? undefined : handleBatchDelete}
-          onClose={multiSelect.exitMultiSelectMode}
-          customActions={showDeleted ? [
-            {
-              label: t('notes.batchRestore'),
-              icon: <RestoreIcon />,
-              onClick: () => handleBatchRestore(multiSelect.selectedIds),
-              color: 'primary'
-            },
-            {
-              label: batchPermanentDeleteConfirm ? t('notes.confirmDelete') : t('notes.permanentDelete'),
-              icon: <DeleteForeverIcon />,
-              onClick: () => handleBatchPermanentDelete(multiSelect.selectedIds),
-              color: batchPermanentDeleteConfirm ? 'error' : 'inherit',
-              sx: batchPermanentDeleteConfirm ? {
-                backgroundColor: 'error.main',
-                color: 'error.contrastText',
-                '&:hover': {
-                  backgroundColor: 'error.dark'
-                }
-              } : {}
-            }
-          ] : []}
-        />
-      )}
 
       {/* 笔记列表 */}
       <Box sx={{
@@ -1012,32 +918,6 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
           )}
       </Menu >
 
-      {/* 批量操作确认对话框 */}
-      <Dialog 
-        open={confirmDialog.open} 
-        onClose={() => setConfirmDialog({ open: false, type: '', count: 0, ids: [] })} 
-        maxWidth="xs" 
-        fullWidth
-      >
-        <DialogTitle>
-          {confirmDialog.type === 'restore' ? '确认恢复' : '确认删除'}
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            确定要{confirmDialog.type === 'restore' ? '恢复' : '删除'} {confirmDialog.count} 个笔记吗？
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDialog({ open: false, type: '', count: 0, ids: [] })}>取消</Button>
-          <Button 
-            onClick={handleConfirmAction} 
-            color={confirmDialog.type === 'restore' ? 'primary' : 'error'} 
-            variant="contained"
-          >
-            确认
-          </Button>
-        </DialogActions>
-      </Dialog>
     </Box >
   )
 }

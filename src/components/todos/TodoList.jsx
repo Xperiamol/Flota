@@ -901,7 +901,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
         }}
         onMouseDown={(e) => {
           // 只在非多选模式下且有待办事项时启用拖拽
-          if (!multiSelect.isMultiSelectMode && todos.length > 0 && e.button === 0) {
+          if (!multiSelect.isMultiSelectMode && todos.length > 0 && e.button === 0 && !e.metaKey && !e.ctrlKey) {
             // 检查是否点击在列表项上，而不是在具体的按钮或输入框上
             const target = e.target;
             const isClickOnListArea = target.closest('.MuiList-root') &&
@@ -927,6 +927,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
               <Fade key={todo.id} in timeout={200}>
                 <ListItem
                   data-todo-id={todo.id}
+                  data-select-id={todo.id}
                   disablePadding
                   sx={{
                     mb: 0.5,
@@ -940,12 +941,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                 >
                   <ListItemButton
                     onClick={(e) => multiSelect.handleClick(e, todo.id, () => handleTodoClick(todo))}
-                    onContextMenu={(e) => multiSelect.handleContextMenu(
-                      e,
-                      todo.id,
-                      multiSelect.isMultiSelectMode,
-                      () => handleMenuClick(e, todo)
-                    )}
+                    onContextMenu={(e) => multiSelect.handleContextMenu(e, () => handleMenuClick(e, todo))}
                     selected={multiSelect.isMultiSelectMode && multiSelect.isSelected(todo.id)}
                     sx={{
                       width: '100%',
@@ -1001,81 +997,86 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                     }}
                   >
                     {multiSelect.isMultiSelectMode && (
-                      <ListItemIcon sx={{ minWidth: 30 }}>
+                      <ListItemIcon sx={{ minWidth: 30 }}
+                        onMouseDown={(e) => multiSelect.startDragSelect(e, todo.id)}
+                        onClick={(e) => e.stopPropagation()}>
                         <Checkbox
                           checked={multiSelect.isSelected(todo.id)}
+                          tabIndex={-1}
                           size="small"
-                          sx={{ p: 0.5 }}
+                          sx={{ p: 0.5, pointerEvents: 'none' }}
                         />
                       </ListItemIcon>
                     )}
-                    <ListItemIcon sx={{
-                      ...completionSlotSx,
-                      position: 'absolute',
-                      left: multiSelect.isMultiSelectMode ? 36 : 4,
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      minWidth: 0,
-                      width: COMPLETION_BUTTON_SIZE,
-                      zIndex: 3
-                    }}>
-                      {(subtasksByParent[todo.sync_id] || []).length > 0 ? (
-                        <SubtaskExpandButton
-                          subtasks={subtasksByParent[todo.sync_id] || []}
-                          expanded={expandedSubtaskParents.has(todo.sync_id)}
-                          onToggle={() => toggleSubtasksExpanded(todo.sync_id)}
-                          size={COMPLETION_BUTTON_SIZE}
-                        />
-                      ) : isFutureRecurringTodo(todo) ? (
-                        <IconButton className="row-inline-action" size="small" disabled sx={completionButtonSx}>
-                          <ScheduleIcon sx={{ ...completionIconSx, color: 'text.disabled' }} />
-                        </IconButton>
-                      ) : (
-                      <IconButton
-                        className="row-inline-action"
-                        size="small"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggleComplete(todo);
-                        }}
-                        aria-label="切换完成状态"
-                        sx={{
-                          ...completionButtonSx,
-                          position: 'relative',
-                          transition: createTransitionString(ANIMATIONS.stateChange),
-                          zIndex: 2,
-                          ...(pendingComplete.has(todo.id) && {
-                            backgroundColor: 'warning.light',
-                            '&:hover': {
-                              backgroundColor: 'warning.main'
-                            }
-                          })
-                        }}
-                      >
-                        {todo.completed ? (
-                          <CheckCircleIcon sx={{ ...completionIconSx, color: 'success.main' }} />
-                        ) : pendingComplete.has(todo.id) ? (
-                          <RadioButtonUncheckedIcon
-                            sx={{
-                              ...completionIconSx,
-                              color: 'warning.main',
-                              animation: createAnimationString(ANIMATIONS.pulse)
-                            }}
+                    {!multiSelect.isMultiSelectMode && (
+                      <ListItemIcon sx={{
+                        ...completionSlotSx,
+                        position: 'absolute',
+                        left: 4,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        minWidth: 0,
+                        width: COMPLETION_BUTTON_SIZE,
+                        zIndex: 3
+                      }}>
+                        {(subtasksByParent[todo.sync_id] || []).length > 0 ? (
+                          <SubtaskExpandButton
+                            subtasks={subtasksByParent[todo.sync_id] || []}
+                            expanded={expandedSubtaskParents.has(todo.sync_id)}
+                            onToggle={() => toggleSubtasksExpanded(todo.sync_id)}
+                            size={COMPLETION_BUTTON_SIZE}
                           />
-                        ) : celebratingTodos.has(todo.id) ? (
-                          <CheckCircleIcon
-                            sx={{
-                              ...completionIconSx,
-                              color: 'success.main',
-                              filter: 'drop-shadow(0 0 8px rgba(76, 175, 80, 0.6))'
-                            }}
-                          />
+                        ) : isFutureRecurringTodo(todo) ? (
+                          <IconButton className="row-inline-action" size="small" disabled sx={completionButtonSx}>
+                            <ScheduleIcon sx={{ ...completionIconSx, color: 'text.disabled' }} />
+                          </IconButton>
                         ) : (
-                          <RadioButtonUncheckedIcon sx={{ ...completionIconSx, color: 'text.secondary' }} />
+                        <IconButton
+                          className="row-inline-action"
+                          size="small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleComplete(todo);
+                          }}
+                          aria-label="切换完成状态"
+                          sx={{
+                            ...completionButtonSx,
+                            position: 'relative',
+                            transition: createTransitionString(ANIMATIONS.stateChange),
+                            zIndex: 2,
+                            ...(pendingComplete.has(todo.id) && {
+                              backgroundColor: 'warning.light',
+                              '&:hover': {
+                                backgroundColor: 'warning.main'
+                              }
+                            })
+                          }}
+                        >
+                          {todo.completed ? (
+                            <CheckCircleIcon sx={{ ...completionIconSx, color: 'success.main' }} />
+                          ) : pendingComplete.has(todo.id) ? (
+                            <RadioButtonUncheckedIcon
+                              sx={{
+                                ...completionIconSx,
+                                color: 'warning.main',
+                                animation: createAnimationString(ANIMATIONS.pulse)
+                              }}
+                            />
+                          ) : celebratingTodos.has(todo.id) ? (
+                            <CheckCircleIcon
+                              sx={{
+                                ...completionIconSx,
+                                color: 'success.main',
+                                filter: 'drop-shadow(0 0 8px rgba(76, 175, 80, 0.6))'
+                              }}
+                            />
+                          ) : (
+                            <RadioButtonUncheckedIcon sx={{ ...completionIconSx, color: 'text.secondary' }} />
+                          )}
+                        </IconButton>
                         )}
-                      </IconButton>
-                      )}
-                    </ListItemIcon>
+                      </ListItemIcon>
+                    )}
 
                     <ListItemText
                       primary={
@@ -1156,28 +1157,30 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                       alignItems: 'center',
                       zIndex: 3
                     }}>
-                      <IconButton
-                        className="row-inline-action"
-                        size="small"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          handleMenuClick(e, todo);
-                        }}
-                        aria-label="更多操作"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                        }}
-                        sx={{
-                          width: 28,
-                          height: 28,
-                          p: 0,
-                          color: 'text.primary'
-                        }}
-                      >
-                        <MoreVertIcon fontSize="small" />
-                      </IconButton>
+                      {!multiSelect.isMultiSelectMode && (
+                        <IconButton
+                          className="row-inline-action"
+                          size="small"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleMenuClick(e, todo);
+                          }}
+                          aria-label="更多操作"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          sx={{
+                            width: 28,
+                            height: 28,
+                            p: 0,
+                            color: 'text.primary'
+                          }}
+                        >
+                          <MoreVertIcon fontSize="small" />
+                        </IconButton>
+                      )}
                     </Box>
                   </ListItemButton>
                   <Collapse
@@ -1190,7 +1193,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                       busyIds={subtaskBusyIds}
                       compact
                       onToggle={(subtask) => handleToggleSubtask(todo.sync_id, subtask)}
-                      sx={{ ml: multiSelect.isMultiSelectMode ? 5 : 1.25, mr: 1.25 }}
+                      sx={{ ml: multiSelect.isMultiSelectMode ? 5 : 1.25, mr: 1.25, ...(multiSelect.isMultiSelectMode && { pointerEvents: 'none' }) }}
                     />
                   </Collapse>
                 </ListItem>

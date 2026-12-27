@@ -40,6 +40,7 @@ const NoteRow = memo(function NoteRow({
       component={component}
       disablePadding
       data-menu-open={menuOpen}
+      data-select-id={note.id}
       sx={{
         mb: 0.5,
         position: 'relative',
@@ -94,11 +95,14 @@ const NoteRow = memo(function NoteRow({
         })}
       >
         {multiSelectMode && (
-          <ListItemIcon sx={{ minWidth: 30 }}>
+          <ListItemIcon sx={{ minWidth: 30 }}
+            onMouseDown={(e) => actions.onSelectDown(e, note)}
+            onClick={(e) => e.stopPropagation()}>
             <Checkbox
               checked={checked}
+              tabIndex={-1}
               size="small"
-              sx={{ p: 0.5 }}
+              sx={{ p: 0.5, pointerEvents: 'none' }}
             />
           </ListItemIcon>
         )}
