@@ -1,6 +1,6 @@
 import { tr, locale } from '../../utils/tr.mjs'
 import { useState } from 'react'
-import { Divider, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material'
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material'
 import { Check } from '../common/AppIcons'
 import { buildExportHtml } from '../../utils/noteExport'
 import { plainText, redactPrivateLinks } from '../../utils/noteShare.mjs'
@@ -17,6 +17,27 @@ const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform
  */
 export default function NoteShareMenu({ anchorEl, onClose, loadNote, children }) {
   const [heading, setHeading] = useState(() => localStorage.getItem(HEADING_KEY) !== 'false')
+
+  // 超长笔记复制不了时，留着排好版的内容给「系统分享 / 导出图片」用
+  const [tooLong, setTooLong] = useState(null)
+
+  const sendImage = async (target, payload) => {
+    const result = await window.electronAPI.notes.shareImage({ target, ...payload })
+    if (result?.pages) setTooLong({ ...payload, pages: result.pages })
+    else if (result?.canceled) return
+    else if (!result?.success) throw new Error(result?.error || tr('分享失败'))
+    else if (target === 'clipboard') notifySuccess(tr('已复制图片'))
+    else if (target === 'file') notifySuccess(tr('已导出 {0} 张图片', result.count))
+  }
+
+  const sendTooLong = async (target) => {
+    setTooLong(null)
+    try {
+      await sendImage(target, { title: tooLong.title, html: tooLong.html })
+    } catch (error) {
+      notifyError(error?.message || tr('分享失败'))
+    }
+  }
 
   const share = async (target) => {
     onClose()
@@ -37,9 +58,7 @@ export default function NoteShareMenu({ anchorEl, onClose, loadNote, children })
         { ...note, title: shownTitle, theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light' },
         { card: { heading, date: parseNoteDate(note.created_at)?.toLocaleDateString(locale(), { dateStyle: 'long' }) } },
       )
-      const result = await window.electronAPI.notes.shareImage({ target, title: shownTitle || tr('笔记'), html })
-      if (!result?.success) throw new Error(result?.error || tr('分享失败'))
-      if (target === 'clipboard') notifySuccess(tr('已复制图片'))
+      await sendImage(target, { title: shownTitle || tr('笔记'), html })
     } catch (error) {
       notifyError(error?.message || tr('分享失败'))
     }
@@ -51,6 +70,7 @@ export default function NoteShareMenu({ anchorEl, onClose, loadNote, children })
   }
 
   return (
+    <>
     <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={onClose}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
@@ -63,5 +83,17 @@ export default function NoteShareMenu({ anchorEl, onClose, loadNote, children })
       </MenuItem>
       {children && [<Divider key="divider" />, children]}
     </Menu>
+    <Dialog open={Boolean(tooLong)} onClose={() => setTooLong(null)} maxWidth="xs" fullWidth>
+      <DialogTitle sx={{ fontSize: 16, fontWeight: 700, pb: 1 }}>{tr('笔记太长，一张图放不下')}</DialogTitle>
+      <DialogContent sx={{ pb: 1 }}>
+        <DialogContentText sx={{ fontSize: 14 }}>{tr('会按段落分成 {0} 张。', tooLong?.pages)}</DialogContentText>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={() => setTooLong(null)} color="inherit" sx={{ color: 'text.secondary' }}>{tr('取消')}</Button>
+        <Button onClick={() => sendTooLong('file')} variant={isMac ? 'text' : 'contained'} disableElevation>{tr('导出图片')}</Button>
+        {isMac && <Button onClick={() => sendTooLong('system')} variant="contained" disableElevation autoFocus>{tr('系统分享')}</Button>}
+      </DialogActions>
+    </Dialog>
+    </>
   )
 }

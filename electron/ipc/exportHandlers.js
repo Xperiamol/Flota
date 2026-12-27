@@ -3,6 +3,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { writeZip } = require('../services/archive')
+const { sharePages, measureShareCard, showSharePage } = require('../utils/sharePages')
 
 // 笔记导出：Markdown / HTML 直接落盘；PDF / PNG 用离屏窗口渲染自包含 HTML 后导出。
 // 渲染层已把图片内联为 base64、并把 CSS 一起拼进 html，所以离屏窗口无需额外协议/资源。
@@ -87,25 +88,30 @@ const exportPng = async (html, filePath) => {
 // 分享图片固定 1080 宽：用设备模拟指定缩放，结果不随屏幕是否 Retina 变化，也不受屏幕高度限制
 const SHARE_WIDTH = 540
 const SHARE_MAX_HEIGHT = 8000
-const renderShareImage = (html) => renderInOffscreenWindow(html, async (win) => {
+const renderShareImages = (html) => renderInOffscreenWindow(html, async (win) => {
   const cdp = win.webContents.debugger
   cdp.attach()
   const emulate = (height) => cdp.sendCommand('Emulation.setDeviceMetricsOverride',
     { width: SHARE_WIDTH, height, deviceScaleFactor: 2, mobile: false })
+  const run = (script) => win.webContents.executeJavaScript(script)
   await emulate(100)
-  const height = await win.webContents.executeJavaScript(
-    'Math.ceil(document.querySelector(".export-root").getBoundingClientRect().bottom + 32)'
-  )
-  if (height > SHARE_MAX_HEIGHT) throw new Error('图片太长，换成文字试试')
-  await emulate(height)
-  const { data } = await cdp.sendCommand('Page.captureScreenshot', {
-    format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: SHARE_WIDTH, height, scale: 1 },
-  })
-  return Buffer.from(data, 'base64')
+  const { total, chrome, blocks, solids } = await run(`(${measureShareCard})()`)
+  const pages = sharePages(total, SHARE_MAX_HEIGHT - chrome, blocks, solids)
+  const images = []
+  for (const page of pages) {
+    if (pages.length > 1) await run(`(${showSharePage})(${JSON.stringify(page)})`)
+    const height = await run('Math.ceil(document.querySelector(".export-root").getBoundingClientRect().bottom + 32)')
+    await emulate(height)
+    const { data } = await cdp.sendCommand('Page.captureScreenshot', {
+      format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: SHARE_WIDTH, height, scale: 1 },
+    })
+    images.push(Buffer.from(data, 'base64'))
+  }
+  return images
 })
 
 // 系统分享只收文件路径；接收方何时读完无从得知，所以留到下次分享时清理一天前的
-const writeShareFile = async (title, data) => {
+const writeShareFiles = async (title, images) => {
   const root = path.join(app.getPath('temp'), 'flota-share')
   await fs.promises.mkdir(root, { recursive: true })
   for (const name of await fs.promises.readdir(root)) {
@@ -113,9 +119,39 @@ const writeShareFile = async (title, data) => {
     const stat = await fs.promises.stat(dir).catch(() => null)
     if (stat && Date.now() - stat.mtimeMs > 86400000) await fs.promises.rm(dir, { recursive: true, force: true })
   }
-  const file = path.join(await fs.promises.mkdtemp(path.join(root, 's-')), `${sanitizeFileName(title)}.png`)
-  await fs.promises.writeFile(file, data)
-  return file
+  const dir = await fs.promises.mkdtemp(path.join(root, 's-'))
+  return Promise.all(images.map(async (data, index) => {
+    const suffix = images.length > 1 ? `-${index + 1}` : ''
+    const file = path.join(dir, `${sanitizeFileName(title)}${suffix}.png`)
+    await fs.promises.writeFile(file, data)
+    return file
+  }))
+}
+
+// 保存框只替用户确认过它显示的那个文件名，多张时另编号的文件遇到同名就往后挪，不覆盖
+const saveShareImages = async (window, title, images) => {
+  const { canceled, filePath } = await dialog.showSaveDialog(window, {
+    defaultPath: `${sanitizeFileName(title)}.png`,
+    filters: [{ name: FORMAT_META.png.filterName, extensions: ['png'] }],
+  })
+  if (canceled || !filePath) return { success: false, canceled: true }
+  if (images.length === 1) {
+    await fs.promises.writeFile(filePath, images[0])
+    return { success: true, count: 1 }
+  }
+  const stem = filePath.replace(/\.png$/i, '')
+  let number = 1
+  for (const data of images) {
+    for (;;) {
+      try {
+        await fs.promises.writeFile(`${stem}-${number++}.png`, data, { flag: 'wx' })
+        break
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error
+      }
+    }
+  }
+  return { success: true, count: images.length }
 }
 
 const sanitizeBundleEntryName = (displayName, sourceName) => {
@@ -222,12 +258,15 @@ const exportBundle = async ({ title, html, markdown, attachments }, filePath) =>
 const registerExportHandlers = () => {
   ipcMain.handle('note:share-image', async (event, { target, title, html } = {}) => {
     try {
-      const data = await renderShareImage(html)
+      const images = await renderShareImages(html)
+      const window = BrowserWindow.fromWebContents(event.sender)
+      if (target === 'file') return await saveShareImages(window, title, images)
       if (target === 'clipboard') {
-        clipboard.writeImage(nativeImage.createFromBuffer(data))
+        // 剪贴板只放得下一张，交给界面让用户换个去处
+        if (images.length > 1) return { success: false, pages: images.length }
+        clipboard.writeImage(nativeImage.createFromBuffer(images[0]))
       } else {
-        const filePath = await writeShareFile(title, data)
-        new ShareMenu({ filePaths: [filePath] }).popup({ window: BrowserWindow.fromWebContents(event.sender) })
+        new ShareMenu({ filePaths: await writeShareFiles(title, images) }).popup({ window })
       }
       return { success: true }
     } catch (error) {
