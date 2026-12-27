@@ -819,15 +819,10 @@ class DatabaseManager {
       `);
       
       // 2. 置顶笔记快速查询
+      // 两列都要倒序才能直接按 ORDER BY is_pinned DESC, updated_at DESC 取，旧索引方向不对，只能全表排序
       this.db.exec(`
-        CREATE INDEX IF NOT EXISTS idx_notes_pinned 
-        ON notes(is_deleted, is_pinned, updated_at DESC)
-      `);
-
-      // 2b. 默认笔记列表排序 (ORDER BY is_pinned DESC, updated_at DESC LIMIT N)
-      // idx_notes_pinned 的 is_pinned 为 ASC，与 DESC 排序方向相反导致 Temp B-Tree 全表排序
-      this.db.exec(`
-        CREATE INDEX IF NOT EXISTS idx_notes_pinned_desc 
+        DROP INDEX IF EXISTS idx_notes_pinned;
+        CREATE INDEX IF NOT EXISTS idx_notes_pinned_desc
         ON notes(is_deleted, is_pinned DESC, updated_at DESC)
       `);
       

@@ -53,25 +53,13 @@ class TagService extends EventEmitter {
   }
 
   static getLockedOnlyTags(db) {
-    // 单次扫描区分上锁/可见笔记，并跳过 .split().map().filter() 临时数组分配
     const rows = db.prepare(`SELECT tags, ${unlockedNoteSql} AS unlocked, is_deleted
       FROM notes WHERE tags IS NOT NULL AND tags <> ''`).all();
     const locked = new Set();
     const visible = new Set();
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
+    for (const row of rows) {
       const target = !row.unlocked ? locked : !row.is_deleted ? visible : null;
-      if (!target) continue;
-      const raw = row.tags;
-      let start = 0;
-      while (start <= raw.length) {
-        const comma = raw.indexOf(',', start);
-        const end = comma === -1 ? raw.length : comma;
-        const tag = raw.slice(start, end).trim();
-        if (tag) target.add(tag);
-        if (comma === -1) break;
-        start = comma + 1;
-      }
+      if (target) for (const tag of TagService.parseTags(row.tags)) target.add(tag);
     }
     for (const tag of visible) locked.delete(tag);
     return locked;

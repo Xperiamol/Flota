@@ -3,6 +3,11 @@ use quick_xml::Reader;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
+/// 单个条目解压后的上限，防止压缩炸弹吃光内存
+const MAX_ENTRY_BYTES: u64 = 256 * 1024 * 1024;
+/// 正常文档的嵌套远低于这个数；后面的遍历是递归的，太深会爆栈，而爆栈不能像 panic 那样被接住
+const MAX_DEPTH: usize = 512;
+
 /// 轻量只读 ZIP 视图：失败返回 None/Err，不因坏包 panic
 pub struct ZipView<'a> {
     archive: ZipArchive<Cursor<&'a [u8]>>,
@@ -16,10 +21,10 @@ impl<'a> ZipView<'a> {
     }
 
     pub fn read(&mut self, name: &str) -> Option<Vec<u8>> {
-        let mut entry = self.archive.by_name(name).ok()?;
+        let entry = self.archive.by_name(name).ok()?;
         let mut buf = Vec::with_capacity(entry.size().min(16 * 1024 * 1024) as usize);
-        entry.read_to_end(&mut buf).ok()?;
-        Some(buf)
+        entry.take(MAX_ENTRY_BYTES + 1).read_to_end(&mut buf).ok()?;
+        (buf.len() as u64 <= MAX_ENTRY_BYTES).then_some(buf)
     }
 
     pub fn text(&mut self, name: &str) -> Option<String> {
@@ -124,6 +129,9 @@ impl XmlDoc {
 
         loop {
             match reader.read_event() {
+                Ok(Event::Start(_)) if stack.len() > MAX_DEPTH => {
+                    return Err("XML 嵌套过深".to_owned());
+                }
                 Ok(Event::Start(e)) => {
                     let local_name = local_of(e.name().as_ref()).to_owned();
                     let attrs = parse_attrs(&e);
@@ -338,4 +346,18 @@ pub fn posix_join(a: &str, b: &str) -> String {
         return posix_normalize(a);
     }
     posix_normalize(&format!("{a}/{b}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deep_nesting_is_rejected_instead_of_overflowing_the_stack() {
+        let nested = |depth: usize| format!("{}x{}", "<g>".repeat(depth), "</g>".repeat(depth));
+        assert!(XmlDoc::parse(&nested(200_000)).is_err());
+        let doc = XmlDoc::parse(&nested(MAX_DEPTH)).unwrap();
+        assert_eq!(doc.text_content(doc.root), "x");
+        assert_eq!(doc.descendants(doc.root, "g").len(), MAX_DEPTH);
+    }
 }

@@ -193,22 +193,17 @@ class TagDAO {
       
       const tagCounts = new Map();
       
-      // 统计每个标签的使用次数（避免 5000 次 .split().map().filter() 临时数组分配）
-      for (let i = 0; i < notes.length; i++) {
-        const raw = notes[i].tags;
-        if (!raw) continue;
-        let start = 0;
-        while (start <= raw.length) {
-          const comma = raw.indexOf(',', start);
-          const end = comma === -1 ? raw.length : comma;
-          const tag = raw.slice(start, end).trim();
-          if (tag) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
-          if (comma === -1) break;
-          start = comma + 1;
+      // 统计每个标签的使用次数
+      for (const note of notes) {
+        if (note.tags) {
+          const tags = note.tags.split(',').map(tag => tag.trim()).filter(tag => tag);
+          for (const tag of tags) {
+            tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+          }
         }
       }
       
-      // 3. 单条 UPSERT 更新标签表中的使用次数（替代每条标签先 INSERT OR IGNORE 再 UPDATE）
+      // 3. 更新标签表中的使用次数
       const upsertStmt = db.prepare(`
         INSERT INTO tags (name, usage_count, created_at, updated_at)
         VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)

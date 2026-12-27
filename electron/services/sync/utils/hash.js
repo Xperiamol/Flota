@@ -6,41 +6,15 @@
 
 const crypto = require('crypto');
 
-const defaultCollator = new Intl.Collator();
-const STANDARD_TODO_KEYS = new Set([
-  'completed_at', 'completions', 'content', 'created_at', 'deleted_at', 'description',
-  'done', 'due_date', 'end_date', 'focus_time_seconds', 'has_time', 'id', 'is_deleted',
-  'is_important', 'is_recurring', 'is_urgent', 'item_type', 'next_due_date',
-  'parent_todo_id', 'repeat_days', 'repeat_interval', 'repeat_type', 'tags',
-]);
+const collator = new Intl.Collator();
 
-function isStandardFlatTodo(todo) {
-  if (!todo || typeof todo !== 'object' || Array.isArray(todo)) return false;
-  let count = 0;
-  for (const key in todo) {
-    if (!Object.prototype.hasOwnProperty.call(todo, key)) continue;
-    if (key === 'updated_at' || key === 'db_id') continue;
-    if (!STANDARD_TODO_KEYS.has(key)) return false;
-    const value = todo[key];
-    if (value === undefined || (value !== null && typeof value === 'object')) return false;
-    count++;
-  }
-  return count === STANDARD_TODO_KEYS.size;
-}
-
-function sortObjectKeysWithout(obj, excludeKeys) {
-  if (obj === null || typeof obj !== 'object') {
-    return obj;
-  }
-  if (Array.isArray(obj)) {
-    return obj.map(item => sortObjectKeysWithout(item, excludeKeys));
-  }
-  const keys = Object.keys(obj).sort();
+/** 递归按键名排序，顺带去掉 [excludeKeys]，一次遍历完成 */
+function sortKeys(value, excludeKeys = []) {
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(item => sortKeys(item, excludeKeys));
   const sorted = {};
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
-    if (excludeKeys.length && excludeKeys.includes(key)) continue;
-    sorted[key] = sortObjectKeysWithout(obj[key], excludeKeys);
+  for (const key of Object.keys(value).sort()) {
+    if (!excludeKeys.includes(key)) sorted[key] = sortKeys(value[key], excludeKeys);
   }
   return sorted;
 }
@@ -71,9 +45,7 @@ function calculateJsonHash(obj, excludeKeys = []) {
     return calculateHash('');
   }
 
-  // 单次遍历同时过滤排除键并按 key 排序，避免双倍深拷贝
-  const sorted = sortObjectKeysWithout(obj, excludeKeys);
-  return calculateHash(JSON.stringify(sorted));
+  return calculateHash(JSON.stringify(sortKeys(obj, excludeKeys)));
 }
 
 /**
@@ -89,46 +61,12 @@ function calculateTodosHash(todos) {
     return calculateHash('[]');
   }
 
-  // 复用 Intl.Collator 与单态已排序对象字面量，保持与 localeCompare + sortObjectKeys 逐字节一致
-  const sorted = todos.slice().sort((a, b) => defaultCollator.compare(a.id, b.id));
-  const cleaned = new Array(sorted.length);
-  for (let i = 0; i < sorted.length; i++) {
-    const t = sorted[i];
-    if (isStandardFlatTodo(t)) {
-      cleaned[i] = {
-        completed_at: t.completed_at,
-        completions: t.completions,
-        content: t.content,
-        created_at: t.created_at,
-        deleted_at: t.deleted_at,
-        description: t.description,
-        done: t.done,
-        due_date: t.due_date,
-        end_date: t.end_date,
-        focus_time_seconds: t.focus_time_seconds,
-        has_time: t.has_time,
-        id: t.id,
-        is_deleted: t.is_deleted,
-        is_important: t.is_important,
-        is_recurring: t.is_recurring,
-        is_urgent: t.is_urgent,
-        item_type: t.item_type,
-        next_due_date: t.next_due_date,
-        parent_todo_id: t.parent_todo_id,
-        repeat_days: t.repeat_days,
-        repeat_interval: t.repeat_interval,
-        repeat_type: t.repeat_type,
-        tags: t.tags,
-      };
-    } else {
-      const { updated_at, db_id, ...rest } = t;
-      void updated_at;
-      void db_id;
-      cleaned[i] = sortObjectKeys(rest);
-    }
-  }
+  // 排序并去掉不参与比较的字段
+  const cleaned = todos.slice()
+    .sort((a, b) => collator.compare(a.id, b.id))
+    .map(({ updated_at, db_id, ...rest }) => rest);
 
-  return calculateHash(JSON.stringify(cleaned));
+  return calculateJsonHash(cleaned);
 }
 
 /**
@@ -143,59 +81,9 @@ function calculateSettingsHash(settings) {
   return calculateJsonHash(settings);
 }
 
-/**
- * 深度克隆对象，同时移除指定的键
- * @param {any} obj - 原对象
- * @param {Array<string>} excludeKeys - 需要排除的键
- * @returns {any} 清理后的对象
- */
-function deepCloneWithoutKeys(obj, excludeKeys = []) {
-  if (obj === null || typeof obj !== 'object') {
-    return obj;
-  }
-
-  if (Array.isArray(obj)) {
-    return obj.map(item => deepCloneWithoutKeys(item, excludeKeys));
-  }
-
-  const cloned = {};
-  for (const key in obj) {
-    if (obj.hasOwnProperty(key) && !excludeKeys.includes(key)) {
-      cloned[key] = deepCloneWithoutKeys(obj[key], excludeKeys);
-    }
-  }
-  return cloned;
-}
-
-/**
- * 递归排序对象的键
- * @param {any} obj - 原对象
- * @returns {any} 排序后的对象
- */
-function sortObjectKeys(obj) {
-  if (obj === null || typeof obj !== 'object') {
-    return obj;
-  }
-
-  if (Array.isArray(obj)) {
-    return obj.map(sortObjectKeys);
-  }
-
-  const sorted = {};
-  const keys = Object.keys(obj).sort();
-
-  for (const key of keys) {
-    sorted[key] = sortObjectKeys(obj[key]);
-  }
-
-  return sorted;
-}
-
 module.exports = {
   calculateHash,
   calculateJsonHash,
   calculateTodosHash,
   calculateSettingsHash,
-  deepCloneWithoutKeys,
-  sortObjectKeys,
 };

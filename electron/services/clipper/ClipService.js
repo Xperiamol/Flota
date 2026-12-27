@@ -46,7 +46,7 @@ const shutdownClipWorker = (err = null) => {
 const scheduleIdleShutdown = () => {
   clearTimeout(clipWorkerIdleTimer);
   if (clipPending.size === 0 && clipWorker) {
-    // 队列清空后立刻 unref，避免空闲 worker 阻塞测试或进程退出
+    // 空闲线程不拦着应用退出
     clipWorker.unref?.();
     clipWorkerIdleTimer = setTimeout(() => shutdownClipWorker(), CLIP_WORKER_IDLE_MS);
     clipWorkerIdleTimer.unref?.();
@@ -191,23 +191,6 @@ class ClipService extends EventEmitter {
     } finally {
       clearTimeout(timer);
     }
-  }
-
-  /**
-   * 从 HTML 提取正文：站点规则优先，其次 Readability。
-   * @returns {{ title: string, byline: string, siteName: string, excerpt: string, cover: string, contentHtml: string }}
-   */
-  parseHtml(html, pageUrl) {
-    try {
-      return clipHtml.parseHtml(html, pageUrl);
-    } catch (error) {
-      if (error?.code) throw new ClipError(error.code, error.message);
-      throw error;
-    }
-  }
-
-  htmlToMarkdown(contentHtml, pageUrl) {
-    return clipHtml.htmlToMarkdown(contentHtml, pageUrl);
   }
 
   // ==================== 图片本地化 ====================
