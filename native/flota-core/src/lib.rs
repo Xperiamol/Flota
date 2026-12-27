@@ -2,6 +2,7 @@ pub mod archive;
 pub mod assets;
 pub mod canvas;
 pub mod csv;
+pub mod documents;
 pub mod images;
 pub mod js;
 pub mod memory;

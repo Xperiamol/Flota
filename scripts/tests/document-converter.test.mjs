@@ -182,6 +182,27 @@ test('PowerPoint pptx：按放映顺序，标题、项目符号层级、组合�
   assert.match(markdown, /第二页文字\n\n另一段/)
 })
 
+test('PowerPoint pptx：中文/emoji/CRLF/空单元格与损坏文件不崩溃', async () => {
+  const ns = 'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+  const rels = '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="/ppt/slides/slide1.xml"/></Relationships>'
+  const pptx = zip({
+    'ppt/presentation.xml': `<?xml version="1.0"?><p:presentation ${ns}><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': rels,
+    'ppt/slides/slide1.xml': `<?xml version="1.0"?><p:sld ${ns}><p:cSld><p:spTree>
+      <p:sp><p:txBody><a:p><a:r><a:t>1. 计划 🚀&#x1F389;</a:t></a:r></a:p><a:p><a:r><a:t>---</a:t></a:r></a:p></p:txBody></p:sp>
+      <p:graphicFrame><a:graphic><a:graphicData><a:tbl>
+        <a:tr><a:tc><a:txBody><a:p><a:r><a:t>列A</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>列B</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t/></a:r></a:p></a:txBody></a:tc></a:tr>
+        <a:tr><a:tc><a:txBody><a:p><a:r><a:t>a|b\r\nc</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t/></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t/></a:r></a:p></a:txBody></a:tc></a:tr>
+      </a:tbl></a:graphicData></a:graphic></p:graphicFrame>
+    </p:spTree></p:cSld></p:sld>`,
+  })
+  const { markdown } = await convert(pptx, 'edge.pptx')
+  assert.equal(markdown, '## 第 1 页\n\n1\\. 计划 🚀🎉\n\n\\-\\-\\-\n\n| 列A | 列B |\n| --- | --- |\n| a\\|b<br>c |   |')
+  const { pptxToMarkdown } = require('../../electron/services/nativeCore')
+  await assert.rejects(() => pptxToMarkdown(Buffer.from('corrupt')), /PowerPoint/)
+  await assert.rejects(() => pptxToMarkdown(zip({ 'ppt/presentation.xml': '<p:presentation/>' })), /幻灯片/)
+})
+
 // PowerPoint 97 二进制记录：头 = verInst(2) + type(2) + length(4)
 const record = (type, body, { container = false, instance = 0 } = {}) => {
   const header = Buffer.alloc(8)

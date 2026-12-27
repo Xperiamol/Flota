@@ -34,20 +34,6 @@ const zipOf = (buffer) => {
   return { zip, read, text: (name) => read(name)?.toString('utf8') ?? null, has: (name) => Boolean(zip.getEntry(name)) }
 }
 
-// 关系文件 Id → 目标路径（相对 part 所在目录解析）
-const relationships = (zip, partPath) => {
-  const relsPath = path.posix.join(path.posix.dirname(partPath), '_rels', `${path.posix.basename(partPath)}.rels`)
-  const xml = zip.text(relsPath)
-  const map = new Map()
-  if (!xml) return map
-  for (const rel of descendants(xmlDocument(xml), 'Relationship')) {
-    const target = attr(rel, 'Target')
-    if (!target || attr(rel, 'TargetMode') === 'External') continue
-    map.set(attr(rel, 'Id'), { type: attr(rel, 'Type') || '', path: target.startsWith('/') ? target.slice(1) : path.posix.normalize(path.posix.join(path.posix.dirname(partPath), target)) })
-  }
-  return map
-}
-
 // 同一页的多行：连续列表项用单换行，其他行之间空一行（单换行在 Markdown 里会并成一段）
 const joinLines = (lines) => lines.reduce((text, line, index) => {
   if (!index) return line
@@ -119,65 +105,10 @@ const csvToMarkdown = (buffer, ext) => {
 
 // ── 演示：PowerPoint / WPS 演示 ──
 
-const paragraphText = (paragraph) => descendants(paragraph, 't').map((node) => node.textContent).join('')
-
-const pptxShape = (shape) => {
-  const placeholder = descendants(shape, 'ph')[0]
-  const isTitle = /title/i.test(attr(placeholder, 'type') || '')
-  const texts = descendants(shape, 'p').map((paragraph) => paragraphText(paragraph).trim()).filter(Boolean)
-  const lines = descendants(shape, 'p').map((paragraph) => {
-    const text = paragraphText(paragraph).trim()
-    if (!text) return ''
-    const level = Number(attr(descendants(paragraph, 'pPr')[0], 'lvl') || 0)
-    const bullet = !isTitle && placeholder && !/title/i.test(attr(placeholder, 'type') || '')
-    return bullet ? `${'  '.repeat(level)}- ${escapeLine(text)}` : escapeLine(text)
-  }).filter(Boolean)
-  return { isTitle, texts, lines }
-}
-
-const pptxToMarkdown = (buffer, { budget }) => {
-  const zip = zipOf(buffer)
-  const presentation = zip.text('ppt/presentation.xml')
-  if (!presentation) throw new Error('不是有效的 PowerPoint 文件')
-  const rels = relationships(zip, 'ppt/presentation.xml')
-  const slidePaths = descendants(xmlDocument(presentation), 'sldId').map((node) => rels.get(attr(node, 'r:id') || attr(node, 'id'))?.path).filter(Boolean)
-
-  const sections = slidePaths.map((slidePath, index) => {
-    const xml = zip.text(slidePath)
-    if (!xml) return ''
-    const slideRels = relationships(zip, slidePath)
-    const tree = descendants(xmlDocument(xml), 'spTree')[0]
-    let title = ''
-    const blocks = []
-    const visit = (node) => elementChildren(node).forEach((child) => {
-      const name = localName(child)
-      if (name === 'grpSp') return visit(child)
-      if (name === 'sp') {
-        const { isTitle, texts, lines } = pptxShape(child)
-        if (isTitle && !title) title = texts.join(' ')
-        else if (lines.length) blocks.push(joinLines(lines))
-      } else if (name === 'pic') {
-        const target = slideRels.get(attr(descendants(child, 'blip')[0], 'r:embed') || attr(descendants(child, 'blip')[0], 'embed'))
-        const data = target && zip.read(target.path)
-        const src = data && budget.dataUrl(data, mimeOfName(target.path))
-        if (src) blocks.push(`![](${src})`)
-      } else if (name === 'graphicFrame') {
-        const table = descendants(child, 'tbl')[0]
-        if (table) blocks.push(markdownTable(descendants(table, 'tr').map((row) => descendants(row, 'tc').map((cell) => descendants(cell, 'p').map(paragraphText).join('\n')))))
-      }
-    })
-    visit(tree)
-    const notesTarget = [...slideRels.values()].find((rel) => /notesSlide$/.test(rel.type))
-    const notesXml = notesTarget && zip.text(notesTarget.path)
-    if (notesXml) {
-      const noteShapes = descendants(xmlDocument(notesXml), 'sp').filter((shape) => attr(descendants(shape, 'ph')[0], 'type') === 'body')
-      const notes = noteShapes.flatMap((shape) => descendants(shape, 'p').map(paragraphText)).map((text) => text.trim()).filter(Boolean)
-      if (notes.length) blocks.push(notes.map((line) => `> ${escapeLine(line)}`).join('\n>\n'))
-    }
-    return [`## ${title ? escapeInline(title) : `第 ${index + 1} 页`}`, ...blocks].join('\n\n')
-  }).filter(Boolean)
-  if (!sections.length) throw new Error('演示文稿里没有幻灯片')
-  return { markdown: sections.join('\n\n') }
+const pptxToMarkdown = async (buffer, { budget } = {}) => {
+  const { markdown, skippedImages } = await require('../nativeCore').pptxToMarkdown(Buffer.from(buffer))
+  if (budget && skippedImages) budget.skipped += skippedImages
+  return { markdown }
 }
 
 // .ppt / .dps / .dpt：PowerPoint 97 二进制。按 SlideListWithText 的幻灯片顺序取占位符文字，

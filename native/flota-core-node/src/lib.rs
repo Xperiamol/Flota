@@ -3,6 +3,7 @@ mod archive;
 mod assets;
 mod canvas;
 mod csv;
+mod documents;
 mod images;
 mod memory;
 mod obsidian;
