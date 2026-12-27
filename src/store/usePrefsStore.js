@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DEFAULT_NOTE_SORT } from '../utils/noteSort.mjs'
@@ -23,8 +23,17 @@ export const usePrefsStore = create(
       noteListSort: DEFAULT_NOTE_SORT,
       noteListPreview: true, // 笔记列表显示正文预览
       noteListTime: 'relative', // relative（3 分钟前）| absolute（9月28日 14:05）
-      todoDefaultView: 'quadrant', // quadrant | focus
-      todoShowCompleted: false, // 待办页默认显示已完成
+      noteKeepFilters: false, // 下次打开时保留笔记列表的筛选条件
+      noteLastFilters: {},
+      // 以下几项可以固定成某个值，也可以是 'last'（记住上次），上次的值存在对应的 *Last* 里
+      sidebarDefault: 'last', // true | false | last
+      sidebarLastOpen: true,
+      todoDefaultView: 'quadrant', // quadrant | focus | last
+      todoLastView: 'quadrant',
+      todoShowCompleted: false, // 待办页显示已完成：true | false | last
+      todoLastShowCompleted: false,
+      calendarDefaultView: 'last', // todos | notes | focus | last
+      calendarLastView: 'todos',
       todoSortBy: 'priority', // priority | dueDate | createdAt
       todoDefaultDue: 'none', // 新建待办默认截止：none | today
       externalFileMode: 'preview', // 外部文件打开后默认 preview | edit
@@ -34,6 +43,19 @@ export const usePrefsStore = create(
     { name: 'Flota-prefs', version: 1 }
   )
 )
+
+/** 打开时取默认值（设成 'last' 就取上次的值），之后每次改动都记下来 */
+export function useRememberedState(defaultKey, lastKey) {
+  const [value, setValue] = useState(() => {
+    const prefs = usePrefsStore.getState()
+    return prefs[defaultKey] === 'last' ? prefs[lastKey] : prefs[defaultKey]
+  })
+  useEffect(() => {
+    const prefs = usePrefsStore.getState()
+    if (prefs[lastKey] !== value) prefs.setPref(lastKey, value)
+  }, [lastKey, value])
+  return [value, setValue]
+}
 
 /** 把编辑器排版偏好写成 CSS 变量：所见即所得和 Markdown 源码编辑都读取它们 */
 export function useApplyEditorPrefs() {

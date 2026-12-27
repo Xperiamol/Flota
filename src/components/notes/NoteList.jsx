@@ -112,12 +112,17 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
   const [selectedNote, setSelectedNote] = useState(null)
   const [share, setShare] = useState(null) // { el, id }
   const [isTransitioning, setIsTransitioning] = useState(false)
-  const [selectedTagFilters, setSelectedTagFilters] = useState([])
+  // 设置 → 笔记与文件 → 保留筛选条件（回收站不参与）
+  const [keptFilters] = useState(() => {
+    const prefs = usePrefsStore.getState()
+    return (!showDeleted && prefs.noteKeepFilters && prefs.noteLastFilters) || {}
+  })
+  const [selectedTagFilters, setSelectedTagFilters] = useState(keptFilters.tags || [])
   // 笔记新增筛选维度
-  const [selectedPinFilters, setSelectedPinFilters] = useState([]) // ['pinned'] 或 []
-  const [selectedImageFilters, setSelectedImageFilters] = useState([]) // ['has', 'none']
-  const [selectedTimeFilters, setSelectedTimeFilters] = useState([]) // ['today','7d','30d']
-  const [selectedTypeFilters, setSelectedTypeFilters] = useState([]) // ['markdown','whiteboard']
+  const [selectedPinFilters, setSelectedPinFilters] = useState(keptFilters.pin || []) // ['pinned'] 或 []
+  const [selectedImageFilters, setSelectedImageFilters] = useState(keptFilters.image || []) // ['has', 'none']
+  const [selectedTimeFilters, setSelectedTimeFilters] = useState(keptFilters.time || []) // ['today','7d','30d']
+  const [selectedTypeFilters, setSelectedTypeFilters] = useState(keptFilters.type || []) // ['markdown','whiteboard']
   const [permanentDeleteConfirm, setPermanentDeleteConfirm] = useState(false)
   const filterAnchorRef = useRef(null)
 
@@ -273,6 +278,13 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     const timer = setTimeout(() => setShowEmpty(true), window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 220)
     return () => clearTimeout(timer)
   }, [filteredNotes.length])
+
+  useEffect(() => {
+    if (showDeleted) return
+    usePrefsStore.getState().setPref('noteLastFilters', {
+      tags: selectedTagFilters, pin: selectedPinFilters, image: selectedImageFilters, time: selectedTimeFilters, type: selectedTypeFilters
+    })
+  }, [showDeleted, selectedTagFilters, selectedPinFilters, selectedImageFilters, selectedTimeFilters, selectedTypeFilters])
 
   const totalSelectedFilters =
     selectedTagFilters.length +

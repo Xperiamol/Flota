@@ -36,7 +36,7 @@ import NoteEditor from './components/editor/NoteEditor'
 import { TrashNotePreview } from './components/notes/TrashView'
 import { usePageTitle, useSyncDocumentTitle } from './utils/pageTitle'
 import { useAISessionSync } from './hooks/useAISessionSync'
-import { usePrefsStore, useApplyEditorPrefs } from './store/usePrefsStore'
+import { usePrefsStore, useApplyEditorPrefs, useRememberedState } from './store/usePrefsStore'
 import WidgetHomeView from './components/widgets/WidgetHomeView'
 import WidgetProbeHost from './components/widgets/WidgetProbeHost'
 import { openWidgetHome, parseWidgetViewId } from './store/useWidgetStore'
@@ -138,7 +138,7 @@ function App() {
   const setAppVersion = useStore((state) => state.setAppVersion)
   const checkForUpdates = useStore((state) => state.checkForUpdates)
   const [appReady, setAppReady] = useState(false)
-  const [secondarySidebarOpen, setSecondarySidebarOpen] = useState(true)
+  const [secondarySidebarOpen, setSecondarySidebarOpen] = useRememberedState('sidebarDefault', 'sidebarLastOpen')
   const [compactSidebarOpen, setCompactSidebarOpen] = useState(false)
   const selectedSettingsTab = useStore(state => state.settingsTabValue)
   const activeConversationId = useStore(state => state.aiActiveConvId)
@@ -153,9 +153,8 @@ function App() {
   const [aiCommandCenterPortalContainer, setAiCommandCenterPortalContainer] = useState(null)
 
   // TODO视图相关状态
-  // 设置 → 待办 → 默认视图
-  const [todoViewMode, setTodoViewMode] = useState(() => usePrefsStore.getState().todoDefaultView || 'quadrant')
-  const [todoShowCompleted, setTodoShowCompleted] = useState(() => Boolean(usePrefsStore.getState().todoShowCompleted))
+  const [todoViewMode, setTodoViewMode] = useRememberedState('todoDefaultView', 'todoLastView')
+  const [todoShowCompleted, setTodoShowCompleted] = useRememberedState('todoShowCompleted', 'todoLastShowCompleted')
   const [selectedTodo, setSelectedTodo] = useState(null)
   const [showTodoCreateForm, setShowTodoCreateForm] = useState(false)
   // 关闭时先让弹窗淡出，退场结束再卸载
@@ -221,7 +220,7 @@ function App() {
   }, [])
   const [selectedDate, setSelectedDate] = useState(null)
   const [calendarShowCompleted, setCalendarShowCompleted] = useState(false)
-  const [calendarViewMode, setCalendarViewMode] = useState('todos') // 'todos', 'notes', 'focus'
+  const [calendarViewMode, setCalendarViewMode] = useRememberedState('calendarDefaultView', 'calendarLastView') // 'todos', 'notes', 'focus'
 
   // 日历视图模式变化处理（带调试）
   const handleCalendarViewModeChange = useCallback((mode) => {

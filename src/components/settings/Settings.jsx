@@ -1284,6 +1284,14 @@ const Settings = () => {
                         />
 
 
+                        <SettingRow
+                            primary={tr('启动时的侧栏')}
+                            secondary={tr('笔记、待办、日历等页面左侧的列表')}
+                            action={<ChipSelector
+                                options={[{ value: 'last', label: tr('记住上次') }, { value: true, label: tr('展开') }, { value: false, label: tr('收起') }]}
+                                value={prefs.sidebarDefault} onChange={(value) => savePref('sidebarDefault', value)} />}
+                        />
+
                         {!isStoreBuild && (
                         <SettingRow
                             primary={tr('自动检查更新')}
@@ -2008,6 +2016,11 @@ const Settings = () => {
                                 options={[{ value: 'relative', label: tr('相对时间') }, { value: 'absolute', label: tr('具体日期') }]}
                                 value={prefs.noteListTime} onChange={(value) => savePref('noteListTime', value)} />}
                         />
+                        <SettingRow
+                            primary={tr('保留筛选条件')}
+                            secondary={tr('下次打开时接着用上次的标签、类型等筛选；关闭则从全部笔记开始')}
+                            action={<Switch checked={Boolean(prefs.noteKeepFilters)} onChange={(e) => savePref('noteKeepFilters', e.target.checked)} />}
+                        />
 
                         <SettingGroupLabel>{tr('用 Flota 打开的文件')}</SettingGroupLabel>
                         <FileTypesSetting />
@@ -2052,7 +2065,7 @@ const Settings = () => {
                             primary={tr('默认视图')}
                             secondary={tr('四象限按重要 / 紧急分组；专注视图适合一项一项做')}
                             action={<ChipSelector
-                                options={[{ value: 'quadrant', label: tr('四象限') }, { value: 'focus', label: tr('专注') }]}
+                                options={[{ value: 'quadrant', label: tr('四象限') }, { value: 'focus', label: tr('专注') }, { value: 'last', label: tr('记住上次') }]}
                                 value={prefs.todoDefaultView} onChange={(value) => savePref('todoDefaultView', value)} />}
                         />
                         <SettingRow
@@ -2064,8 +2077,18 @@ const Settings = () => {
                         />
                         <SettingRow
                             primary={tr('显示已完成的待办')}
-                            secondary={tr('打开待办页时默认显示已经完成的事项')}
-                            action={<Switch checked={Boolean(prefs.todoShowCompleted)} onChange={(e) => savePref('todoShowCompleted', e.target.checked)} />}
+                            secondary={tr('启动后待办页里要不要列出已经完成的事项')}
+                            action={<ChipSelector
+                                options={[{ value: false, label: tr('隐藏') }, { value: true, label: tr('显示') }, { value: 'last', label: tr('记住上次') }]}
+                                value={prefs.todoShowCompleted} onChange={(value) => savePref('todoShowCompleted', value)} />}
+                        />
+                        <SettingGroupLabel>{tr('日历页')}</SettingGroupLabel>
+                        <SettingRow
+                            primary={tr('日历默认显示')}
+                            secondary={tr('启动后日历里先看哪一类内容')}
+                            action={<ChipSelector
+                                options={[{ value: 'todos', label: tr('待办') }, { value: 'notes', label: tr('笔记') }, { value: 'focus', label: tr('专注') }, { value: 'last', label: tr('记住上次') }]}
+                                value={prefs.calendarDefaultView} onChange={(value) => savePref('calendarDefaultView', value)} />}
                         />
                         <SettingGroupLabel>{tr('新建待办')}</SettingGroupLabel>
                         <SettingRow
