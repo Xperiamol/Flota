@@ -5,6 +5,7 @@ mod canvas;
 mod csv;
 mod images;
 mod memory;
+mod obsidian;
 mod retrieval;
 mod sync;
 mod task;

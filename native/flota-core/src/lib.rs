@@ -5,5 +5,6 @@ pub mod csv;
 pub mod images;
 pub mod js;
 pub mod memory;
+pub mod obsidian;
 pub mod retrieval;
 pub mod sync;

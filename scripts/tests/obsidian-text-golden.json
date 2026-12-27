@@ -1,0 +1,65 @@
+[
+[
+{"title":"题目","content":"# 后备\n正文 #中文","tags":"中文","frontMatter":[["title","题目"],["category","project"],["created","2024-02-29"],["modified","2024-03-01"]],"images":[]},
+{"title":"标题","content":"# 标题\r\n#甲 #中文-1 #a/b #😀\r\n","tags":"甲,english,\"quoted\",,中文-1,a","frontMatter":[["tags",["#甲","english","#甲","\"quoted\"",""]],["aliases",["第一","second"]]],"images":[]},
+{"title":"如果有空行","content":"# 如果有空行","tags":"","frontMatter":[],"images":[]},
+{"title":"紧邻分隔线","content":"---\n---\n# 紧邻分隔线","tags":"","frontMatter":null,"images":[]},
+{"title":"missing","content":"---\ntitle: 未闭合\n---","tags":"","frontMatter":null,"images":[]},
+{"title":"bom","content":"﻿---\ntitle: BOM blocks frontmatter\n---\n","tags":"","frontMatter":null,"images":[]},
+{"title":["a","b"],"content":"# 蓝","tags":"first","frontMatter":[["tags",["#first"]],["aliases",["single","raw: value"]],["title",["a","b"]]],"images":[]},
+{"title":"quoting","content":"#one #中文标签 #𠀀 #龥 #龦 #tag_2-a","tags":"one, two,one,中文标签,龥,tag_2-a","frontMatter":[["empty",""],["single",""],["urls","https://example.test/a:b"],["list",[""]],["tags","#one, two"]],"images":[]},
+{"title":"名字.note","content":"## 二级\r不是标题","tags":"","frontMatter":null,"images":[]},
+{"title":"多行标题","content":"# \r\n多行标题 # 下一个","tags":"","frontMatter":null,"images":[]},
+{"title":"## 第二行","content":"# \n## 第二行","tags":"","frontMatter":null,"images":[]},
+{"title":"tags","content":"#标签 #all #all #under_score #t-ag #x/y","tags":"标签,all,under_score,t-ag,x","frontMatter":null,"images":[]},
+{"title":"links","content":"[笔记](笔记) [演示](../子/页#标题) [[#纯标题]] [[no|]] ![[pic.png|300]] ![[other.pdf]] [multi\nline](multi\nline) [link](link#head)","tags":"标题,纯标题,head","frontMatter":null,"images":[{"type":"wiki","original":"![[pic.png|300]]","path":"pic.png","alt":"pic"}]},
+{"title":"code","content":"```md\n[inside](inside) #代码 ![[assets/A.PNG]]\n```\n`[inline](inline)`","tags":"代码","frontMatter":null,"images":[{"type":"wiki","original":"![[assets/A.PNG]]","path":"assets/A.PNG","alt":"A"}]},
+{"title":"attachments","content":"![[ ../assets/图.png#x|200 ]] ![[same.jpg]] ![[same.jpg]] ![[.png]] ![[file.tar.gz]] ![[A.PNG/]] ![[https://host/p.png]]","tags":"x","frontMatter":null,"images":[{"type":"wiki","original":"![[ ../assets/图.png#x|200 ]]","path":"../assets/图.png","alt":"图"},{"type":"wiki","original":"![[same.jpg]]","path":"same.jpg","alt":"same"},{"type":"wiki","original":"![[same.jpg]]","path":"same.jpg","alt":"same"},{"type":"wiki","original":"![[A.PNG/]]","path":"A.PNG/","alt":"A"},{"type":"wiki","original":"![[https://host/p.png]]","path":"https://host/p.png","alt":"p"}]},
+{"title":"markdown","content":"![a](<../assets/a b.JPG>) ![b](../%E5%9B%BE.png \"t\") ![c](../bad%zz.png) ![d](../encoded%2Ffile.png) ![e](../%F0%28%8C%BC.png) ![f](../p%20x.png)","tags":"","frontMatter":null,"images":[{"type":"markdown","original":"![a](<../assets/a b.JPG>)","path":"../assets/a b.JPG","alt":"a"},{"type":"markdown","original":"![b](../%E5%9B%BE.png \"t\")","path":"../图.png","alt":"b"},{"type":"markdown","original":"![c](../bad%zz.png)","path":"../bad%zz.png","alt":"c"},{"type":"markdown","original":"![d](../encoded%2Ffile.png)","path":"../encoded%2Ffile.png","alt":"d"},{"type":"markdown","original":"![e](../%F0%28%8C%BC.png)","path":"../%F0%28%8C%BC.png","alt":"e"},{"type":"markdown","original":"![f](../p%20x.png)","path":"../p x.png","alt":"f"}]},
+{"title":"remote","content":"![x](HTTPS://host/a.png) ![x](//cdn/a.png) ![x](data:image/png) ![x](Images/a.png) ![x](./images/a.png) ![x](<C:\\pics\\a.png>)","tags":"","frontMatter":null,"images":[{"type":"markdown","original":"![x](./images/a.png)","path":"./images/a.png","alt":"x"}]},
+{"title":"mixed","content":"![first](early.png) ![[late.png]] ![empty]() ![x](﻿a.png﻿) ![x](file.png 'title') ![x](p.png#anchor)","tags":"anchor","frontMatter":null,"images":[{"type":"wiki","original":"![[late.png]]","path":"late.png","alt":"late"},{"type":"markdown","original":"![first](early.png)","path":"early.png","alt":"first"},{"type":"markdown","original":"![x](﻿a.png﻿)","path":"a.png","alt":"x"},{"type":"markdown","original":"![x](file.png 'title')","path":"file.png","alt":"x"}]},
+{"title":"nested","content":"![[skip [inner](inner) ![[triple](triple) [![x](http://a.test/p.png)](../x) [\r\n](\r\n)","tags":"","frontMatter":null,"images":[]}
+],
+[
+{"title":"题目","content":"# 后备\n正文 #中文","tags":"中文","frontMatter":[["title","题目"],["category","project"],["created","2024-02-29"],["modified","2024-03-01"]],"images":[]},
+{"title":"标题","content":"# 标题\r\n#甲 #中文-1 #a/b #😀\r\n","tags":"甲,english,\"quoted\",,中文-1,a","frontMatter":[["tags",["#甲","english","#甲","\"quoted\"",""]],["aliases",["第一","second"]]],"images":[]},
+{"title":"如果有空行","content":"# 如果有空行","tags":"","frontMatter":[],"images":[]},
+{"title":"紧邻分隔线","content":"---\n---\n# 紧邻分隔线","tags":"","frontMatter":null,"images":[]},
+{"title":"missing","content":"---\ntitle: 未闭合\n---","tags":"","frontMatter":null,"images":[]},
+{"title":"bom","content":"﻿---\ntitle: BOM blocks frontmatter\n---\n","tags":"","frontMatter":null,"images":[]},
+{"title":["a","b"],"content":"# 蓝","tags":"first","frontMatter":[["tags",["#first"]],["aliases",["single","raw: value"]],["title",["a","b"]]],"images":[]},
+{"title":"quoting","content":"#one #中文标签 #𠀀 #龥 #龦 #tag_2-a","tags":"one, two,one,中文标签,龥,tag_2-a","frontMatter":[["empty",""],["single",""],["urls","https://example.test/a:b"],["list",[""]],["tags","#one, two"]],"images":[]},
+{"title":"名字.note","content":"## 二级\r不是标题","tags":"","frontMatter":null,"images":[]},
+{"title":"多行标题","content":"# \r\n多行标题 # 下一个","tags":"","frontMatter":null,"images":[]},
+{"title":"## 第二行","content":"# \n## 第二行","tags":"","frontMatter":null,"images":[]},
+{"title":"tags","content":"#标签 #all #all #under_score #t-ag #x/y","tags":"标签,all,under_score,t-ag,x","frontMatter":null,"images":[]},
+{"title":"links","content":"[[笔记]] [[../子/页#标题|演示]] [[#纯标题]] [[no|]] ![[pic.png|300]] ![[other.pdf]] [[multi\nline]] [[link#head]]","tags":"标题,纯标题,head","frontMatter":null,"images":[{"type":"wiki","original":"![[pic.png|300]]","path":"pic.png","alt":"pic"}]},
+{"title":"code","content":"```md\n[[inside]] #代码 ![[assets/A.PNG]]\n```\n`[[inline]]`","tags":"代码","frontMatter":null,"images":[{"type":"wiki","original":"![[assets/A.PNG]]","path":"assets/A.PNG","alt":"A"}]},
+{"title":"attachments","content":"![[ ../assets/图.png#x|200 ]] ![[same.jpg]] ![[same.jpg]] ![[.png]] ![[file.tar.gz]] ![[A.PNG/]] ![[https://host/p.png]]","tags":"x","frontMatter":null,"images":[{"type":"wiki","original":"![[ ../assets/图.png#x|200 ]]","path":"../assets/图.png","alt":"图"},{"type":"wiki","original":"![[same.jpg]]","path":"same.jpg","alt":"same"},{"type":"wiki","original":"![[same.jpg]]","path":"same.jpg","alt":"same"},{"type":"wiki","original":"![[A.PNG/]]","path":"A.PNG/","alt":"A"},{"type":"wiki","original":"![[https://host/p.png]]","path":"https://host/p.png","alt":"p"}]},
+{"title":"markdown","content":"![a](<../assets/a b.JPG>) ![b](../%E5%9B%BE.png \"t\") ![c](../bad%zz.png) ![d](../encoded%2Ffile.png) ![e](../%F0%28%8C%BC.png) ![f](../p%20x.png)","tags":"","frontMatter":null,"images":[{"type":"markdown","original":"![a](<../assets/a b.JPG>)","path":"../assets/a b.JPG","alt":"a"},{"type":"markdown","original":"![b](../%E5%9B%BE.png \"t\")","path":"../图.png","alt":"b"},{"type":"markdown","original":"![c](../bad%zz.png)","path":"../bad%zz.png","alt":"c"},{"type":"markdown","original":"![d](../encoded%2Ffile.png)","path":"../encoded%2Ffile.png","alt":"d"},{"type":"markdown","original":"![e](../%F0%28%8C%BC.png)","path":"../%F0%28%8C%BC.png","alt":"e"},{"type":"markdown","original":"![f](../p%20x.png)","path":"../p x.png","alt":"f"}]},
+{"title":"remote","content":"![x](HTTPS://host/a.png) ![x](//cdn/a.png) ![x](data:image/png) ![x](Images/a.png) ![x](./images/a.png) ![x](<C:\\pics\\a.png>)","tags":"","frontMatter":null,"images":[{"type":"markdown","original":"![x](./images/a.png)","path":"./images/a.png","alt":"x"}]},
+{"title":"mixed","content":"![first](early.png) ![[late.png]] ![empty]() ![x](﻿a.png﻿) ![x](file.png 'title') ![x](p.png#anchor)","tags":"anchor","frontMatter":null,"images":[{"type":"wiki","original":"![[late.png]]","path":"late.png","alt":"late"},{"type":"markdown","original":"![first](early.png)","path":"early.png","alt":"first"},{"type":"markdown","original":"![x](﻿a.png﻿)","path":"a.png","alt":"x"},{"type":"markdown","original":"![x](file.png 'title')","path":"file.png","alt":"x"}]},
+{"title":"nested","content":"![[skip [[inner]] ![[[triple]] [![x](http://a.test/p.png)](../x) [[\r\n]]","tags":"","frontMatter":null,"images":[]}
+],
+[
+{"title":"题目","content":"# 后备\n正文 #中文","tags":"中文","frontMatter":[["title","题目"],["category","project"],["created","2024-02-29"],["modified","2024-03-01"]],"images":[]},
+{"title":"标题","content":"# 标题\r\n#甲 #中文-1 #a/b #😀\r\n","tags":"甲,english,\"quoted\",,中文-1,a","frontMatter":[["tags",["#甲","english","#甲","\"quoted\"",""]],["aliases",["第一","second"]]],"images":[]},
+{"title":"如果有空行","content":"# 如果有空行","tags":"","frontMatter":[],"images":[]},
+{"title":"紧邻分隔线","content":"---\n---\n# 紧邻分隔线","tags":"","frontMatter":null,"images":[]},
+{"title":"missing","content":"---\ntitle: 未闭合\n---","tags":"","frontMatter":null,"images":[]},
+{"title":"bom","content":"﻿---\ntitle: BOM blocks frontmatter\n---\n","tags":"","frontMatter":null,"images":[]},
+{"title":["a","b"],"content":"# 蓝","tags":"first","frontMatter":[["tags",["#first"]],["aliases",["single","raw: value"]],["title",["a","b"]]],"images":[]},
+{"title":"quoting","content":"#one #中文标签 #𠀀 #龥 #龦 #tag_2-a","tags":"one, two,one,中文标签,龥,tag_2-a","frontMatter":[["empty",""],["single",""],["urls","https://example.test/a:b"],["list",[""]],["tags","#one, two"]],"images":[]},
+{"title":"名字.note","content":"## 二级\r不是标题","tags":"","frontMatter":null,"images":[]},
+{"title":"多行标题","content":"# \r\n多行标题 # 下一个","tags":"","frontMatter":null,"images":[]},
+{"title":"## 第二行","content":"# \n## 第二行","tags":"","frontMatter":null,"images":[]},
+{"title":"tags","content":"#标签 #all #all #under_score #t-ag #x/y","tags":"标签,all,under_score,t-ag,x","frontMatter":null,"images":[]},
+{"title":"links","content":"[[笔记]] [[../子/页#标题|演示]] [[#纯标题]] [[no|]] ![[pic.png|300]] ![[other.pdf]] [[multi\nline]] [[link#head]]","tags":"标题,纯标题,head","frontMatter":null,"images":[]},
+{"title":"code","content":"```md\n[[inside]] #代码 ![[assets/A.PNG]]\n```\n`[[inline]]`","tags":"代码","frontMatter":null,"images":[]},
+{"title":"attachments","content":"![[ ../assets/图.png#x|200 ]] ![[same.jpg]] ![[same.jpg]] ![[.png]] ![[file.tar.gz]] ![[A.PNG/]] ![[https://host/p.png]]","tags":"x","frontMatter":null,"images":[{"type":"wiki","original":"![[same.jpg]]","path":"same.jpg","alt":"same"},{"type":"wiki","original":"![[same.jpg]]","path":"same.jpg","alt":"same"},{"type":"wiki","original":"![[.png]]","path":".png","alt":".png"}]},
+{"title":"markdown","content":"![a](<../assets/a b.JPG>) ![b](../%E5%9B%BE.png \"t\") ![c](../bad%zz.png) ![d](../encoded%2Ffile.png) ![e](../%F0%28%8C%BC.png) ![f](../p%20x.png)","tags":"","frontMatter":null,"images":[{"type":"markdown","original":"![a](<../assets/a b.JPG>)","path":"../assets/a b.JPG","alt":"a"}]},
+{"title":"remote","content":"![x](HTTPS://host/a.png) ![x](//cdn/a.png) ![x](data:image/png) ![x](Images/a.png) ![x](./images/a.png) ![x](<C:\\pics\\a.png>)","tags":"","frontMatter":null,"images":[]},
+{"title":"mixed","content":"![first](early.png) ![[late.png]] ![empty]() ![x](﻿a.png﻿) ![x](file.png 'title') ![x](p.png#anchor)","tags":"anchor","frontMatter":null,"images":[]},
+{"title":"nested","content":"![[skip [[inner]] ![[[triple]] [![x](http://a.test/p.png)](../x) [[\r\n]]","tags":"","frontMatter":null,"images":[{"type":"wiki","original":"![[skip [[inner]]","path":"skip [[inner","alt":"skip [[inner"},{"type":"wiki","original":"![[[triple]]","path":"[triple","alt":"[triple"}]}
+]
+]
