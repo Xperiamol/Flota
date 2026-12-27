@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import useGreeting from '../../hooks/useGreeting'
 import QuickPromptShortcuts from './QuickPromptShortcuts'
 import { GENERAL_AI_QUICK_PROMPTS, NOTE_AI_QUICK_PROMPTS, TASK_PLANNING_QUICK_PROMPTS } from '../../utils/aiQuickPrompts'
@@ -220,7 +221,7 @@ const AICommandCenter = ({
     return () => { disposed = true }
   }, [open])
   const ingestAttachments = async (files) => {
-    if (attachmentReadingRef.current) { setAttachmentError('正在读取附件，请稍后再添加'); return }
+    if (attachmentReadingRef.current) { setAttachmentError(tr('正在读取附件，请稍后再添加')); return }
     const epoch = attachmentEpochRef.current
     const incoming = Array.from(files || [])
     if (!incoming.length) return
@@ -229,14 +230,14 @@ const AICommandCenter = ({
     setAttachmentError('')
     const added = [], errors = []
     const room = Math.max(0, MAX_AI_ATTACHMENTS - attachments.length)
-    if (incoming.length > room) errors.push(`最多添加 ${MAX_AI_ATTACHMENTS} 个附件`)
+    if (incoming.length > room) errors.push(tr('最多添加 {0} 个附件', MAX_AI_ATTACHMENTS))
     for (const file of incoming.slice(0, room)) {
       try { added.push(await readAIAttachment(file, { visionEnabled })) }
       catch (error) { errors.push(error.message) }
     }
     if (epoch !== attachmentEpochRef.current) return
     setAttachments(previous => [...previous, ...added].slice(0, MAX_AI_ATTACHMENTS))
-    setAttachmentError(errors.join('；'))
+    setAttachmentError(errors.join(tr('；')))
     attachmentReadingRef.current = false
     setAttachmentLoading(false)
   }
@@ -334,7 +335,7 @@ const AICommandCenter = ({
   const isCanvas = currentNote?.note_type === 'whiteboard' && !isTaskPlanning
   const quickPrompts = isTaskPlanning ? TASK_PLANNING_QUICK_PROMPTS : isCanvas ? WHITEBOARD_AI_EXAMPLES : currentNote ? NOTE_AI_QUICK_PROMPTS : GENERAL_AI_QUICK_PROMPTS
 
-  const defaultTitle = currentNote ? `关于「${truncateText(currentNote.title || '未命名', 18)}」` : '新对话'
+  const defaultTitle = currentNote ? tr('关于「{0}」', truncateText(currentNote.title || tr('未命名'), 18)) : tr('新对话')
 
   const resetAttachments = () => {
     attachmentEpochRef.current += 1
@@ -437,7 +438,7 @@ const AICommandCenter = ({
 
   // 「修改」：把焦点交给输入框，用户直接说要改哪里；AI 给出新方案后旧卡自动失效
   const handleReviseAction = useCallback(() => {
-    setInput((prev) => (prev.trim() ? prev : '改一下：'))
+    setInput((prev) => (prev.trim() ? prev : tr('改一下：')))
     window.requestAnimationFrame(() => {
       const node = inputRef.current
       if (!node) return
@@ -453,7 +454,7 @@ const AICommandCenter = ({
     }
     aiNewChat({
       noteId: selectedNoteId,
-      title: currentNote ? `关于「${truncateText(currentNote.title || '未命名', 18)}」` : '新对话'
+      title: currentNote ? tr('关于「{0}」', truncateText(currentNote.title || tr('未命名'), 18)) : tr('新对话')
     })
   }, [aiNewChat, currentNote, selectedNoteId])
 
@@ -536,7 +537,7 @@ const AICommandCenter = ({
       ref={panelRef}
       open={open}
       layer="aiPanel"
-      ariaLabel="问 AI"
+      ariaLabel={tr('问 AI')}
       material="frosted"
       position={resolvedPosition}
       width={panelSize.width}
@@ -574,13 +575,13 @@ const AICommandCenter = ({
       >
         <DragIcon sx={{ fontSize: 15, color: 'text.disabled', opacity: 0.55 }} />
         <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 1.2 }}>
-          {isTaskPlanning ? 'AI 任务规划' : '问 AI'}
+          {isTaskPlanning ? tr('AI 任务规划') : tr('问 AI')}
         </Typography>
         {currentNote && (
           <Chip
             size="small"
             icon={<NoteIcon sx={{ fontSize: 14 }} />}
-            label={truncateText(currentNote.title || '未命名', 18)}
+            label={truncateText(currentNote.title || tr('未命名'), 18)}
             variant="outlined"
             sx={(theme) => ({
               height: 22,
@@ -595,13 +596,13 @@ const AICommandCenter = ({
           />
         )}
         <Box sx={{ flex: 1 }} />
-        <PanelIconButton title="历史对话" onClick={(event) => setHistoryAnchor(event.currentTarget)} sx={{ mr: 0.25 }}>
+        <PanelIconButton title={tr('历史对话')} onClick={(event) => setHistoryAnchor(event.currentTarget)} sx={{ mr: 0.25 }}>
           <HistoryIcon />
         </PanelIconButton>
-        <PanelIconButton title="新建对话" onClick={handleNewChat} disabled={messages.length === 0} sx={{ mr: 0.25 }}>
+        <PanelIconButton title={tr('新建对话')} onClick={handleNewChat} disabled={messages.length === 0} sx={{ mr: 0.25 }}>
           <AddIcon />
         </PanelIconButton>
-        <PanelIconButton title="关闭" onClick={onClose}>
+        <PanelIconButton title={tr('关闭')} onClick={onClose}>
           <CloseIcon />
         </PanelIconButton>
       </Box>
@@ -647,13 +648,13 @@ const AICommandCenter = ({
 
             <Box sx={{ textAlign: 'center', px: 1, mt: compactEmptyState ? -0.2 : -0.45 }}>
               <Typography sx={{ fontSize: compactEmptyState ? 14 : 15, fontWeight: 550, lineHeight: 1.35 }}>
-                {isTaskPlanning ? 'AI 任务规划' : isCanvas ? '想把什么画出来？' : greetingTitle}
+                {isTaskPlanning ? tr('AI 任务规划') : isCanvas ? tr('想把什么画出来？') : greetingTitle}
               </Typography>
               {!compactEmptyState && (isTaskPlanning || isCanvas) && (
                 <Typography color="text.secondary" sx={{ mt: 0.25, fontSize: 11.5, lineHeight: 1.55 }}>
                   {isTaskPlanning
-                    ? '从一个模板开始，或直接告诉我你想完成什么'
-                    : isCanvas ? '画图、改图、读图，都可以从一句话开始' : '管理笔记、查询待办、搜索记忆，或者聊聊天'}
+                    ? tr('从一个模板开始，或直接告诉我你想完成什么')
+                    : isCanvas ? tr('画图、改图、读图，都可以从一句话开始') : tr('管理笔记、查询待办、搜索记忆，或者聊聊天')}
                 </Typography>
               )}
             </Box>
@@ -676,7 +677,7 @@ const AICommandCenter = ({
             onReviseAction={handleReviseAction}
             isLastAssistant={index === lastAssistantIndex && !loading}
             onRetry={handleRetry}
-            onContinue={() => handleSend('继续')}
+            onContinue={() => handleSend(tr('继续'))}
             onUndoMemory={handleUndoMemory}
           />
         ))}
@@ -716,7 +717,7 @@ const AICommandCenter = ({
 
         {/* 回到底部：上滑查看历史、下面又有新内容时出现；毛玻璃圆钮 */}
         <ButtonBase
-          aria-label={hasNewBelow ? '有新内容，回到底部' : '回到底部'}
+          aria-label={hasNewBelow ? tr('有新内容，回到底部') : tr('回到底部')}
           onClick={() => scrollToBottom('smooth')}
           tabIndex={atBottom ? -1 : 0}
           sx={(theme) => {
@@ -749,8 +750,8 @@ const AICommandCenter = ({
       {/* 对话很长时提示开新对话：上下文越长，回答越慢、越容易跑题 */}
       {longConversation && !loading && (
         <Box sx={{ mx: 1.5, mt: 0.75, display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography sx={{ flex: 1, fontSize: 11.5, color: 'text.secondary' }}>对话已经很长了，换个话题时新建对话，回答会更快更准</Typography>
-          <ButtonBase onClick={handleNewChat} sx={{ fontSize: 12, fontWeight: 600, color: 'primary.main', borderRadius: 1, px: 0.5 }}>新建对话</ButtonBase>
+          <Typography sx={{ flex: 1, fontSize: 11.5, color: 'text.secondary' }}>{tr('对话已经很长了，换个话题时新建对话，回答会更快更准')}</Typography>
+          <ButtonBase onClick={handleNewChat} sx={{ fontSize: 12, fontWeight: 600, color: 'primary.main', borderRadius: 1, px: 0.5 }}>{tr('新建对话')}</ButtonBase>
         </Box>
       )}
 
@@ -759,7 +760,7 @@ const AICommandCenter = ({
           avatar={item.kind === 'image' ? <Avatar src={item.dataUrl} /> : undefined}
           onDelete={() => setAttachments(items => items.filter(value => value.id !== item.id))}
           sx={{ maxWidth: '100%' }} />)}
-        {attachmentLoading && <Typography variant="caption">正在读取附件…</Typography>}
+        {attachmentLoading && <Typography variant="caption">{tr('正在读取附件…')}</Typography>}
         {attachmentError && <Typography role="alert" variant="caption" color="error" sx={{ width: '100%' }}>{attachmentError}</Typography>}
       </Box>
       {/* 输入区：一个圆角输入框，发送按钮放在框内右下角 */}
@@ -788,7 +789,7 @@ const AICommandCenter = ({
       }}>
         <input ref={attachmentInputRef} type="file" hidden multiple accept={AI_ATTACHMENT_ACCEPT}
           onChange={event => { ingestAttachments(event.target.files); event.target.value = '' }} />
-        <IconButton size="small" aria-label="添加图片或文本文件" onClick={() => attachmentInputRef.current?.click()} disabled={attachmentLoading}>
+        <IconButton size="small" aria-label={tr('添加图片或文本文件')} onClick={() => attachmentInputRef.current?.click()} disabled={attachmentLoading}>
           <AddIcon sx={{ fontSize: 18 }} />
         </IconButton>
         <TextField
@@ -798,10 +799,10 @@ const AICommandCenter = ({
           multiline
           maxRows={5}
           placeholder={awaitingConfirm
-            ? '回复「好的」即可确认，或说说要改哪里…'
+            ? tr('回复「好的」即可确认，或说说要改哪里…')
             : isTaskPlanning
-            ? '告诉我你的目标、期限或当前困难…'
-            : isCanvas ? '描述你想画什么、改哪里，或问问这张图…' : currentNote ? `就「${truncateText(currentNote.title || '未命名', 14)}」问点什么…` : '问 AI 任何问题…'}
+            ? tr('告诉我你的目标、期限或当前困难…')
+            : isCanvas ? tr('描述你想画什么、改哪里，或问问这张图…') : currentNote ? tr('就「{0}」问点什么…', truncateText(currentNote.title || tr('未命名'), 14)) : tr('问 AI 任何问题…')}
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={handleKeyDown}
@@ -819,7 +820,7 @@ const AICommandCenter = ({
           size="small"
           onClick={loading ? handleCancel : () => handleSend()}
           disabled={loading ? false : (attachmentLoading || (!input.trim() && !attachments.length))}
-          aria-label={loading ? '停止生成' : '发送'}
+          aria-label={loading ? tr('停止生成') : tr('发送')}
           sx={(theme) => ({
             flexShrink: 0,
             width: 30,
@@ -860,11 +861,11 @@ const AICommandCenter = ({
         slotProps={{ paper: { sx: { mt: 0.5, width: 280, maxHeight: 360, p: 0.75, borderRadius: 1.5, display: 'flex', flexDirection: 'column' } } }}
       >
         <Typography sx={{ px: 1, pt: 0.5, pb: 0.75, fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
-          {currentNote ? `「${truncateText(currentNote.title || '未命名', 14)}」的对话` : '最近的对话'}
+          {currentNote ? tr('「{0}」的对话', truncateText(currentNote.title || tr('未命名'), 14)) : tr('最近的对话')}
         </Typography>
         <Box sx={{ overflowY: 'auto', flex: 1, minHeight: 0 }}>
           {scopedConversations.length === 0 && (
-            <Typography sx={{ px: 1, py: 1.5, fontSize: 13, color: 'text.secondary' }}>还没有历史对话</Typography>
+            <Typography sx={{ px: 1, py: 1.5, fontSize: 13, color: 'text.secondary' }}>{tr('还没有历史对话')}</Typography>
           )}
           {scopedConversations.map((conversation) => {
             const active = conversation.id === currentConversationId
@@ -877,10 +878,9 @@ const AICommandCenter = ({
                   '&:hover': { bgcolor: active ? alpha(theme.palette.primary.main, 0.14) : 'action.hover' },
                 })}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography noWrap sx={{ fontSize: 13, fontWeight: active ? 600 : 500 }}>{conversation.title || '新对话'}</Typography>
+                  <Typography noWrap sx={{ fontSize: 13, fontWeight: active ? 600 : 500 }}>{conversation.title || tr('新对话')}</Typography>
                   <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>
-                    {formatConversationTime(conversation.updatedAt)} · {conversation.messages?.length || 0} 条消息
-                  </Typography>
+                    {formatConversationTime(conversation.updatedAt)} · {conversation.messages?.length || 0}{' '}{tr('条消息')}</Typography>
                 </Box>
               </ButtonBase>
             )
@@ -888,13 +888,12 @@ const AICommandCenter = ({
         </Box>
         <ButtonBase onClick={() => { closeHistory(); onClose?.(); setCurrentView('ai') }}
           sx={(theme) => ({ mt: 0.5, pt: 0.75, pb: 0.25, gap: 0.5, fontSize: 12.5, color: 'primary.main', borderTop: `1px solid ${theme.palette.divider}`, borderRadius: 0 })}>
-          <OpenFullIcon sx={{ fontSize: 14 }} />在 AI 页面查看全部对话
-        </ButtonBase>
+          <OpenFullIcon sx={{ fontSize: 14 }} />{tr('在 AI 页面查看全部对话')}</ButtonBase>
       </Popover>
 
       <Box
         role="separator"
-        aria-label="拖拽调整 AI 小窗大小"
+        aria-label={tr('拖拽调整 AI 小窗大小')}
         aria-orientation="horizontal"
         onPointerDown={handleResizeStart}
         sx={(theme) => ({
@@ -934,7 +933,7 @@ const formatConversationTime = (value) => {
   const now = new Date()
   if (date.toDateString() === now.toDateString()) return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
-  if (date.toDateString() === yesterday.toDateString()) return '昨天'
+  if (date.toDateString() === yesterday.toDateString()) return tr('昨天')
   return `${date.getMonth() + 1}/${date.getDate()}`
 }
 
@@ -980,7 +979,7 @@ const ChatBubble = ({ msg, userAvatar, executingActionIds, onExecuteAction, onDi
         })}
       >
         {isUser
-          ? (userAvatar ? null : '我')
+          ? (userAvatar ? null : tr('我'))
           : (() => {
             const runningAction = getMessagePendingActions(msg).find((action) => executingActionIds.has(action.actionId))
             // 确认后的动作还在执行：头像在对应工具图标与思考跳动点之间切换动画
@@ -1056,17 +1055,13 @@ const ChatBubble = ({ msg, userAvatar, executingActionIds, onExecuteAction, onDi
         opacity: isLastAssistant ? 1 : 0, transition: 'opacity 140ms ease',
         '&:focus-within': { opacity: 1 },
       }}>
-        <MessageAction title={copied ? '已复制' : '复制'} onClick={copy}>{copied ? <CopiedIcon /> : <CopyIcon />}</MessageAction>
-        {!isUser && isLastAssistant && <MessageAction title="重新生成" onClick={onRetry}><RetryIcon /></MessageAction>}
+        <MessageAction title={copied ? tr('已复制') : tr('复制')} onClick={copy}>{copied ? <CopiedIcon /> : <CopyIcon />}</MessageAction>
+        {!isUser && isLastAssistant && <MessageAction title={tr('重新生成')} onClick={onRetry}><RetryIcon /></MessageAction>}
         {!isUser && isLastAssistant && looksUnfinished(msg) && (
-          <ButtonBase onClick={onContinue} sx={(theme) => ({ ml: 0.5, height: 22, px: 1, borderRadius: '7px', fontSize: 12, fontWeight: 600, color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1) })}>
-            继续
-          </ButtonBase>
+          <ButtonBase onClick={onContinue} sx={(theme) => ({ ml: 0.5, height: 22, px: 1, borderRadius: '7px', fontSize: 12, fontWeight: 600, color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1) })}>{tr('继续')}</ButtonBase>
         )}
         {!isUser && isLastAssistant && looksFailed(msg) && (
-          <ButtonBase onClick={onRetry} sx={(theme) => ({ ml: 0.5, height: 22, px: 1, borderRadius: '7px', fontSize: 12, fontWeight: 600, color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1) })}>
-            重试
-          </ButtonBase>
+          <ButtonBase onClick={onRetry} sx={(theme) => ({ ml: 0.5, height: 22, px: 1, borderRadius: '7px', fontSize: 12, fontWeight: 600, color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1) })}>{tr('重试')}</ButtonBase>
         )}
       </Box>
       )}

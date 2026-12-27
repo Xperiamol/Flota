@@ -1,3 +1,4 @@
+import { tr, locale } from '../../utils/tr.mjs'
 import { releasePopoverFocus } from '../../utils/popoverFocus'
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -191,9 +192,9 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
   // 对话删掉就是删文件，撤销不了，先问一句
   const confirmDeleteConv = async (conv) => {
     const accepted = await confirmAction({
-      title: '删除对话',
-      message: `「${conv.title || '新对话'}」删除后无法找回。`,
-      confirmText: '删除',
+      title: tr('删除对话'),
+      message: tr('「{0}」删除后无法找回。', conv.title || tr('新对话')),
+      confirmText: tr('删除'),
       danger: true,
     });
     if (accepted) aiDeleteConv(conv.id);
@@ -386,16 +387,16 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
           .filter(tag => tag.toLowerCase().includes(timelineTagSearch.trim().toLowerCase()))
 
         const typeOptions = [
-          { id: 'note', label: '笔记', icon: <NotesIcon fontSize="small" /> },
-          { id: 'whiteboard', label: '画布', icon: <WhiteboardIcon fontSize="small" /> },
-          { id: 'todo', label: '待办', icon: <AddTaskIcon fontSize="small" /> }
+          { id: 'note', label: tr('笔记'), icon: <NotesIcon fontSize="small" /> },
+          { id: 'whiteboard', label: tr('画布'), icon: <WhiteboardIcon fontSize="small" /> },
+          { id: 'todo', label: tr('待办'), icon: <AddTaskIcon fontSize="small" /> }
         ]
         const normalizedTypes = normalizeTimelineTypes(timelineFilter.types)
         const quickOptions = [
-          { id: 'all', label: '全部' },
-          { id: 'open', label: '未处理' },
-          { id: 'media', label: '有媒体' },
-          { id: 'inbox', label: '待整理' }
+          { id: 'all', label: tr('全部') },
+          { id: 'open', label: tr('未处理') },
+          { id: 'media', label: tr('有媒体') },
+          { id: 'inbox', label: tr('待整理') }
         ]
 
         const filterActive =
@@ -432,7 +433,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
               size="small"
               value={timelineFilter.search}
               onChange={(event) => setTimelineFilter({ search: event.target.value })}
-              placeholder="搜索笔记 / 画布 / 待办 / 标签"
+              placeholder={tr('搜索笔记 / 画布 / 待办 / 标签')}
               sx={listSearchFieldSx}
               slotProps={{
                 input: {
@@ -442,7 +443,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                     </InputAdornment>
                   ),
                   endAdornment: filterActive && (
-                    <PanelIconButton title="清除全部筛选" onClick={resetTimelineFilter}>
+                    <PanelIconButton title={tr('清除全部筛选')} onClick={resetTimelineFilter}>
                       <ResetIcon />
                     </PanelIconButton>
                   )
@@ -451,7 +452,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
             />
 
             <Box sx={filterSectionSx}>
-              <Typography sx={sectionTitleSx}>快捷视图</Typography>
+              <Typography sx={sectionTitleSx}>{tr('快捷视图')}</Typography>
               <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
                 {quickOptions.map((opt) => {
                   const active = (timelineFilter.quickMode || 'all') === opt.id
@@ -469,7 +470,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
             </Box>
 
             <Box sx={filterSectionSx}>
-              <Typography sx={sectionTitleSx}>只看</Typography>
+              <Typography sx={sectionTitleSx}>{tr('只看')}</Typography>
               <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
                 {typeOptions.map((opt) => {
                   const active = normalizedTypes.includes(opt.id)
@@ -489,7 +490,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
 
             <Box sx={filterSectionSx}>
               {/* 时间范围只在顶部工具栏选，这里不再放第二套 */}
-              <Typography sx={sectionTitleSx}>显示</Typography>
+              <Typography sx={sectionTitleSx}>{tr('显示')}</Typography>
               <Stack direction="row" alignItems="center" spacing={0.75}>
                 <Checkbox
                   size="small"
@@ -497,7 +498,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                   onChange={(event) => setTimelineFilter({ showCompleted: event.target.checked })}
                   sx={{ p: 0.25 }}
                 />
-                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>显示已完成待办</Typography>
+                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{tr('显示已完成待办')}</Typography>
               </Stack>
               <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mt: 0.5 }}>
                 <Checkbox
@@ -506,16 +507,16 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                   onChange={(event) => setTimelineFilter({ showFuture: event.target.checked })}
                   sx={{ p: 0.25 }}
                 />
-                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>显示未来内容</Typography>
+                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{tr('显示未来内容')}</Typography>
               </Stack>
             </Box>
 
             <Box sx={filterSectionSx}>
               <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-                <Typography sx={{ ...sectionTitleSx, mb: 0, flex: 1 }}>标签</Typography>
+                <Typography sx={{ ...sectionTitleSx, mb: 0, flex: 1 }}>{tr('标签')}</Typography>
                 {timelineFilter.tags.length > 0 && (
                   <Chip
-                    label={`已选 ${timelineFilter.tags.length}`}
+                    label={tr('已选 {0}', timelineFilter.tags.length)}
                     size="small"
                     sx={{ height: 20, fontSize: 11, borderRadius: '7px' }}
                   />
@@ -524,7 +525,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
               <TextField
                 fullWidth
                 size="small"
-                placeholder="搜索标签"
+                placeholder={tr('搜索标签')}
                 value={timelineTagSearch}
                 onChange={event => setTimelineTagSearch(event.target.value)}
                 slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 16 }} /></InputAdornment> } }}
@@ -541,7 +542,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                       bgcolor: themeObj.palette.mode === 'dark' ? 'rgba(157,157,165,0.06)' : 'rgba(22,22,24,0.035)'
                     })}
                   >
-                    <Typography sx={{ fontSize: 12 }}>{timelineTagSearch ? '没有匹配的标签' : '暂无可用标签'}</Typography>
+                    <Typography sx={{ fontSize: 12 }}>{timelineTagSearch ? tr('没有匹配的标签') : tr('暂无可用标签')}</Typography>
                   </Box>
                 ) : (
                   <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
@@ -569,9 +570,9 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
       case 'plugins': {
         const isWidgetType = pluginStoreFilters.type === 'widget';
         const categories = pluginStoreCategories && pluginStoreCategories.length > 0
-          ? [{ id: 'all', name: isWidgetType ? '全部组件' : t('plugins.allPlugins') }, ...pluginStoreCategories]
+          ? [{ id: 'all', name: isWidgetType ? tr('全部组件') : t('plugins.allPlugins') }, ...pluginStoreCategories]
           : isWidgetType
-          ? [{ id: 'all', name: '全部组件' }]
+          ? [{ id: 'all', name: tr('全部组件') }]
           : [
               { id: 'all', name: t('plugins.allPlugins') },
               { id: 'featured', name: t('plugins.featured') },
@@ -593,10 +594,10 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
             {/* 插件扩展 Flota 本身；组件是可以放进笔记、侧边栏和首页的小应用 */}
             <SegmentedControl
               fullWidth
-              ariaLabel="插件类型"
+              ariaLabel={tr('插件类型')}
               value={pluginStoreFilters.type || 'plugin'}
               onChange={setPluginStoreType}
-              options={[{ value: 'plugin', label: '插件' }, { value: 'widget', label: '组件' }]}
+              options={[{ value: 'plugin', label: tr('插件') }, { value: 'widget', label: tr('组件') }]}
               sx={{ mb: 1 }}
             />
 
@@ -695,10 +696,10 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
           const d = new Date(ts)
           const now = new Date()
           const diffDays = Math.floor((now - d) / 86400000)
-          if (diffDays === 0) return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-          if (diffDays === 1) return '昨天'
-          if (diffDays < 7) return `${diffDays}天前`
-          return d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+          if (diffDays === 0) return d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+          if (diffDays === 1) return tr('昨天')
+          if (diffDays < 7) return tr('{0}天前', diffDays)
+          return d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' })
         }
 
         return (
@@ -714,12 +715,8 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                 startIcon={<AddIcon />}
                 onClick={() => aiNewChat()}
                 sx={{ height: 32, minHeight: 32, flexShrink: 0, mb: 1.5, borderRadius: 1 }}
-              >
-                新对话
-              </Button>
-              <Typography sx={compactSectionLabelSx}>
-                对话历史
-              </Typography>
+              >{tr('新对话')}</Button>
+              <Typography sx={compactSectionLabelSx}>{tr('对话历史')}</Typography>
 
               <List dense disablePadding sx={sidebarScrollableListSx}>
                 {aiConversations.map((conv) => (
@@ -754,7 +751,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                           fontSize: 13,
                           fontWeight: conv.id === aiCurrentConvId ? 600 : 400
                         }}>
-                          {conv.title || '新对话'}
+                          {conv.title || tr('新对话')}
                         </Typography>
                       )}
                       secondary={(
@@ -767,7 +764,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                       <IconButton
                         className="del-btn"
                         size="small"
-                        aria-label={`删除对话：${conv.title || '新对话'}`}
+                        aria-label={tr('删除对话：{0}', conv.title || tr('新对话'))}
                         onClick={(e) => { e.stopPropagation(); confirmDeleteConv(conv) }}
                         sx={{ opacity: 0, transition: 'opacity 0.15s', ml: 0.25, width: 26, height: 26, '&.Mui-focusVisible': { opacity: 1 } }}
                       >
@@ -778,9 +775,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                 ))}
                 {aiConversations.length === 0 && (
                   <Typography variant="caption" color="text.secondary"
-                    sx={{ px: 2, py: 3, display: 'block', textAlign: 'center' }}>
-                    暂无历史对话
-                  </Typography>
+                    sx={{ px: 2, py: 3, display: 'block', textAlign: 'center' }}>{tr('暂无历史对话')}</Typography>
                 )}
               </List>
             </Box>
@@ -813,9 +808,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                   closeAiContextMenu();
                 }}
                 disabled={aiMultiSelectMode || !aiContextMenu?.conv?.id || aiContextMenu?.conv?.id === aiCurrentConvId}
-              >
-                切换到此对话
-              </MenuItem>
+              >{tr('切换到此对话')}</MenuItem>
               <MenuItem
                 onClick={() => {
                   const conv = aiContextMenu?.conv;
@@ -823,18 +816,14 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
                   if (conv?.id) confirmDeleteConv(conv);
                 }}
                 disabled={aiMultiSelectMode || !aiContextMenu?.conv?.id}
-              >
-                删除对话
-              </MenuItem>
+              >{tr('删除对话')}</MenuItem>
               <MenuItem
                 onClick={() => {
                   aiNewChat();
                   closeAiContextMenu();
                 }}
                 disabled={aiMultiSelectMode}
-              >
-                新建对话
-              </MenuItem>
+              >{tr('新建对话')}</MenuItem>
             </Menu>
           </Box>
         )
@@ -895,7 +884,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
         <Box
           role="separator"
           aria-orientation="vertical"
-          aria-label="调整侧边栏宽度"
+          aria-label={tr('调整侧边栏宽度')}
           onMouseDown={handleResizeStart}
           onDoubleClick={() => {
             setSidebarWidth(width);

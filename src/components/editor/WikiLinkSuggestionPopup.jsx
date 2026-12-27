@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography, Portal, ButtonBase } from '@mui/material'
 import { Article as ArticleIcon } from '../common/AppIcons'
@@ -167,9 +168,7 @@ const WikiLinkSuggestionPopup = ({ state, allTitles, onSelect, onClose, avoidRec
       >
         {items.length === 0 ? (
           <Box sx={{ px: 1.25, py: 0.85 }}>
-            <Typography variant="caption" color="text.secondary">
-              没有匹配的笔记
-            </Typography>
+            <Typography variant="caption" color="text.secondary">{tr('没有匹配的笔记')}</Typography>
           </Box>
         ) : (
           items.map((it, idx) => {
@@ -215,7 +214,7 @@ const WikiLinkSuggestionPopup = ({ state, allTitles, onSelect, onClose, avoidRec
                     noWrap
                     sx={{ fontSize: 13, fontWeight: 600 }}
                   >
-                    {isCreate ? `新建笔记 “${it.title}”` : it.title}
+                    {isCreate ? tr('新建笔记 “{0}”', it.title) : it.title}
                   </Typography>
                 </Box>
               </ButtonBase>

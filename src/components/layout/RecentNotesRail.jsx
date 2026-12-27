@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useMemo, useState } from 'react'
 import { Box, Tooltip, Menu, MenuItem, ListItemIcon, ListItemText, Typography, ButtonBase, Divider } from '@mui/material'
 import { FlotaPinIcon as PushPinIcon, FlotaWhiteboardIcon as WhiteboardIcon } from '../common/FlotaIcons'
@@ -19,7 +20,7 @@ const NAV_DURATION_FAST = DURATION_MS.fast
 
 // 保留无标题笔记的正文提示，方便悬停时辨认。
 const deriveUntitledDisplayTitle = (note) => {
-  if (note.note_type === 'whiteboard') return '画布笔记'
+  if (note.note_type === 'whiteboard') return tr('画布笔记')
   if (note.content) {
     try {
       const clean = stripMarkdownToPreviewText(note.content) || ''
@@ -30,7 +31,7 @@ const deriveUntitledDisplayTitle = (note) => {
       }
     } catch {}
   }
-  return '无标题'
+  return tr('无标题')
 }
 
 const RecentNotesRail = () => {
@@ -139,9 +140,7 @@ const RecentNotesRail = () => {
                 <Typography variant="caption" sx={{ fontWeight: 600, display: 'block' }}>
                   {title}
                 </Typography>
-                <Typography variant="caption" sx={{ opacity: 0.7, fontSize: 10 }}>
-                  阅读 {Math.round(percent * 100)}% · 右键固定/移除
-                </Typography>
+                <Typography variant="caption" sx={{ opacity: 0.7, fontSize: 10 }}>{tr('阅读 {0}% · 右键固定/移除', Math.round(percent * 100))}</Typography>
               </Box>
             }
             placement="right"
@@ -261,7 +260,7 @@ const RecentNotesRail = () => {
                 <PushPinIcon fontSize="small" sx={{ opacity: 0.6 }} />
               )}
             </ListItemIcon>
-            <ListItemText primary={menuItem.pinned ? '取消固定' : '固定'} />
+            <ListItemText primary={menuItem.pinned ? tr('取消固定') : tr('固定')} />
           </MenuItem>
         )}
         {menuItem && (
@@ -274,7 +273,7 @@ const RecentNotesRail = () => {
             <ListItemIcon>
               <CloseIcon fontSize="small" />
             </ListItemIcon>
-            <ListItemText primary="关闭" />
+            <ListItemText primary={tr('关闭')} />
           </MenuItem>
         )}
         {menuItem && <Divider />}
@@ -289,7 +288,7 @@ const RecentNotesRail = () => {
             <ListItemIcon>
               <VerticalAlignTopIcon fontSize="small" />
             </ListItemIcon>
-            <ListItemText primary="关闭以上" />
+            <ListItemText primary={tr('关闭以上')} />
           </MenuItem>
         )}
         {menuItem && (
@@ -303,7 +302,7 @@ const RecentNotesRail = () => {
             <ListItemIcon>
               <VerticalAlignBottomIcon fontSize="small" />
             </ListItemIcon>
-            <ListItemText primary="关闭以下" />
+            <ListItemText primary={tr('关闭以下')} />
           </MenuItem>
         )}
         {menuItem && (
@@ -317,7 +316,7 @@ const RecentNotesRail = () => {
             <ListItemIcon>
               <ClearAllIcon fontSize="small" />
             </ListItemIcon>
-            <ListItemText primary="关闭其他" />
+            <ListItemText primary={tr('关闭其他')} />
           </MenuItem>
         )}
       </Menu>

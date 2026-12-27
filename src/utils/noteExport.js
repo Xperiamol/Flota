@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import { createMarkdownRenderer, prepareMarkdownForDisplay } from '../markdown/index.js'
 import { sanitizeMarkdownHtml } from '../markdown/sanitizeHtml.js'
 import markdownCss from '../markdown/markdown.css?raw'
@@ -37,10 +38,10 @@ const renderLocalFileCards = (rootEl, { linkAttachments = false } = {}) => {
     if (IMAGE_EXTS.has(ext)) continue
     const sourceName = ref.split('/').pop() || ''
     const fallbackName = /^[a-f0-9]{40}(?:\.|$)/i.test(sourceName)
-      ? `附件${ext}`
-      : (sourceName || `附件${ext}`)
+      ? tr('附件{0}', ext)
+      : (sourceName || tr('附件{0}', ext))
     const filename = (node.getAttribute('alt') || node.textContent || '').trim() || fallbackName
-    const typeLabel = AUDIO_EXTS.has(ext) ? 'AUDIO' : (ext.slice(1).toUpperCase() || '文件').slice(0, 5)
+    const typeLabel = AUDIO_EXTS.has(ext) ? 'AUDIO' : (ext.slice(1).toUpperCase() || tr('文件')).slice(0, 5)
     const attachmentId = attachments.length
     attachments.push({ id: attachmentId, ref: ref.replace(/^app:\/\//i, ''), name: filename })
 
@@ -60,7 +61,7 @@ const renderLocalFileCards = (rootEl, { linkAttachments = false } = {}) => {
     name.textContent = filename
     const hint = document.createElement('span')
     hint.className = 'export-attachment-hint'
-    hint.textContent = linkAttachments ? '资料包附件' : '本地附件 · 未嵌入此文档'
+    hint.textContent = linkAttachments ? tr('资料包附件') : tr('本地附件 · 未嵌入此文档')
     content.append(name, hint)
     card.append(icon, content)
     node.replaceWith(card)
@@ -153,7 +154,7 @@ body { display: flow-root; }
 .export-date { font-size: 12px; color: ${isDark ? '#9d9da5' : '#6e6e76'}; margin: 0 0 16px; }
 ` : ''
   const headingHtml = card && !card.heading ? '' : [
-    card && !title ? '' : `<h1 class="export-title">${escapeHtml(title || '未命名笔记')}</h1>`,
+    card && !title ? '' : `<h1 class="export-title">${escapeHtml(title || tr('未命名笔记'))}</h1>`,
     card?.date ? `<div class="export-date">${escapeHtml(card.date)}</div>` : '',
     tagsHtml,
   ].join('')
@@ -163,7 +164,7 @@ body { display: flow-root; }
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${escapeHtml(title || '未命名笔记')}</title>
+<title>${escapeHtml(title || tr('未命名笔记'))}</title>
 <style>
 ${highlightCss}
 ${markdownCss}
@@ -241,9 +242,9 @@ ${cardCss}</style>
  */
 export const exportNoteAs = async (format, note = {}) => {
   if (!window.electronAPI?.notes?.exportDocument) {
-    throw new Error('导出功能不可用')
+    throw new Error(tr('导出功能不可用'))
   }
-  const payload = { format, title: note.title || '未命名笔记' }
+  const payload = { format, title: note.title || tr('未命名笔记') }
   if (format === 'md') {
     payload.markdown = note.content || ''
   } else {

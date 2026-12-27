@@ -1,3 +1,4 @@
+import { tr, locale } from '../../utils/tr.mjs'
 import useGreeting from '../../hooks/useGreeting';
 import GreetingSuggestions, { GreetingLine } from '../ai/GreetingSuggestions';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
@@ -93,16 +94,16 @@ const HomeGridItem = ({ wide, fullWidth, editing, dragOver, onDragStart, onDragO
             '@keyframes homeEditPop': { from: { opacity: 0, transform: 'scale(0.85)' }, to: { opacity: 1, transform: 'scale(1)' } },
           })}>
             <Box sx={{ display: { xs: 'none', md: 'inline-flex' } }}>
-              <PanelIconButton title={wide ? '改为窄卡片' : '改为宽卡片'} size="sm" onClick={onToggleWide}>
+              <PanelIconButton title={wide ? tr('改为窄卡片') : tr('改为宽卡片')} size="sm" onClick={onToggleWide}>
                 {wide ? <NarrowIcon /> : <WideIcon />}
               </PanelIconButton>
             </Box>
             {onPinToDesktop && (
-              <PanelIconButton title="固定到桌面" size="sm" onClick={onPinToDesktop}>
+              <PanelIconButton title={tr('固定到桌面')} size="sm" onClick={onPinToDesktop}>
                 <DesktopPinIcon />
               </PanelIconButton>
             )}
-            <PanelIconButton title="移除卡片" size="sm" tone="danger" onClick={onRemove}>
+            <PanelIconButton title={tr('移除卡片')} size="sm" tone="danger" onClick={onRemove}>
               <CloseIcon />
             </PanelIconButton>
           </Box>
@@ -110,7 +111,7 @@ const HomeGridItem = ({ wide, fullWidth, editing, dragOver, onDragStart, onDragO
       </Box>
       {onPinToDesktop && (
         <AppContextMenu anchor={menu} onClose={() => setMenu(null)} items={[
-          { label: '固定到桌面', icon: <DesktopPinIcon fontSize="small" />, onClick: onPinToDesktop },
+          { label: tr('固定到桌面'), icon: <DesktopPinIcon fontSize="small" />, onClick: onPinToDesktop },
         ]} />
       )}
     </Box>
@@ -131,8 +132,8 @@ const Profile = () => {
   const homeData = useHomeCardData({ refreshKey: cardRefreshKey });
   const { loading } = homeData;
   const greeting = useGreeting();
-  const error = homeData.error ? '加载统计数据失败: ' + homeData.error.message : null;
-  useEffect(() => { if (homeData.error) showError(homeData.error, '加载统计数据失败'); }, [homeData.error]);
+  const error = homeData.error ? tr('加载统计数据失败: ') + homeData.error.message : null;
+  useEffect(() => { if (homeData.error) showError(homeData.error, tr('加载统计数据失败')); }, [homeData.error]);
   const cards = useHomeStore((state) => state.cards);
   const wide = useHomeStore((state) => state.wide);
   const editing = useHomeStore((state) => state.editing);
@@ -181,9 +182,9 @@ const Profile = () => {
   // 内置卡片右上角的「…」：固定到桌面、从首页移除（组件卡片有自己的菜单）；编辑首页时不显示
   const builtinCardMenu = (cardId) => (editing ? null : {
     items: [
-      { label: '固定到桌面', icon: <DesktopPinIcon fontSize="small" />, onClick: () => pinHomeCardToDesktop(cardId) },
+      { label: tr('固定到桌面'), icon: <DesktopPinIcon fontSize="small" />, onClick: () => pinHomeCardToDesktop(cardId) },
       { divider: true },
-      { label: '从首页移除', icon: <CloseIcon fontSize="small" />, danger: true, onClick: () => removeCard(cardId) },
+      { label: tr('从首页移除'), icon: <CloseIcon fontSize="small" />, danger: true, onClick: () => removeCard(cardId) },
     ],
   });
   const renderBuiltinCard = (cardId) => (
@@ -205,7 +206,7 @@ const Profile = () => {
     );
   }
 
-  const dateLabel = greeting.now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
+  const dateLabel = greeting.now.toLocaleDateString(locale(), { month: 'long', day: 'numeric', weekday: 'long' });
   const sendToAI = () => {
     const text = aiDraft.trim();
     if (!text) return openAI();
@@ -228,15 +229,11 @@ const Profile = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
             {editing ? (
               <>
-                <Typography sx={{ fontSize: 13, color: 'text.secondary', mr: 0.5, display: { xs: 'none', md: 'block' } }}>拖动卡片调整顺序</Typography>
+                <Typography sx={{ fontSize: 13, color: 'text.secondary', mr: 0.5, display: { xs: 'none', md: 'block' } }}>{tr('拖动卡片调整顺序')}</Typography>
                 <Button variant="outlined" size="small" startIcon={<AddCardIcon />} onClick={(event) => setAddAnchor(event.currentTarget)}
-                  sx={{ height: 34, px: 1.75, borderRadius: '999px' }}>
-                  添加卡片
-                </Button>
+                  sx={{ height: 34, px: 1.75, borderRadius: '999px' }}>{tr('添加卡片')}</Button>
                 <Button variant="contained" size="small" onClick={() => setEditing(false)}
-                  sx={{ height: 34, px: 2.25, borderRadius: '999px' }}>
-                  完成
-                </Button>
+                  sx={{ height: 34, px: 2.25, borderRadius: '999px' }}>{tr('完成')}</Button>
               </>
             ) : (
               <ButtonBase onClick={() => setEditing(true)}
@@ -258,9 +255,7 @@ const Profile = () => {
                     '&:hover': { backgroundColor: dark ? 'rgba(255,255,255,0.09)' : 'rgba(22,22,24,0.045)' },
                   }
                 }}>
-                <CustomizeIcon sx={{ fontSize: 17, color: 'text.secondary' }} />
-                编辑首页
-              </ButtonBase>
+                <CustomizeIcon sx={{ fontSize: 17, color: 'text.secondary' }} />{tr('编辑首页')}</ButtonBase>
             )}
           </Box>
         </Box>
@@ -280,16 +275,16 @@ const Profile = () => {
                 data-draft
                 fullWidth
                 value={aiDraft}
-                placeholder="问 FlotaAI…"
+                placeholder={tr('问 FlotaAI…')}
                 onChange={(event) => setAiDraft(event.target.value)}
                 onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) sendToAI(); }}
-                inputProps={{ 'aria-label': '问 FlotaAI' }}
+                inputProps={{ 'aria-label': tr('问 FlotaAI') }}
                 sx={{ fontSize: 14.5 }}
               />
               <Button size="small" onClick={sendToAI} sx={{ flexShrink: 0, borderRadius: 1, minWidth: 0, px: 1.5, color: aiDraft.trim() ? 'primary.main' : 'text.secondary' }}>
-                {aiDraft.trim() ? '发送' : '打开 AI'}
+                {aiDraft.trim() ? tr('发送') : tr('打开 AI')}
               </Button>
-              <PanelIconButton title="隐藏输入框" size="sm" onClick={(event) => setAiBarMenu({ el: event.currentTarget })} sx={{ mr: 0.25 }}>
+              <PanelIconButton title={tr('隐藏输入框')} size="sm" onClick={(event) => setAiBarMenu({ el: event.currentTarget })} sx={{ mr: 0.25 }}>
                 <CloseIcon />
               </PanelIconButton>
             </Box>
@@ -297,12 +292,12 @@ const Profile = () => {
           </Box>
         )}
         <AppContextMenu anchor={aiBarMenu} onClose={() => setAiBarMenu(null)} items={[
-          { label: '本次不显示', icon: <VisibilityOffIcon fontSize="small" />, onClick: () => useHomeStore.getState().hideAiBarThisSession() },
+          { label: tr('本次不显示'), icon: <VisibilityOffIcon fontSize="small" />, onClick: () => useHomeStore.getState().hideAiBarThisSession() },
           {
-            label: '不再显示', icon: <CloseIcon fontSize="small" />,
+            label: tr('不再显示'), icon: <CloseIcon fontSize="small" />,
             onClick: () => {
               useHomeStore.getState().setAiBarHidden(true);
-              notifyInfo('已隐藏。可以在「编辑首页 → 添加卡片」或「设置 → AI」里重新打开');
+              notifyInfo(tr('已隐藏。可以在「编辑首页 → 添加卡片」或「设置 → AI」里重新打开'));
             },
           },
         ]} />
@@ -346,9 +341,7 @@ const Profile = () => {
                   onDragOver={(event) => { event.preventDefault(); setDragOverId(null); }}
                   onDrop={() => { if (dragId) moveCard(dragId, null); setDragId(null); }}
                   sx={{ height: 64, borderRadius: 1.5, border: '1.5px dashed', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', fontSize: 13 }}
-                >
-                  拖到这里放到最后
-                </Box>
+                >{tr('拖到这里放到最后')}</Box>
               </HomeGridItem>
             )}
           </Box>
@@ -358,8 +351,8 @@ const Profile = () => {
 
         {!editing && cards.length === 0 && (
           <Box sx={{ py: 8, textAlign: 'center', color: 'text.secondary' }}>
-            <Typography sx={{ fontSize: 14, mb: 1.5 }}>首页还没有卡片</Typography>
-            <Button variant="outlined" onClick={() => setEditing(true)}>编辑首页</Button>
+            <Typography sx={{ fontSize: 14, mb: 1.5 }}>{tr('首页还没有卡片')}</Typography>
+            <Button variant="outlined" onClick={() => setEditing(true)}>{tr('编辑首页')}</Button>
           </Box>
         )}
       </Box>

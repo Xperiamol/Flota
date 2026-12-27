@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createTodo, toggleTodoComplete, updateTodo } from '../../../api/todoAPI'
 import { isLockedContent } from '../../../../electron/utils/notePrivacy.mjs'
@@ -141,7 +142,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       setHintPace(localStorage, family, pace)
     }
     window.dispatchEvent(new Event(PREFS_EVENT))
-    if (message) notifyWithAction(message, { label: '撤销', onClick: () => {
+    if (message) notifyWithAction(message, { label: tr('撤销'), onClick: () => {
       undoHintPace(localStorage, family, previous, previousState)
       window.dispatchEvent(new Event(PREFS_EVENT))
     } })
@@ -167,12 +168,12 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       await createTodo(followUpToTodo(entry))
       feedback(item, true)
       // 时间轴默认不显示未到时间的待办，卡片消失后要说一声东西去哪了
-      notifySuccess(entry.label ? `已建待办 · ${entry.label}` : '已建待办')
+      notifySuccess(entry.label ? tr('已建待办 · {0}', entry.label) : tr('已建待办'))
       await refreshTodos()
       onTodoUpdated?.()
     } catch (error) {
       markHandled([entry], false)
-      notifyError(error?.message || '建待办失败')
+      notifyError(error?.message || tr('建待办失败'))
     } finally {
       converting.delete(entry.key)
     }
@@ -202,7 +203,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       due.setFullYear(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate())
       const due_date = TimeZoneUtils.isDateOnly(todo.due_date) ? toDateKey(tomorrow) : due.toISOString()
       return updateTodo(todo.id, { due_date })
-    }, '推迟待办失败', '已推到明天', item)
+    }, tr('推迟待办失败'), tr('已推到明天'), item)
   }
 
   function chooseReply(reply) {
@@ -260,7 +261,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       markHandled([entry])
       if (item.entries.length === 1) feedback(item, false)
     },
-    complete: (id, item) => changeTodo(id, () => toggleTodoComplete(id), '完成待办失败', undefined, item),
+    complete: (id, item) => changeTodo(id, () => toggleTodoComplete(id), tr('完成待办失败'), undefined, item),
     postpone,
     enableReply: () => chooseReply('normal'),
     declineReply: () => chooseReply('off'),

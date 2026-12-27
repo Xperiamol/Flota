@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { memo } from 'react'
 import { Box, Chip, IconButton, Stack, Typography, alpha, useTheme } from '@mui/material'
 import { AddTask, AttachFile, Brush, CheckCircle, Notes, RadioButtonUnchecked } from '../../common/AppIcons'
@@ -126,7 +127,7 @@ function TimelineBubble({
               <Box
                 component="img"
                 src={item.whiteboardPreviewUrl}
-                alt="画布缩略预览"
+                alt={tr('画布缩略预览')}
                 onError={() => onPreviewError(item.whiteboardPreviewUrl)}
                 sx={{
                   width: '100%',
@@ -150,17 +151,13 @@ function TimelineBubble({
                     : 'rgba(255,255,255,0.62)'
                 }}
               >
-                <Typography sx={{ fontSize: 11.5, fontWeight: 600, color: 'text.primary' }}>
-                  画布预览
-                </Typography>
+                <Typography sx={{ fontSize: 11.5, fontWeight: 600, color: 'text.primary' }}>{tr('画布预览')}</Typography>
               </Stack>
             </Box>
           )}
           <TimelineAudioPlayers audios={timelineAudios} resolved={resolvedAudios} sx={{ mt: 0.75 }} />
           {hiddenAudioCount > 0 && (
-            <Typography sx={{ mt: 0.45, fontSize: 12, color: 'text.secondary' }}>
-              还有 {hiddenAudioCount} 段录音
-            </Typography>
+            <Typography sx={{ mt: 0.45, fontSize: 12, color: 'text.secondary' }}>{tr('还有 {0} 段录音', hiddenAudioCount)}</Typography>
           )}
           {timelineFiles.length > 0 && (
             <Stack spacing={0.5} sx={{ mt: 0.75 }}>
@@ -197,9 +194,7 @@ function TimelineBubble({
             </Stack>
           )}
           {hiddenFileCount > 0 && (
-            <Typography sx={{ mt: 0.45, fontSize: 12, color: 'text.secondary' }}>
-              还有 {hiddenFileCount} 个附件
-            </Typography>
+            <Typography sx={{ mt: 0.45, fontSize: 12, color: 'text.secondary' }}>{tr('还有 {0} 个附件', hiddenFileCount)}</Typography>
           )}
           {timelineImages.length > 0 && (
             <Box
@@ -219,7 +214,7 @@ function TimelineBubble({
                     key={`${src}-${index}`}
                     component="img"
                     src={displaySrc}
-                    alt="时间轴图片预览"
+                    alt={tr('时间轴图片预览')}
                     onClick={(event) => {
                       event.stopPropagation()
                       onPreviewImage(displaySrc)
@@ -239,13 +234,11 @@ function TimelineBubble({
             </Box>
           )}
           {hiddenImageCount > 0 && (
-            <Typography sx={{ mt: 0.5, fontSize: 12, color: 'text.secondary' }}>
-              还有 {hiddenImageCount} 张图片
-            </Typography>
+            <Typography sx={{ mt: 0.5, fontSize: 12, color: 'text.secondary' }}>{tr('还有 {0} 张图片', hiddenImageCount)}</Typography>
           )}
           <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.8, color: 'text.secondary', opacity: 0.78 }}>
             {clock && <Typography sx={{ fontSize: 11 }}>{clock}</Typography>}
-            {item.pinned && <Typography sx={{ fontSize: 11 }}>置顶</Typography>}
+            {item.pinned && <Typography sx={{ fontSize: 11 }}>{tr('置顶')}</Typography>}
             {item.tags?.slice(0, 2).map((tag) => (
               <Typography key={tag} sx={{ fontSize: 11 }}>#{tag}</Typography>
             ))}

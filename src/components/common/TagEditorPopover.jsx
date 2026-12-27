@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { Box, Popover, Typography } from '@mui/material'
 import { Close as CloseIcon } from './AppIcons'
 import PanelIconButton from './PanelIconButton'
@@ -15,7 +16,7 @@ export default function TagEditorPopover({
   onClose,
   value,
   onChange,
-  placeholder = '添加标签…',
+  placeholder = tr('添加标签…'),
   maxTags = NOTE_MAX_TAGS,
   getSuggestions,
   noteContent,
@@ -43,10 +44,8 @@ export default function TagEditorPopover({
     >
       <Box sx={{ p: 1.25 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-          <Typography sx={{ fontSize: 12, fontWeight: 800, color: 'text.disabled', letterSpacing: '0.04em' }}>
-            管理标签
-          </Typography>
-          <PanelIconButton title="关闭标签" onClick={onClose}>
+          <Typography sx={{ fontSize: 12, fontWeight: 800, color: 'text.disabled', letterSpacing: '0.04em' }}>{tr('管理标签')}</Typography>
+          <PanelIconButton title={tr('关闭标签')} onClick={onClose}>
             <CloseIcon />
           </PanelIconButton>
         </Box>

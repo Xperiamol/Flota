@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Box, Fade, IconButton, Modal, Typography } from '@mui/material'
 import { Close as CloseIcon } from './AppIcons'
@@ -20,11 +21,11 @@ const getTouchCenter = (touches) => ({
 export const canvasToPngBlob = (canvas) => new Promise((resolve, reject) => {
   canvas.toBlob((blob) => {
     if (blob) resolve(blob)
-    else reject(new Error('图片转换失败'))
+    else reject(new Error(tr('图片转换失败')))
   }, 'image/png')
 })
 
-const ImagePreviewModal = ({ src, alt = '预览', onClose }) => {
+const ImagePreviewModal = ({ src, alt = tr('预览'), onClose }) => {
   const [visible, setVisible] = useState(Boolean(src))
   const [zoom, setZoom] = useState(1)
   const [position, setPosition] = useState({ x: 0, y: 0 })
@@ -283,20 +284,20 @@ const ImagePreviewModal = ({ src, alt = '预览', onClose }) => {
             }}
             onClick={(event) => event.stopPropagation()}
           >
-            <IconButton size="small" onClick={() => zoomBy(-0.25)} sx={{ color: 'white' }} title="缩小">
+            <IconButton size="small" onClick={() => zoomBy(-0.25)} sx={{ color: 'white' }} title={tr('缩小')}>
               <ZoomOutIcon />
             </IconButton>
             <Typography
               sx={{ color: 'white', lineHeight: '32px', minWidth: 60, textAlign: 'center', cursor: 'pointer', '&:hover': { opacity: 0.8 } }}
               onClick={resetView}
-              title="点击重置"
+              title={tr('点击重置')}
             >
               {Math.round(zoom * 100)}%
             </Typography>
-            <IconButton size="small" onClick={() => zoomBy(0.25)} sx={{ color: 'white' }} title="放大">
+            <IconButton size="small" onClick={() => zoomBy(0.25)} sx={{ color: 'white' }} title={tr('放大')}>
               <ZoomInIcon />
             </IconButton>
-            <IconButton size="small" onClick={close} sx={{ color: 'white' }} title="关闭 (Esc)">
+            <IconButton size="small" onClick={close} sx={{ color: 'white' }} title={tr('关闭 (Esc)')}>
               <CloseIcon />
             </IconButton>
           </Box>
@@ -315,9 +316,7 @@ const ImagePreviewModal = ({ src, alt = '预览', onClose }) => {
                 fontSize: 12,
                 zIndex: 10,
               }}
-            >
-              拖动查看 · 滚轮/双指缩放 · 点击背景关闭
-            </Typography>
+            >{tr('拖动查看 · 滚轮/双指缩放 · 点击背景关闭')}</Typography>
           )}
 
           <img

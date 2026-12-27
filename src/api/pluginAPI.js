@@ -1,3 +1,4 @@
+import { tr } from '../utils/tr.mjs'
 const getBridge = () => {
   if (typeof window === 'undefined') return null
   return window.electronAPI?.pluginStore || null
@@ -38,49 +39,49 @@ export const fetchPluginDetails = async (pluginId) => {
 
 export const installPlugin = async (pluginId) => {
   const bridge = getBridge()
-  if (!bridge) return { success: false, error: '插件桥不可用' }
+  if (!bridge) return { success: false, error: tr('插件桥不可用') }
   return toResult(bridge.install(pluginId))
 }
 
 export const uninstallPlugin = async (pluginId) => {
   const bridge = getBridge()
-  if (!bridge) return { success: false, error: '插件桥不可用' }
+  if (!bridge) return { success: false, error: tr('插件桥不可用') }
   return toResult(bridge.uninstall(pluginId))
 }
 
 export const enablePlugin = async (pluginId) => {
   const bridge = getBridge()
-  if (!bridge) return { success: false, error: '插件桥不可用' }
+  if (!bridge) return { success: false, error: tr('插件桥不可用') }
   return toResult(bridge.enable(pluginId))
 }
 
 export const disablePlugin = async (pluginId) => {
   const bridge = getBridge()
-  if (!bridge) return { success: false, error: '插件桥不可用' }
+  if (!bridge) return { success: false, error: tr('插件桥不可用') }
   return toResult(bridge.disable(pluginId))
 }
 
 export const executePluginCommand = async (pluginId, commandId, payload = {}) => {
   const bridge = getBridge()
-  if (!bridge) return { success: false, error: '插件桥不可用' }
+  if (!bridge) return { success: false, error: tr('插件桥不可用') }
   return toResult(bridge.executeCommand(pluginId, commandId, payload))
 }
 
 export const openPluginFolder = async (pluginId) => {
   const bridge = getBridge()
-  if (!bridge) return { success: false, error: '插件桥不可用' }
+  if (!bridge) return { success: false, error: tr('插件桥不可用') }
   return toResult(bridge.openPluginFolder(pluginId))
 }
 
 export const openPluginsDirectory = async () => {
   const bridge = getBridge()
-  if (!bridge) return { success: false, error: '插件桥不可用' }
+  if (!bridge) return { success: false, error: tr('插件桥不可用') }
   return toResult(bridge.openPluginsDirectory())
 }
 
 export const loadPluginFile = async (pluginId, filePath) => {
   const bridge = getBridge()
-  if (!bridge) return { success: false, error: '插件桥不可用' }
+  if (!bridge) return { success: false, error: tr('插件桥不可用') }
   return toResult(bridge.loadPluginFile(pluginId, filePath))
 }
 

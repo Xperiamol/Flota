@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, List, ListItemButton, ListItemIcon, ListItemText, TextField, Typography } from '@mui/material'
 import { Add, Brush, Check, Description, Search } from '../common/AppIcons'
@@ -6,7 +7,7 @@ import { getCleanPreview } from '../../utils/notePreviewCache'
 import { editorScrollbarSx } from '../../styles/commonStyles'
 import { isImeComposing } from '../../utils/imeUtils'
 
-export default function NoteReferencePicker({ open, onClose, onSelect, whiteboards = false, excludeId, allowCreate = false, title, confirmText = '插入' }) {
+export default function NoteReferencePicker({ open, onClose, onSelect, whiteboards = false, excludeId, allowCreate = false, title, confirmText = tr('插入') }) {
   const notes = useStore(state => state.notes)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -29,23 +30,23 @@ export default function NoteReferencePicker({ open, onClose, onSelect, whiteboar
     try {
       if (create) {
         if (!createdNote.current) {
-          const result = await useStore.getState().createNote({ title: query.trim() || (whiteboards ? '局部画布' : '未命名'), note_type: whiteboards ? 'whiteboard' : 'markdown', selectAfterCreate: false,
+          const result = await useStore.getState().createNote({ title: query.trim() || (whiteboards ? tr('局部画布') : tr('未命名')), note_type: whiteboards ? 'whiteboard' : 'markdown', selectAfterCreate: false,
             content: whiteboards ? JSON.stringify({ type: 'excalidraw', version: 2, elements: [], appState: {}, fileMap: {} }) : '' })
-          if (!result.success || !result.data?.id) throw new Error(result.error || '创建失败')
+          if (!result.success || !result.data?.id) throw new Error(result.error || tr('创建失败'))
           createdNote.current = result.data
         }
         note = createdNote.current
       }
       await onSelect(note); onClose()
-    } catch (e) { setError(e.message || '插入失败，请重试') }
+    } catch (e) { setError(e.message || tr('插入失败，请重试')) }
     finally { submitting.current = false; setBusy(false) }
   }
   const Icon = whiteboards ? Brush : Description
   return <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-    <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><Icon color="primary" />{title || (whiteboards ? '嵌入画布' : '引用笔记')}</DialogTitle>
+    <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><Icon color="primary" />{title || (whiteboards ? tr('嵌入画布') : tr('引用笔记'))}</DialogTitle>
     <DialogContent>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{whiteboards ? '选择已有画布或新建一张，编辑会保存到原画布。' : allowCreate ? '选择作为参考资料的笔记，或新建一篇。关联会保存为可跨设备打开的链接。' : '插入笔记卡片，标题与摘要随原笔记更新。'}</Typography>
-      <TextField autoFocus fullWidth size="small" placeholder="搜索标题…" value={query} disabled={busy}
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{whiteboards ? tr('选择已有画布或新建一张，编辑会保存到原画布。') : allowCreate ? tr('选择作为参考资料的笔记，或新建一篇。关联会保存为可跨设备打开的链接。') : tr('插入笔记卡片，标题与摘要随原笔记更新。')}</Typography>
+      <TextField autoFocus fullWidth size="small" placeholder={tr('搜索标题…')} value={query} disabled={busy}
         slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> } }}
         onChange={e => { setQuery(e.target.value); setSelectedId(null) }}
         onKeyDown={e => {
@@ -58,20 +59,20 @@ export default function NoteReferencePicker({ open, onClose, onSelect, whiteboar
           }
         }} />
       {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
-      <List ref={listRef} aria-label={whiteboards ? '画布列表' : '笔记列表'} sx={{ height: 300, overflow: 'auto', mt: 1, ...editorScrollbarSx }}>
+      <List ref={listRef} aria-label={whiteboards ? tr('画布列表') : tr('笔记列表')} sx={{ height: 300, overflow: 'auto', mt: 1, ...editorScrollbarSx }}>
         {candidates.map(note => <ListItemButton key={note.id} selected={note.id === selectedId} aria-selected={note.id === selectedId} disabled={busy}
           onClick={() => setSelectedId(note.id)} onDoubleClick={() => insert(note)} sx={{ borderRadius: 2, mb: 0.5 }}>
           <ListItemIcon sx={{ minWidth: 36 }}><Icon fontSize="small" /></ListItemIcon>
-          <ListItemText primary={note.title || '未命名'} secondary={whiteboards ? '关联画布' : (getCleanPreview(note).text || '').slice(0, 100) || '空笔记'}
+          <ListItemText primary={note.title || tr('未命名')} secondary={whiteboards ? tr('关联画布') : (getCleanPreview(note).text || '').slice(0, 100) || tr('空笔记')}
             slotProps={{ primary: { noWrap: true }, secondary: { noWrap: true } }} />
           {note.id === selectedId && <Check color="primary" fontSize="small" />}
         </ListItemButton>)}
-        {!candidates.length && <Box sx={{ py: 7, textAlign: 'center', color: 'text.secondary' }}><Icon sx={{ fontSize: 36, mb: 1, opacity: 0.5 }} /><Typography variant="body2">{query ? '没有找到匹配的内容' : whiteboards ? '还没有画布，从新建开始吧' : '暂无可引用的笔记'}</Typography></Box>}
+        {!candidates.length && <Box sx={{ py: 7, textAlign: 'center', color: 'text.secondary' }}><Icon sx={{ fontSize: 36, mb: 1, opacity: 0.5 }} /><Typography variant="body2">{query ? tr('没有找到匹配的内容') : whiteboards ? tr('还没有画布，从新建开始吧') : tr('暂无可引用的笔记')}</Typography></Box>}
       </List>
     </DialogContent>
     <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
-      {(whiteboards || allowCreate) && <Button startIcon={<Add />} disabled={busy} onClick={() => insert(null, true)}>{whiteboards ? '新建并嵌入' : '新建并关联'}</Button>}
-      <Box sx={{ flex: 1 }} /><Button disabled={busy} onClick={onClose}>取消</Button>
+      {(whiteboards || allowCreate) && <Button startIcon={<Add />} disabled={busy} onClick={() => insert(null, true)}>{whiteboards ? tr('新建并嵌入') : tr('新建并关联')}</Button>}
+      <Box sx={{ flex: 1 }} /><Button disabled={busy} onClick={onClose}>{tr('取消')}</Button>
       <Button variant="contained" disabled={busy || !selected} onClick={() => insert(selected)} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>{confirmText}</Button>
     </DialogActions>
   </Dialog>

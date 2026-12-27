@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
 	Box,
@@ -106,7 +107,7 @@ const PluginStore = () => {
 			setInstalledPlugins(Array.isArray(installed) ? installed : [])
 		} catch (err) {
 			console.error('加载插件数据失败', err)
-			setError(err?.message || '加载插件数据失败')
+			setError(err?.message || tr('加载插件数据失败'))
 		} finally {
 			setLoading(false)
 		}
@@ -228,7 +229,7 @@ const PluginStore = () => {
 
 		const detachUi = subscribePluginUiRequests((payload) => {
 			if (!payload?.noteId) return
-			showMessage('info', `插件请求打开笔记 ${payload.noteId}`)
+			showMessage('info', tr('插件请求打开笔记 {0}', payload.noteId))
 		})
 
 		return () => {
@@ -251,7 +252,7 @@ const PluginStore = () => {
 			return result
 		} catch (err) {
 			console.error(`执行插件操作失败: ${pluginId}`, err)
-			showMessage('error', err?.message || '操作失败')
+			showMessage('error', err?.message || tr('操作失败'))
 			throw err
 		} finally {
 			setPendingActions((prev) => {
@@ -263,16 +264,16 @@ const PluginStore = () => {
 	}, [fetchData, showMessage])
 
 	const handleInstall = useCallback((pluginId) => {
-		return withPendingAction(pluginId, 'install', () => installPlugin(pluginId), '插件安装成功')
+		return withPendingAction(pluginId, 'install', () => installPlugin(pluginId), tr('插件安装成功'))
 	}, [withPendingAction])
 
 	const handleUninstall = useCallback((pluginId) => {
-		return withPendingAction(pluginId, 'uninstall', () => uninstallPlugin(pluginId), '插件已卸载')
+		return withPendingAction(pluginId, 'uninstall', () => uninstallPlugin(pluginId), tr('插件已卸载'))
 	}, [withPendingAction])
 
 	const handleEnableToggle = useCallback((pluginId, enable) => {
 		const runner = enable ? () => enablePlugin(pluginId) : () => disablePlugin(pluginId)
-		const message = enable ? '插件已启用' : '插件已禁用'
+		const message = enable ? tr('插件已启用') : tr('插件已禁用')
 		return withPendingAction(pluginId, 'toggle', runner, message)
 	}, [withPendingAction])
 
@@ -281,12 +282,12 @@ const PluginStore = () => {
 		try {
 			const result = await executePluginCommand(pluginId, commandId)
 			if (result?.success === false) {
-				throw new Error(result.error || '命令执行失败')
+				throw new Error(result.error || tr('命令执行失败'))
 			}
-			showMessage('success', '命令已执行')
+			showMessage('success', tr('命令已执行'))
 		} catch (err) {
 			console.error('执行插件命令失败', err)
-			showMessage('error', err?.message || '执行命令失败')
+			showMessage('error', err?.message || tr('执行命令失败'))
 		} finally {
 			setCommandPending(null)
 		}
@@ -296,11 +297,11 @@ const PluginStore = () => {
 		try {
 			const result = await openPluginFolder(pluginId)
 			if (result?.success === false) {
-				throw new Error(result.error || '打开插件目录失败')
+				throw new Error(result.error || tr('打开插件目录失败'))
 			}
 		} catch (err) {
 			console.error('打开插件目录失败', err)
-			showMessage('error', err?.message || '打开插件目录失败')
+			showMessage('error', err?.message || tr('打开插件目录失败'))
 		}
 	}, [showMessage])
 
@@ -308,11 +309,11 @@ const PluginStore = () => {
 		try {
 			const result = await openPluginsDirectory()
 			if (result?.success === false) {
-				throw new Error(result.error || '打开插件开发目录失败')
+				throw new Error(result.error || tr('打开插件开发目录失败'))
 			}
 		} catch (err) {
 			console.error('打开插件开发目录失败', err)
-			showMessage('error', err?.message || '打开插件开发目录失败')
+			showMessage('error', err?.message || tr('打开插件开发目录失败'))
 		}
 	}, [showMessage])
 
@@ -403,10 +404,10 @@ const PluginStore = () => {
 
 	const handleImportWidget = async () => {
 		const result = await window.electronAPI.widgets.importFile()
-		if (!result?.success) return showMessage('error', result?.error || '导入失败')
+		if (!result?.success) return showMessage('error', result?.error || tr('导入失败'))
 		if (!result.data) return
 		await useWidgetStore.getState().loadWidgets()
-		showMessage('success', `已导入「${result.data.widget.name}」，首次运行前需要确认权限`)
+		showMessage('success', tr('已导入「{0}」，首次运行前需要确认权限', result.data.widget.name))
 	}
 
 	const handleRefresh = () => {
@@ -414,15 +415,13 @@ const PluginStore = () => {
 		if (pluginStoreFilters.tab === 'local') {
 			loadLocalPlugins()
 		}
-		showMessage('info', '插件列表已刷新')
+		showMessage('info', tr('插件列表已刷新'))
 	}
 
 	const renderEmptyState = (message) => (
 		<Box sx={(muiTheme) => ({ ...emptyStateSx(muiTheme), mx: 1, my: 0.5 })}>
 			<Typography variant="body1" sx={{ fontWeight: 650, color: 'text.primary' }}>{message}</Typography>
-			<Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-				试试调整搜索关键词或切换分类
-			</Typography>
+			<Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>{tr('试试调整搜索关键词或切换分类')}</Typography>
 		</Box>
 	)
 
@@ -434,29 +433,25 @@ const PluginStore = () => {
 				px: 2.5,
 				mb: 3,
 			})}>
-				<Typography variant="h6" sx={{ mb: 2 }}>
-					本地开发模式
-				</Typography>
-				<Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-					系统会自动扫描以下位置的插件：
-				</Typography>
+				<Typography variant="h6" sx={{ mb: 2 }}>{tr('本地开发模式')}</Typography>
+				<Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{tr('系统会自动扫描以下位置的插件：')}</Typography>
 				<List dense>
 					<ListItem>
 						<ListItemText
-							primary="开发环境插件"
-							secondary="plugins/examples 和 plugins/local 目录（用于开发和测试）"
+							primary={tr('开发环境插件')}
+							secondary={tr('plugins/examples 和 plugins/local 目录（用于开发和测试）')}
 						/>
 					</ListItem>
 					<ListItem>
 						<ListItemText
-							primary="用户安装插件"
-							secondary="用户数据目录的插件文件夹（手动安装的插件）"
+							primary={tr('用户安装插件')}
+							secondary={tr('用户数据目录的插件文件夹（手动安装的插件）')}
 						/>
 					</ListItem>
 					<ListItem>
 						<ListItemText
-							primary="使用方法"
-							secondary="创建插件目录，编写 manifest.json 和入口文件，然后点击刷新"
+							primary={tr('使用方法')}
+							secondary={tr('创建插件目录，编写 manifest.json 和入口文件，然后点击刷新')}
 						/>
 					</ListItem>
 				</List>
@@ -465,16 +460,12 @@ const PluginStore = () => {
 						variant="outlined"
 						onClick={() => handleRefresh()}
 						startIcon={<RefreshRounded />}
-					>
-						刷新本地插件
-					</Button>
+					>{tr('刷新本地插件')}</Button>
 					<Button
 						variant="outlined"
 						onClick={() => handleOpenPluginsDirectory()}
 						startIcon={<FolderOpenRounded />}
-					>
-						打开插件目录
-					</Button>
+					>{tr('打开插件目录')}</Button>
 				</Stack>
 			</Box>
 
@@ -484,12 +475,8 @@ const PluginStore = () => {
 			{/* 显示本地开发插件列表 */}
 			{filteredLocal.length === 0 && !localLoading && (
 				<Box sx={{ py: 8, textAlign: 'center', color: 'text.secondary' }}>
-					<Typography variant="body1">
-						暂无本地开发插件，请创建插件或点击"刷新本地插件"
-					</Typography>
-					<Typography variant="body2" sx={{ mt: 1, color: 'text.disabled' }}>
-						系统会自动扫描开发环境和用户数据目录的插件
-					</Typography>
+					<Typography variant="body1">{tr('暂无本地开发插件，请创建插件或点击"刷新本地插件"')}</Typography>
+					<Typography variant="body2" sx={{ mt: 1, color: 'text.disabled' }}>{tr('系统会自动扫描开发环境和用户数据目录的插件')}</Typography>
 				</Box>
 			)}
 
@@ -547,12 +534,12 @@ const PluginStore = () => {
 			>
 				<TextField
 					sx={listSearchFieldSx}
-					placeholder={isWidgetType ? '搜索组件' : '搜索插件'}
+					placeholder={isWidgetType ? tr('搜索组件') : tr('搜索插件')}
 					size="small"
 					value={pluginStoreFilters.search}
 					onChange={handleSearchChange}
 					fullWidth
-					aria-label={isWidgetType ? '搜索组件' : '搜索插件'}
+					aria-label={isWidgetType ? tr('搜索组件') : tr('搜索插件')}
 					slotProps={{
 						input: {
 							startAdornment: (
@@ -566,17 +553,15 @@ const PluginStore = () => {
 				{isWidgetType ? (
 					<>
 						<Button variant="outlined" size="small" startIcon={<FlotaAIIcon sx={{ fontSize: 18 }} />} onClick={() => askAIToCreateWidget()}
-							sx={{ flexShrink: 0, borderRadius: 1, height: 34 }}>
-							AI 生成
-						</Button>
-						<Tooltip title="从文件导入组件">
+							sx={{ flexShrink: 0, borderRadius: 1, height: 34 }}>{tr('AI 生成')}</Button>
+						<Tooltip title={tr('从文件导入组件')}>
 							<IconButton color="primary" size="small" onClick={handleImportWidget}>
 								<UploadFileRounded />
 							</IconButton>
 						</Tooltip>
 					</>
 				) : (
-					<Tooltip title="刷新插件列表">
+					<Tooltip title={tr('刷新插件列表')}>
 						<span>
 							<IconButton color="primary" size="small" onClick={handleRefresh} disabled={loading}>
 								<RefreshRounded />
@@ -600,7 +585,7 @@ const PluginStore = () => {
 				{!isWidgetType && pluginStoreFilters.tab === 'local' && renderLocalDev()}
 
 				{!isWidgetType && pluginStoreFilters.tab !== 'local' && pluginsToRender.length === 0 && !loading &&
-					renderEmptyState('暂无插件匹配当前筛选条件')}
+					renderEmptyState(tr('暂无插件匹配当前筛选条件'))}
 
 				{!isWidgetType && pluginStoreFilters.tab !== 'local' && pluginsToRender.length > 0 && (
 					<Box

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Box,
@@ -50,9 +51,9 @@ const Section = ({ icon, title, count, children }) => (
 
 // 关联依据改成简短的说明：「同标签：Flota」→「#Flota」，「标题命中：xx」→「标题相关」
 const shortReason = (reason) => {
-  const [kind, value] = String(reason || '').split('：')
-  if (kind === '同标签' && value) return `#${value}`
-  return kind.replace('命中', '相关')
+  const [kind, value] = String(reason || '').split(tr('：'))
+  if (kind === tr('同标签') && value) return `#${value}`
+  return kind.replace(tr('命中'), tr('相关'))
 }
 
 const RelatedContextPanel = ({
@@ -146,10 +147,10 @@ const RelatedContextPanel = ({
   const insightCount = relatedNotes.length + relatedTodos.length + memories.length
   const bestNote = relatedNotes[0]
   const summaryText = loading
-    ? '正在分析当前笔记'
+    ? tr('正在分析当前笔记')
     : hasContent
-      ? `${insightCount} 条可用线索${bestNote?.reasons?.[0] ? ` · ${bestNote.reasons[0]}` : ''}`
-      : '暂无可靠关联'
+      ? tr('{0} 条可用线索{1}', insightCount, bestNote?.reasons?.[0] ? ` · ${bestNote.reasons[0]}` : '')
+      : tr('暂无可靠关联')
 
   const isExpanded = forceExpanded || expanded
 
@@ -204,9 +205,7 @@ const RelatedContextPanel = ({
       >
         <InsightIcon sx={{ fontSize: 16, color: hasContent ? 'primary.main' : 'text.secondary' }} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="caption" sx={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: '0.04em', color: 'text.disabled', lineHeight: 1.2 }}>
-            AI 发现
-          </Typography>
+          <Typography variant="caption" sx={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: '0.04em', color: 'text.disabled', lineHeight: 1.2 }}>{tr('AI 发现')}</Typography>
           <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: 12.5, fontWeight: 600, mt: 0.25 }}>
             {summaryText}
           </Typography>
@@ -220,7 +219,7 @@ const RelatedContextPanel = ({
               handleToggle()
             }}
             sx={{ p: 0.25 }}
-            aria-label={isExpanded ? '收起相关上下文' : '展开相关上下文'}
+            aria-label={isExpanded ? tr('收起相关上下文') : tr('展开相关上下文')}
           >
             {isExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
           </IconButton>
@@ -231,13 +230,11 @@ const RelatedContextPanel = ({
       <Collapse in={isExpanded} timeout={160} unmountOnExit>
         <Box sx={{ px: embedded ? 1.25 : 0.55, py: 0.85, maxHeight: embedded ? 280 : '38vh', overflowY: 'auto' }}>
           {!hasContent && !loading && (
-            <Typography variant="caption" color="text.secondary">
-              没有足够明确的标签、标题或关键词关联，暂不推荐。
-            </Typography>
+            <Typography variant="caption" color="text.secondary">{tr('没有足够明确的标签、标题或关键词关联，暂不推荐。')}</Typography>
           )}
 
           {relatedNotes.length > 0 && (
-            <Section icon={<NoteIcon sx={{ fontSize: 14 }} />} title="相关笔记" count={relatedNotes.length}>
+            <Section icon={<NoteIcon sx={{ fontSize: 14 }} />} title={tr('相关笔记')} count={relatedNotes.length}>
               <List dense disablePadding>
                 {relatedNotes.map(note => (
                   <ListItemButton
@@ -249,7 +246,7 @@ const RelatedContextPanel = ({
                     <ListItemText
                       primary={(
                         <Typography variant="body2" noWrap sx={{ fontSize: 13, fontWeight: embedded ? 500 : 650 }}>
-                          {note.title || '未命名'}
+                          {note.title || tr('未命名')}
                         </Typography>
                       )}
                       secondary={(
@@ -275,7 +272,7 @@ const RelatedContextPanel = ({
           {relatedTodos.length > 0 && (
             <>
               {relatedNotes.length > 0 && <Divider sx={{ my: 0.6 }} />}
-              <Section icon={<TodoIcon sx={{ fontSize: 14 }} />} title="相关待办" count={relatedTodos.length}>
+              <Section icon={<TodoIcon sx={{ fontSize: 14 }} />} title={tr('相关待办')} count={relatedTodos.length}>
                 {relatedTodos.map(todo => {
                   const temporal = getTodoTemporalStatus(todo)
                   return (
@@ -297,7 +294,7 @@ const RelatedContextPanel = ({
           {memories.length > 0 && (
             <>
               {(relatedNotes.length > 0 || relatedTodos.length > 0) && <Divider sx={{ my: 0.6 }} />}
-              <Section icon={<MemoryIcon sx={{ fontSize: 14 }} />} title="相关记忆" count={Math.min(3, memories.length)}>
+              <Section icon={<MemoryIcon sx={{ fontSize: 14 }} />} title={tr('相关记忆')} count={Math.min(3, memories.length)}>
                 {memories.slice(0, 3).map((memory, index) => (
                   <Typography key={memory.id || index} variant="caption" color="text.secondary" sx={{ display: 'block', px: 0.5, mb: 0.5 }}>
                     {truncateText(memory.content, 88)}{memory.stalenessLabel ? ` · ${memory.stalenessLabel}` : ''}

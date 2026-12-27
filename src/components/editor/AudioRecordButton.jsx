@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState, useRef, useCallback } from 'react'
 import { IconButton, Tooltip } from '@mui/material'
 import { Mic as MicIcon, Stop as StopIcon } from '../common/AppIcons'
@@ -66,12 +67,12 @@ const AudioRecordButton = ({ onAudioInsert, onTranscription, disabled = false, s
                 try {
                   const detail = await window.electronAPI.audio.saveTranscript(audioPath, sttResult.data)
                   window.dispatchEvent(new CustomEvent('flota-transcript', { detail }))
-                } catch { notifyError('时间点保存失败，已保留转写正文') }
+                } catch { notifyError(tr('时间点保存失败，已保留转写正文')) }
                 onTranscription(sttResult.data.text, audioPath)
-              } else if (!sttResult?.success) notifyError(sttResult?.error || '转文字失败，录音已保留，可稍后重试')
+              } else if (!sttResult?.success) notifyError(sttResult?.error || tr('转文字失败，录音已保留，可稍后重试'))
             } catch (e) {
               console.error('自动转文字失败:', e)
-              notifyError('转文字失败，录音已保留，可稍后重试')
+              notifyError(tr('转文字失败，录音已保留，可稍后重试'))
             } finally {
               setSttBusy(false)
             }
@@ -98,7 +99,7 @@ const AudioRecordButton = ({ onAudioInsert, onTranscription, disabled = false, s
 
   return (
     <>
-      <Tooltip title={sttBusy ? '转文字中…' : isRecording ? '点击停止' : '录音'}>
+      <Tooltip title={sttBusy ? tr('转文字中…') : isRecording ? tr('点击停止') : tr('录音')}>
         <span>
           <IconButton
             size="small"

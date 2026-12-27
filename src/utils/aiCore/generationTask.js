@@ -1,3 +1,4 @@
+import { tr } from '../tr.mjs'
 // 任务独立于聊天组件生命周期：切换会话不取消；只有卡片上的“停止”取消。
 const tasks = new Map()
 const listeners = new Set()
@@ -6,11 +7,11 @@ export const subscribeGenerationTasks = listener => { listeners.add(listener); r
 export const hasRunningGenerationTask = () => tasks.size > 0
 export const getGenerationTaskPhase = id => tasks.get(id)?.phase || null
 export const cancelGenerationTask = id => tasks.get(id)?.cancel() || false
-const abortError = () => Object.assign(new Error('已停止生成'), { name: 'AbortError' })
+const abortError = () => Object.assign(new Error(tr('已停止生成')), { name: 'AbortError' })
 
 // onCancel：任务在主进程执行（长文写作等）时，用它通知主进程中止
 export const createGenerationTask = (id, { onCancel } = {}) => {
-  if (tasks.has(id)) throw new Error('该任务正在执行')
+  if (tasks.has(id)) throw new Error(tr('该任务正在执行'))
   const controller = new AbortController()
   let requestId = null
   const task = {

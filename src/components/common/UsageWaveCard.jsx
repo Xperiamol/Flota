@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import {
   Alert,
   Box,
@@ -21,7 +22,7 @@ const UsageWaveCard = ({
   loading = false,
   error = '',
   onRefresh,
-  refreshLabel = '刷新',
+  refreshLabel = tr('刷新'),
   compact = false,
   accentColor,
 }) => {

@@ -1,3 +1,4 @@
+import { tr } from '../utils/tr.mjs'
 import { create } from 'zustand'
 import { normalizeTags } from '../utils/tagUtils'
 
@@ -68,7 +69,7 @@ export const useStandaloneStore = create((set, get) => ({
   // 更新笔记
   updateNote: async (noteId, updates) => {
     try {
-      if (!window.electronAPI) return { success: false, error: 'API不可用' }
+      if (!window.electronAPI) return { success: false, error: tr('API不可用') }
       
       const result = await window.electronAPI.notes.update(noteId, updates)
       if (result?.success && result.data) {
@@ -82,7 +83,7 @@ export const useStandaloneStore = create((set, get) => ({
         return { success: true, data: updatedNote }
       }
       
-      return { success: false, error: result?.error || '保存未返回已持久化的笔记，请重试' }
+      return { success: false, error: result?.error || tr('保存未返回已持久化的笔记，请重试') }
     } catch (error) {
       console.error('更新笔记失败:', error)
       return { success: false, error: error.message }

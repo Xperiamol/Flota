@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { Box, Tooltip, alpha } from '@mui/material'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../../store/useStore'
@@ -19,12 +20,12 @@ export default function TitleBarAIButton() {
   const shortcut = formatShortcut(shortcutManager.shortcuts?.['panels.aiCommandCenter']?.currentKey || 'CmdOrCtrl+K')
 
   return (
-    <Tooltip title={`${open ? '关闭' : '打开'} FlotaAI（${shortcut}）`} placement="bottom">
+    <Tooltip title={tr('{0} FlotaAI（{1}）', open ? tr('关闭') : tr('打开'), shortcut)} placement="bottom">
       <Box
         component="button"
         type="button"
         data-tour="ai-quick"
-        aria-label={open ? '关闭 FlotaAI' : '打开 FlotaAI'}
+        aria-label={open ? tr('关闭 FlotaAI') : tr('打开 FlotaAI')}
         aria-pressed={open}
         onClick={() => setOpen(!open)}
         sx={(theme) => {

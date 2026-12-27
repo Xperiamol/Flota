@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch'
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ProgressiveItems from '../common/ProgressiveItems';
@@ -35,7 +36,7 @@ import {
 } from '../common/AppIcons';
 import { FlotaNoteIcon as NoteIcon } from '../common/FlotaIcons';
 import { format, isToday, isPast, parseISO } from 'date-fns';
-import { zhCN as dateFnsZhCN } from 'date-fns/locale';
+import { dateLocale } from '../../utils/dateLocale'
 import { useSearch } from '../../hooks/useSearch';
 import { useSearchManager } from '../../hooks/useSearchManager';
 import { useMultiSelectManager } from '../../hooks/useMultiSelectManager';
@@ -48,13 +49,13 @@ import SortFilterButton from '../filters/SortFilterButton';
 import ChoiceFilter from '../filters/ChoiceFilter';
 import InlineSubtaskList, { SubtaskExpandButton } from './InlineSubtaskList';
 import { rowActionRevealSx } from '../../styles/commonStyles';
-import zhCN from '../../locales/zh-CN';
+import { getMessages } from '../../utils/i18n'
 import { t } from '../../utils/i18n';
 import { useError } from '../common/ErrorProvider';
 
 const {
   filters: { placeholder }
-} = zhCN;
+} = getMessages();
 
 const TODO_LIST_GUTTER = '10px';
 // 滚动条占的宽度从行的右边距里扣掉，行的右边才和搜索框对齐
@@ -244,9 +245,9 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
           await loadTodos()
           onTodoUpdated?.()
           const [y, m, d] = calendarDay.split('-')
-          showSuccess?.(`已移到 ${Number(m)} 月 ${Number(d)} 日`)
+          showSuccess?.(tr('已移到 {0} 月 {1} 日', Number(m), Number(d)))
         } catch (error) {
-          showError(error, '移动待办失败')
+          showError(error, tr('移动待办失败'))
         }
         return
       }
@@ -263,7 +264,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
         await loadTodos()
         onTodoUpdated?.()
       } catch (error) {
-        showError(error, '移动待办失败')
+        showError(error, tr('移动待办失败'))
       }
     }
   })
@@ -622,7 +623,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
         }
       } catch (error) {
         console.error('删除待办事项失败:', error);
-        showError(error, '删除待办失败');
+        showError(error, tr('删除待办失败'));
       }
     }
   };
@@ -637,9 +638,9 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
       await loadTodos();
       onTodoUpdated?.();
       const [, month, date] = day.split('-');
-      showSuccess?.(`已改到 ${Number(month)} 月 ${Number(date)} 日`);
+      showSuccess?.(tr('已改到 {0} 月 {1} 日', Number(month), Number(date)));
     } catch (error) {
-      showError(error, '改期失败');
+      showError(error, tr('改期失败'));
     }
   };
 
@@ -664,7 +665,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
 
       // 添加元数据
       noteContent += `---\n`;
-      noteContent += `原待办事项信息：\n`;
+      noteContent += tr('原待办事项信息：\n');
 
       // 根据重要紧急程度显示优先级
       if (selectedTodo.is_important && selectedTodo.is_urgent) {
@@ -678,10 +679,10 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
       }
 
       if (selectedTodo.due_date) {
-        noteContent += `- 截止日期：${formatDate(selectedTodo.due_date)}\n`;
+        noteContent += tr('- 截止日期：{0}\n', formatDate(selectedTodo.due_date));
       }
       if (selectedTodo.tags) {
-        noteContent += `- 标签：${selectedTodo.tags}\n`;
+        noteContent += tr('- 标签：{0}\n', selectedTodo.tags);
       }
 
       // 创建笔记
@@ -695,7 +696,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
 
       if (result) {
         // 删除原待办（提示里可以撤销，把它找回来）
-        await deleteTodosWithUndo([selectedTodo.id], selectedTodo.content, '已转为笔记，原待办已删除');
+        await deleteTodosWithUndo([selectedTodo.id], selectedTodo.content, tr('已转为笔记，原待办已删除'));
 
         // 刷新待办列表
         loadTodos();
@@ -706,7 +707,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
       handleMenuClose();
     } catch (error) {
       console.error('转换为笔记失败:', error);
-      showError(error, '转换失败');
+      showError(error, tr('转换失败'));
     }
   };
 
@@ -723,7 +724,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
       if (isToday(date)) {
         return t('common.today');
       }
-      return format(date, 'MM月dd日', { locale: dateFnsZhCN });
+      return format(date, tr('MM月dd日'), { locale: dateLocale });
     } catch (error) {
       return '';
     }
@@ -820,7 +821,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                       <IconButton
                         size="small"
                         onClick={handleClearSearch}
-                        aria-label="清除搜索"
+                        aria-label={tr('清除搜索')}
                         sx={{ color: 'text.secondary' }}
                       >
                         <ClearIcon />
@@ -853,7 +854,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
           defaultSort="priority"
           totalSelected={totalSelectedFilters}
           onClearAll={() => { setSelectedTags([]); setSelectedPriorities([]); setSelectedStatusFilters([]); setSelectedDueFilters([]); }}
-          resultText={`${totalSelectedFilters > 0 ? '找到' : '共'} ${todos.length} 项`}
+          resultText={tr('{0} {1} 项', totalSelectedFilters > 0 ? tr('找到') : tr('共'), todos.length)}
         >
           <FilterContainer
             showTagFilter={true}
@@ -866,22 +867,22 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
             extraGroups={[
               <ChoiceFilter
                 key="status"
-                title="完成状态"
+                title={tr('完成状态')}
                 options={[
-                  { key: 'completed', label: '已完成' },
-                  { key: 'pending', label: '未完成' }
+                  { key: 'completed', label: tr('已完成') },
+                  { key: 'pending', label: tr('未完成') }
                 ]}
                 selectedKeys={selectedStatusFilters}
                 onChange={setSelectedStatusFilters}
               />,
               <ChoiceFilter
                 key="due"
-                title="截止日"
+                title={tr('截止日')}
                 options={[
-                  { key: 'overdue', label: '已逾期' },
-                  { key: 'today', label: '今天' },
-                  { key: '7d', label: '7 天内' },
-                  { key: 'none', label: '无截止日' }
+                  { key: 'overdue', label: tr('已逾期') },
+                  { key: 'today', label: tr('今天') },
+                  { key: '7d', label: tr('7 天内') },
+                  { key: 'none', label: tr('无截止日') }
                 ]}
                 selectedKeys={selectedDueFilters}
                 onChange={setSelectedDueFilters}
@@ -1038,7 +1039,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                             e.stopPropagation();
                             handleToggleComplete(todo);
                           }}
-                          aria-label="切换完成状态"
+                          aria-label={tr('切换完成状态')}
                           sx={{
                             ...completionButtonSx,
                             position: 'relative',
@@ -1166,7 +1167,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                             e.stopPropagation();
                             handleMenuClick(e, todo);
                           }}
-                          aria-label="更多操作"
+                          aria-label={tr('更多操作')}
                           onMouseDown={(e) => {
                             e.preventDefault();
                             e.stopPropagation();

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Box, IconButton, Tooltip, alpha } from '@mui/material'
 import { Close as CloseIcon } from '../common/AppIcons'
@@ -361,7 +362,7 @@ const AIAssistPanel = ({ editor, textareaRef, onInsert, onOpenAI }) => {
           const handleClick = () => {
             if (def.aiAction) {
               if (def.aiAction.isChat) {
-                openAICommand('请围绕以下选中文本与我继续对话：\n\n', { autoSend: false })
+                openAICommand(tr('请围绕以下选中文本与我继续对话：\n\n'), { autoSend: false })
                 return
               }
               openAICommand(def.aiAction.prompt, { autoSend: true })
@@ -390,7 +391,7 @@ const AIAssistPanel = ({ editor, textareaRef, onInsert, onOpenAI }) => {
           )
         })}
         <Box sx={{ flex: 1 }} />
-        <PanelIconButton title="关闭" onClick={dismiss}>
+        <PanelIconButton title={tr('关闭')} onClick={dismiss}>
           <CloseIcon />
         </PanelIconButton>
       </Box>

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { ButtonBase, Tooltip } from '@mui/material'
 import { styled } from '@mui/material/styles'
 import {
@@ -95,7 +96,7 @@ export default function CalendarTodoChip({
           <ScheduleIcon sx={{ color: 'text.disabled', fontSize: 16, mr: 0.5, opacity: 0.35 }} />
         ) : (
           <Toggle
-            aria-label="切换完成状态"
+            aria-label={tr('切换完成状态')}
             data-state={done || celebrating ? 'done' : pending ? 'pending' : undefined}
             onClick={(event) => {
               event.stopPropagation()

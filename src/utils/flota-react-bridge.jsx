@@ -10,6 +10,7 @@
  * @version 1.0.0
  */
 
+import { tr } from './tr.mjs'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import logger from './logger'
@@ -83,7 +84,7 @@ export const FlotaComponents = {
  */
 export function createReactRoot(container, component) {
   if (!container) {
-    throw new Error('createReactRoot: 容器元素不能为空')
+    throw new Error(tr('createReactRoot: 容器元素不能为空'))
   }
   
   const root = ReactDOM.createRoot(container)
@@ -169,7 +170,7 @@ export function useFlotaNotes() {
 
   const fetchNotes = React.useCallback(async (options = {}) => {
     if (!runtime) {
-      setError('runtime 不可用')
+      setError(tr('runtime 不可用'))
       return
     }
 
@@ -190,7 +191,7 @@ export function useFlotaNotes() {
 
   const createNote = React.useCallback(async (noteData) => {
     if (!runtime) {
-      throw new Error('runtime 不可用')
+      throw new Error(tr('runtime 不可用'))
     }
 
     try {
@@ -205,7 +206,7 @@ export function useFlotaNotes() {
 
   const updateNote = React.useCallback(async (id, updates) => {
     if (!runtime) {
-      throw new Error('runtime 不可用')
+      throw new Error(tr('runtime 不可用'))
     }
 
     try {
@@ -220,7 +221,7 @@ export function useFlotaNotes() {
 
   const deleteNote = React.useCallback(async (id) => {
     if (!runtime) {
-      throw new Error('runtime 不可用')
+      throw new Error(tr('runtime 不可用'))
     }
 
     try {
@@ -254,7 +255,7 @@ export function useFlotaTodos() {
 
   const fetchTodos = React.useCallback(async (options = {}) => {
     if (!runtime) {
-      setError('runtime 不可用')
+      setError(tr('runtime 不可用'))
       return
     }
 
@@ -275,7 +276,7 @@ export function useFlotaTodos() {
 
   const createTodo = React.useCallback(async (todoData) => {
     if (!runtime) {
-      throw new Error('runtime 不可用')
+      throw new Error(tr('runtime 不可用'))
     }
 
     try {
@@ -290,7 +291,7 @@ export function useFlotaTodos() {
 
   const updateTodo = React.useCallback(async (id, updates) => {
     if (!runtime) {
-      throw new Error('runtime 不可用')
+      throw new Error(tr('runtime 不可用'))
     }
 
     try {
@@ -305,7 +306,7 @@ export function useFlotaTodos() {
 
   const deleteTodo = React.useCallback(async (id) => {
     if (!runtime) {
-      throw new Error('runtime 不可用')
+      throw new Error(tr('runtime 不可用'))
     }
 
     try {
@@ -319,7 +320,7 @@ export function useFlotaTodos() {
 
   const toggleComplete = React.useCallback(async (id) => {
     if (!runtime) {
-      throw new Error('runtime 不可用')
+      throw new Error(tr('runtime 不可用'))
     }
 
     try {
@@ -356,7 +357,7 @@ export function useFlotaTags() {
 
   const fetchTags = React.useCallback(async () => {
     if (!runtime) {
-      setError('runtime 不可用')
+      setError(tr('runtime 不可用'))
       return
     }
 
@@ -377,7 +378,7 @@ export function useFlotaTags() {
 
   const createTag = React.useCallback(async (name, color) => {
     if (!runtime) {
-      throw new Error('runtime 不可用')
+      throw new Error(tr('runtime 不可用'))
     }
 
     try {
@@ -437,7 +438,7 @@ export function useFlota() {
   const context = React.useContext(FlotaContext)
   
   if (!context) {
-    throw new Error('useFlota 必须在 FlotaProvider 内部使用')
+    throw new Error(tr('useFlota 必须在 FlotaProvider 内部使用'))
   }
   
   return context

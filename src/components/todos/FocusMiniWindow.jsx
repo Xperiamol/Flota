@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useMemo, useState } from 'react';
 import { Box, IconButton, Paper, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
@@ -55,8 +56,8 @@ const FocusMiniWindow = ({ initialData = {} }) => {
     return baseline + Math.max(0, Math.floor((tick - syncedAt) / 1000));
   }, [session?.elapsedSeconds, session?.isFocusing, session?.isPaused, session?.syncedAt, tick]);
 
-  const title = session?.title || '正在专注';
-  const dueLabel = session?.dueLabel ? `DDL · ${session.dueLabel}` : 'DDL · 未设置';
+  const title = session?.title || tr('正在专注');
+  const dueLabel = session?.dueLabel ? `DDL · ${session.dueLabel}` : tr('DDL · 未设置');
 
   const sendAction = async (type) => {
     if (!window.electronAPI?.focusWindow?.action) return;
@@ -142,7 +143,7 @@ const FocusMiniWindow = ({ initialData = {} }) => {
           </Typography>
           <IconButton
             size="small"
-            title="回到 Flota"
+            title={tr('回到 Flota')}
             onClick={() => sendAction('show-main')}
             sx={{
               width: 27,
@@ -158,7 +159,7 @@ const FocusMiniWindow = ({ initialData = {} }) => {
           </IconButton>
           <IconButton
             size="small"
-            title={session?.isPaused ? '继续专注' : '暂停'}
+            title={session?.isPaused ? tr('继续专注') : tr('暂停')}
             disabled={actionPending}
             onClick={() => sendAction(session?.isPaused ? 'resume' : 'pause')}
             sx={(theme) => ({

@@ -1,3 +1,4 @@
+import { tr } from './utils/tr.mjs'
 import { lazy, Suspense, useEffect, useState, useMemo } from 'react'
 import {
   ThemeProvider,
@@ -45,7 +46,7 @@ function StandaloneContent({ windowType, windowData }) {
         gap: 2
       }}>
         <CircularProgress />
-        <Typography>正在加载数据...</Typography>
+        <Typography>{tr('正在加载数据...')}</Typography>
       </Box>
     )
   }
@@ -225,7 +226,7 @@ function StandaloneWindow() {
           const parsedNoteId = Number(noteIdParam)
           if (Number.isNaN(parsedNoteId)) {
             console.error('无效的noteId:', noteIdParam)
-            setError('无效的窗口参数: noteId')
+            setError(tr('无效的窗口参数: noteId'))
             return
           }
           logger.log('设置笔记窗口类型')
@@ -239,14 +240,14 @@ function StandaloneWindow() {
             const result = await window.electronAPI.window.getInitData()
             if (!result?.success || !result.data) {
               console.error('获取Todo初始化数据失败:', result?.error)
-              setError('无法加载Todo数据')
+              setError(tr('无法加载Todo数据'))
               return
             }
             setWindowType('todo')
             setWindowData({ ...result.data, minibarMode: minibarFlag })
           } catch (e) {
             console.error('IPC拉取Todo数据失败:', e)
-            setError('加载Todo数据时出错')
+            setError(tr('加载Todo数据时出错'))
             return
           }
 
@@ -267,14 +268,14 @@ function StandaloneWindow() {
           try {
             const result = await window.electronAPI.window.getInitData()
             if (!result?.success || !result.data) {
-              setError('无法加载专注会话')
+              setError(tr('无法加载专注会话'))
               return
             }
             setWindowType('focus')
             setWindowData(result.data)
           } catch (e) {
             console.error('IPC拉取专注会话失败:', e)
-            setError('加载专注会话时出错')
+            setError(tr('加载专注会话时出错'))
             return
           }
 
@@ -283,20 +284,20 @@ function StandaloneWindow() {
           try {
             const result = await window.electronAPI.window.getInitData()
             if (!result?.success || !result.data) {
-              setError('无法加载待办提醒')
+              setError(tr('无法加载待办提醒'))
               return
             }
             setWindowType('reminder')
             setWindowData(result.data)
           } catch (e) {
             console.error('IPC拉取待办提醒失败:', e)
-            setError('加载待办提醒时出错')
+            setError(tr('加载待办提醒时出错'))
             return
           }
 
         } else {
           console.error('无效的窗口参数:', { type, noteId: noteIdParam })
-          setError('无效的窗口参数')
+          setError(tr('无效的窗口参数'))
           return
         }
 
@@ -304,7 +305,7 @@ function StandaloneWindow() {
 
       } catch (error) {
         console.error('初始化独立窗口失败:', error)
-        setError('初始化失败: ' + error.message)
+        setError(tr('初始化失败: ') + error.message)
       } finally {
         logger.log('设置加载状态为false')
         setIsLoading(false)
@@ -366,11 +367,9 @@ function StandaloneWindow() {
           gap: 2,
           p: 3
         }}>
-          <Typography color="error" variant="h6">环境错误</Typography>
-          <Typography sx={{ textAlign: 'center' }}>独立窗口只能在Flota桌面应用中运行</Typography>
-          <Typography sx={{ textAlign: 'center' }} color="text.secondary">
-            请通过拖拽笔记或Todo列表到窗口中来创建独立窗口
-          </Typography>
+          <Typography color="error" variant="h6">{tr('环境错误')}</Typography>
+          <Typography sx={{ textAlign: 'center' }}>{tr('独立窗口只能在Flota桌面应用中运行')}</Typography>
+          <Typography sx={{ textAlign: 'center' }} color="text.secondary">{tr('请通过拖拽笔记或Todo列表到窗口中来创建独立窗口')}</Typography>
         </Box>
       </ThemeProvider>
     )
@@ -416,7 +415,7 @@ function StandaloneWindow() {
             gap: 2
           }}>
             <CircularProgress />
-            <Typography>正在加载独立窗口...</Typography>
+            <Typography>{tr('正在加载独立窗口...')}</Typography>
           </Box>
         )}
 
@@ -430,7 +429,7 @@ function StandaloneWindow() {
             gap: 2,
             p: 3
           }}>
-            <Typography color="error" variant="h6">加载失败</Typography>
+            <Typography color="error" variant="h6">{tr('加载失败')}</Typography>
             <Typography sx={{ textAlign: 'center' }}>{error}</Typography>
           </Box>
         )}

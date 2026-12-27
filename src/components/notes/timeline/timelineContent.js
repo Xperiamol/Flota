@@ -1,9 +1,10 @@
+import { tr } from '../../../utils/tr.mjs'
 // 时间轴记录的纯函数工具：内容拆分 / 合并 / 待办语法 / 标签。
 // 不依赖 React 和 Electron，便于单元测试。
 
 export const IMAGE_EXT = /\.(png|jpg|jpeg|gif|webp|bmp|svg|avif|ico)(?:\?|$)/i
 
-export const TIMELINE_TAG = '时间轴'
+export const TIMELINE_TAG = tr('时间轴')
 
 // 一整行只有媒体（图片 / 录音 / 附件）Markdown：![name](path) 或 [name](attachments/...)
 const MEDIA_LINE = /^\s*(?:!\[[^\]]*]\([^)]+\)|\[[^\]]+]\((?:attachments\/|audio\/|app:\/\/|file:\/\/)[^)]*\))\s*$/
@@ -39,7 +40,7 @@ export const appendDraftText = (current, text) => {
 
 export const attachmentToMarkdown = (item) => {
   if (item.type === 'image') return item.markdown
-  if (item.type === 'audio') return `![录音](${item.path})`
+  if (item.type === 'audio') return tr('![录音]({0})', item.path)
   if (item.type === 'file') return `![${item.name}](${item.path})`
   return ''
 }
@@ -59,7 +60,7 @@ export const buildMergedDayContent = (records = []) => records
 
 export const buildMergedDayTitle = (time) => {
   const date = new Date(time)
-  return `${date.getMonth() + 1}月${date.getDate()}日 记录`
+  return tr('{0}月{1}日 记录', date.getMonth() + 1, date.getDate())
 }
 
 /** 适合转成待办的文字：取第一行非空文字，截断到 200 字 */

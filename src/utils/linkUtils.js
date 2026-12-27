@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 // Never decode an entire URL: encoded &, # and / can be part of signed links.
 export const normalizeLinkUrl = (value, { allowRelative = false } = {}) => {
   let text = String(value || '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim()
@@ -67,7 +68,7 @@ export const openNoteLink = async (href) => {
     const result = await window.electronAPI?.attachments?.open?.(url.replace(/^app:\/\//i, ''))
     if (result?.success === false) {
       const { notifyError } = await import('./notify')
-      notifyError(`打开失败：${result.error || '未知原因'}`)
+      notifyError(tr('打开失败：{0}', result.error || tr('未知原因')))
     }
   } else if (window.electronAPI?.system?.openExternal) {
     await window.electronAPI.system.openExternal(url)

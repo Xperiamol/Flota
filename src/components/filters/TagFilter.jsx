@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Box,
@@ -154,7 +155,7 @@ const TagFilter = ({
             variant="outlined"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            placeholder="搜索标签"
+            placeholder={tr('搜索标签')}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             slotProps={{
@@ -166,7 +167,7 @@ const TagFilter = ({
                 ),
                 endAdornment: keyword ? (
                   <InputAdornment position="end">
-                    <IconButton size="small" onClick={() => setKeyword('')} aria-label="清除标签搜索" sx={{ p: 0.25 }}>
+                    <IconButton size="small" onClick={() => setKeyword('')} aria-label={tr('清除标签搜索')} sx={{ p: 0.25 }}>
                       <ClearIcon sx={{ fontSize: 14 }} />
                     </IconButton>
                   </InputAdornment>
@@ -187,9 +188,7 @@ const TagFilter = ({
 
         {/* 瀑布流标签 */}
         {filteredTags.length === 0 ? (
-          <Typography variant="caption" sx={{ color: 'text.secondary', py: 0.5 }}>
-            没有匹配的标签
-          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary', py: 0.5 }}>{tr('没有匹配的标签')}</Typography>
         ) : (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center', maxHeight: 132, ...thinScrollbarSx, scrollbarGutter: 'auto' }}>
             {filteredTags.map((tag) => {
@@ -233,7 +232,7 @@ const TagFilter = ({
 
   return (
     <BaseFilter
-      title="标签"
+      title={tr('标签')}
       icon={<TagIcon />}
       selectedItems={selectedTags}
       onClearAll={clearAllFilters}

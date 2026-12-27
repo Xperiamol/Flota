@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Button, ButtonBase, IconButton, Popover, Typography, alpha, useTheme } from '@mui/material'
 import { ChevronLeft, ChevronRight } from '../../common/AppIcons'
@@ -5,7 +6,7 @@ import { ChevronLeft, ChevronRight } from '../../common/AppIcons'
 // 点日期分组标签弹出的小月历：有记录的日子可点，点了就跳到那一天。
 // 底部顺带放「合并这一天的记录」，整理一天的碎片记录时最常用。
 
-const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
+const WEEKDAYS = [tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六'), tr('日')]
 
 const startOfMonth = (time) => {
   const date = new Date(time)
@@ -52,11 +53,9 @@ export default function TimelineDayPicker({ anchorEl, onClose, dayCounts, active
       slotProps={{ paper: { sx: { mt: 0.75, p: 1.25, width: 268, borderRadius: 1.5 } } }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.75 }}>
-        <IconButton size="small" aria-label="上个月" onClick={() => shiftMonth(-1)}><ChevronLeft fontSize="small" /></IconButton>
-        <Typography sx={{ flex: 1, textAlign: 'center', fontSize: 13, fontWeight: 600 }}>
-          {month.getFullYear()}年{month.getMonth() + 1}月
-        </Typography>
-        <IconButton size="small" aria-label="下个月" onClick={() => shiftMonth(1)}><ChevronRight fontSize="small" /></IconButton>
+        <IconButton size="small" aria-label={tr('上个月')} onClick={() => shiftMonth(-1)}><ChevronLeft fontSize="small" /></IconButton>
+        <Typography sx={{ flex: 1, textAlign: 'center', fontSize: 13, fontWeight: 600 }}>{tr('{0}年{1}月', month.getFullYear(), month.getMonth() + 1)}</Typography>
+        <IconButton size="small" aria-label={tr('下个月')} onClick={() => shiftMonth(1)}><ChevronRight fontSize="small" /></IconButton>
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', rowGap: 0.25 }}>
         {WEEKDAYS.map((day) => (
@@ -72,7 +71,7 @@ export default function TimelineDayPicker({ anchorEl, onClose, dayCounts, active
               key={key}
               disabled={!count}
               onClick={() => onPick(key)}
-              title={count ? `${count} 条记录` : undefined}
+              title={count ? tr('{0} 条记录', count) : undefined}
               sx={{
                 position: 'relative',
                 height: 32,
@@ -99,9 +98,7 @@ export default function TimelineDayPicker({ anchorEl, onClose, dayCounts, active
       {mergeCount >= 2 && onMerge && (
         <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: 'divider' }}>
           <Button fullWidth size="small" color="inherit" onClick={onMerge}
-            sx={{ justifyContent: 'flex-start', textTransform: 'none', fontSize: 12.5, color: 'text.secondary', borderRadius: 1 }}>
-            把这天的 {mergeCount} 条记录合并成一篇笔记
-          </Button>
+            sx={{ justifyContent: 'flex-start', textTransform: 'none', fontSize: 12.5, color: 'text.secondary', borderRadius: 1 }}>{tr('把这天的 {0} 条记录合并成一篇笔记', mergeCount)}</Button>
         </Box>
       )}
     </Popover>

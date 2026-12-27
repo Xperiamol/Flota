@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Button, Switch, Tooltip, Typography, alpha } from '@mui/material'
 import {
@@ -15,20 +16,20 @@ const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.(
 
 const DEMOS = [
   {
-    ask: '把这篇会议记录画成流程图',
-    steps: ['读取当前笔记', '梳理步骤与分支', '生成画布', '等你确认后插入'],
+    ask: tr('把这篇会议记录画成流程图'),
+    steps: [tr('读取当前笔记'), tr('梳理步骤与分支'), tr('生成画布'), tr('等你确认后插入')],
   },
   {
-    ask: '写一篇 8000 字的短篇小说，雨夜里的图书馆',
-    steps: ['规划大纲与人物', '逐章写作 · 滚动摘要保持连贯', '合并成稿', '存成一篇新笔记'],
+    ask: tr('写一篇 8000 字的短篇小说，雨夜里的图书馆'),
+    steps: [tr('规划大纲与人物'), tr('逐章写作 · 滚动摘要保持连贯'), tr('合并成稿'), tr('存成一篇新笔记')],
   },
   {
-    ask: '做一个读书打卡组件，显示本月连续天数',
-    steps: ['写清需求与数据结构', '生成组件代码', '沙箱试运行', '出错自动修复'],
+    ask: tr('做一个读书打卡组件，显示本月连续天数'),
+    steps: [tr('写清需求与数据结构'), tr('生成组件代码'), tr('沙箱试运行'), tr('出错自动修复')],
   },
   {
-    ask: '看看我今天和逾期的待办，排个顺序',
-    steps: ['读取今天与逾期待办', '按重要 / 紧急排序', '给出执行顺序', '调整待办前先问你'],
+    ask: tr('看看我今天和逾期的待办，排个顺序'),
+    steps: [tr('读取今天与逾期待办'), tr('按重要 / 紧急排序'), tr('给出执行顺序'), tr('调整待办前先问你')],
   },
 ]
 
@@ -58,10 +59,10 @@ function AgentDemo() {
       border: `1px solid ${theme.palette.divider}`,
     })}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
-        <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', letterSpacing: '0.04em' }}>示例</Typography>
+        <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', letterSpacing: '0.04em' }}>{tr('示例')}</Typography>
         <Box sx={{ display: 'flex', gap: 0.5 }}>
           {DEMOS.map((item, index) => (
-            <Box key={item.ask} component="button" type="button" aria-label={`示例 ${index + 1}`}
+            <Box key={item.ask} component="button" type="button" aria-label={tr('示例 {0}', index + 1)}
               onClick={() => { setDemoIndex(index); setStepCount(reduceMotion() ? 4 : 0) }}
               sx={(theme) => ({
                 width: index === demoIndex ? 14 : 6, height: 6, p: 0, border: 0, borderRadius: 99, cursor: 'pointer',
@@ -124,9 +125,9 @@ export function AgentHero({ enabled, ready, providerName, model, onToggle, onCon
   }, [])
 
   const stats = [
-    { value: notesCount, label: '篇笔记' },
-    pendingTodos != null && { value: pendingTodos, label: '项待办' },
-    { value: conversationCount, label: '段对话' },
+    { value: notesCount, label: tr('篇笔记') },
+    pendingTodos != null && { value: pendingTodos, label: tr('项待办') },
+    { value: conversationCount, label: tr('段对话') },
   ].filter(Boolean)
 
   return (
@@ -161,9 +162,7 @@ export function AgentHero({ enabled, ready, providerName, model, onToggle, onCon
           <Typography component="h2" sx={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.2, mt: 0.5 }}>
             FlotaAI
           </Typography>
-          <Typography sx={{ fontSize: 14.5, color: 'text.secondary', mt: 0.75, maxWidth: 460, lineHeight: 1.65 }}>
-            住在你笔记里的 Agent。会读、会写、会画，还会给自己做工具——每一处改动都先问过你。
-          </Typography>
+          <Typography sx={{ fontSize: 14.5, color: 'text.secondary', mt: 0.75, maxWidth: 460, lineHeight: 1.65 }}>{tr('住在你笔记里的 Agent。会读、会写、会画，还会给自己做工具——每一处改动都先问过你。')}</Typography>
 
           {/* 连接状态 + 总开关 */}
           <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.25, mt: 2 }}>
@@ -177,14 +176,14 @@ export function AgentHero({ enabled, ready, providerName, model, onToggle, onCon
                 bgcolor: !enabled ? 'text.disabled' : ready ? 'success.main' : 'warning.main',
                 boxShadow: (theme) => (enabled && ready ? `0 0 0 3px ${alpha(theme.palette.success.main, 0.18)}` : 'none'),
               }} />
-              {!enabled ? '已关闭' : ready ? `${providerName || '模型'} · ${model || '未选择模型'}` : '还没配置模型'}
+              {!enabled ? tr('已关闭') : ready ? `${providerName || tr('模型')} · ${model || tr('未选择模型')}` : tr('还没配置模型')}
             </Box>
             {enabled && !ready && (
-              <Button size="small" variant="contained" onClick={onConfigure} sx={{ height: 30 }}>配置模型</Button>
+              <Button size="small" variant="contained" onClick={onConfigure} sx={{ height: 30 }}>{tr('配置模型')}</Button>
             )}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, pl: 0.5 }}>
-              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>启用</Typography>
-              <Switch checked={enabled} onChange={(event) => onToggle(event.target.checked)} inputProps={{ 'aria-label': '启用 AI' }} />
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{tr('启用')}</Typography>
+              <Switch checked={enabled} onChange={(event) => onToggle(event.target.checked)} inputProps={{ 'aria-label': tr('启用 AI') }} />
             </Box>
           </Box>
 
@@ -217,67 +216,67 @@ const CAPABILITIES = [
     id: 'writing',
     wide: true,
     icon: AutoStoriesRounded,
-    title: '长文写作',
-    desc: '小说、PRD、调研报告都行。先规划大纲，再一章一章写，每章都带着前文摘要，几万字也前后连贯。',
-    chips: ['小说', 'PRD', '调研报告', '方案', '复盘', '教程', '架构设计'],
-    pipeline: ['规划大纲', '分章写作', '滚动摘要', '合并成稿'],
-    prompt: '帮我写一篇短篇小说：在一座会下雨的图书馆里，管理员每天整理读者遗落的记忆。约 8000 字，分章节，存成一篇新笔记。',
+    title: tr('长文写作'),
+    desc: tr('小说、PRD、调研报告都行。先规划大纲，再一章一章写，每章都带着前文摘要，几万字也前后连贯。'),
+    chips: [tr('小说'), 'PRD', tr('调研报告'), tr('方案'), tr('复盘'), tr('教程'), tr('架构设计')],
+    pipeline: [tr('规划大纲'), tr('分章写作'), tr('滚动摘要'), tr('合并成稿')],
+    prompt: tr('帮我写一篇短篇小说：在一座会下雨的图书馆里，管理员每天整理读者遗落的记忆。约 8000 字，分章节，存成一篇新笔记。'),
   },
   {
     id: 'whiteboard',
     icon: AccountTreeRounded,
-    title: '画画布',
-    desc: '把文字画成图、调整已有图形，或解释当前画布。打开画布后，点右上角 AI 就能选择示例。',
-    chips: ['思维导图', '流程图', '架构图', '文字成图', '局部改图', '读图总结'],
-    prompt: '帮我在一张新画布里画一张思维导图：如何在一个月内读完并吸收一本书。',
+    title: tr('画画布'),
+    desc: tr('把文字画成图、调整已有图形，或解释当前画布。打开画布后，点右上角 AI 就能选择示例。'),
+    chips: [tr('思维导图'), tr('流程图'), tr('架构图'), tr('文字成图'), tr('局部改图'), tr('读图总结')],
+    prompt: tr('帮我在一张新画布里画一张思维导图：如何在一个月内读完并吸收一本书。'),
   },
   {
     id: 'widget',
     icon: WidgetsRounded,
-    title: '给自己做工具',
-    desc: '想要一个能联网看天气汇率、按时提醒、导入账单、汇总读书数据的小工具？说出来，它会写代码、在沙箱里试运行、出错自己修。',
-    pipeline: ['生成', '试运行', '自动修复'],
-    prompt: '帮我做一个组件：读书打卡，记录每天读了多少页，显示本月的连续天数。',
+    title: tr('给自己做工具'),
+    desc: tr('想要一个能联网看天气汇率、按时提醒、导入账单、汇总读书数据的小工具？说出来，它会写代码、在沙箱里试运行、出错自己修。'),
+    pipeline: [tr('生成'), tr('试运行'), tr('自动修复')],
+    prompt: tr('帮我做一个组件：读书打卡，记录每天读了多少页，显示本月的连续天数。'),
   },
   {
     id: 'notes',
     icon: TravelExploreRounded,
-    title: '整理笔记',
-    desc: '搜索、读完一篇很长的笔记、改写段落，或一次给一批笔记补标题和标签。',
-    chips: ['搜索', '长文阅读', '改写', '批量打标签'],
-    prompt: '帮我找出最近一周写的笔记，概括每篇的要点，并给没有标签的笔记补上合适的标签。',
+    title: tr('整理笔记'),
+    desc: tr('搜索、读完一篇很长的笔记、改写段落，或一次给一批笔记补标题和标签。'),
+    chips: [tr('搜索'), tr('长文阅读'), tr('改写'), tr('批量打标签')],
+    prompt: tr('帮我找出最近一周写的笔记，概括每篇的要点，并给没有标签的笔记补上合适的标签。'),
   },
   {
     id: 'todos',
     icon: ChecklistRounded,
-    title: '规划待办',
-    desc: '读取今天和逾期的待办，按重要紧急排好顺序；也能把一个大目标拆成一串待办。',
-    prompt: '读取我今天和已经逾期的待办，帮我排一个今天的执行顺序。',
+    title: tr('规划待办'),
+    desc: tr('读取今天和逾期的待办，按重要紧急排好顺序；也能把一个大目标拆成一串待办。'),
+    prompt: tr('读取我今天和已经逾期的待办，帮我排一个今天的执行顺序。'),
   },
   {
     id: 'memory',
     icon: PsychologyRounded,
-    title: '长期记忆',
-    desc: '记住你的偏好、背景和正在做的事，下次不用再解释一遍。',
-    prompt: '记住：我更喜欢简洁的要点式回答，除非我要求展开。',
-    link: { label: '管理记忆', settingsTab: 5 },
+    title: tr('长期记忆'),
+    desc: tr('记住你的偏好、背景和正在做的事，下次不用再解释一遍。'),
+    prompt: tr('记住：我更喜欢简洁的要点式回答，除非我要求展开。'),
+    link: { label: tr('管理记忆'), settingsTab: 5 },
   },
   {
     id: 'web',
     icon: PublicRounded,
-    title: '联网搜索',
-    desc: '需要最新信息时自己上网查，长文写作也会用它找资料。',
+    title: tr('联网搜索'),
+    desc: tr('需要最新信息时自己上网查，长文写作也会用它找资料。'),
     toggle: 'webSearchEnabled',
-    prompt: '搜索最近一周 AI 领域的重要新闻，整理成一篇笔记。',
-    link: { label: '配置搜索服务', anchor: 'ai-settings-web' },
+    prompt: tr('搜索最近一周 AI 领域的重要新闻，整理成一篇笔记。'),
+    link: { label: tr('配置搜索服务'), anchor: 'ai-settings-web' },
   },
   {
     id: 'vision',
     icon: ImageSearchRounded,
-    title: '看懂图片',
-    desc: '读笔记里的截图和照片，也可以直接把图片拖进对话框。需要模型支持视觉。',
+    title: tr('看懂图片'),
+    desc: tr('读笔记里的截图和照片，也可以直接把图片拖进对话框。需要模型支持视觉。'),
     toggle: 'visionEnabled',
-    prompt: '看看当前笔记里的图片，告诉我它们讲了什么。',
+    prompt: tr('看看当前笔记里的图片，告诉我它们讲了什么。'),
   },
 ]
 
@@ -311,7 +310,7 @@ function CapabilityCard({ capability, ready, toggles, onToggle }) {
         <Typography sx={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 650 }}>{capability.title}</Typography>
         {capability.toggle && (
           <Switch checked={toggledOn} onChange={(event) => onToggle(capability.toggle, event.target.checked)}
-            inputProps={{ 'aria-label': `启用${capability.title}` }} />
+            inputProps={{ 'aria-label': tr('启用{0}', capability.title) }} />
         )}
       </Box>
 
@@ -342,13 +341,11 @@ function CapabilityCard({ capability, ready, toggles, onToggle }) {
       )}
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 'auto', pt: 0.5 }}>
-        <Tooltip title={!ready ? '先配置模型' : !toggledOn ? '先打开右上角的开关' : '把示例问题填进 AI 小窗，你可以先改一改再发送'}>
+        <Tooltip title={!ready ? tr('先配置模型') : !toggledOn ? tr('先打开右上角的开关') : tr('把示例问题填进 AI 小窗，你可以先改一改再发送')}>
           <span>
             <Button className="ai-cap-try" size="small" endIcon={<EastRounded sx={{ fontSize: '16px !important' }} />} disabled={!canTry}
               onClick={() => askAI(capability.prompt)}
-              sx={{ ml: -1, opacity: { xs: 1, md: 0.72 }, transition: 'opacity 150ms ease' }}>
-              试一试
-            </Button>
+              sx={{ ml: -1, opacity: { xs: 1, md: 0.72 }, transition: 'opacity 150ms ease' }}>{tr('试一试')}</Button>
           </span>
         </Tooltip>
         {capability.link && (
@@ -369,8 +366,8 @@ export function CapabilityGrid({ ready, toggles, onToggle }) {
   return (
     <Box sx={{ mb: 3 }}>
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, px: 1, mb: 1.5 }}>
-        <Typography variant="h6" sx={{ fontSize: 16, fontWeight: 650 }}>它能做什么</Typography>
-        <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>在 AI 小窗和 AI 页面里都能用 · 新建和修改之前都会先给你确认</Typography>
+        <Typography variant="h6" sx={{ fontSize: 16, fontWeight: 650 }}>{tr('它能做什么')}</Typography>
+        <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{tr('在 AI 小窗和 AI 页面里都能用 · 新建和修改之前都会先给你确认')}</Typography>
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 1.5 }}>
         {list.map((capability) => (

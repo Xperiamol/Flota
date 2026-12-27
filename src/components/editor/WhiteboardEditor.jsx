@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { filesNeedingSave, preserveWhiteboardFileMap } from '../../utils/whiteboardFileMap'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
@@ -67,7 +68,7 @@ const createMermaidDialogSlotProps = ({ isDark, primaryColor }) => {
   }
 }
 
-const SvgSourcePreview = ({ source, emptyText = '输入 SVG 源码后在这里预览' }) => {
+const SvgSourcePreview = ({ source, emptyText = tr('输入 SVG 源码后在这里预览') }) => {
   if (!String(source || '').trim()) {
     return <Typography variant="body2" color="text.secondary">{emptyText}</Typography>
   }
@@ -76,12 +77,12 @@ const SvgSourcePreview = ({ source, emptyText = '输入 SVG 源码后在这里�
       <Box
         component="img"
         src={createSvgDataURL(source)}
-        alt="SVG 预览"
+        alt={tr('SVG 预览')}
         sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }}
       />
     )
   } catch (error) {
-    return <Typography variant="body2" color="text.secondary">{error?.message || 'SVG 暂时无法预览'}</Typography>
+    return <Typography variant="body2" color="text.secondary">{error?.message || tr('SVG 暂时无法预览')}</Typography>
   }
 }
 
@@ -135,7 +136,7 @@ const SvgSourceDialog = ({
       {error ? <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert> : null}
     </DialogContent>
     <DialogActions>
-      <Button onClick={onClose} disabled={busy} color="inherit">取消</Button>
+      <Button onClick={onClose} disabled={busy} color="inherit">{tr('取消')}</Button>
       <Button onClick={onSubmit} disabled={busy} variant="contained">
         {busy ? busyLabel : submitLabel}
       </Button>
@@ -448,7 +449,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       content: buildWhiteboardContent({ elements, appState: persistedAppState, fileMap }),
       note_type: 'whiteboard',
     })
-    if (updateResult?.success === false) throw new Error(updateResult.error || '保存画布失败')
+    if (updateResult?.success === false) throw new Error(updateResult.error || tr('保存画布失败'))
 
     if (!editorMountedRef.current || String(activeNoteIdRef.current) !== String(noteId)) return
 
@@ -465,7 +466,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
 
   const regenerateMermaidImage = useCallback(async () => {
     if (!selectedMermaidImage || !dslDraft.trim()) {
-      setDslError('请输入 Mermaid DSL')
+      setDslError(tr('请输入 Mermaid DSL'))
       return
     }
 
@@ -506,7 +507,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       setDslEditorOpen(false)
     } catch (error) {
       logger.warn('[WhiteboardEditor] Mermaid DSL 重画失败:', error)
-      setDslError(error?.message || 'Mermaid 解析失败，请检查 DSL 语法')
+      setDslError(error?.message || tr('Mermaid 解析失败，请检查 DSL 语法'))
       isApplyingRemoteDataRef.current = false
     } finally {
       setIsRegeneratingDsl(false)
@@ -539,7 +540,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
   const createMermaidDiagram = useCallback(async () => {
     const dsl = creatorDraft.trim()
     if (!dsl) {
-      setCreatorError('请输入 Mermaid DSL')
+      setCreatorError(tr('请输入 Mermaid DSL'))
       return
     }
     if (!excalidrawAPI) return
@@ -567,7 +568,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       setCreatorDraft('')
     } catch (error) {
       logger.warn('[WhiteboardEditor] Mermaid 成图失败:', error)
-      setCreatorError(error?.message || 'Mermaid 解析失败，请检查 DSL 语法')
+      setCreatorError(error?.message || tr('Mermaid 解析失败，请检查 DSL 语法'))
       isApplyingRemoteDataRef.current = false
     } finally {
       setIsCreatingDiagram(false)
@@ -639,7 +640,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
 
   const createSvgDiagram = useCallback(async () => {
     if (!svgCreatorDraft.trim()) {
-      setSvgCreatorError('请输入 SVG 源码')
+      setSvgCreatorError(tr('请输入 SVG 源码'))
       return
     }
     if (!excalidrawAPI) return
@@ -665,7 +666,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       setSvgCreatorDraft('')
     } catch (error) {
       logger.warn('[WhiteboardEditor] SVG 成图失败:', error)
-      setSvgCreatorError(error?.message || 'SVG 生成失败，请检查源码')
+      setSvgCreatorError(error?.message || tr('SVG 生成失败，请检查源码'))
       isApplyingRemoteDataRef.current = false
     } finally {
       setIsCreatingSvg(false)
@@ -692,7 +693,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
 
   const regenerateSvgImage = useCallback(async () => {
     if (!selectedSvgImage || !svgDraft.trim()) {
-      setSvgError('请输入 SVG 源码')
+      setSvgError(tr('请输入 SVG 源码'))
       return
     }
     if (!excalidrawAPI) return
@@ -737,7 +738,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       setSvgEditorOpen(false)
     } catch (error) {
       logger.warn('[WhiteboardEditor] SVG 原位重画失败:', error)
-      setSvgError(error?.message || 'SVG 重画失败，请检查源码')
+      setSvgError(error?.message || tr('SVG 重画失败，请检查源码'))
       isApplyingRemoteDataRef.current = false
     } finally {
       setIsRegeneratingSvg(false)
@@ -899,7 +900,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       applyScene(scene.elements, scene.appState, scene.files, scene.scrollToContent)
     } catch (error) {
       console.error('[WhiteboardEditor] 更新Excalidraw内容失败', error)
-      setError('画布数据格式错误，无法加载')
+      setError(tr('画布数据格式错误，无法加载'))
     } finally {
       isApplyingRemoteDataRef.current = false
     }
@@ -920,7 +921,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       
       if (!noteId) {
         console.error('[WhiteboardEditor] noteId 无效', { noteId })
-        setError('笔记 ID 无效')
+        setError(tr('笔记 ID 无效'))
         setIsLoading(false)
         isApplyingRemoteDataRef.current = false
         return
@@ -929,7 +930,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       let note = notes.find(n => n.id === noteId)
 
       if (!note) {
-        setError('笔记不存在')
+        setError(tr('笔记不存在'))
         setIsLoading(false)
         isApplyingRemoteDataRef.current = false
         return
@@ -982,7 +983,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         
         const note = notes.find(n => n.id === noteId)
         if (note?.note_type === 'whiteboard') {
-          setError('画布数据格式错误，无法加载')
+          setError(tr('画布数据格式错误，无法加载'))
         } else {
           setError(null)
         }
@@ -1065,7 +1066,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
               content: JSON.stringify(data),
               note_type: 'whiteboard'
             })
-            if (saved?.success === false) throw new Error(saved.error || '保存画布失败')
+            if (saved?.success === false) throw new Error(saved.error || tr('保存画布失败'))
             const prevPreviewKey = getWhiteboardPreviewKey(prevNote || { id: prevNoteId })
             if (prevPreviewKey) previewScheduler.schedule(prevPreviewKey, { elements, appState, files }, previewDelayFor(elements.length))
             
@@ -1185,7 +1186,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
           content: JSON.stringify({ ...stored, appState: persistedAppState }),
           note_type: 'whiteboard'
         })
-        if (updateResult?.success === false) throw new Error(updateResult.error || '保存画布失败')
+        if (updateResult?.success === false) throw new Error(updateResult.error || tr('保存画布失败'))
         if (sceneRevisionRef.current === savedRevision) {
           viewportOnlyChangeRef.current = false
         }
@@ -1217,7 +1218,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         content: JSON.stringify(data),
         note_type: 'whiteboard'
       })
-      if (updateResult?.success === false) throw new Error(updateResult.error || '保存画布失败')
+      if (updateResult?.success === false) throw new Error(updateResult.error || tr('保存画布失败'))
       
       // 只有当当前组件的noteId与保存的noteId一致时，才更新状态
       if (noteId === currentNoteId && sceneRevisionRef.current === savedRevision) {
@@ -1233,7 +1234,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       if (previewKey) previewScheduler.schedule(previewKey, { elements, appState, files }, previewDelayFor(elements.length))
     } catch (error) {
       console.error('[WhiteboardEditor] 保存失败', error)
-      setError('保存失败: ' + error.message)
+      setError(tr('保存失败: ') + error.message)
       throw error
     }
   }, [excalidrawAPI, noteId, updateNote, withContent, notes])
@@ -1327,7 +1328,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
 
       detail.handled = true
       if (aiGenerationInFlightRef.current) {
-        detail.reject?.(new Error('当前画布正在生成，请等待完成后再试'))
+        detail.reject?.(new Error(tr('当前画布正在生成，请等待完成后再试')))
         return
       }
       aiGenerationInFlightRef.current = true
@@ -1335,7 +1336,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         cancelSave()
         await saveNow()
         if (!editorMountedRef.current || String(activeNoteIdRef.current) !== String(noteId)) {
-          throw new Error('画布已切换或关闭，请重新发起生成')
+          throw new Error(tr('画布已切换或关闭，请重新发起生成'))
         }
         // 先生成并持久化，成功后再重挂载画布，避免半保存状态。
         const existingElements = excalidrawAPI.getSceneElements().filter(e => !e.isDeleted)
@@ -1344,12 +1345,12 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         const validate = () => {
           detail.task?.throwIfCancelled()
           if (!editorMountedRef.current || String(activeNoteIdRef.current) !== String(noteId)) {
-            throw new Error('生成期间已切换或关闭画布，生成结果未覆盖任何画布，请重新发起')
+            throw new Error(tr('生成期间已切换或关闭画布，生成结果未覆盖任何画布，请重新发起'))
           }
           if (haveElementsChanged(existingElements, excalidrawAPI.getSceneElements().filter(e => !e.isDeleted))
             || haveFilesChanged(files, excalidrawAPI.getFiles())
             || hasCanvasSettingsChanged(appState, excalidrawAPI.getAppState())) {
-            throw new Error('生成期间画布已有新修改，为保留你的修改，本次结果未写入，请重试')
+            throw new Error(tr('生成期间画布已有新修改，为保留你的修改，本次结果未写入，请重试'))
           }
         }
         const result = await generateWhiteboardElementsByAction({
@@ -1724,10 +1725,10 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
           </MainMenu>
         </Excalidraw>
         {viewOnly && (
-          <Tooltip title="适应内容" placement="top">
+          <Tooltip title={tr('适应内容')} placement="top">
             <IconButton
               size="small"
-              aria-label="适应内容"
+              aria-label={tr('适应内容')}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation()
@@ -1770,14 +1771,14 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         )}
         {controlSlots.zoom && createPortal(
           <>
-            <Tooltip title="适应选中内容；未选中时显示全部" placement="top">
-              <button type="button" className="flota-native-control" aria-label="适应内容" onClick={fitWhiteboardContent}>
+            <Tooltip title={tr('适应选中内容；未选中时显示全部')} placement="top">
+              <button type="button" className="flota-native-control" aria-label={tr('适应内容')} onClick={fitWhiteboardContent}>
                 <CenterFocusStrong />
               </button>
             </Tooltip>
             {propertiesCollapsed ? (
-              <Tooltip title="显示属性面板" placement="top">
-                <button type="button" className="flota-native-control" aria-label="展开属性面板" onClick={toggleProperties}>
+              <Tooltip title={tr('显示属性面板')} placement="top">
+                <button type="button" className="flota-native-control" aria-label={tr('展开属性面板')} onClick={toggleProperties}>
                   <Tune />
                 </button>
               </Tooltip>
@@ -1787,9 +1788,9 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         )}
         {!viewOnly && controlSlots.properties && !propertiesCollapsed && createPortal(
           <div className="flota-properties-header">
-            <span>属性</span>
-            <Tooltip title="收起属性面板" placement="right">
-              <button type="button" className="flota-native-control" aria-label="收起属性面板" onClick={toggleProperties}>
+            <span>{tr('属性')}</span>
+            <Tooltip title={tr('收起属性面板')} placement="right">
+              <button type="button" className="flota-native-control" aria-label={tr('收起属性面板')} onClick={toggleProperties}>
                 <VisibilityOff />
               </button>
             </Tooltip>
@@ -1800,11 +1801,11 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
           <button
             type="button"
             className="context-menu-item flota-context-menu-item"
-            aria-label={contextEditableImage.customData?.kind === 'mermaid-image' ? '编辑 Mermaid 源码' : '编辑 SVG 源码'}
+            aria-label={contextEditableImage.customData?.kind === 'mermaid-image' ? tr('编辑 Mermaid 源码') : tr('编辑 SVG 源码')}
             onClick={editContextImage}
           >
             <div className="context-menu-item__label">
-              {contextEditableImage.customData?.kind === 'mermaid-image' ? '编辑 Mermaid 源码' : '编辑 SVG 源码'}
+              {contextEditableImage.customData?.kind === 'mermaid-image' ? tr('编辑 Mermaid 源码') : tr('编辑 SVG 源码')}
             </div>
             <kbd className="context-menu-item__shortcut" />
           </button>,
@@ -1821,11 +1822,9 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         slotProps={mermaidDialogSlotProps}
         sx={{ zIndex: (theme) => theme.zIndex.modal + 10 }}
       >
-        <DialogTitle>编辑 Mermaid DSL</DialogTitle>
+        <DialogTitle>{tr('编辑 Mermaid DSL')}</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            当前图片是官方 Mermaid 图片快照。修改 DSL 后会原位重画并替换旧图。
-          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{tr('当前图片是官方 Mermaid 图片快照。修改 DSL 后会原位重画并替换旧图。')}</Typography>
           <TextField
             autoFocus
             fullWidth
@@ -1833,7 +1832,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
             minRows={14}
             value={dslDraft}
             onChange={(event) => setDslDraft(event.target.value)}
-            placeholder="请输入 Mermaid DSL"
+            placeholder={tr('请输入 Mermaid DSL')}
             disabled={isRegeneratingDsl}
           />
           {dslError ? (
@@ -1843,11 +1842,9 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
           ) : null}
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeMermaidDslEditor} disabled={isRegeneratingDsl} color="inherit">
-            取消
-          </Button>
+          <Button onClick={closeMermaidDslEditor} disabled={isRegeneratingDsl} color="inherit">{tr('取消')}</Button>
           <Button onClick={regenerateMermaidImage} disabled={isRegeneratingDsl} variant="contained">
-            {isRegeneratingDsl ? '重画中...' : '重画替换'}
+            {isRegeneratingDsl ? tr('重画中...') : tr('重画替换')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1859,11 +1856,9 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         slotProps={mermaidDialogSlotProps}
         sx={{ zIndex: (theme) => theme.zIndex.modal + 10 }}
       >
-        <DialogTitle>Mermaid 代码成图</DialogTitle>
+        <DialogTitle>{tr('Mermaid 代码成图')}</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            输入 Mermaid DSL，将在画布视口中心生成图形。flowchart / sequence / class / state / er 可拆图元编辑，其余类型以图片快照插入。
-          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{tr('输入 Mermaid DSL，将在画布视口中心生成图形。flowchart / sequence / class / state / er 可拆图元编辑，其余类型以图片快照插入。')}</Typography>
           <TextField
             autoFocus
             fullWidth
@@ -1871,7 +1866,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
             minRows={14}
             value={creatorDraft}
             onChange={(event) => setCreatorDraft(event.target.value)}
-            placeholder={'示例：\nflowchart LR\n  A[开始] --> B{是否登录}\n  B -- 是 --> C[进入主页]\n  B -- 否 --> D[跳转登录]'}
+            placeholder={tr('示例：\nflowchart LR\n  A[开始] --> B{是否登录}\n  B -- 是 --> C[进入主页]\n  B -- 否 --> D[跳转登录]')}
             disabled={isCreatingDiagram}
           />
           {creatorError ? (
@@ -1881,24 +1876,22 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
           ) : null}
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeMermaidCreator} disabled={isCreatingDiagram} color="inherit">
-            取消
-          </Button>
+          <Button onClick={closeMermaidCreator} disabled={isCreatingDiagram} color="inherit">{tr('取消')}</Button>
           <Button onClick={createMermaidDiagram} disabled={isCreatingDiagram} variant="contained">
-            {isCreatingDiagram ? '生成中...' : '生成到画布'}
+            {isCreatingDiagram ? tr('生成中...') : tr('生成到画布')}
           </Button>
         </DialogActions>
       </Dialog>
       <SvgSourceDialog
         open={svgCreatorOpen}
-        title="SVG 代码成图"
-        description="粘贴完整 SVG 源码。系统会移除脚本、外链、动画等不安全内容，并以可无损缩放的图片元素插入视口中心。"
+        title={tr('SVG 代码成图')}
+        description={tr('粘贴完整 SVG 源码。系统会移除脚本、外链、动画等不安全内容，并以可无损缩放的图片元素插入视口中心。')}
         source={svgCreatorDraft}
         error={svgCreatorError}
         busy={isCreatingSvg}
         placeholder={'<svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">\n  ...\n</svg>'}
-        submitLabel="插入到画布"
-        busyLabel="插入中..."
+        submitLabel={tr('插入到画布')}
+        busyLabel={tr('插入中...')}
         slotProps={mermaidDialogSlotProps}
         onChange={setSvgCreatorDraft}
         onClose={closeSvgCreator}
@@ -1906,13 +1899,13 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       />
       <SvgSourceDialog
         open={svgEditorOpen}
-        title="编辑 SVG 源码"
-        description="保存后会在原位置替换图形，并保留当前元素的大小、旋转和层级关系。"
+        title={tr('编辑 SVG 源码')}
+        description={tr('保存后会在原位置替换图形，并保留当前元素的大小、旋转和层级关系。')}
         source={svgDraft}
         error={svgError}
         busy={isRegeneratingSvg}
-        submitLabel="保存并替换"
-        busyLabel="替换中..."
+        submitLabel={tr('保存并替换')}
+        busyLabel={tr('替换中...')}
         slotProps={mermaidDialogSlotProps}
         onChange={setSvgDraft}
         onClose={closeSvgEditor}

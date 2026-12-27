@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Box,
@@ -116,10 +117,10 @@ const formatDay = (time) => {
   const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
   const delta = Math.round((dayStart - todayStart) / DAY_MS)
 
-  if (delta === 0) return '今天'
-  if (delta === -1) return '昨天'
-  if (delta === 1) return '明天'
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
+  if (delta === 0) return tr('今天')
+  if (delta === -1) return tr('昨天')
+  if (delta === 1) return tr('明天')
+  return tr('{0}年{1}月{2}日', date.getFullYear(), date.getMonth() + 1, date.getDate())
 }
 
 // toLocaleTimeString 每次都新建一个格式化对象，几十条气泡就要几十毫秒
@@ -186,10 +187,10 @@ const isLocalFileLink = (src) => {
 // 时间轴只额外处理「附件 / 语音」这类媒体占位，其余 Markdown 统一交给共享的预览文本清洗
 const stripMarkdown = (content = '') => stripMarkdownToPreviewText(
   stripMarkdownBlocks(content)
-    .replace(/!\[[^\]]*]\((audio\/[^)]+|app:\/\/audio\/[^)]+|[^)]+\.(?:m4a|mp3|wav|ogg|aac|opus|flac|webm))\)/gi, '[语音]')
+    .replace(/!\[[^\]]*]\((audio\/[^)]+|app:\/\/audio\/[^)]+|[^)]+\.(?:m4a|mp3|wav|ogg|aac|opus|flac|webm))\)/gi, tr('[语音]'))
     // 附件图片语法 ![name](attachments/...) → 附件占位（保留名称）；普通图片不进正文预览
     .replace(/!\[([^\]]*)]\(([^)]+)\)/g, (full, label, url) => {
-      if (isAttachmentFileRef(String(url || ''))) return `[附件] ${label || ''}`.trim()
+      if (isAttachmentFileRef(String(url || ''))) return tr('[附件] {0}', label || '').trim()
       return ''
     })
     .replace(/\[([^\]]+)]\(([^)]+)\)/g, (_, label, url) => {
@@ -197,7 +198,7 @@ const stripMarkdown = (content = '') => stripMarkdownToPreviewText(
       // 应用内引用在气泡里单独显示成可点的标签，正文里不再重复
       if (APP_REFERENCE_LINK.test(target)) return ''
       // 本机 file://、应用内 attachments/、app:// 协议附件 → 全部当作附件占位（兼容老链接语法）
-      if (isLocalFileLink(target)) return `[附件] ${label}`
+      if (isLocalFileLink(target)) return tr('[附件] {0}', label)
       return label
     })
 )
@@ -215,9 +216,9 @@ const normalizeCompareText = (text = '') => String(text)
 const cleanMediaOnlyText = (text = '', { audios = [], images = [], files = [] } = {}) => {
   const raw = String(text || '').trim()
   if (!raw) return ''
-  if (audios.length > 0 && raw === '[语音]') return ''
-  if (images.length > 0 && raw === '[图片]') return ''
-  if (files.length === 1 && raw === `[附件] ${files[0]?.label || ''}`.trim()) return ''
+  if (audios.length > 0 && raw === tr('[语音]')) return ''
+  if (images.length > 0 && raw === tr('[图片]')) return ''
+  if (files.length === 1 && raw === tr('[附件] {0}', files[0]?.label || '').trim()) return ''
   if (files.length > 1 && raw.startsWith('[附件] ')) return ''
   return raw
 }
@@ -230,8 +231,8 @@ const normalizeTitle = (rawTitle = '') => {
 
 const isGeneratedMediaTitle = (title = '', { audios = [], images = [], files = [] } = {}) => {
   if (!title) return false
-  if (audios.length > 0 && ['语音记录', '语音笔记', '[语音]'].includes(title)) return true
-  if (images.length > 0 && ['图片记录', '[图片]'].includes(title)) return true
+  if (audios.length > 0 && [tr('语音记录'), tr('语音笔记'), tr('[语音]')].includes(title)) return true
+  if (images.length > 0 && [tr('图片记录'), tr('[图片]')].includes(title)) return true
   if (files.length > 0 && (title === '附件' || title.startsWith('[附件] ') || /^附件\s*\d*$/.test(title))) return true
   return false
 }
@@ -243,17 +244,17 @@ const buildNoteTitle = ({ rawTitle, isWhiteboard, audios, images, files, content
     return title
   }
 
-  if (isWhiteboard) return '画布笔记'
+  if (isWhiteboard) return tr('画布笔记')
   // 有正文内容但无显式标题：返回空字符串，渲染端会直接隐藏标题行
   if (contentText) return ''
   if (files.length > 0 || audios.length > 0 || images.length > 0) return ''
-  return '无标题笔记'
+  return tr('无标题笔记')
 }
 
 const buildNotePreview = ({ note, isWhiteboard, audios, images, files }) => {
   if (isWhiteboard) {
     return {
-      title: normalizeTitle(note.title) || '画布笔记',
+      title: normalizeTitle(note.title) || tr('画布笔记'),
       ...describeWhiteboard(note)
     }
   }
@@ -356,12 +357,12 @@ const describeWhiteboard = (note) => {
   const { live, images, shapes, textCount, texts } = canvasSummaryOf(note)
   const snippets = texts.map((text) => stripMarkdown(text).trim()).filter(Boolean).slice(0, 3)
   const stats = [
-    live > 0 ? `${live} 个元素` : null,
-    textCount > 0 ? `${textCount} 段文字` : null,
-    images > 0 ? `${images} 张图片` : null,
-    shapes > 0 ? `${shapes} 个图形` : null
-  ].filter(Boolean).join('，')
-  return { body: snippets.join(' / ') || stats || '画布内容', fullBody: stats || '画布内容' }
+    live > 0 ? tr('{0} 个元素', live) : null,
+    textCount > 0 ? tr('{0} 段文字', textCount) : null,
+    images > 0 ? tr('{0} 张图片', images) : null,
+    shapes > 0 ? tr('{0} 个图形', shapes) : null
+  ].filter(Boolean).join(tr('，'))
+  return { body: snippets.join(' / ') || stats || tr('画布内容'), fullBody: stats || tr('画布内容') }
 }
 
 const isTodoDone = (todo) => Boolean(todo?.completed || todo?.is_completed)
@@ -392,9 +393,9 @@ const buildNoteItemUncached = (note) => {
     type: isWhiteboard ? 'whiteboard' : 'note',
     noteKind: isWhiteboard ? 'whiteboard' : 'note',
     badges: [
-      isVoice ? '语音' : null,
-      images.length > 0 ? '图片' : null,
-      files.length > 0 ? '附件' : null
+      isVoice ? tr('语音') : null,
+      images.length > 0 ? tr('图片') : null,
+      files.length > 0 ? tr('附件') : null
     ].filter(Boolean),
     get title() { return previewOf().title },
     get body() { return previewOf().body },
@@ -434,7 +435,7 @@ const buildTimelineItems = (notes, todos) => {
       id: `todo-${todo.id}`,
       rawId: todo.id,
       type: 'todo',
-      title: todo.content || todo.title || '未命名待办',
+      title: todo.content || todo.title || tr('未命名待办'),
       body: todo.description || '',
       fullBody: todo.description || '',
       images: [],
@@ -912,7 +913,7 @@ const TimelineView = ({ onTodoUpdated }) => {
       await refreshTodos()
       onTodoUpdated?.()
     } catch (error) {
-      notifyError(`更新待办失败：${error?.message || '未知原因'}`)
+      notifyError(tr('更新待办失败：{0}', error?.message || tr('未知原因')))
     }
   }
 
@@ -999,14 +1000,14 @@ const TimelineView = ({ onTodoUpdated }) => {
       await refreshTodos()
       onTodoUpdated?.()
     } catch (error) {
-      notifyError(`更新待办失败：${error?.message || '未知原因'}`)
+      notifyError(tr('更新待办失败：{0}', error?.message || tr('未知原因')))
     }
   }, [onTodoUpdated, refreshTodos])
 
   const handleToggleTimelinePin = useCallback(async (item) => {
     if (!item || item.type === 'todo') return
     const result = await togglePinNote(item.rawId)
-    if (result?.success === false) notifyError(`置顶失败：${result.error || '未知原因'}`)
+    if (result?.success === false) notifyError(tr('置顶失败：{0}', result.error || tr('未知原因')))
   }, [togglePinNote])
 
   const handleEditTodoFromTimeline = useCallback((item) => {
@@ -1030,7 +1031,7 @@ const TimelineView = ({ onTodoUpdated }) => {
       onTodoUpdated?.()
     } else {
       const result = await createNote({ title: '', content, tags: [TIMELINE_TAG], selectAfterCreate: false })
-      if (!result?.success) throw new Error(result?.error || '保存失败')
+      if (!result?.success) throw new Error(result?.error || tr('保存失败'))
       created = result.data
     }
     pendingScrollLatestRef.current = true
@@ -1068,9 +1069,9 @@ const TimelineView = ({ onTodoUpdated }) => {
     event.stopPropagation()
     if (!url) return
     try {
-      if (!(await openNoteLink(url))) notifyError('找不到链接指向的内容，可能已经被删除')
+      if (!(await openNoteLink(url))) notifyError(tr('找不到链接指向的内容，可能已经被删除'))
     } catch (error) {
-      notifyError(`打开失败：${error?.message || '未知原因'}`)
+      notifyError(tr('打开失败：{0}', error?.message || tr('未知原因')))
     }
   }
 
@@ -1133,22 +1134,18 @@ const TimelineView = ({ onTodoUpdated }) => {
       >
         <Box ref={listContentRef} sx={{ minHeight: '100%' }}>
         {hasEarlier && (
-          <Typography sx={{ textAlign: 'center', fontSize: 12, color: 'text.disabled', pb: 2 }}>
-            往上滑加载更早的记录
-          </Typography>
+          <Typography sx={{ textAlign: 'center', fontSize: 12, color: 'text.disabled', pb: 2 }}>{tr('往上滑加载更早的记录')}</Typography>
         )}
         {groupedItems.length === 0 ? (
           <Box sx={{ height: '100%', display: 'grid', placeItems: 'center', color: 'text.secondary' }}>
             <Stack alignItems="center" spacing={1.25}>
               <AccessTime sx={{ fontSize: 36, opacity: 0.35 }} />
-              <Typography sx={{ fontWeight: 600 }}>没有匹配的时间轴记录</Typography>
+              <Typography sx={{ fontWeight: 600 }}>{tr('没有匹配的时间轴记录')}</Typography>
               <Typography sx={{ fontSize: 13 }}>
-                {filterActive ? '清空筛选后可以查看完整时间轴。' : '从底部输入一句话，开始记录这一刻。'}
+                {filterActive ? tr('清空筛选后可以查看完整时间轴。') : tr('从底部输入一句话，开始记录这一刻。')}
               </Typography>
               {filterActive && (
-                <Button size="small" variant="outlined" onClick={resetTimelineFilter} sx={{ borderRadius: 1 }}>
-                  清空筛选
-                </Button>
+                <Button size="small" variant="outlined" onClick={resetTimelineFilter} sx={{ borderRadius: 1 }}>{tr('清空筛选')}</Button>
               )}
             </Stack>
           </Box>
@@ -1162,7 +1159,7 @@ const TimelineView = ({ onTodoUpdated }) => {
               {/* 点日期：弹出月历跳到别的日子，或合并这一天的记录 */}
               <ButtonBase
                 onClick={(event) => setDayPicker({ anchorEl: event.currentTarget, group })}
-                aria-label={`${group.label}，选择日期`}
+                aria-label={tr('{0}，选择日期', group.label)}
                 sx={{
                   height: 24,
                   px: 1,
@@ -1270,7 +1267,7 @@ const TimelineView = ({ onTodoUpdated }) => {
             <IconButton
               size="small"
               onClick={closeDetail}
-              aria-label="关闭预览"
+              aria-label={tr('关闭预览')}
               sx={{
                 position: 'absolute',
                 top: 10,
@@ -1371,7 +1368,7 @@ const TimelineView = ({ onTodoUpdated }) => {
                       const end = event.target.value.length
                       event.target.setSelectionRange(end, end)
                     }}
-                    inputProps={{ 'aria-label': '编辑记录' }}
+                    inputProps={{ 'aria-label': tr('编辑记录') }}
                     sx={{
                       px: 1,
                       py: 0.75,
@@ -1449,7 +1446,7 @@ const TimelineView = ({ onTodoUpdated }) => {
                     <Box
                       component="img"
                       src={detailPopover.item.whiteboardPreviewUrl}
-                      alt="画布缩略预览"
+                      alt={tr('画布缩略预览')}
                       onError={() => handleWhiteboardPreviewError(detailPopover.item.whiteboardPreviewUrl)}
                       sx={{
                         width: '100%',
@@ -1470,7 +1467,7 @@ const TimelineView = ({ onTodoUpdated }) => {
                           key={`${src}-${index}`}
                           component="img"
                           src={displaySrc}
-                          alt="时间轴图片预览"
+                          alt={tr('时间轴图片预览')}
                           onClick={() => setPreviewImage(displaySrc)}
                           sx={{
                             width: 140,
@@ -1491,14 +1488,11 @@ const TimelineView = ({ onTodoUpdated }) => {
               {detailEdit ? (
                 <>
                   <Typography sx={{ flex: 1, fontSize: 11.5, color: 'text.disabled' }}>
-                    {navigator.platform?.includes('Mac') ? '⌘' : 'Ctrl'} + Enter 保存 · Esc 取消
-                  </Typography>
+                    {navigator.platform?.includes('Mac') ? '⌘' : 'Ctrl'}{' '}{tr('+ Enter 保存 · Esc 取消')}</Typography>
                   <Button size="small" color="inherit" disabled={detailEdit.saving} onClick={() => setDetailEdit(null)}
-                    sx={{ color: 'text.secondary' }}>
-                    取消
-                  </Button>
+                    sx={{ color: 'text.secondary' }}>{tr('取消')}</Button>
                   <Button size="small" variant="contained" disableElevation disabled={detailEdit.saving} onClick={saveDetailEdit}>
-                    {detailEdit.saving ? '保存中…' : '保存'}
+                    {detailEdit.saving ? tr('保存中…') : tr('保存')}
                   </Button>
                 </>
               ) : (
@@ -1519,9 +1513,7 @@ const TimelineView = ({ onTodoUpdated }) => {
                         }
                       }}
                       sx={{ color: 'text.secondary' }}
-                    >
-                      编辑
-                    </Button>
+                    >{tr('编辑')}</Button>
                   )}
                   <Button
                     size="small"
@@ -1533,7 +1525,7 @@ const TimelineView = ({ onTodoUpdated }) => {
                       handleOpenItem(item)
                     }}
                   >
-                    {detailPopover.item.type === 'todo' ? '去待办' : '打开'}
+                    {detailPopover.item.type === 'todo' ? tr('去待办') : tr('打开')}
                   </Button>
                 </>
               )}
@@ -1548,7 +1540,7 @@ const TimelineView = ({ onTodoUpdated }) => {
       {previewImage && (
         <ImagePreviewModal
           src={previewImage}
-          alt="时间轴图片预览"
+          alt={tr('时间轴图片预览')}
           onClose={() => setPreviewImage(null)}
         />
       )}
@@ -1585,7 +1577,7 @@ const TimelineView = ({ onTodoUpdated }) => {
           }}
         >
           <ListItemIcon><OpenInNew fontSize="small" /></ListItemIcon>
-          <ListItemText>打开</ListItemText>
+          <ListItemText>{tr('打开')}</ListItemText>
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -1594,7 +1586,7 @@ const TimelineView = ({ onTodoUpdated }) => {
           }}
         >
           <ListItemIcon><Visibility fontSize="small" /></ListItemIcon>
-          <ListItemText>查看详情</ListItemText>
+          <ListItemText>{tr('查看详情')}</ListItemText>
         </MenuItem>
         {canEditInline(contextMenu?.item) && (
           <MenuItem
@@ -1604,7 +1596,7 @@ const TimelineView = ({ onTodoUpdated }) => {
             }}
           >
             <ListItemIcon><Edit fontSize="small" /></ListItemIcon>
-            <ListItemText>编辑</ListItemText>
+            <ListItemText>{tr('编辑')}</ListItemText>
           </MenuItem>
         )}
         <MenuItem
@@ -1622,8 +1614,8 @@ const TimelineView = ({ onTodoUpdated }) => {
           <ListItemIcon><ContentCopy fontSize="small" /></ListItemIcon>
           <ListItemText>
             {contextMenu?.item?.images?.length > 0 && !contextMenu?.item?.title && !contextMenu?.item?.body && !contextMenu?.item?.fullBody
-              ? '复制图片'
-              : '复制内容'}
+              ? tr('复制图片')
+              : tr('复制内容')}
           </ListItemText>
         </MenuItem>
         <Divider sx={{ my: 0.5 }} />
@@ -1636,7 +1628,7 @@ const TimelineView = ({ onTodoUpdated }) => {
               }}
             >
               <ListItemIcon><Edit fontSize="small" /></ListItemIcon>
-              <ListItemText>编辑待办</ListItemText>
+              <ListItemText>{tr('编辑待办')}</ListItemText>
             </MenuItem>
             <MenuItem
               onClick={async () => {
@@ -1647,7 +1639,7 @@ const TimelineView = ({ onTodoUpdated }) => {
               <ListItemIcon>
                 {contextMenu?.item?.done ? <RadioButtonUnchecked fontSize="small" /> : <CheckCircle fontSize="small" />}
               </ListItemIcon>
-              <ListItemText>{contextMenu?.item?.done ? '恢复为未完成' : '标记为完成'}</ListItemText>
+              <ListItemText>{contextMenu?.item?.done ? tr('恢复为未完成') : tr('标记为完成')}</ListItemText>
             </MenuItem>
             <MenuItem
               onClick={async () => {
@@ -1656,7 +1648,7 @@ const TimelineView = ({ onTodoUpdated }) => {
               }}
             >
               <ListItemIcon><LabelImportantOutline fontSize="small" /></ListItemIcon>
-              <ListItemText>{contextMenu?.item?.important ? '取消重要' : '设为重要'}</ListItemText>
+              <ListItemText>{contextMenu?.item?.important ? tr('取消重要') : tr('设为重要')}</ListItemText>
             </MenuItem>
             <MenuItem
               onClick={async () => {
@@ -1665,7 +1657,7 @@ const TimelineView = ({ onTodoUpdated }) => {
               }}
             >
               <ListItemIcon><PriorityHigh fontSize="small" /></ListItemIcon>
-              <ListItemText>{contextMenu?.item?.urgent ? '取消紧急' : '设为紧急'}</ListItemText>
+              <ListItemText>{contextMenu?.item?.urgent ? tr('取消紧急') : tr('设为紧急')}</ListItemText>
             </MenuItem>
           </>
         ) : (
@@ -1678,7 +1670,7 @@ const TimelineView = ({ onTodoUpdated }) => {
             <ListItemIcon>
               {contextMenu?.item?.pinned ? <PushPinOutlined fontSize="small" /> : <PushPin fontSize="small" />}
             </ListItemIcon>
-            <ListItemText>{contextMenu?.item?.pinned ? '取消置顶' : '置顶记录'}</ListItemText>
+            <ListItemText>{contextMenu?.item?.pinned ? tr('取消置顶') : tr('置顶记录')}</ListItemText>
           </MenuItem>
         )}
         {/* 整理：加标签后就离开「待整理」；纯文字记录可以直接变成待办；一天的碎片可以合并 */}
@@ -1690,7 +1682,7 @@ const TimelineView = ({ onTodoUpdated }) => {
           }}
         >
           <ListItemIcon><LocalOffer fontSize="small" /></ListItemIcon>
-          <ListItemText>{contextMenu?.item?.tags?.some((tag) => tag !== TIMELINE_TAG) ? '编辑标签' : '加标签'}</ListItemText>
+          <ListItemText>{contextMenu?.item?.tags?.some((tag) => tag !== TIMELINE_TAG) ? tr('编辑标签') : tr('加标签')}</ListItemText>
         </MenuItem>
         {canConvertToTodo(contextMenu?.item) && (
           <MenuItem
@@ -1701,7 +1693,7 @@ const TimelineView = ({ onTodoUpdated }) => {
             }}
           >
             <ListItemIcon><TaskAlt fontSize="small" /></ListItemIcon>
-            <ListItemText>转为待办</ListItemText>
+            <ListItemText>{tr('转为待办')}</ListItemText>
           </MenuItem>
         )}
         {contextMenuDayMergeCount >= 2 && (
@@ -1713,7 +1705,7 @@ const TimelineView = ({ onTodoUpdated }) => {
             }}
           >
             <ListItemIcon><Notes fontSize="small" /></ListItemIcon>
-            <ListItemText>合并这天的 {contextMenuDayMergeCount} 条记录</ListItemText>
+            <ListItemText>{tr('合并这天的 {0} 条记录', contextMenuDayMergeCount)}</ListItemText>
           </MenuItem>
         )}
         <Divider sx={{ my: 0.5 }} />
@@ -1726,7 +1718,7 @@ const TimelineView = ({ onTodoUpdated }) => {
           sx={{ color: 'error.main' }}
         >
           <ListItemIcon sx={{ color: 'inherit' }}><DeleteOutline fontSize="small" /></ListItemIcon>
-          <ListItemText>删除</ListItemText>
+          <ListItemText>{tr('删除')}</ListItemText>
         </MenuItem>
       </Menu>
       <TodoEditDialog

@@ -1,3 +1,4 @@
+import { tr, locale } from '../../utils/tr.mjs'
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '../../utils/i18n';
 import {
@@ -30,8 +31,8 @@ import { useHomeStore } from '../../store/useHomeStore';
 
 const isEnabledSetting = (value) => value === true || value === 'true' || value === 1 || value === '1';
 
-const REPEAT_LABELS = { once: '一次', daily: '每天', weekdays: '每个工作日', weekly: '每周', monthly: '每月' };
-const formatRunTime = (ms) => new Date(ms).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const REPEAT_LABELS = { once: tr('一次'), daily: tr('每天'), weekdays: tr('每个工作日'), weekly: tr('每周'), monthly: tr('每月') };
+const formatRunTime = (ms) => new Date(ms).toLocaleString(locale(), { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 // AI 给自己安排的定时任务（对话里让 AI 安排，这里查看和取消）
 const AutomationList = ({ disabledSx }) => {
@@ -47,19 +48,17 @@ const AutomationList = ({ disabledSx }) => {
   };
   return (
     <Box sx={settingsSectionSx}>
-      <Typography variant="h6" sx={sectionTitleSx}>定时任务</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        在对话里让 AI 安排，比如「每天早上 8 点把今天的待办和日程整理成简报」。到点后 AI 会自己完成并发通知，需要写入的内容仍要你确认。
-      </Typography>
-      {tasks && tasks.length === 0 && <Typography variant="body2" color="text.secondary" sx={disabledSx}>还没有定时任务</Typography>}
+      <Typography variant="h6" sx={sectionTitleSx}>{tr('定时任务')}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{tr('在对话里让 AI 安排，比如「每天早上 8 点把今天的待办和日程整理成简报」。到点后 AI 会自己完成并发通知，需要写入的内容仍要你确认。')}</Typography>
+      {tasks && tasks.length === 0 && <Typography variant="body2" color="text.secondary" sx={disabledSx}>{tr('还没有定时任务')}</Typography>}
       {(tasks || []).map((task) => (
         <Box key={task.id} className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, '& > *': disabledSx })}>
           <ListItemText
             primary={task.title}
-            secondary={`${REPEAT_LABELS[task.repeat] || task.repeat} · 下次 ${formatRunTime(task.nextRunAt)}${task.lastStatus === 'failed' ? ' · 上次没有完成' : ''}`}
+            secondary={tr('{0} · 下次 {1}{2}', REPEAT_LABELS[task.repeat] || task.repeat, formatRunTime(task.nextRunAt), task.lastStatus === 'failed' ? tr(' · 上次没有完成') : '')}
             slotProps={{ primary: { sx: { fontWeight: 650 } }, secondary: { title: task.prompt } }}
           />
-          <Button size="small" color="inherit" onClick={() => remove(task.id)}>取消</Button>
+          <Button size="small" color="inherit" onClick={() => remove(task.id)}>{tr('取消')}</Button>
         </Box>
       ))}
     </Box>
@@ -234,15 +233,15 @@ const AISettings = ({ showSnackbar }) => {
 
   const handleTestWebSearch = async () => {
     if (!isEnabledSetting(config.webSearchEnabled)) {
-      if (showSnackbar) showSnackbar('请先开启联网搜索', 'warning');
+      if (showSnackbar) showSnackbar(tr('请先开启联网搜索'), 'warning');
       return;
     }
     if (!config.webSearchApiKey) {
-      if (showSnackbar) showSnackbar('请先填写联网搜索 API Key', 'warning');
+      if (showSnackbar) showSnackbar(tr('请先填写联网搜索 API Key'), 'warning');
       return;
     }
     if (config.webSearchProvider === 'custom' && !config.webSearchApiUrl) {
-      if (showSnackbar) showSnackbar('请先填写自定义搜索端点', 'warning');
+      if (showSnackbar) showSnackbar(tr('请先填写自定义搜索端点'), 'warning');
       return;
     }
 
@@ -250,12 +249,12 @@ const AISettings = ({ showSnackbar }) => {
     try {
       const result = await window.electronAPI.ai.testWebSearch(config);
       if (result?.success) {
-        if (showSnackbar) showSnackbar(result.message || '联网搜索测试成功', 'success');
+        if (showSnackbar) showSnackbar(result.message || tr('联网搜索测试成功'), 'success');
       } else {
-        if (showSnackbar) showSnackbar(result?.error || '联网搜索测试失败', 'error');
+        if (showSnackbar) showSnackbar(result?.error || tr('联网搜索测试失败'), 'error');
       }
     } catch (error) {
-      if (showSnackbar) showSnackbar(error.message || '联网搜索测试失败', 'error');
+      if (showSnackbar) showSnackbar(error.message || tr('联网搜索测试失败'), 'error');
     } finally {
       setTestingWebSearch(false);
     }
@@ -297,7 +296,7 @@ const AISettings = ({ showSnackbar }) => {
       </Box>
 
       <Box id="ai-settings-model" sx={{ ...settingsSectionSx(), scrollMarginTop: 16 }}>
-        <Typography variant="h6" sx={sectionTitleSx}>模型服务</Typography>
+        <Typography variant="h6" sx={sectionTitleSx}>{tr('模型服务')}</Typography>
 
         <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <FormControl fullWidth size="small">
@@ -342,12 +341,12 @@ const AISettings = ({ showSnackbar }) => {
         {config.provider === 'custom' && (
           <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
             <FormControl fullWidth size="small">
-              <InputLabel>接口格式</InputLabel>
-              <Select value={config.apiFormat === 'anthropic' ? 'anthropic' : 'openai'} label="接口格式" onChange={(e) => handleConfigChange('apiFormat', e.target.value)}>
-                <MenuItem value="openai">OpenAI 格式（/chat/completions）</MenuItem>
-                <MenuItem value="anthropic">Anthropic 格式（/v1/messages）</MenuItem>
+              <InputLabel>{tr('接口格式')}</InputLabel>
+              <Select value={config.apiFormat === 'anthropic' ? 'anthropic' : 'openai'} label={tr('接口格式')} onChange={(e) => handleConfigChange('apiFormat', e.target.value)}>
+                <MenuItem value="openai">{tr('OpenAI 格式（/chat/completions）')}</MenuItem>
+                <MenuItem value="anthropic">{tr('Anthropic 格式（/v1/messages）')}</MenuItem>
               </Select>
-              <FormHelperText>服务商同时支持两种时，用 Claude 选 Anthropic 格式，工具调用更稳定</FormHelperText>
+              <FormHelperText>{tr('服务商同时支持两种时，用 Claude 选 Anthropic 格式，工具调用更稳定')}</FormHelperText>
             </FormControl>
           </Box>
         )}
@@ -404,27 +403,27 @@ const AISettings = ({ showSnackbar }) => {
       <Box id="ai-settings-web" sx={{ ...settingsSectionSx(), scrollMarginTop: 16 }}>
           <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="h6" sx={sectionTitleSx}>联网搜索</Typography>
+              <Typography variant="h6" sx={sectionTitleSx}>{tr('联网搜索')}</Typography>
 
             </Box>
             <Switch
               checked={isEnabledSetting(config.webSearchEnabled)}
               onChange={(e) => handleConfigChange('webSearchEnabled', e.target.checked)}
-              inputProps={{ 'aria-label': '启用联网搜索' }}
+              inputProps={{ 'aria-label': tr('启用联网搜索') }}
             />
           </Box>
           <Box sx={{ opacity: isEnabledSetting(config.webSearchEnabled) ? 1 : 0.5, transition: 'opacity 160ms ease' }}>
           <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
             <FormControl fullWidth size="small">
-              <InputLabel>搜索服务商</InputLabel>
+              <InputLabel>{tr('搜索服务商')}</InputLabel>
               <Select
                 value={config.webSearchProvider || 'feedcoop'}
-                label="搜索服务商"
+                label={tr('搜索服务商')}
                 onChange={(e) => handleConfigChange('webSearchProvider', e.target.value)}
               >
                 <MenuItem value="feedcoop">FeedCoop</MenuItem>
-                <MenuItem value="deepseek">DeepSeek 搜索</MenuItem>
-                <MenuItem value="custom">自定义端点</MenuItem>
+                <MenuItem value="deepseek">{tr('DeepSeek 搜索')}</MenuItem>
+                <MenuItem value="custom">{tr('自定义端点')}</MenuItem>
               </Select>
             </FormControl>
           </Box>
@@ -432,13 +431,13 @@ const AISettings = ({ showSnackbar }) => {
             <TextField
               fullWidth
               size="small"
-              label="搜索 API 密钥"
-              helperText={config.webSearchProvider === 'deepseek' ? '填写 DeepSeek 官方 API Key，切换服务商后需重新填写。' : '切换服务商后需重新填写密钥。'}
+              label={tr('搜索 API 密钥')}
+              helperText={config.webSearchProvider === 'deepseek' ? tr('填写 DeepSeek 官方 API Key，切换服务商后需重新填写。') : tr('切换服务商后需重新填写密钥。')}
               type="password"
               value={config.webSearchApiKey || ''}
               onChange={(e) => handleConfigChange('webSearchApiKey', e.target.value)}
               onBlur={handleTextBlur}
-              placeholder="填写联网搜索服务的 API Key"
+              placeholder={tr('填写联网搜索服务的 API Key')}
             />
           </Box>
           {config.webSearchProvider === 'custom' && (
@@ -446,18 +445,17 @@ const AISettings = ({ showSnackbar }) => {
               <TextField
                 fullWidth
                 size="small"
-                label="自定义搜索端点"
+                label={tr('自定义搜索端点')}
                 value={config.webSearchApiUrl || ''}
                 onChange={(e) => handleConfigChange('webSearchApiUrl', e.target.value)}
                 onBlur={handleTextBlur}
                 placeholder="https://.../web-search"
-                helperText="需兼容官方联网搜索接口的请求/响应结构"
+                helperText={tr('需兼容官方联网搜索接口的请求/响应结构')}
               />
             </Box>
           )}
           <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
-            <Typography variant="body2" color="text.secondary" gutterBottom>
-              单次返回结果数：{typeof config.webSearchCount === 'number' && !isNaN(config.webSearchCount) ? config.webSearchCount : 5}
+            <Typography variant="body2" color="text.secondary" gutterBottom>{tr('单次返回结果数：')}{typeof config.webSearchCount === 'number' && !isNaN(config.webSearchCount) ? config.webSearchCount : 5}
             </Typography>
             <Slider
               value={typeof config.webSearchCount === 'number' && !isNaN(config.webSearchCount) ? config.webSearchCount : 5}
@@ -477,19 +475,19 @@ const AISettings = ({ showSnackbar }) => {
               disabled={!config.webSearchApiKey || testingWebSearch}
               startIcon={testingWebSearch ? <CircularProgress size={16} /> : <CheckIcon />}
             >
-              {testingWebSearch ? '测试中...' : '测试联网搜索'}
+              {testingWebSearch ? tr('测试中...') : tr('测试联网搜索')}
             </Button>
           </Box>
           </Box>
         </Box>
 
       <Box sx={settingsSectionSx}>
-        <Typography variant="h6" sx={sectionTitleSx}>画布</Typography>
+        <Typography variant="h6" sx={sectionTitleSx}>{tr('画布')}</Typography>
 
         <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, ...disabledSx })}>
           <ListItemText
-            primary="允许 AI 绘制 SVG"
-            secondary="开启时 AI 可以在画布里画插画、海报等矢量图；关闭后只用可编辑的图形和文字，也不会改动已有 SVG 的画面"
+            primary={tr('允许 AI 绘制 SVG')}
+            secondary={tr('开启时 AI 可以在画布里画插画、海报等矢量图；关闭后只用可编辑的图形和文字，也不会改动已有 SVG 的画面')}
             slotProps={{ primary: { sx: { fontWeight: 650 } } }}
           />
           <Switch
@@ -504,12 +502,12 @@ const AISettings = ({ showSnackbar }) => {
       <AutomationList disabledSx={disabledSx} />
 
       <Box sx={settingsSectionSx}>
-        <Typography variant="h6" sx={sectionTitleSx}>自动整理</Typography>
+        <Typography variant="h6" sx={sectionTitleSx}>{tr('自动整理')}</Typography>
 
         <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, ...disabledSx })}>
           <ListItemText
-            primary="自动 AI 标题"
-            secondary="仅当笔记标题为空（或为「未命名」）时生成简洁标题"
+            primary={tr('自动 AI 标题')}
+            secondary={tr('仅当笔记标题为空（或为「未命名」）时生成简洁标题')}
             slotProps={{ primary: { sx: { fontWeight: 650 } } }}
           />
           <Switch
@@ -521,8 +519,8 @@ const AISettings = ({ showSnackbar }) => {
         </Box>
         <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, ...disabledSx })}>
           <ListItemText
-            primary="自动 AI 标签"
-            secondary="根据正文推荐标签；保留你已有的标签，只追加建议供你点击采纳"
+            primary={tr('自动 AI 标签')}
+            secondary={tr('根据正文推荐标签；保留你已有的标签，只追加建议供你点击采纳')}
             slotProps={{ primary: { sx: { fontWeight: 650 } } }}
           />
           <Switch
@@ -534,25 +532,25 @@ const AISettings = ({ showSnackbar }) => {
         </Box>
         <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
           <ListItemText
-            primary="AI 写问候"
-            secondary="每天一次，会把今天的待办标题、最近笔记标题和偏好记忆发给你设置的模型"
+            primary={tr('AI 写问候')}
+            secondary={tr('每天一次，会把今天的待办标题、最近笔记标题和偏好记忆发给你设置的模型')}
             slotProps={{ primary: { sx: { fontWeight: 650 } } }}
           />
           <Switch
             checked={aiGreeting}
             onChange={event => usePrefsStore.getState().setPref('aiGreeting', event.target.checked)}
-            inputProps={{ 'aria-label': 'AI 写问候' }}
+            inputProps={{ 'aria-label': tr('AI 写问候') }}
           />
         </Box>
       </Box>
 
       <Box sx={settingsSectionSx}>
-        <Typography variant="h6" sx={sectionTitleSx}>入口</Typography>
+        <Typography variant="h6" sx={sectionTitleSx}>{tr('入口')}</Typography>
 
         <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2 })}>
           <ListItemText
-            primary="首页显示「问 FlotaAI」输入框"
-            secondary="在首页直接提问；也可以在首页点输入框右侧的 × 隐藏"
+            primary={tr('首页显示「问 FlotaAI」输入框')}
+            secondary={tr('在首页直接提问；也可以在首页点输入框右侧的 × 隐藏')}
             slotProps={{ primary: { sx: { fontWeight: 650 } } }}
           />
           <Switch
@@ -576,15 +574,15 @@ const AISettings = ({ showSnackbar }) => {
         >
           <AccordionSummary expandIcon={<ExpandMoreIcon fontSize="small" />}>
             <Box>
-              <Typography variant="subtitle1" sx={sectionTitleSx}>高级设置</Typography>
+              <Typography variant="subtitle1" sx={sectionTitleSx}>{tr('高级设置')}</Typography>
 
             </Box>
           </AccordionSummary>
           <AccordionDetails sx={{ pt: 0 }}>
             <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, mb: 2 })}>
               <ListItemText
-                primary="自定义温度"
-                secondary="默认关闭，由模型使用自己的默认值。部分模型只接受默认温度，开启后可能报错。"
+                primary={tr('自定义温度')}
+                secondary={tr('默认关闭，由模型使用自己的默认值。部分模型只接受默认温度，开启后可能报错。')}
                 slotProps={{ primary: { sx: { fontWeight: 650 } } }}
               />
               <Switch
@@ -611,8 +609,8 @@ const AISettings = ({ showSnackbar }) => {
             </Box>
             <Box className="flota-setting-row" sx={(theme) => ({ ...settingsRowSx(theme), display: 'flex', alignItems: 'center', gap: 2, mb: 2 })}>
               <ListItemText
-                primary="限制最大输出长度"
-                secondary="默认关闭；开启后使用下面的自定义值，关闭时遇到单次输出上限会自动续写。"
+                primary={tr('限制最大输出长度')}
+                secondary={tr('默认关闭；开启后使用下面的自定义值，关闭时遇到单次输出上限会自动续写。')}
                 slotProps={{ primary: { sx: { fontWeight: 650 } } }}
               />
               <Switch
@@ -636,7 +634,7 @@ const AISettings = ({ showSnackbar }) => {
                 disabled={!isEnabledSetting(config.limitMaxTokens)}
               />
               <Typography variant="caption" color="text.secondary">
-                {isEnabledSetting(config.limitMaxTokens) ? t('ai.maxTokensDesc') : '当前关闭：不限制回复总长度；按服务商默认单次长度生成并自动续写，可随时停止。仍受模型上下文容量限制。'}
+                {isEnabledSetting(config.limitMaxTokens) ? t('ai.maxTokensDesc') : tr('当前关闭：不限制回复总长度；按服务商默认单次长度生成并自动续写，可随时停止。仍受模型上下文容量限制。')}
               </Typography>
             </Box>
           </AccordionDetails>

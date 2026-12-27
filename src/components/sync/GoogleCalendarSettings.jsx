@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect } from 'react';
 import { useTranslation } from '../../utils/i18n';
 import {
@@ -102,18 +103,18 @@ const GoogleCalendarSettings = () => {
         console.error('[GoogleCalendar] 授权失败:', result.error);
 
         // 解析错误信息
-        const errorMsg = result.error || '授权失败';
+        const errorMsg = result.error || tr('授权失败');
         const isInvalidRequest = errorMsg.toLowerCase().includes('invalid');
 
         // 构建用户友好的错误提示
         let displayMsg = errorMsg;
         if (isInvalidRequest) {
-          displayMsg = '授权请求无效。这通常是因为：\n\n' +
-            '1. 重定向 URI 未在 Google Cloud Console 中配置\n' +
-            '2. 客户端 ID 或密钥配置错误\n' +
-            '3. 网络连接问题\n\n' +
-            '请查看文档 docs/GOOGLE_CALENDAR_OAUTH_SETUP.md 了解详细配置步骤。\n\n' +
-            '或者按 Ctrl+Shift+I 打开开发者工具查看详细日志。';
+          displayMsg = tr('授权请求无效。这通常是因为：\n\n') +
+            tr('1. 重定向 URI 未在 Google Cloud Console 中配置\n') +
+            tr('2. 客户端 ID 或密钥配置错误\n') +
+            tr('3. 网络连接问题\n\n') +
+            tr('请查看文档 docs/GOOGLE_CALENDAR_OAUTH_SETUP.md 了解详细配置步骤。\n\n') +
+            tr('或者按 Ctrl+Shift+I 打开开发者工具查看详细日志。');
         }
 
         setMessage({ 
@@ -179,7 +180,7 @@ const GoogleCalendarSettings = () => {
   return (
     <Box>
       <Box sx={settingsSectionSx}>
-        <Typography variant="h6" sx={sectionTitleSx}>Google Calendar 设置</Typography>
+        <Typography variant="h6" sx={sectionTitleSx}>{tr('Google Calendar 设置')}</Typography>
 
       </Box>
 
@@ -191,22 +192,16 @@ const GoogleCalendarSettings = () => {
 
       <Box sx={settingsSectionSx}>
         {/* 账号连接 */}
-        <Typography variant="subtitle2" sx={spacing.mb1}>
-          账号连接
-        </Typography>
+        <Typography variant="subtitle2" sx={spacing.mb1}>{tr('账号连接')}</Typography>
 
         {!config.connected ? (
           <Box sx={{ textAlign: 'center', py: 2 }}>
-            <Typography variant="body2" color="text.secondary" sx={spacing.mb2}>
-              使用 OAuth 2.0 安全授权
-            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={spacing.mb2}>{tr('使用 OAuth 2.0 安全授权')}</Typography>
 
             {authorizing ? (
               <Box sx={{ ...flex.column, alignItems: 'center' }}>
                 <CircularProgress size={24} sx={spacing.mb1} />
-                <Typography variant="caption" color="text.secondary">
-                  授权中，请在浏览器中完成...
-                </Typography>
+                <Typography variant="caption" color="text.secondary">{tr('授权中，请在浏览器中完成...')}</Typography>
               </Box>
             ) : (
               <Button
@@ -214,16 +209,14 @@ const GoogleCalendarSettings = () => {
                 size="small"
                 startIcon={<GoogleIcon />}
                 onClick={handleStartAuth}
-              >
-                连接 Google 账号
-              </Button>
+              >{tr('连接 Google 账号')}</Button>
             )}
           </Box>
         ) : (
           <Box sx={{ ...flex.spaceBetween, p: 2, border: '1px solid', borderColor: 'divider', borderRadius: '14px' }}>
             <Box sx={{ ...flex.row }}>
               <CheckCircle color="success" sx={{ mr: 1 }} />
-              <Typography variant="body2">已连接</Typography>
+              <Typography variant="body2">{tr('已连接')}</Typography>
             </Box>
             <Button
               variant="outlined"
@@ -231,9 +224,7 @@ const GoogleCalendarSettings = () => {
               color="error"
               startIcon={<LinkOff />}
               onClick={handleDisconnect}
-            >
-              断开连接
-            </Button>
+            >{tr('断开连接')}</Button>
           </Box>
         )}
       </Box>
@@ -242,9 +233,7 @@ const GoogleCalendarSettings = () => {
       {/* 日历选择 */}
       {config.connected && calendars.length > 0 && (
         <Box sx={settingsSectionSx}>
-          <Typography variant="subtitle2" sx={spacing.mb1}>
-            选择日历
-          </Typography>
+          <Typography variant="subtitle2" sx={spacing.mb1}>{tr('选择日历')}</Typography>
           <List disablePadding>
             {calendars.map((cal) => (
               <ListItem
@@ -265,11 +254,11 @@ const GoogleCalendarSettings = () => {
                     primary={
                       <Box sx={{ ...flex.rowGap1 }}>
                         {cal.displayName}
-                        {cal.primary && <Chip label="主日历" size="small" color="primary" />}
+                        {cal.primary && <Chip label={tr('主日历')} size="small" color="primary" />}
                       </Box>
                     }
                     slotProps={{ primary: { component: 'div' } }}
-                    secondary={cal.description || `访问权限: ${cal.accessRole}`}
+                    secondary={cal.description || tr('访问权限: {0}', cal.accessRole)}
                   />
                   {config.calendarId === cal.id && <CheckCircle color="primary" />}
                 </ListItemButton>
@@ -282,38 +271,36 @@ const GoogleCalendarSettings = () => {
       {/* 同步选项 */}
       {config.connected && (
         <Box sx={settingsSectionSx}>
-          <Typography variant="subtitle2" sx={spacing.mb1}>
-            同步选项
-          </Typography>
+          <Typography variant="subtitle2" sx={spacing.mb1}>{tr('同步选项')}</Typography>
           <FormControl fullWidth sx={spacing.mb2} size="small">
-            <InputLabel>同步方向</InputLabel>
+            <InputLabel>{tr('同步方向')}</InputLabel>
             <Select
               value={config.syncDirection}
-              label="同步方向"
+              label={tr('同步方向')}
               onChange={async (e) => {
                 await saveConfigPatch({ syncDirection: e.target.value });
               }}
             >
-              <MenuItem value="bidirectional">双向同步</MenuItem>
-              <MenuItem value="upload">仅上传</MenuItem>
-              <MenuItem value="download">仅下载</MenuItem>
+              <MenuItem value="bidirectional">{tr('双向同步')}</MenuItem>
+              <MenuItem value="upload">{tr('仅上传')}</MenuItem>
+              <MenuItem value="download">{tr('仅下载')}</MenuItem>
             </Select>
           </FormControl>
 
           <FormControl fullWidth sx={{ mb: 2 }} size="small">
-            <InputLabel>同步间隔</InputLabel>
+            <InputLabel>{tr('同步间隔')}</InputLabel>
             <Select
               value={config.syncInterval}
-              label="同步间隔"
+              label={tr('同步间隔')}
               onChange={async (e) => {
                 await saveConfigPatch({ syncInterval: e.target.value });
               }}
             >
-              <MenuItem value="15">15 分钟</MenuItem>
-              <MenuItem value="30">30 分钟</MenuItem>
-              <MenuItem value="60">1 小时</MenuItem>
-              <MenuItem value="180">3 小时</MenuItem>
-              <MenuItem value="360">6 小时</MenuItem>
+              <MenuItem value="15">{tr('15 分钟')}</MenuItem>
+              <MenuItem value="30">{tr('30 分钟')}</MenuItem>
+              <MenuItem value="60">{tr('1 小时')}</MenuItem>
+              <MenuItem value="180">{tr('3 小时')}</MenuItem>
+              <MenuItem value="360">{tr('6 小时')}</MenuItem>
             </Select>
           </FormControl>
 
@@ -326,7 +313,7 @@ const GoogleCalendarSettings = () => {
                 }}
               />
             }
-            label="启用同步"
+            label={tr('启用同步')}
           />
         </Box>
       )}
@@ -340,9 +327,7 @@ const GoogleCalendarSettings = () => {
             startIcon={syncing ? <CircularProgress size={16} /> : <Sync />}
             onClick={handleSyncNow}
             disabled={!config.enabled || syncing || !config.calendarId}
-          >
-            立即同步
-          </Button>
+          >{tr('立即同步')}</Button>
         </Box>
       )}
     </Box>

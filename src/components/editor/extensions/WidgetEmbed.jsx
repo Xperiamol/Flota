@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { useEffect, useState } from 'react'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react'
@@ -31,7 +32,7 @@ function WidgetEmbedView({ node, editor, getPos, selected, updateAttributes }) {
   const info = useInstanceInfo(instanceId)
   const [menu, setMenu] = useState(null)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const title = info?.widget && info?.instance ? embedTitle(info.widget, info.instance) : (node.attrs.title || '组件')
+  const title = info?.widget && info?.instance ? embedTitle(info.widget, info.instance) : (node.attrs.title || tr('组件'))
 
   const removeReference = () => {
     const pos = typeof getPos === 'function' ? getPos() : null
@@ -44,10 +45,10 @@ function WidgetEmbedView({ node, editor, getPos, selected, updateAttributes }) {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderBottom: '1px solid', borderColor: 'divider' }}>
           <WidgetGlyph icon={info?.widget?.manifest?.icon} sx={{ fontSize: 18, color: 'text.secondary' }} />
           <Typography variant="body2" sx={{ flex: 1, minWidth: 0, fontWeight: 600 }} noWrap>
-            {info?.missing ? '组件不存在' : title}
+            {info?.missing ? tr('组件不存在') : title}
           </Typography>
           {info?.instance && (
-            <Tooltip title="在组件主页打开">
+            <Tooltip title={tr('在组件主页打开')}>
               <IconButton size="small" onClick={() => openWidgetInstance(instanceId)}><OpenInFull fontSize="small" /></IconButton>
             </Tooltip>
           )}
@@ -55,7 +56,7 @@ function WidgetEmbedView({ node, editor, getPos, selected, updateAttributes }) {
         </Box>
         {info?.missing ? (
           <Box sx={{ p: 3, textAlign: 'center', color: 'text.secondary' }}>
-            <Typography variant="body2">引用的组件实例不存在，可能尚未同步到本设备。</Typography>
+            <Typography variant="body2">{tr('引用的组件实例不存在，可能尚未同步到本设备。')}</Typography>
           </Box>
         ) : (
           <WidgetHost instanceId={instanceId} size="medium" surface="note"
@@ -63,12 +64,12 @@ function WidgetEmbedView({ node, editor, getPos, selected, updateAttributes }) {
         )}
       </Box>
       <AppContextMenu anchor={menu} onClose={() => setMenu(null)} items={[
-        { label: '换一个实例', icon: <SwapHoriz fontSize="small" />, hidden: !editor.isEditable, onClick: () => setPickerOpen(true) },
-        { label: '在桌面小窗打开', icon: <OpenInNew fontSize="small" />, hidden: !info?.instance, onClick: () => window.electronAPI.createWidgetWindow(instanceId) },
+        { label: tr('换一个实例'), icon: <SwapHoriz fontSize="small" />, hidden: !editor.isEditable, onClick: () => setPickerOpen(true) },
+        { label: tr('在桌面小窗打开'), icon: <OpenInNew fontSize="small" />, hidden: !info?.instance, onClick: () => window.electronAPI.createWidgetWindow(instanceId) },
         { divider: true, hidden: !editor.isEditable },
-        { label: '移除引用（实例和数据保留）', icon: <DeleteOutline fontSize="small" />, danger: true, hidden: !editor.isEditable, onClick: removeReference },
+        { label: tr('移除引用（实例和数据保留）'), icon: <DeleteOutline fontSize="small" />, danger: true, hidden: !editor.isEditable, onClick: removeReference },
       ]} />
-      <InstancePicker open={pickerOpen} onClose={() => setPickerOpen(false)} title="换一个实例" confirmText="使用"
+      <InstancePicker open={pickerOpen} onClose={() => setPickerOpen(false)} title={tr('换一个实例')} confirmText={tr('使用')}
         initialWidgetId={info?.widget?.id}
         onSelect={({ widget, instance }) => updateAttributes({ reference: instance.id, title: embedTitle(widget, instance) })} />
     </NodeViewWrapper>
@@ -85,7 +86,7 @@ export const WidgetEmbed = Node.create({
     return {
       markdown: {
         serialize(state, node) {
-          const title = String(node.attrs.title || '组件').replace(/[[\]]/g, '')
+          const title = String(node.attrs.title || tr('组件')).replace(/[[\]]/g, '')
           state.write(`[${title}](${widgetUrl(node.attrs.reference)})`)
           state.closeBlock(node)
         },

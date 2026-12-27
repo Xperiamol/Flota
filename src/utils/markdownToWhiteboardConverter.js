@@ -3,6 +3,7 @@
  * 将 Markdown 文本内容转换为 Excalidraw 元素
  * 支持：标题、段落、列表、代码块、图片
  */
+import { tr } from './tr.mjs'
 import logger from './logger';
 
 const AUDIO_EXT = /\.(m4a|mp3|wav|ogg|aac|opus|flac|webm)(?:\?|$)/i
@@ -64,7 +65,7 @@ function parseMarkdown(content) {
       if (isAudioRef(standaloneImageMatch[2])) {
         blocks.push({
           type: 'paragraph',
-          text: '[语音]',
+          text: tr('[语音]'),
           fontSize: 16
         })
         continue
@@ -101,7 +102,7 @@ function parseMarkdown(content) {
         if (isAudioRef(match[2])) {
           blocks.push({
             type: 'paragraph',
-            text: '[语音]',
+            text: tr('[语音]'),
             fontSize: 16
           })
         } else {
@@ -465,7 +466,7 @@ export function convertMarkdownToWhiteboard(markdownContent, imageDataMap = {}) 
     return JSON.stringify(whiteboardData)
   } catch (error) {
     console.error('[markdownToWhiteboardConverter] 转换失败:', error)
-    throw new Error('Markdown 转换失败: ' + error.message)
+    throw new Error(tr('Markdown 转换失败: ') + error.message)
   }
 }
 

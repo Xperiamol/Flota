@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import useGreeting from '../../hooks/useGreeting'
 import GreetingSuggestions, { GreetingLine } from './GreetingSuggestions'
 import QuickPromptShortcuts from './QuickPromptShortcuts'
@@ -90,47 +91,47 @@ const MarkdownContent = React.memo(({ content }) => (
 
 // 工具调用「进行中」与「已完成」时分别使用的中文动作描述
 const TOOL_LABELS = {
-  read_note: { running: '读取笔记中', done: '读取笔记' },
-  read_skill: { running: '加载相关能力中', done: '已加载相关能力' },
-  get_settings: { running: '读取设置中', done: '读取设置' },
-  update_settings: { running: '准备修改设置', done: '修改设置' },
-  search_notes: { running: '搜索笔记中', done: '搜索笔记' },
-  web_search: { running: '联网搜索中', done: '联网搜索' },
-  get_current_note: { running: '读取当前笔记中', done: '读取当前笔记' },
-  read_current_note: { running: '阅读笔记段落中', done: '阅读笔记段落' },
-  read_note_image: { running: '正在阅读图片', done: '已阅读图片' },
-  search_in_current_note: { running: '在笔记中搜索中', done: '笔记内搜索' },
-  summarize_current_note_section: { running: '生成段落摘要中', done: '段落摘要' },
-  create_note: { running: '创建笔记中', done: '创建笔记' },
-  edit_note: { running: '编辑笔记中', done: '编辑笔记' },
-  edit_notes: { running: '批量编辑笔记中', done: '批量编辑笔记' },
-  list_widgets: { running: '查看组件中', done: '查看组件' },
-  get_widget: { running: '读取组件中', done: '读取组件' },
-  create_widget: { running: '准备生成组件', done: '生成组件' },
-  update_widget: { running: '准备修改组件', done: '修改组件' },
-  write_document: { running: '写长文中', done: '写长文' },
-  read_whiteboard: { running: '读取画布中', done: '读取画布' },
-  create_whiteboard: { running: '检查画布中', done: '画布' },
-  update_whiteboard: { running: '检查画布中', done: '修改画布' },
-  search_todos: { running: '搜索待办中', done: '搜索待办' },
-  get_today_todos: { running: '获取今日待办中', done: '获取今日待办' },
-  create_todo: { running: '创建待办中', done: '创建待办' },
-  create_todos: { running: '规划待办中', done: '规划待办' },
-  search_memory: { running: '搜索记忆中', done: '搜索记忆' },
-  add_memory: { running: '保存记忆中', done: '保存记忆' },
-  update_memory: { running: '更新记忆中', done: '更新记忆' },
-  list_memories: { running: '查看记忆库中', done: '查看记忆库' },
+  read_note: { running: tr('读取笔记中'), done: tr('读取笔记') },
+  read_skill: { running: tr('加载相关能力中'), done: tr('已加载相关能力') },
+  get_settings: { running: tr('读取设置中'), done: tr('读取设置') },
+  update_settings: { running: tr('准备修改设置'), done: tr('修改设置') },
+  search_notes: { running: tr('搜索笔记中'), done: tr('搜索笔记') },
+  web_search: { running: tr('联网搜索中'), done: tr('联网搜索') },
+  get_current_note: { running: tr('读取当前笔记中'), done: tr('读取当前笔记') },
+  read_current_note: { running: tr('阅读笔记段落中'), done: tr('阅读笔记段落') },
+  read_note_image: { running: tr('正在阅读图片'), done: tr('已阅读图片') },
+  search_in_current_note: { running: tr('在笔记中搜索中'), done: tr('笔记内搜索') },
+  summarize_current_note_section: { running: tr('生成段落摘要中'), done: tr('段落摘要') },
+  create_note: { running: tr('创建笔记中'), done: tr('创建笔记') },
+  edit_note: { running: tr('编辑笔记中'), done: tr('编辑笔记') },
+  edit_notes: { running: tr('批量编辑笔记中'), done: tr('批量编辑笔记') },
+  list_widgets: { running: tr('查看组件中'), done: tr('查看组件') },
+  get_widget: { running: tr('读取组件中'), done: tr('读取组件') },
+  create_widget: { running: tr('准备生成组件'), done: tr('生成组件') },
+  update_widget: { running: tr('准备修改组件'), done: tr('修改组件') },
+  write_document: { running: tr('写长文中'), done: tr('写长文') },
+  read_whiteboard: { running: tr('读取画布中'), done: tr('读取画布') },
+  create_whiteboard: { running: tr('检查画布中'), done: tr('画布') },
+  update_whiteboard: { running: tr('检查画布中'), done: tr('修改画布') },
+  search_todos: { running: tr('搜索待办中'), done: tr('搜索待办') },
+  get_today_todos: { running: tr('获取今日待办中'), done: tr('获取今日待办') },
+  create_todo: { running: tr('创建待办中'), done: tr('创建待办') },
+  create_todos: { running: tr('规划待办中'), done: tr('规划待办') },
+  search_memory: { running: tr('搜索记忆中'), done: tr('搜索记忆') },
+  add_memory: { running: tr('保存记忆中'), done: tr('保存记忆') },
+  update_memory: { running: tr('更新记忆中'), done: tr('更新记忆') },
+  list_memories: { running: tr('查看记忆库中'), done: tr('查看记忆库') },
 }
 
 const formatToolLabel = (tc) => {
   const def = TOOL_LABELS[tc.name]
   const fallback = tc.name
   if (tc.action?.status === 'done') return `${def?.done || fallback} ✓`
-  if (tc.action?.status === 'failed') return `${def?.done || fallback} · 失败`
+  if (tc.action?.status === 'failed') return tr('{0} · 失败', def?.done || fallback)
   if (tc.action?.status === 'running') return `${def?.running || fallback}…`
-  if (tc.action?.status === 'dismissed') return `${def?.done || fallback} · 已忽略`
-  if (tc.action?.status === 'superseded') return `${def?.done || fallback} · 已替代`
-  if (tc.action) return `${def?.done || fallback} · 待确认`
+  if (tc.action?.status === 'dismissed') return tr('{0} · 已忽略', def?.done || fallback)
+  if (tc.action?.status === 'superseded') return tr('{0} · 已替代', def?.done || fallback)
+  if (tc.action) return tr('{0} · 待确认', def?.done || fallback)
   if (tc.done) return `${def?.done || fallback} ✓`
   return `${def?.running || fallback}…`
 }
@@ -166,7 +167,7 @@ function SpeechSources({calls}) {
           select(key)
           a.play().catch(() => select(''))
         }}>
-        {key === current ? '暂停' : '原声'} {String(Math.floor(cue.startMs/60000)).padStart(2,'0')}:{String(Math.floor(cue.startMs/1000)%60).padStart(2,'0')}　{cue.text}
+        {key === current ? tr('暂停') : tr('原声')} {String(Math.floor(cue.startMs/60000)).padStart(2,'0')}:{String(Math.floor(cue.startMs/1000)%60).padStart(2,'0')}　{cue.text}
       </Box>)}
   </Box>
 }
@@ -219,7 +220,7 @@ const ChatMessage = React.memo(({ msg, theme, userAvatar, onExecuteAction, onDis
           {/* 工具调用指示器 */}
           {msg.toolCalls?.map((tc, i) => (
             <Box key={`${tc.name}-${i}`} sx={{ mb: 0.75 }}>
-              <Tooltip title={tc.summary || tc.error || 'AI 正在调用应用能力'} arrow>
+              <Tooltip title={tc.summary || tc.error || tr('AI 正在调用应用能力')} arrow>
                 <Chip
                   size="small"
                   icon={toolChipIcon(tc.name) || <FlotaAIIcon sx={{ fontSize: 16 }} />}
@@ -279,8 +280,8 @@ const ChatMessage = React.memo(({ msg, theme, userAvatar, onExecuteAction, onDis
 
           {!isUser && textContent && (
             <Box sx={{ display: 'flex', gap: 0.75, mt: 0.75, flexWrap: 'wrap', opacity: 0.9 }}>
-              <Chip size="small" label="存为笔记" onClick={() => onSaveAsNote?.(textContent)} variant="outlined" sx={{ height: 24 }} />
-              <Chip size="small" label="继续追问" onClick={() => onAskFollowUp?.(textContent)} variant="outlined" sx={{ height: 24 }} />
+              <Chip size="small" label={tr('存为笔记')} onClick={() => onSaveAsNote?.(textContent)} variant="outlined" sx={{ height: 24 }} />
+              <Chip size="small" label={tr('继续追问')} onClick={() => onAskFollowUp?.(textContent)} variant="outlined" sx={{ height: 24 }} />
             </Box>
           )}
           {!isUser && <SpeechSources calls={msg.toolCalls}/>}
@@ -470,7 +471,7 @@ export default function AIChatView({ onTodoUpdated }) {
 
   // 「修改」：把焦点交给输入框，用户直接说要改哪里；AI 给出新方案后旧卡自动失效
   const handleReviseAction = useCallback(() => {
-    setInput((prev) => (prev.trim() ? prev : '改一下：'))
+    setInput((prev) => (prev.trim() ? prev : tr('改一下：')))
     window.requestAnimationFrame(() => {
       const node = inputRef.current
       if (!node) return
@@ -523,24 +524,24 @@ export default function AIChatView({ onTodoUpdated }) {
   const handleSaveAsNote = useCallback(async (content) => {
     if (!content?.trim()) return
     try {
-      const title = content.split('\n').find(line => line.trim())?.replace(/^#+\s*/, '').slice(0, 40) || 'AI 回答'
+      const title = content.split('\n').find(line => line.trim())?.replace(/^#+\s*/, '').slice(0, 40) || tr('AI 回答')
       const result = await window.electronAPI?.notes?.create?.({
         title,
         content,
         tags: 'AI',
         category: 'AI'
       })
-      if (result?.success === false) throw new Error(result.error || '未知原因')
+      if (result?.success === false) throw new Error(result.error || tr('未知原因'))
       loadNotes?.()
-      notifySuccess(`已保存为笔记：${title}`)
+      notifySuccess(tr('已保存为笔记：{0}', title))
     } catch (error) {
-      notifyError(`保存笔记失败：${error.message}`)
+      notifyError(tr('保存笔记失败：{0}', error.message))
     }
   }, [loadNotes])
 
   const handleAskFollowUp = useCallback((content) => {
     const excerpt = truncateText(content, 500)
-    setInput(`基于这段回答继续深入：\n\n${excerpt}\n\n`)
+    setInput(tr('基于这段回答继续深入：\n\n{0}\n\n', excerpt))
     inputRef.current?.focus()
   }, [])
 
@@ -550,7 +551,7 @@ export default function AIChatView({ onTodoUpdated }) {
 
   const handleContinueGeneration = useCallback(() => {
     if (loading) return
-    handleSend('请继续上一条回答，从刚才中断的位置继续，避免重复已输出内容。')
+    handleSend(tr('请继续上一条回答，从刚才中断的位置继续，避免重复已输出内容。'))
   }, [loading, handleSend])
 
   const handleMessageContextMenu = useCallback((event, msg, index) => {
@@ -662,9 +663,9 @@ export default function AIChatView({ onTodoUpdated }) {
             </Box>
             <Box sx={{ textAlign: 'center', maxWidth: '100%' }}>
               <Typography variant="h6" sx={{ fontSize: 18, fontWeight: 550, mb: 0.25 }}>
-                {isTaskPlanning ? 'AI 任务规划' : greeting.title}
+                {isTaskPlanning ? tr('AI 任务规划') : greeting.title}
               </Typography>
-              {isTaskPlanning ? <Typography variant="body2" color="text.secondary">从一个规划模板开始，或直接告诉我你想完成什么</Typography>
+              {isTaskPlanning ? <Typography variant="body2" color="text.secondary">{tr('从一个规划模板开始，或直接告诉我你想完成什么')}</Typography>
                 : <GreetingLine line={greeting.line} aiLine={greeting.aiLine} />}
             </Box>
             {!isTaskPlanning && (contextualSuggestions || !greeting.loaded
@@ -716,7 +717,7 @@ export default function AIChatView({ onTodoUpdated }) {
               <Box sx={{ mt: -0.5, mb: 1.5, ml: 6 }}>
                 <Chip
                   size="small"
-                  label="已手动停止，点击继续生成"
+                  label={tr('已手动停止，点击继续生成')}
                   clickable
                   onClick={handleContinueGeneration}
                   disabled={loading}
@@ -834,22 +835,16 @@ export default function AIChatView({ onTodoUpdated }) {
             }}
           >
             <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 700, color: 'text.primary' }}>
-                另一个对话仍在生成
-              </Typography>
+              <Typography sx={{ fontSize: 13, fontWeight: 700, color: 'text.primary' }}>{tr('另一个对话仍在生成')}</Typography>
               <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }} noWrap>
                 {backgroundStreamingNoteTitle
-                  ? `${backgroundStreamingNoteTitle} · ${backgroundStreamingConversation.title || '新对话'}`
-                  : (backgroundStreamingConversation.title || '新对话')}
+                  ? `${backgroundStreamingNoteTitle} · ${backgroundStreamingConversation.title || tr('新对话')}`
+                  : (backgroundStreamingConversation.title || tr('新对话'))}
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
-              <Button size="small" variant="outlined" color="inherit" onClick={handleJumpToStreamingConversation}>
-                切回查看
-              </Button>
-              <Button size="small" color="error" variant="outlined" onClick={() => cancelConversation(streamingConvId)}>
-                停止
-              </Button>
+              <Button size="small" variant="outlined" color="inherit" onClick={handleJumpToStreamingConversation}>{tr('切回查看')}</Button>
+              <Button size="small" color="error" variant="outlined" onClick={() => cancelConversation(streamingConvId)}>{tr('停止')}</Button>
             </Box>
           </Paper>
         )}
@@ -886,8 +881,8 @@ export default function AIChatView({ onTodoUpdated }) {
             multiline
             maxRows={4}
             placeholder={awaitingConfirm
-              ? '回复「好的」即可确认，或说说要改哪里…'
-              : visionEnabled ? "输入消息（可粘贴/拖拽图片）..." : "输入消息... (Enter 发送，Shift+Enter 换行)"}
+              ? tr('回复「好的」即可确认，或说说要改哪里…')
+              : visionEnabled ? tr('输入消息（可粘贴/拖拽图片）...') : tr('输入消息... (Enter 发送，Shift+Enter 换行)')}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -907,7 +902,7 @@ export default function AIChatView({ onTodoUpdated }) {
               danger: isStreaming,
               active: Boolean(input.trim() || pendingImages.length > 0),
             })}
-            aria-label={isStreaming ? '停止生成' : '发送消息'}
+            aria-label={isStreaming ? tr('停止生成') : tr('发送消息')}
           >
             {isStreaming ? <StopIcon sx={{ fontSize: 18 }} /> : <SendIcon sx={{ fontSize: 18 }} />}
           </IconButton>
@@ -930,36 +925,28 @@ export default function AIChatView({ onTodoUpdated }) {
             closeMessageContextMenu()
           }}
           disabled={!messageContextMenu?.msg?.content}
-        >
-          复制消息
-        </MenuItem>
+        >{tr('复制消息')}</MenuItem>
         <MenuItem
           onClick={() => {
             handleContinueGeneration()
             closeMessageContextMenu()
           }}
           disabled={!(messageContextMenu?.msg?.role === 'assistant' && messageContextMenu?.msg?.stopped && messageContextMenu?.index === messages.length - 1 && !loading)}
-        >
-          继续生成
-        </MenuItem>
+        >{tr('继续生成')}</MenuItem>
         <MenuItem
           onClick={() => {
             handleSaveAsNote(messageContextMenu?.msg?.content)
             closeMessageContextMenu()
           }}
           disabled={!(messageContextMenu?.msg?.role === 'assistant' && messageContextMenu?.msg?.content)}
-        >
-          存为笔记
-        </MenuItem>
+        >{tr('存为笔记')}</MenuItem>
         <MenuItem
           onClick={() => {
             handleAskFollowUp(messageContextMenu?.msg?.content)
             closeMessageContextMenu()
           }}
           disabled={!(messageContextMenu?.msg?.role === 'assistant' && messageContextMenu?.msg?.content)}
-        >
-          基于此追问
-        </MenuItem>
+        >{tr('基于此追问')}</MenuItem>
       </Menu>
 
       <Menu
@@ -968,25 +955,21 @@ export default function AIChatView({ onTodoUpdated }) {
         anchorReference="anchorPosition"
         anchorPosition={inputContextMenu ? { top: inputContextMenu.mouseY, left: inputContextMenu.mouseX } : undefined}
       >
-        <MenuItem onClick={handlePasteToInput}>粘贴</MenuItem>
+        <MenuItem onClick={handlePasteToInput}>{tr('粘贴')}</MenuItem>
         <MenuItem
           onClick={() => {
             setInput('')
             closeInputContextMenu()
           }}
           disabled={!input}
-        >
-          清空输入
-        </MenuItem>
+        >{tr('清空输入')}</MenuItem>
         <MenuItem
           onClick={() => {
             handleSend()
             closeInputContextMenu()
           }}
           disabled={!input.trim() || loading}
-        >
-          发送
-        </MenuItem>
+        >{tr('发送')}</MenuItem>
       </Menu>
     </Box>
   )

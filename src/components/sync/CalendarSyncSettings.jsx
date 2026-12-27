@@ -1,3 +1,4 @@
+import { tr, locale } from '../../utils/tr.mjs'
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Box,
@@ -70,7 +71,7 @@ const CalendarSyncSettings = () => {
 
   const handleTestConnection = async () => {
     if (!config.serverUrl || !config.username || !config.password) {
-      setMessage({ type: 'error', text: '请填写服务器地址、用户名和密码' });
+      setMessage({ type: 'error', text: tr('请填写服务器地址、用户名和密码') });
       return;
     }
 
@@ -82,7 +83,7 @@ const CalendarSyncSettings = () => {
 
       if (result.success) {
         setCalendars(result.data.calendars);
-        setMessage({ type: 'success', text: `连接成功！找到 ${result.data.calendars.length} 个日历` });
+        setMessage({ type: 'success', text: tr('连接成功！找到 {0} 个日历', result.data.calendars.length) });
       } else {
         const errorLines = result.error.split('\n');
         setMessage({ 
@@ -135,7 +136,7 @@ const CalendarSyncSettings = () => {
       if (result.success) {
         setMessage({
           type: 'success',
-          text: `同步完成！上传: ${result.data.localToRemote}, 下载: ${result.data.remoteToLocal}`,
+          text: tr('同步完成！上传: {0}, 下载: {1}', result.data.localToRemote, result.data.remoteToLocal),
         });
         await loadStatus();
       } else {
@@ -155,7 +156,7 @@ const CalendarSyncSettings = () => {
   return (
     <Box>
       <Box sx={settingsSectionSx}>
-        <Typography variant="h6" sx={sectionTitleSx}>CalDAV 日历同步</Typography>
+        <Typography variant="h6" sx={sectionTitleSx}>{tr('CalDAV 日历同步')}</Typography>
 
       </Box>
 
@@ -173,20 +174,18 @@ const CalendarSyncSettings = () => {
               onChange={(e) => setConfig({ ...config, enabled: e.target.checked })}
             />
           }
-          label="启用日历同步"
+          label={tr('启用日历同步')}
         />
         {status && config.enabled && lastSync && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', ml: 5 }}>
-            上次同步: {new Date(lastSync).toLocaleString('zh-CN')}
-          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', ml: 5 }}>{tr('上次同步: {0}', new Date(lastSync).toLocaleString(locale()))}</Typography>
         )}
       </Box>
 
       <Box sx={settingsSectionSx}>
-        <Typography variant="subtitle2" sx={spacing.mb1}>服务器配置</Typography>
+        <Typography variant="subtitle2" sx={spacing.mb1}>{tr('服务器配置')}</Typography>
         <TextField
           fullWidth
-          label="CalDAV 服务器地址"
+          label={tr('CalDAV 服务器地址')}
           placeholder="https://caldav.example.com"
           value={config.serverUrl}
           onChange={(e) => setConfig({ ...config, serverUrl: e.target.value })}
@@ -195,7 +194,7 @@ const CalendarSyncSettings = () => {
         />
         <TextField
           fullWidth
-          label="用户名"
+          label={tr('用户名')}
           value={config.username}
           onChange={(e) => setConfig({ ...config, username: e.target.value })}
           sx={spacing.mb2}
@@ -203,7 +202,7 @@ const CalendarSyncSettings = () => {
         />
         <TextField
           fullWidth
-          label="密码/应用专用密码"
+          label={tr('密码/应用专用密码')}
           type="password"
           value={config.password}
           onChange={(e) => setConfig({ ...config, password: e.target.value })}
@@ -216,14 +215,12 @@ const CalendarSyncSettings = () => {
           startIcon={testing ? <CircularProgress size={16} /> : <CheckCircle />}
           onClick={handleTestConnection}
           disabled={testing}
-        >
-          测试连接
-        </Button>
+        >{tr('测试连接')}</Button>
       </Box>
 
       {calendars.length > 0 && (
         <Box sx={settingsSectionSx}>
-          <Typography variant="subtitle2" sx={spacing.mb1}>选择日历</Typography>
+          <Typography variant="subtitle2" sx={spacing.mb1}>{tr('选择日历')}</Typography>
           <List disablePadding>
             {calendars.map((cal, index) => (
               <ListItem
@@ -253,32 +250,32 @@ const CalendarSyncSettings = () => {
       )}
 
       <Box sx={settingsSectionSx}>
-        <Typography variant="subtitle2" sx={spacing.mb1}>同步选项</Typography>
+        <Typography variant="subtitle2" sx={spacing.mb1}>{tr('同步选项')}</Typography>
         <FormControl fullWidth sx={spacing.mb2} size="small">
-          <InputLabel>同步方向</InputLabel>
+          <InputLabel>{tr('同步方向')}</InputLabel>
           <Select
             value={config.syncDirection}
-            label="同步方向"
+            label={tr('同步方向')}
             onChange={(e) => setConfig({ ...config, syncDirection: e.target.value })}
           >
-            <MenuItem value="bidirectional">双向同步</MenuItem>
-            <MenuItem value="upload">仅上传</MenuItem>
-            <MenuItem value="download">仅下载</MenuItem>
+            <MenuItem value="bidirectional">{tr('双向同步')}</MenuItem>
+            <MenuItem value="upload">{tr('仅上传')}</MenuItem>
+            <MenuItem value="download">{tr('仅下载')}</MenuItem>
           </Select>
         </FormControl>
 
         <FormControl fullWidth size="small">
-          <InputLabel>自动同步间隔</InputLabel>
+          <InputLabel>{tr('自动同步间隔')}</InputLabel>
           <Select
             value={config.syncInterval}
-            label="自动同步间隔"
+            label={tr('自动同步间隔')}
             onChange={(e) => setConfig({ ...config, syncInterval: e.target.value })}
           >
-            <MenuItem value="15">15 分钟</MenuItem>
-            <MenuItem value="30">30 分钟</MenuItem>
-            <MenuItem value="60">1 小时</MenuItem>
-            <MenuItem value="180">3 小时</MenuItem>
-            <MenuItem value="360">6 小时</MenuItem>
+            <MenuItem value="15">{tr('15 分钟')}</MenuItem>
+            <MenuItem value="30">{tr('30 分钟')}</MenuItem>
+            <MenuItem value="60">{tr('1 小时')}</MenuItem>
+            <MenuItem value="180">{tr('3 小时')}</MenuItem>
+            <MenuItem value="360">{tr('6 小时')}</MenuItem>
           </Select>
         </FormControl>
       </Box>
@@ -290,9 +287,7 @@ const CalendarSyncSettings = () => {
           startIcon={syncing ? <CircularProgress size={16} /> : <Sync />}
           onClick={handleSyncNow}
           disabled={!config.enabled || syncing}
-        >
-          立即同步
-        </Button>
+        >{tr('立即同步')}</Button>
       </Box>
     </Box>
   );

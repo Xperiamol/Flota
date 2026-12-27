@@ -351,6 +351,18 @@ const enUS = {
     noResults: 'No results found',
     convertToNote: 'Convert to Note'
   },
+  filters: {
+    toggleButton: {
+      show: 'Show filters',
+      hide: 'Hide filters',
+      tooltip: 'Show or hide filters'
+    },
+    placeholder: {
+      searchNotes: 'Search notes…',
+      searchNotesDeleted: 'Search trash…',
+      searchTodos: 'Search to-dos…'
+    }
+  },
   plugins: {
     allPlugins: 'All Plugins',
     market: 'Market',

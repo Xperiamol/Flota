@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Box, Button, ButtonBase, Modal, Typography, useMediaQuery, useTheme } from '@mui/material'
 import { alpha } from '@mui/material/styles'
@@ -19,23 +20,23 @@ import { usePrefsStore } from '../../store/usePrefsStore'
 import { useStore } from '../../store/useStore'
 
 const features = [
-  { title: '隐藏模式', text: '设置 → 通用，为窗口开启系统级内容保护。', Icon: VisibilityOffOutlined },
-  { title: '离线语音', text: '下载模型后，录音在本机转成文字。', Icon: MicNoneRounded },
-  { title: '历史版本', text: '找回笔记旧内容，间隔和保留数量可调。', Icon: HistoryRounded },
-  { title: '多网盘备份', text: '给笔记、历史和附件多留几份副本。', Icon: BackupOutlined },
+  { title: tr('隐藏模式'), text: tr('设置 → 通用，为窗口开启系统级内容保护。'), Icon: VisibilityOffOutlined },
+  { title: tr('离线语音'), text: tr('下载模型后，录音在本机转成文字。'), Icon: MicNoneRounded },
+  { title: tr('历史版本'), text: tr('找回笔记旧内容，间隔和保留数量可调。'), Icon: HistoryRounded },
+  { title: tr('多网盘备份'), text: tr('给笔记、历史和附件多留几份副本。'), Icon: BackupOutlined },
 ]
 
 const steps = [
-  { title: '你好，欢迎来到 Flota', text: '几步认识你的记录空间。随时可以跳过，之后也能在设置里重新打开。' },
-  { target: 'notes', Icon: FlotaNoteIcon, title: '先把灵感记下来', text: '笔记支持 Markdown、图片和录音，也可以切换到画布，让想法自由展开。' },
-  { target: 'todo', Icon: FlotaTodoIcon, title: '给下一步留个位置', text: '把要做的事放进待办，按优先级整理，再用专注计时开始。' },
-  { target: 'calendar', Icon: FlotaCalendarIcon, title: '让安排落在日历上', text: '按日期查看笔记和待办，把计划与当天的记录放在一起。' },
-  { target: 'timeline', Icon: FlotaTimelineIcon, title: '所有记录，一条时间线', text: '在时间轴里回看笔记、画布和待办，再用搜索、标签和时间筛选找到它们。' },
-  { target: 'ai-quick', Icon: FlotaSparkleIcon, title: '右上角，随时问 AI', text: '点右上角星光按钮，不离开当前页面就能问 AI：做组件、分章节写长文、记住偏好。左侧可进入完整对话，服务与记忆需要先在设置里配置。' },
-  { target: 'settings', Icon: FlotaSettingsIcon, title: '把这里变成你的样子', text: '挑选主题和材质纹理，调整编辑习惯，或设置同步、备份与历史版本。' },
-  { target: 'ai-quick', title: '画布 AI，能做这些', text: '打开一篇画布笔记，再点右上角 AI。选个示例，改好描述后发送。', cards: WHITEBOARD_AI_EXAMPLES.map(({ label, description }) => ({ title: label, text: description })) },
-  { title: '还有几件，可能正合你意', text: '需要时，到设置里开启或调整。', cards: features },
-  { title: '现在，写下第一句话', text: '不必一次学会全部功能。从一篇笔记、一个待办，或今天的灵感开始就好。' },
+  { title: tr('你好，欢迎来到 Flota'), text: tr('几步认识你的记录空间。随时可以跳过，之后也能在设置里重新打开。') },
+  { target: 'notes', Icon: FlotaNoteIcon, title: tr('先把灵感记下来'), text: tr('笔记支持 Markdown、图片和录音，也可以切换到画布，让想法自由展开。') },
+  { target: 'todo', Icon: FlotaTodoIcon, title: tr('给下一步留个位置'), text: tr('把要做的事放进待办，按优先级整理，再用专注计时开始。') },
+  { target: 'calendar', Icon: FlotaCalendarIcon, title: tr('让安排落在日历上'), text: tr('按日期查看笔记和待办，把计划与当天的记录放在一起。') },
+  { target: 'timeline', Icon: FlotaTimelineIcon, title: tr('所有记录，一条时间线'), text: tr('在时间轴里回看笔记、画布和待办，再用搜索、标签和时间筛选找到它们。') },
+  { target: 'ai-quick', Icon: FlotaSparkleIcon, title: tr('右上角，随时问 AI'), text: tr('点右上角星光按钮，不离开当前页面就能问 AI：做组件、分章节写长文、记住偏好。左侧可进入完整对话，服务与记忆需要先在设置里配置。') },
+  { target: 'settings', Icon: FlotaSettingsIcon, title: tr('把这里变成你的样子'), text: tr('挑选主题和材质纹理，调整编辑习惯，或设置同步、备份与历史版本。') },
+  { target: 'ai-quick', title: tr('画布 AI，能做这些'), text: tr('打开一篇画布笔记，再点右上角 AI。选个示例，改好描述后发送。'), cards: WHITEBOARD_AI_EXAMPLES.map(({ label, description }) => ({ title: label, text: description })) },
+  { title: tr('还有几件，可能正合你意'), text: tr('需要时，到设置里开启或调整。'), cards: features },
+  { title: tr('现在，写下第一句话'), text: tr('不必一次学会全部功能。从一篇笔记、一个待办，或今天的灵感开始就好。') },
 ]
 
 const LAST = steps.length - 1
@@ -103,7 +104,7 @@ const TourStage = forwardRef(function TourStage({ step, leaving, reducedMotion, 
     // 卡片宽度变了，内容高度跟着变，需要在绘制前再量一次
   }, [item, layout?.width])
 
-  const primary = step === 0 ? '带我看看' : step === LAST ? '写一篇笔记' : '下一步'
+  const primary = step === 0 ? tr('带我看看') : step === LAST ? tr('写一篇笔记') : tr('下一步')
   const advance = () => step === LAST ? onStartNote() : onStep(step + 1)
   const handleKeyDown = event => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
@@ -155,9 +156,9 @@ const TourStage = forwardRef(function TourStage({ step, leaving, reducedMotion, 
       {/* 内层直接用最终宽度排版，卡片过渡时只裁切、不反复换行 */}
       <Box style={layout ? { width: layout.width - 2 } : undefined} sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
         <Box ref={header} sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1, px: 2.5, pt: 1.5, pb: 1 }}>
-          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>初次见面</Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>{tr('初次见面')}</Typography>
           <Typography variant="caption" sx={{ color: 'text.secondary', opacity: 0.7, fontVariantNumeric: 'tabular-nums' }}>{step + 1} / {steps.length}</Typography>
-          <Button size="small" onClick={onFinish} sx={{ ml: 'auto', mr: -0.75, minWidth: 0, px: 0.75, py: 0.25, fontSize: 12, color: 'text.secondary' }}>跳过</Button>
+          <Button size="small" onClick={onFinish} sx={{ ml: 'auto', mr: -0.75, minWidth: 0, px: 0.75, py: 0.25, fontSize: 12, color: 'text.secondary' }}>{tr('跳过')}</Button>
         </Box>
         <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: layout?.scroll ? 'auto' : 'hidden', overflowX: 'hidden' }}>
           <Box key={step} ref={content} sx={{ px: 2.5, pt: 0.5, pb: 2, animation: reducedMotion ? 'none' : `flota-tour-content-in ${DURATION.slow} ${EASING.standard} backwards` }}>
@@ -176,8 +177,8 @@ const TourStage = forwardRef(function TourStage({ step, leaving, reducedMotion, 
           </Box>
         </Box>
         <Box ref={footer} sx={{ flexShrink: 0, px: 2.5, pb: 2 }}>
-          <Box role="group" aria-label="引导进度" sx={{ display: 'flex', gap: 0.5, mb: 1 }}>
-            {steps.map(({ title }, index) => <ButtonBase key={title} disableRipple aria-label={`第 ${index + 1} 步：${title}`} aria-current={index === step ? 'step' : undefined} onClick={() => onStep(index)}
+          <Box role="group" aria-label={tr('引导进度')} sx={{ display: 'flex', gap: 0.5, mb: 1 }}>
+            {steps.map(({ title }, index) => <ButtonBase key={title} disableRipple aria-label={tr('第 {0} 步：{1}', index + 1, title)} aria-current={index === step ? 'step' : undefined} onClick={() => onStep(index)}
               sx={{
                 flex: 1, height: 14, borderRadius: '4px',
                 '&::before': { content: '""', width: '100%', height: 3, borderRadius: 999, backgroundColor: index === step ? accent : index < step ? alpha(accent, 0.4) : surface?.strongBorder || 'divider', transition: reducedMotion ? 'none' : fade(['background-color', 'height']) },
@@ -186,8 +187,8 @@ const TourStage = forwardRef(function TourStage({ step, leaving, reducedMotion, 
               }} />)}
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1 }}>
-            {step > 0 && <Button size="small" onClick={() => onStep(step - 1)} sx={{ mr: 'auto', ml: -0.75, color: 'text.secondary' }}>上一步</Button>}
-            {step === LAST && <Button size="small" onClick={onFinish} sx={{ color: 'text.secondary' }}>开始使用</Button>}
+            {step > 0 && <Button size="small" onClick={() => onStep(step - 1)} sx={{ mr: 'auto', ml: -0.75, color: 'text.secondary' }}>{tr('上一步')}</Button>}
+            {step === LAST && <Button size="small" onClick={onFinish} sx={{ color: 'text.secondary' }}>{tr('开始使用')}</Button>}
             <Button ref={primaryButton} autoFocus disableFocusRipple size="small" variant="contained" disableElevation onClick={advance} sx={{ px: 2 }}>{primary}</Button>
           </Box>
         </Box>
@@ -229,7 +230,7 @@ export default function OnboardingTour({ ready = true }) {
     setRestoreFocus(false)
     const { createNote, setCurrentView, setNoteTrashOpen } = useStore.getState()
     setNoteTrashOpen(false)
-    if (reportResult(await createNote(), '新建笔记')) setCurrentView('notes')
+    if (reportResult(await createNote(), tr('新建笔记'))) setCurrentView('notes')
   }, [finish])
   const goTo = useCallback(index => setStep(Math.max(0, Math.min(LAST, index))), [])
 

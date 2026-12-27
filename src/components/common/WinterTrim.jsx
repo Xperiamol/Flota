@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useRef } from 'react';
 import { Box, ButtonBase, useTheme } from '@mui/material';
 import HideIcon from '@mui/icons-material/VisibilityOffOutlined';
@@ -184,13 +185,13 @@ function Trim() {
     }
     keepUserChoice();
     useStore.getState().setChristmasMode(false);
-    notifyInfo('圣诞装饰已收起，可以在设置里重新打开');
+    notifyInfo(tr('圣诞装饰已收起，可以在设置里重新打开'));
   };
 
   return (
     <Box data-winter-trim sx={{ position: 'absolute', inset: -1, pointerEvents: 'none', '@media print': { display: 'none' } }}>
       <Box component="canvas" ref={canvasRef} aria-hidden="true" sx={{ position: 'absolute', left: 0, top: -FALL }} />
-      <ButtonBase aria-label="收起圣诞装饰" title="收起圣诞装饰" onClick={dismiss}
+      <ButtonBase aria-label={tr('收起圣诞装饰')} title={tr('收起圣诞装饰')} onClick={dismiss}
         sx={{
           position: 'absolute', top: -23, right: 4, width: 20, height: 20, borderRadius: '50%', pointerEvents: 'auto',
           bgcolor: 'background.paper', border: 1, borderColor: 'divider', color: 'text.secondary',

@@ -2,6 +2,7 @@
  * 图片协议解析器
  * 支持 app:// 协议，自动处理本地和云端图片
  */
+import { tr } from './tr.mjs'
 import logger from './logger';
 
 class ImageProtocolResolver {
@@ -160,14 +161,7 @@ class ImageProtocolResolver {
    */
   getPlaceholderImage() {
     // 返回一个简单的灰色占位图 SVG
-    const svg = `
-      <svg width="200" height="150" xmlns="http://www.w3.org/2000/svg">
-        <rect width="200" height="150" fill="#f0f0f0"/>
-        <text x="50%" y="50%" text-anchor="middle" dy=".3em" fill="#999" font-family="Arial" font-size="14">
-          图片加载失败
-        </text>
-      </svg>
-    `;
+    const svg = tr('\n      <svg width="200" height="150" xmlns="http://www.w3.org/2000/svg">\n        <rect width="200" height="150" fill="#f0f0f0"/>\n        <text x="50%" y="50%" text-anchor="middle" dy=".3em" fill="#999" font-family="Arial" font-size="14">\n          图片加载失败\n        </text>\n      </svg>\n    ');
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }
 

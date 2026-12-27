@@ -1,10 +1,10 @@
 import * as yup from 'yup';
 import { parseISO, isValid } from 'date-fns';
-import zhCN from '../locales/zh-CN';
+import { getMessages } from '../utils/i18n'
 
 const {
   todo: { validation }
-} = zhCN;
+} = getMessages();
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const timeRegex = /^\d{2}:\d{2}$/;

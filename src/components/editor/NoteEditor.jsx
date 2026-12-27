@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import VaultDialog from './VaultDialog'
 import LockIcon from '@mui/icons-material/LockOutlined'
 import { vaultPrefix } from '../../utils/noteVault.mjs'
@@ -50,7 +51,7 @@ import { useStore } from '../../store/useStore'
 import { usePrefsStore } from '../../store/usePrefsStore'
 import { useShallow } from 'zustand/react/shallow'
 import { useStandaloneContext } from '../common/StandaloneProvider'
-import { zhCN } from 'date-fns/locale/zh-CN'
+import { dateLocale } from '../../utils/dateLocale'
 import { parseTags, formatTags } from '../../utils/tagUtils'
 import { notifyError, notifyInfo, notifySuccess, notifyWithAction, reportResult } from '../../utils/notify'
 import { createTodo } from '../../api/todoAPI'
@@ -347,7 +348,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
 
   const ensureUpdateSucceeded = (result) => {
     if (!result?.success) {
-      throw new Error(result?.error || '保存失败，请重试')
+      throw new Error(result?.error || tr('保存失败，请重试'))
     }
     return result
   }
@@ -358,8 +359,8 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     const run = () => saveQueue.add(noteId, async () => ensureUpdateSucceeded(await updateNote(noteId, payload)))
       .catch((error) => {
         console.error(`[NoteEditor] ${reason}保存失败:`, error)
-        const title = payload.title || useStore.getState().notes.find((note) => String(note.id) === String(noteId))?.title || '上一篇笔记'
-        notifyWithAction(`「${title}」的修改没保存上：${error?.message || '未知原因'}`, { label: '重试', onClick: run }, 'error')
+        const title = payload.title || useStore.getState().notes.find((note) => String(note.id) === String(noteId))?.title || tr('上一篇笔记')
+        notifyWithAction(tr('「{0}」的修改没保存上：{1}', title, error?.message || tr('未知原因')), { label: tr('重试'), onClick: run }, 'error')
       })
     run()
   }
@@ -423,9 +424,9 @@ const NoteEditor = ({ onCollapseSidebar }) => {
           if (attempt === retries - 1) {
             // 最后一次尝试失败
             setShowSaveError(true)
-            setSaveErrorMessage(error.message || '保存失败，请重试')
+            setSaveErrorMessage(error.message || tr('保存失败，请重试'))
             console.error('[NoteEditor] 保存失败，已达最大重试次数')
-            showError(error, '自动保存失败，请稍后重试')
+            showError(error, tr('自动保存失败，请稍后重试'))
             setIsAutoSaving(false)
             throw error; // 抛出错误让队列知道保存失败
           } else {
@@ -578,7 +579,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         cancelSave()
 
         // 使用保存队列立即保存，确保按顺序执行
-        saveInBackground(oldNoteId, stateToSave, '切换笔记时')
+        saveInBackground(oldNoteId, stateToSave, tr('切换笔记时'))
       }
     }
 
@@ -626,7 +627,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         }
       } catch (error) {
         console.error('检查独立窗口状态失败:', error)
-        showError(error, '检查窗口状态失败')
+        showError(error, tr('检查窗口状态失败'))
       }
     }
     checkWindowStatus()
@@ -791,7 +792,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         }
         const payload = createSavePayload(prevStateRef.current)
         if (payload.note_type === 'whiteboard') delete payload.content
-        saveInBackground(noteId, payload, '关闭编辑器时')
+        saveInBackground(noteId, payload, tr('关闭编辑器时'))
       }
     }
   }, [])
@@ -868,10 +869,10 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     try {
       let created = 0
       if (editorMode === 'wysiwyg' && wysiwygEditorRef.current?.promoteAllTasks) {
-        if (!wysiwygEditorRef.current.countPromotableTasks()) { notifyInfo('这篇笔记里没有可以加入待办的任务'); return }
+        if (!wysiwygEditorRef.current.countPromotableTasks()) { notifyInfo(tr('这篇笔记里没有可以加入待办的任务')); return }
         created = await wysiwygEditorRef.current.promoteAllTasks()
       } else {
-        if (!countPromotableTasks(content)) { notifyInfo('这篇笔记里没有可以加入待办的任务'); return }
+        if (!countPromotableTasks(content)) { notifyInfo(tr('这篇笔记里没有可以加入待办的任务')); return }
         const source = useStore.getState().notes.find((note) => String(note.id) === String(selectedNoteId))
         const result = await promoteTasksInMarkdown(content, (text) => createTodo({
           content: text.slice(0, 200),
@@ -885,9 +886,9 @@ const NoteEditor = ({ onCollapseSidebar }) => {
           debouncedSave()
         }
       }
-      if (created) notifySuccess(`已把 ${created} 条任务加入待办，勾选和改名会两边同步`)
+      if (created) notifySuccess(tr('已把 {0} 条任务加入待办，勾选和改名会两边同步', created))
     } catch (error) {
-      notifyError(`加入待办失败：${error?.message || '未知原因'}`)
+      notifyError(tr('加入待办失败：{0}', error?.message || tr('未知原因')))
     }
   }
 
@@ -901,15 +902,15 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       setShowSaveSuccess(true)
     } catch (error) {
       console.error('保存失败:', error)
-      showError(error, '保存失败')
+      showError(error, tr('保存失败'))
       setShowSaveError(true)
-      setSaveErrorMessage(error.message || '保存失败')
+      setSaveErrorMessage(error.message || tr('保存失败'))
     }
   }
 
   const handleTogglePin = async () => {
     if (selectedNoteId) {
-      reportResult(await togglePinNote(selectedNoteId), '切换置顶')
+      reportResult(await togglePinNote(selectedNoteId), tr('切换置顶'))
     }
   }
 
@@ -922,7 +923,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       setExporting(true)
       const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
       const result = await exportNoteAs(format, {
-        title: (title || '').trim() || '未命名笔记',
+        title: (title || '').trim() || tr('未命名笔记'),
         content,
         tags,
         theme,
@@ -932,13 +933,13 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         setExportNotice({
           open: true,
           severity: result.warning ? 'warning' : 'success',
-          message: result.warning ? `已导出到 ${result.filePath}；${result.warning}` : `已导出到 ${result.filePath}`,
+          message: result.warning ? tr('已导出到 {0}；{1}', result.filePath, result.warning) : tr('已导出到 {0}', result.filePath),
         })
       } else {
-        setExportNotice({ open: true, severity: 'error', message: result?.error || '导出失败' })
+        setExportNotice({ open: true, severity: 'error', message: result?.error || tr('导出失败') })
       }
     } catch (error) {
-      setExportNotice({ open: true, severity: 'error', message: error?.message || '导出失败' })
+      setExportNotice({ open: true, severity: 'error', message: error?.message || tr('导出失败') })
     } finally {
       setExporting(false)
     }
@@ -1074,7 +1075,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       await window.electronAPI.createNoteWindow(selectedNoteId)
     } catch (error) {
       console.error('打开独立窗口失败:', error)
-      showError(error, '打开独立窗口失败')
+      showError(error, tr('打开独立窗口失败'))
     }
   }
 
@@ -1093,7 +1094,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       }
     } catch (error) {
       console.error('切换全屏失败:', error)
-      showError(error, '切换全屏失败')
+      showError(error, tr('切换全屏失败'))
     }
   }, [showError])
 
@@ -1161,11 +1162,11 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   }
   const assertConversionStillCurrent = (guard) => {
     if (guard.token !== conversionGuardRef.current || String(selectedNoteIdRef.current) !== guard.noteId) {
-      throw new Error('转换期间笔记内容或选择已变化，已取消旧转换结果，请重新发起转换')
+      throw new Error(tr('转换期间笔记内容或选择已变化，已取消旧转换结果，请重新发起转换'))
     }
     refreshActiveWysiwygSnapshot()
     if (guard.snapshot && JSON.stringify(createSavePayload(prevStateRef.current)) !== JSON.stringify(guard.snapshot)) {
-      throw new Error('转换期间笔记已修改，已保留新内容，请重新发起转换')
+      throw new Error(tr('转换期间笔记已修改，已保留新内容，请重新发起转换'))
     }
   }
 
@@ -1205,7 +1206,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         if (confirmed === 'ai') {
           // 保持对话框开启，显示 loading
           setAiConvertLoading(true)
-          setAiConvertStep('AI 正在分析并生成图表')
+          setAiConvertStep(tr('AI 正在分析并生成图表'))
           try {
             await aiConvertMarkdownToWhiteboardNote()
           } finally {
@@ -1224,7 +1225,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       }
     } catch (error) {
       console.error('笔记类型转换失败:', error)
-      showError(error, '笔记类型转换失败')
+      showError(error, tr('笔记类型转换失败'))
       setShowSaveSuccess(false)
     } finally {
       setPendingNoteType(null)
@@ -1264,7 +1265,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
           // 如果是本地图片路径，读取图片数据
           if (/^(?:Flota:\/\/|app:\/\/|images\/)/i.test(url)) {
             const dataURL = await imageAPI.getBase64(url)
-            if (!dataURL) throw new Error('图片数据为空')
+            if (!dataURL) throw new Error(tr('图片数据为空'))
             if (dataURL) {
               // 从 dataURL 解析 mimeType
               const mimeMatch = dataURL.match(/^data:([^;]+);/)
@@ -1277,7 +1278,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
             }
           }
         } catch (error) {
-          throw new Error(`图片读取失败，原笔记已保留：${error.message}`)
+          throw new Error(tr('图片读取失败，原笔记已保留：{0}', error.message))
         }
       }
 
@@ -1313,7 +1314,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       })
 
       if (!updateResult || !updateResult.success) {
-        throw new Error('保存失败: ' + (updateResult?.error || '未知错误'))
+        throw new Error(tr('保存失败: ') + (updateResult?.error || tr('未知错误')))
       }
 
       logger.log('MD转画布: 数据库更新完成')
@@ -1330,7 +1331,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       logger.log('Markdown 转画布成功，处理了', imageUrls.length, '张图片')
     } catch (error) {
       console.error('Markdown 转画布失败:', error)
-      showError(error, 'Markdown 转画布失败')
+      showError(error, tr('Markdown 转画布失败'))
       throw error
     }
   }
@@ -1367,7 +1368,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       })
 
       if (!updateResult || !updateResult.success) {
-        throw new Error('保存失败: ' + (updateResult?.error || '未知错误'))
+        throw new Error(tr('保存失败: ') + (updateResult?.error || tr('未知错误')))
       }
 
       // 更新本地状态
@@ -1382,7 +1383,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       logger.log('AI Markdown 转画布成功')
     } catch (error) {
       console.error('AI Markdown 转画布失败:', error)
-      showError(error, 'AI 转换失败: ' + error.message)
+      showError(error, tr('AI 转换失败: ') + error.message)
       throw error
     }
   }
@@ -1397,25 +1398,25 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     try {
       await flushEditorSaves()
       captureConversionSnapshot(guard)
-      if (!whiteboardGetContentFunc) throw new Error('画布尚未加载完成，请稍后重试')
+      if (!whiteboardGetContentFunc) throw new Error(tr('画布尚未加载完成，请稍后重试'))
       const whiteboardContent = await whiteboardGetContentFunc()
-      if (!whiteboardContent) throw new Error('无法读取画布内容，原画布已保留')
+      if (!whiteboardContent) throw new Error(tr('无法读取画布内容，原画布已保留'))
       const { markdown, imageMap } = convertWhiteboardToMarkdown(whiteboardContent)
       let finalMarkdown = finalizeMarkdownForStorage(markdown)
       for (const [fileName, imageData] of Object.entries(imageMap)) {
         let dataURL = imageData.dataURL
         if (!dataURL && imageData.sourceFileName) {
           const result = await window.electronAPI.whiteboard.loadImage(imageData.sourceFileName)
-          if (!result?.success) throw new Error(result?.error || '画布图片读取失败')
+          if (!result?.success) throw new Error(result?.error || tr('画布图片读取失败'))
           dataURL = result.data
         }
-        if (!dataURL) throw new Error(`图片尚未就绪，原画布已保留：${fileName}`)
+        if (!dataURL) throw new Error(tr('图片尚未就绪，原画布已保留：{0}', fileName))
         const buffer = Uint8Array.from(atob(dataURL.split(',')[1]), c => c.charCodeAt(0))
         const imagePath = await imageAPI.saveFromBuffer(buffer, fileName)
         finalMarkdown = finalMarkdown.replaceAll(`{{IMAGE_PLACEHOLDER:${fileName}}}`, imagePath)
       }
       // 图片处理期间仍允许编辑，但旧快照不能覆盖这段时间的新笔画。
-      if (await whiteboardGetContentFunc() !== whiteboardContent) throw new Error('转换期间画布已修改，请重新发起转换')
+      if (await whiteboardGetContentFunc() !== whiteboardContent) throw new Error(tr('转换期间画布已修改，请重新发起转换'))
       assertConversionStillCurrent(guard)
       conversionEvent(true)
       ensureUpdateSucceeded(await updateNote(selectedNoteId, {
@@ -1429,7 +1430,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       setHasUnsavedChanges(false)
       hasUnsavedChangesRef.current = false
     } catch (error) {
-      showError(error, '画布转 Markdown 失败，原画布已保留')
+      showError(error, tr('画布转 Markdown 失败，原画布已保留'))
       throw error
     } finally {
       conversionEvent(false)
@@ -1544,7 +1545,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   }
 
   const formatLastSaved = (dateString) => {
-    return formatRelativeNoteTime(dateString, { locale: zhCN, unknownText: '' })
+    return formatRelativeNoteTime(dateString, { locale: dateLocale, unknownText: '' })
   }
 
   // 处理键盘事件
@@ -1651,14 +1652,14 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       // 处理Ctrl+B (粗体)
       if (e.ctrlKey && e.key === 'b') {
         e.preventDefault()
-        handleMarkdownInsert('**', '**', '粗体文本')
+        handleMarkdownInsert('**', '**', tr('粗体文本'))
         return
       }
 
       // 处理Ctrl+I (斜体)
       if (e.ctrlKey && e.key === 'i') {
         e.preventDefault()
-        handleMarkdownInsert('*', '*', '斜体文本')
+        handleMarkdownInsert('*', '*', tr('斜体文本'))
         return
       }
     }
@@ -1687,7 +1688,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       textForInsert = picked.text || ''
       kind = picked.kind
     } catch (err) {
-      logger.warn?.('剪贴板转换失败，回退纯文本:', err)
+      logger.warn?.(tr('剪贴板转换失败，回退纯文本:'), err)
       textForInsert = plain
       kind = 'plain'
     }
@@ -1737,7 +1738,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       placeCursorAfterInsert(textarea, start, insertText.length)
     } catch (error) {
       console.error('粘贴失败:', error)
-      showError(error, '粘贴失败')
+      showError(error, tr('粘贴失败'))
     }
   }
 
@@ -1777,7 +1778,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         const picked = pickClipboardMarkdown({ html, plain })
         textToInsert = picked.text || plain
       } catch (err) {
-        logger.warn?.('拖拽文本转换失败，回退纯文本:', err)
+        logger.warn?.(tr('拖拽文本转换失败，回退纯文本:'), err)
       }
       if (!textToInsert) return
 
@@ -1815,7 +1816,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
             // 用图片语法插入：渲染端检测到 attachments/ + 非图片扩展名 → 附件卡片
             insertText += `![${displayName || file.name}](${relativePath})\n`
           } else if (result?.error) {
-            notifyError(`附件 ${file.name} 保存失败：${result.error}`)
+            notifyError(tr('附件 {0} 保存失败：{1}', file.name, result.error))
           }
         }
       }
@@ -1838,7 +1839,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       placeCursorAfterInsert(textarea, start, insertText.length)
     } catch (error) {
       console.error('拖拽失败:', error)
-      showError(error, '拖拽失败')
+      showError(error, tr('拖拽失败'))
     }
   }
 
@@ -1908,7 +1909,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   const relatedOpen = Boolean(relatedAnchorEl)
   const noteTags = parseTags(tags)
   const tagPopoverOpen = Boolean(tagAnchorEl)
-  const primaryTagLabel = noteTags.length > 0 ? `#${noteTags[0]}` : '# 标签'
+  const primaryTagLabel = noteTags.length > 0 ? `#${noteTags[0]}` : tr('# 标签')
   const hiddenTagCount = Math.max(noteTags.length - 1, 0)
   const toolbarMeasureSignature = [
     selectedNoteId,
@@ -1958,7 +1959,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   }
   const wordStatsBadge = (showWordCount || showReadingTime) && (
     <Typography component="div" sx={wordCountBadgeSx}>
-      {[showWordCount && `${wordCount} 字`, showReadingTime && `约 ${readingMinutes} 分钟读完`].filter(Boolean).join(' · ')}
+      {[showWordCount && tr('{0} 字', wordCount), showReadingTime && tr('约 {0} 分钟读完', readingMinutes)].filter(Boolean).join(' · ')}
     </Typography>
   )
   const toolbarActionButtonSx = (active = false) => (theme) => ({
@@ -2014,10 +2015,10 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     !isStandaloneMode && noteType === 'markdown' && {
       key: 'vault',
       menuOnly: true,
-      label: '移入密码箱',
+      label: tr('移入密码箱'),
       icon: <LockIcon sx={{ fontSize: 18 }} />,
       onClick: () => {
-        if (hasUnsavedChangesRef.current || isAutoSaving || isOpenInStandaloneWindow) return showError('请先保存笔记并关闭独立窗口')
+        if (hasUnsavedChangesRef.current || isAutoSaving || isOpenInStandaloneWindow) return showError(tr('请先保存笔记并关闭独立窗口'))
         setVaultId(selectedNoteId)
       }
     },
@@ -2030,7 +2031,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     },
     {
       key: 'fullscreen',
-      label: `收起工具栏与侧栏（Shift+点击${isFullscreen ? '退出全屏' : '全屏'}）`,
+      label: tr('收起工具栏与侧栏（Shift+点击{0}）', isFullscreen ? tr('退出全屏') : tr('全屏')),
       icon: isFullscreen ? <FullscreenExitIcon sx={{ fontSize: 18 }} /> : <FullscreenIcon sx={{ fontSize: 18 }} />,
       active: isFullscreen,
       onClick: handleFocusMode,
@@ -2043,7 +2044,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     },
     {
       key: 'related',
-      label: `${relatedOpen ? '隐藏笔记详情' : '显示笔记详情'}${todoReferences.hasReferences ? '（有关联待办）' : ''}`,
+      label: `${relatedOpen ? tr('隐藏笔记详情') : tr('显示笔记详情')}${todoReferences.hasReferences ? tr('（有关联待办）') : ''}`,
       icon: <Badge variant="dot" color="error" invisible={!todoReferences.hasReferences}
         sx={{ '& .MuiBadge-badge': { width: 6, minWidth: 6, height: 6, top: 1, right: 1 } }}>
         <RelatedIcon sx={{ fontSize: 18 }} />
@@ -2053,7 +2054,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     },
     {
       key: 'ai',
-      label: resolvedAICommandCenterOpen ? '关闭 AI 小窗' : '打开 AI 小窗',
+      label: resolvedAICommandCenterOpen ? tr('关闭 AI 小窗') : tr('打开 AI 小窗'),
       icon: <ToolbarAIIcon sx={{ fontSize: 20 }} />,
       active: resolvedAICommandCenterOpen,
       onClick: () => {
@@ -2068,14 +2069,14 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     noteType !== 'whiteboard' && {
       key: 'export',
       menuOnly: true,
-      label: '导出 / 分享笔记',
+      label: tr('导出 / 分享笔记'),
       icon: <GetAppIcon sx={{ fontSize: 18 }} />,
       active: Boolean(exportMenuAnchor),
       onClick: () => setExportMenuAnchor(moreButtonRef.current),
     },
     noteType !== 'whiteboard' && {
       key: 'navigator',
-      label: resolvedNoteNavigatorOpen ? '关闭笔记导航/书签' : '打开笔记导航/书签',
+      label: resolvedNoteNavigatorOpen ? tr('关闭笔记导航/书签') : tr('打开笔记导航/书签'),
       icon: <NavIcon sx={{ fontSize: 18 }} />,
       active: resolvedNoteNavigatorOpen,
       onClick: () => {
@@ -2168,7 +2169,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   )
 
   if (encrypted) return <Box sx={{ height: '100%', display: 'grid', placeItems: 'center' }}>
-    <Button startIcon={<LockIcon />} onClick={() => isStandaloneMode ? showError('请在主窗口解锁') : setVaultId(selectedNoteId)}>已上锁 · 解锁查看</Button>
+    <Button startIcon={<LockIcon />} onClick={() => isStandaloneMode ? showError(tr('请在主窗口解锁')) : setVaultId(selectedNoteId)}>{tr('已上锁 · 解锁查看')}</Button>
     {vaultDialog}
   </Box>
 
@@ -2233,19 +2234,19 @@ const NoteEditor = ({ onCollapseSidebar }) => {
           }}
         >
           <MenuItem key="png" disabled={exporting} onClick={() => handleExportNote('png')}>
-            <ListItemText inset primary="导出图片 (PNG)" />
+            <ListItemText inset primary={tr('导出图片 (PNG)')} />
           </MenuItem>
           <MenuItem key="pdf" disabled={exporting} onClick={() => handleExportNote('pdf')}>
-            <ListItemText inset primary="导出 PDF" />
+            <ListItemText inset primary={tr('导出 PDF')} />
           </MenuItem>
           <MenuItem key="bundle" disabled={exporting} onClick={() => handleExportNote('bundle')}>
-            <ListItemText inset primary="导出资料包 (.zip)" secondary="PDF、HTML、Markdown 与附件" />
+            <ListItemText inset primary={tr('导出资料包 (.zip)')} secondary={tr('PDF、HTML、Markdown 与附件')} />
           </MenuItem>
           <MenuItem key="md" disabled={exporting} onClick={() => handleExportNote('md')}>
-            <ListItemText inset primary="导出 Markdown (.md)" />
+            <ListItemText inset primary={tr('导出 Markdown (.md)')} />
           </MenuItem>
           <MenuItem key="html" disabled={exporting} onClick={() => handleExportNote('html')}>
-            <ListItemText inset primary="导出 HTML" />
+            <ListItemText inset primary={tr('导出 HTML')} />
           </MenuItem>
         </NoteShareMenu>
       )}
@@ -2333,9 +2334,9 @@ const NoteEditor = ({ onCollapseSidebar }) => {
               </Box>
             </Tooltip>
           ) : showSaveError ? (
-            <Tooltip title="保存失败" arrow>
+            <Tooltip title={tr('保存失败')} arrow>
               <Box
-                aria-label="保存失败"
+                aria-label={tr('保存失败')}
                 sx={{
                   width: 28,
                   height: 28,
@@ -2474,7 +2475,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
             }}
           />
 
-          <Tooltip title={noteTags.length > 0 ? '管理标签' : '添加标签'}>
+          <Tooltip title={noteTags.length > 0 ? tr('管理标签') : tr('添加标签')}>
             <Button
               ref={tagButtonRef}
               disableRipple
@@ -2540,13 +2541,13 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         {/* 笔记类型切换 - 移到工具栏 */}
         <SegmentedControl
           ref={typeSwitchRef}
-          ariaLabel="笔记类型"
+          ariaLabel={tr('笔记类型')}
           iconOnly={compactToolbar}
           value={noteType}
           onChange={handleNoteTypeChange}
           options={[
             { value: 'markdown', icon: ArticleIcon, label: 'Markdown' },
-            { value: 'whiteboard', icon: WhiteboardIcon, label: '画布' },
+            { value: 'whiteboard', icon: WhiteboardIcon, label: tr('画布') },
           ]}
         />
 
@@ -2571,7 +2572,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
           ))}
 
           <Box sx={{ mr: 0.5 }}>
-            <Tooltip title="更多操作">
+            <Tooltip title={tr('更多操作')}>
               <IconButton
                 disableRipple={false}
                 centerRipple={false}
@@ -2598,24 +2599,24 @@ const NoteEditor = ({ onCollapseSidebar }) => {
             <MenuItem onClick={async () => {
               setActionMenuAnchor(null)
               try { await saveNow(); await flushEditorSaves(); setHistoryOpen(true) }
-              catch (e) { notifyError(e.message || '请先保存当前内容') }
-            }}><ListItemIcon><HistoryOutlined fontSize="small" /></ListItemIcon><ListItemText>历史版本</ListItemText></MenuItem>
+              catch (e) { notifyError(e.message || tr('请先保存当前内容')) }
+            }}><ListItemIcon><HistoryOutlined fontSize="small" /></ListItemIcon><ListItemText>{tr('历史版本')}</ListItemText></MenuItem>
             {splitSourceMode && (
               <MenuItem onClick={() => { setActionMenuAnchor(null); toggleSplitScrollSync() }}>
                 <ListItemIcon><ScrollSyncIcon fontSize="small" /></ListItemIcon>
-                <ListItemText>{splitScrollSync ? '关闭分屏同步滚动' : '开启分屏同步滚动'}</ListItemText>
+                <ListItemText>{splitScrollSync ? tr('关闭分屏同步滚动') : tr('开启分屏同步滚动')}</ListItemText>
               </MenuItem>
             )}
             {noteType === 'markdown' && (
               <MenuItem onClick={handlePromoteAllTasks}>
                 <ListItemIcon><PromoteTasksIcon fontSize="small" /></ListItemIcon>
-                <ListItemText>把未完成的任务都加入待办</ListItemText>
+                <ListItemText>{tr('把未完成的任务都加入待办')}</ListItemText>
               </MenuItem>
             )}
             {graphView && selectedNoteId && (
               <MenuItem onClick={openInGraph}>
                 <ListItemIcon><GraphIcon fontSize="small" /></ListItemIcon>
-                <ListItemText>在图谱中查看</ListItemText>
+                <ListItemText>{tr('在图谱中查看')}</ListItemText>
               </MenuItem>
             )}
             <MenuItem onClick={() => {
@@ -2655,9 +2656,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
               }}
             >
               <FlotaAIIcon sx={{ fontSize: 16, opacity: 0.8 }} />
-              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-                AI 正在整理标题与标签…
-              </Typography>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{tr('AI 正在整理标题与标签…')}</Typography>
             </Box>
           )
         }
@@ -2675,12 +2674,10 @@ const NoteEditor = ({ onCollapseSidebar }) => {
               }}
             >
               <ErrorIcon sx={{ fontSize: 16, color: 'error.main' }} />
-              <Typography sx={{ fontSize: 12, color: 'error.main', flex: 1, minWidth: 0 }} noWrap>
-                AI 整理失败：{st.error}
-              </Typography>
+              <Typography sx={{ fontSize: 12, color: 'error.main', flex: 1, minWidth: 0 }} noWrap>{tr('AI 整理失败：{0}', st.error)}</Typography>
               <PanelIconButton
                 size="sm"
-                title="关闭"
+                title={tr('关闭')}
                 onClick={() => setAiAnnotateState((prev) => {
                   const next = { ...prev }
                   delete next[String(selectedNoteId)]
@@ -2723,14 +2720,12 @@ const NoteEditor = ({ onCollapseSidebar }) => {
               ...glassSx(theme, 'bar'),
             })}
           >
-            <Typography sx={{ fontSize: 11, fontWeight: 700, color: 'text.disabled', letterSpacing: '0.04em', mr: 0.5, flexShrink: 0 }}>
-              AI 建议标题
-            </Typography>
+            <Typography sx={{ fontSize: 11, fontWeight: 700, color: 'text.disabled', letterSpacing: '0.04em', mr: 0.5, flexShrink: 0 }}>{tr('AI 建议标题')}</Typography>
             <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary', flex: 1, minWidth: 0 }} noWrap>
               {suggested}
             </Typography>
             <Chip
-              label="采纳"
+              label={tr('采纳')}
               size="small"
               onClick={accept}
               sx={(theme) => ({
@@ -2743,7 +2738,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
               })}
               variant="outlined"
             />
-            <PanelIconButton size="sm" title="关闭" onClick={dismiss}>
+            <PanelIconButton size="sm" title={tr('关闭')} onClick={dismiss}>
               <CloseIcon />
             </PanelIconButton>
           </Box>
@@ -2771,9 +2766,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
               ...glassSx(theme, 'bar'),
             })}
           >
-            <Typography sx={{ fontSize: 11, fontWeight: 700, color: 'text.disabled', letterSpacing: '0.04em', mr: 0.5 }}>
-              AI 建议标签
-            </Typography>
+            <Typography sx={{ fontSize: 11, fontWeight: 700, color: 'text.disabled', letterSpacing: '0.04em', mr: 0.5 }}>{tr('AI 建议标签')}</Typography>
             {list.map((suggestion) => (
               <Chip
                 key={suggestion}
@@ -3118,7 +3111,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       >
         <Alert severity="error" onClose={() => setShowSaveError(false)}>
-          {saveErrorMessage || '保存失败，请重试'}
+          {saveErrorMessage || tr('保存失败，请重试')}
         </Alert>
       </Snackbar>
 

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { memo } from 'react'
 import { Box, Checkbox, IconButton, ListItem, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
@@ -159,7 +160,7 @@ const NoteRow = memo(function NoteRow({
         {!multiSelectMode && (
           <IconButton
             onClick={(e) => actions.onMenuClick(e, note)}
-            aria-label="更多操作"
+            aria-label={tr('更多操作')}
             size="small"
             className="note-menu-button row-inline-action"
             sx={{

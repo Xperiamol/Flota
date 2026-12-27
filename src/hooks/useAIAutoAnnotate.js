@@ -1,9 +1,10 @@
+import { tr } from '../utils/tr.mjs'
 import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
 import { useEffect, useRef } from 'react'
 import { parseTags, formatTags } from '../utils/tagUtils'
 import logger from '../utils/logger'
 
-const UNTITLED_TITLES = new Set(['', '未命名', '无标题', '新建笔记', 'Untitled', 'New Note'])
+const UNTITLED_TITLES = new Set(['', tr('未命名'), tr('无标题'), tr('新建笔记'), 'Untitled', 'New Note'])
 const isEmptyTitle = (title) => UNTITLED_TITLES.has(String(title || '').trim())
 
 /**
@@ -76,7 +77,7 @@ const useAIAutoAnnotate = ({ selectedNoteId, notes, onSuggestTitle, onSuggestTag
         libraryTags: Array.from(librarySet)
       })
       if (!result?.success) {
-        onStateChangeRef.current?.(noteId, { loading: false, error: result?.error || 'AI 整理失败' })
+        onStateChangeRef.current?.(noteId, { loading: false, error: result?.error || tr('AI 整理失败') })
         return
       }
 
@@ -96,7 +97,7 @@ const useAIAutoAnnotate = ({ selectedNoteId, notes, onSuggestTitle, onSuggestTag
       onStateChangeRef.current?.(noteId, { loading: false, error: null })
     } catch (error) {
       logger.warn('[useAIAutoAnnotate] failed', error?.message)
-      onStateChangeRef.current?.(noteId, { loading: false, error: error?.message || 'AI 整理失败' })
+      onStateChangeRef.current?.(noteId, { loading: false, error: error?.message || tr('AI 整理失败') })
     } finally {
       inFlightRef.current.delete(key)
     }

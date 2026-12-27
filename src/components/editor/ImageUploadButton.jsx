@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState } from 'react'
 import {
   Box,
@@ -35,7 +36,7 @@ const ImageUploadDialog = ({ open, onClose, onImageInsert }) => {
       onImageInsert(`![${fileName}](${imagePath})`, '', '')
       onClose()
     } catch (error) {
-      setError(error.message || '选择图片失败')
+      setError(error.message || tr('选择图片失败'))
     } finally {
       setUploading(false)
     }
@@ -53,7 +54,7 @@ const ImageUploadDialog = ({ open, onClose, onImageInsert }) => {
       onImageInsert(`![${fileName}](${imagePath})`, '', '')
       onClose()
     } catch (error) {
-      setError(error.message || '从剪贴板粘贴图片失败')
+      setError(error.message || tr('从剪贴板粘贴图片失败'))
     } finally {
       setUploading(false)
     }
@@ -61,7 +62,7 @@ const ImageUploadDialog = ({ open, onClose, onImageInsert }) => {
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>插入图片</DialogTitle>
+      <DialogTitle>{tr('插入图片')}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, py: 2 }}>
           {error && (
@@ -78,10 +79,8 @@ const ImageUploadDialog = ({ open, onClose, onImageInsert }) => {
             sx={{ p: 2 }}
           >
             <Box sx={{ textAlign: 'left' }}>
-              <Typography variant="subtitle1">从文件选择</Typography>
-              <Typography variant="body2" color="text.secondary">
-                选择本地图片文件
-              </Typography>
+              <Typography variant="subtitle1">{tr('从文件选择')}</Typography>
+              <Typography variant="body2" color="text.secondary">{tr('选择本地图片文件')}</Typography>
             </Box>
           </Button>
 
@@ -93,18 +92,14 @@ const ImageUploadDialog = ({ open, onClose, onImageInsert }) => {
             sx={{ p: 2 }}
           >
             <Box sx={{ textAlign: 'left' }}>
-              <Typography variant="subtitle1">从剪贴板粘贴</Typography>
-              <Typography variant="body2" color="text.secondary">
-                粘贴剪贴板中的图片
-              </Typography>
+              <Typography variant="subtitle1">{tr('从剪贴板粘贴')}</Typography>
+              <Typography variant="body2" color="text.secondary">{tr('粘贴剪贴板中的图片')}</Typography>
             </Box>
           </Button>
         </Box>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} disabled={uploading}>
-          取消
-        </Button>
+        <Button onClick={onClose} disabled={uploading}>{tr('取消')}</Button>
       </DialogActions>
     </Dialog>
   )
@@ -115,7 +110,7 @@ const ImageUploadButton = ({ onImageInsert, disabled = false, sx }) => {
 
   return (
     <>
-      <Tooltip title="插入图片">
+      <Tooltip title={tr('插入图片')}>
         <span>
           <IconButton
             size="small"

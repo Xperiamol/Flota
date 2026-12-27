@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 // 应用内通知 / 确认框的全局入口。
 //
 // 组件外（编辑器节点视图、工具函数、事件回调）也能调用，统一由 ErrorProvider 渲染成
@@ -35,7 +36,7 @@ export const notifyError = notify('error')
  */
 export const reportResult = (result, action) => {
   if (result && result.success !== false) return true
-  notifyError(`${action}失败：${result?.error || '未知原因'}`)
+  notifyError(tr('{0}失败：{1}', action, result?.error || tr('未知原因')))
   return false
 }
 export const notifyWarning = notify('warning')
@@ -58,10 +59,10 @@ export const notifyWithAction = (message, action, severity = 'success') => {
  * @returns {Promise<boolean>} 用户点确认为 true，取消 / 关闭为 false
  */
 export const confirmAction = ({
-  title = '确认操作',
+  title = tr('确认操作'),
   message = '',
-  confirmText = '确定',
-  cancelText = '取消',
+  confirmText = tr('确定'),
+  cancelText = tr('取消'),
   danger = false
 } = {}) => new Promise((resolve) => {
   const delivered = emit({ type: 'confirm', title, message, confirmText, cancelText, danger, resolve })
@@ -75,13 +76,13 @@ export const confirmAction = ({
  * @returns {Promise<string|null>} 确认时返回输入内容（已去除首尾空白），取消返回 null
  */
 export const promptInput = ({
-  title = '请输入',
+  title = tr('请输入'),
   message = '',
   label = '',
   placeholder = '',
   defaultValue = '',
-  confirmText = '确定',
-  cancelText = '取消'
+  confirmText = tr('确定'),
+  cancelText = tr('取消')
 } = {}) => new Promise((resolve) => {
   const delivered = emit({
     type: 'prompt',

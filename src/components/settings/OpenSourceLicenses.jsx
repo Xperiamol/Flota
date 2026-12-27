@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, TextField, Typography } from '@mui/material'
 import { ExpandMore, Launch, Search } from '@mui/icons-material'
@@ -17,7 +18,7 @@ export default function OpenSourceLicenses() {
 
   useEffect(() => {
     let cancelled = false
-    loadLicenses().then((list) => { if (!cancelled) setPackages(list) }).catch((err) => { if (!cancelled) setError(err.message || '加载失败') })
+    loadLicenses().then((list) => { if (!cancelled) setPackages(list) }).catch((err) => { if (!cancelled) setError(err.message || tr('加载失败')) })
     return () => { cancelled = true }
   }, [])
 
@@ -33,7 +34,7 @@ export default function OpenSourceLicenses() {
     return packages.filter((item) => item.name.toLowerCase().includes(keyword) || item.license.toLowerCase().includes(keyword))
   }, [packages, query])
 
-  if (error) return <Typography variant="body2" color="error">{`许可清单加载失败：${error}`}</Typography>
+  if (error) return <Typography variant="body2" color="error">{tr('许可清单加载失败：{0}', error)}</Typography>
   if (!packages) return <Box sx={{ display: 'grid', placeItems: 'center', py: 3 }}><CircularProgress size={22} /></Box>
 
   const row = (item) => (
@@ -66,7 +67,7 @@ export default function OpenSourceLicenses() {
       <TextField
         size="small"
         fullWidth
-        placeholder={`搜索 ${packages.length} 个开源组件`}
+        placeholder={tr('搜索 {0} 个开源组件', packages.length)}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         sx={{ mb: 2 }}
@@ -77,7 +78,7 @@ export default function OpenSourceLicenses() {
         <Box>
           {matches.slice(0, SEARCH_LIMIT).map(row)}
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-            {matches.length ? (matches.length > SEARCH_LIMIT ? `共 ${matches.length} 项，显示前 ${SEARCH_LIMIT} 项` : `共 ${matches.length} 项`) : '没有匹配的组件'}
+            {matches.length ? (matches.length > SEARCH_LIMIT ? tr('共 {0} 项，显示前 {1} 项', matches.length, SEARCH_LIMIT) : tr('共 {0} 项', matches.length)) : tr('没有匹配的组件')}
           </Typography>
         </Box>
       ) : groups.map(([license, items]) => (
@@ -91,7 +92,7 @@ export default function OpenSourceLicenses() {
           >
             <ExpandMore fontSize="small" sx={{ color: 'text.secondary', transition: 'transform 160ms ease', transform: expanded.has(license) ? 'none' : 'rotate(-90deg)' }} />
             <Chip label={license} size="small" color="primary" variant="outlined" />
-            <Typography variant="caption" color="text.secondary">{items.length} 个</Typography>
+            <Typography variant="caption" color="text.secondary">{tr('{0} 个', items.length)}</Typography>
           </Box>
           {expanded.has(license) && <Box sx={{ pl: 3.5 }}>{items.map(row)}</Box>}
         </Box>
@@ -104,14 +105,14 @@ export default function OpenSourceLicenses() {
           </DialogTitle>
           <DialogContent dividers>
             <Typography component="pre" variant="caption" sx={{ m: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', lineHeight: 1.6 }}>
-              {selected.text || `该组件未随包附带许可证全文，许可证为 ${selected.license}，请参阅源码仓库。`}
+              {selected.text || tr('该组件未随包附带许可证全文，许可证为 {0}，请参阅源码仓库。', selected.license)}
             </Typography>
           </DialogContent>
           <DialogActions>
             {selected.repository && /^https?:/.test(selected.repository) && (
-              <Button size="small" startIcon={<Launch />} onClick={() => window.electronAPI?.system?.openExternal?.(selected.repository)}>源码仓库</Button>
+              <Button size="small" startIcon={<Launch />} onClick={() => window.electronAPI?.system?.openExternal?.(selected.repository)}>{tr('源码仓库')}</Button>
             )}
-            <Button size="small" onClick={() => setSelected(null)}>关闭</Button>
+            <Button size="small" onClick={() => setSelected(null)}>{tr('关闭')}</Button>
           </DialogActions>
         </>}
       </Dialog>

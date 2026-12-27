@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Box,
@@ -512,7 +513,7 @@ const NoteNavigator = ({
       ref={panelRef}
       open={open}
       layer="aiPanel"
-      ariaLabel="笔记导航/书签"
+      ariaLabel={tr('笔记导航/书签')}
       // 与 AI 小窗、筛选器等可拖动浮窗同一种毛玻璃
       material="frosted"
       position={resolvedPosition}
@@ -538,9 +539,9 @@ const NoteNavigator = ({
       >
         <DragIcon sx={{ fontSize: 15, color: 'text.disabled', opacity: 0.55 }} />
         <NavIcon sx={{ fontSize: 16, color: 'primary.main' }} />
-        <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 1.2 }}>笔记导航/书签</Typography>
+        <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 1.2 }}>{tr('笔记导航/书签')}</Typography>
         <Box sx={{ flex: 1 }} />
-        <PanelIconButton title="关闭" onClick={onClose} sx={{ width: 32, height: 32 }}>
+        <PanelIconButton title={tr('关闭')} onClick={onClose} sx={{ width: 32, height: 32 }}>
           <CloseIcon />
         </PanelIconButton>
       </Box>
@@ -552,7 +553,7 @@ const NoteNavigator = ({
           fullWidth
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
-          placeholder="搜索大纲 / 书签 / 正文内容…"
+          placeholder={tr('搜索大纲 / 书签 / 正文内容…')}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.preventDefault()
@@ -579,9 +580,7 @@ const NoteNavigator = ({
 
       <Box sx={{ flex: 1, overflowY: 'auto', px: 1, pb: 1 }}>
         {noResults && (
-          <Typography sx={{ fontSize: 12, color: 'text.disabled', px: 1, py: 1.5, textAlign: 'center' }}>
-            没有匹配的大纲、书签或正文内容
-          </Typography>
+          <Typography sx={{ fontSize: 12, color: 'text.disabled', px: 1, py: 1.5, textAlign: 'center' }}>{tr('没有匹配的大纲、书签或正文内容')}</Typography>
         )}
 
         {/* ── 大纲 ── */}
@@ -589,14 +588,10 @@ const NoteNavigator = ({
           <>
             <Box sx={{ ...sectionHeaderSx, pt: 0.5 }}>
               <OutlineIcon sx={{ fontSize: 14, color: 'text.disabled' }} />
-              <Typography sx={{ fontSize: 11, color: 'text.disabled', letterSpacing: 0.5 }}>
-                大纲（{filteredHeadings.length}）
-              </Typography>
+              <Typography sx={{ fontSize: 11, color: 'text.disabled', letterSpacing: 0.5 }}>{tr('大纲（{0}）', filteredHeadings.length)}</Typography>
             </Box>
             {filteredHeadings.length === 0 ? (
-              <Typography sx={{ fontSize: 12, color: 'text.disabled', px: 1, py: 0.75 }}>
-                当前笔记没有标题
-              </Typography>
+              <Typography sx={{ fontSize: 12, color: 'text.disabled', px: 1, py: 0.75 }}>{tr('当前笔记没有标题')}</Typography>
             ) : (
               filteredHeadings.map((h) => (
                 <Box
@@ -632,14 +627,12 @@ const NoteNavigator = ({
           <>
             <Box sx={sectionHeaderSx}>
               <ContentIcon sx={{ fontSize: 14, color: 'text.disabled' }} />
-              <Typography sx={{ fontSize: 11, color: 'text.disabled', letterSpacing: 0.5 }}>
-                正文内容（{activeContentIdx + 1}/{contentMatches.length}）
-              </Typography>
+              <Typography sx={{ fontSize: 11, color: 'text.disabled', letterSpacing: 0.5 }}>{tr('正文内容（{0}/{1}）', activeContentIdx + 1, contentMatches.length)}</Typography>
               <Box sx={{ flex: 1 }} />
-              <PanelIconButton size="sm" title="上一个 (Shift+Enter)" onClick={() => goToContentMatch(activeContentIdx - 1)}>
+              <PanelIconButton size="sm" title={tr('上一个 (Shift+Enter)')} onClick={() => goToContentMatch(activeContentIdx - 1)}>
                 <PrevIcon />
               </PanelIconButton>
-              <PanelIconButton size="sm" title="下一个 (Enter)" onClick={() => goToContentMatch(activeContentIdx + 1)}>
+              <PanelIconButton size="sm" title={tr('下一个 (Enter)')} onClick={() => goToContentMatch(activeContentIdx + 1)}>
                 <NextIcon />
               </PanelIconButton>
             </Box>
@@ -679,14 +672,12 @@ const NoteNavigator = ({
           <>
             <Box sx={sectionHeaderSx}>
               <BookmarkIcon sx={{ fontSize: 14, color: 'text.disabled' }} />
-              <Typography sx={{ fontSize: 11, color: 'text.disabled', letterSpacing: 0.5 }}>
-                书签（{filteredBookmarks.length}）
-              </Typography>
+              <Typography sx={{ fontSize: 11, color: 'text.disabled', letterSpacing: 0.5 }}>{tr('书签（{0}）', filteredBookmarks.length)}</Typography>
               <Box sx={{ flex: 1 }} />
               {!hasKeyword && (
                 <PanelIconButton
                   size="sm"
-                  title="标记当前位置（有选中文字时标记选中处）"
+                  title={tr('标记当前位置（有选中文字时标记选中处）')}
                   onMouseDown={() => { selectionAnchorRef.current = captureSelectionAnchor() }}
                   onClick={handleAddBookmark}
                 >
@@ -696,7 +687,7 @@ const NoteNavigator = ({
             </Box>
             {filteredBookmarks.length === 0 ? (
               <Typography sx={{ fontSize: 12, color: 'text.disabled', px: 1, py: 0.75 }}>
-                {bookmarks.length === 0 ? '滚动到想标记的位置，点「+」标记' : '没有匹配的书签'}
+                {bookmarks.length === 0 ? tr('滚动到想标记的位置，点「+」标记') : tr('没有匹配的书签')}
               </Typography>
             ) : (
               filteredBookmarks.map((bm) => (
@@ -734,7 +725,7 @@ const NoteNavigator = ({
                   <PanelIconButton
                     size="sm"
                     tone="danger"
-                    title="删除书签"
+                    title={tr('删除书签')}
                     className="bm-del"
                     onClick={(e) => { e.stopPropagation(); removeBookmark(noteId, bm.id) }}
                     sx={{ opacity: 0 }}

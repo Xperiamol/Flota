@@ -1,3 +1,4 @@
+import { tr } from '../utils/tr.mjs'
 import { useCallback, useMemo } from 'react'
 import { runPendingAction } from '../utils/aiCore/pendingActionExecutor'
 import { notifyAINotesUpdated } from '../utils/aiCore/noteRefresh'
@@ -20,11 +21,11 @@ export default function usePendingActionExecution({ conversationIdRef, deps, onT
     try {
       result = await runPendingAction({ action: begin.action, overrides, deps })
     } catch (error) {
-      result = { success: false, error: error.message, message: `操作失败：${error.message}` }
+      result = { success: false, error: error.message, message: tr('操作失败：{0}', error.message) }
     }
     const { success, cancelled, message, error, resultNoteId, resultData } = result || {}
     const saved = await session.finishAction(conversationId, action.actionId, { success, cancelled, message, error, resultNoteId, resultData })
-    if (saved?.success === false) notifyError(`保存执行结果失败：${saved.error || '未知原因'}`)
+    if (saved?.success === false) notifyError(tr('保存执行结果失败：{0}', saved.error || tr('未知原因')))
     if (result?.reloadTodos) onTodoUpdated?.()
     if (result?.reloadNotes) {
       await deps.loadNotes?.()

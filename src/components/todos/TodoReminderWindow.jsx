@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useMemo, useState } from 'react';
 import { Box, Button, IconButton, Paper, Typography } from '@mui/material';
 
@@ -35,11 +36,11 @@ const TodoReminderWindow = ({ initialData = {} }) => {
   }, []);
 
   const dueMeta = useMemo(() => {
-    if (!todo?.due_date) return { label: '未设置截止时间', overdue: false };
+    if (!todo?.due_date) return { label: tr('未设置截止时间'), overdue: false };
     const overdue = TimeZoneUtils.isOverdue(todo.due_date);
     return {
       overdue,
-      label: `${overdue ? '已逾期' : '截止'} · ${TimeZoneUtils.formatForDisplay(todo.due_date, { shortFormat: true })}`
+      label: `${overdue ? tr('已逾期') : tr('截止')} · ${TimeZoneUtils.formatForDisplay(todo.due_date, { shortFormat: true })}`
     };
   }, [todo?.due_date]);
 
@@ -77,13 +78,11 @@ const TodoReminderWindow = ({ initialData = {} }) => {
           </Typography>
           <Box sx={{ flex: 1 }} />
           {data?.remainingCount > 0 && (
-            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
-              另有 {data.remainingCount} 项
-            </Typography>
+            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{tr('另有 {0} 项', data.remainingCount)}</Typography>
           )}
           <IconButton
             size="small"
-            title="忽略本次提醒"
+            title={tr('忽略本次提醒')}
             disabled={Boolean(pendingAction)}
             onClick={() => sendAction('dismiss')}
             sx={{ width: 24, height: 24, borderRadius: '7px', color: 'text.secondary' }}
@@ -108,7 +107,7 @@ const TodoReminderWindow = ({ initialData = {} }) => {
             letterSpacing: '-0.01em'
           }}
         >
-          {todo?.content || '待办事项'}
+          {todo?.content || tr('待办事项')}
         </Typography>
 
         <Box sx={{ mt: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.75 }}>
@@ -119,12 +118,10 @@ const TodoReminderWindow = ({ initialData = {} }) => {
             startIcon={<SnoozeIcon sx={{ fontSize: '16px !important' }} />}
             onClick={() => sendAction('snooze', { minutes: 10 })}
             sx={{ minHeight: 28, px: 1, borderRadius: '9px', color: 'text.secondary', fontSize: 12 }}
-          >
-            10 分钟后
-          </Button>
+          >{tr('10 分钟后')}</Button>
           <IconButton
             size="small"
-            title="在 Flota 中打开"
+            title={tr('在 Flota 中打开')}
             disabled={Boolean(pendingAction)}
             onClick={() => sendAction('open')}
             sx={{ width: 28, height: 28, borderRadius: '9px', color: 'text.secondary', bgcolor: 'action.hover' }}
@@ -139,9 +136,7 @@ const TodoReminderWindow = ({ initialData = {} }) => {
             startIcon={<CompleteIcon sx={{ fontSize: '16px !important' }} />}
             onClick={() => sendAction('complete')}
             sx={{ minHeight: 28, px: 1.25, borderRadius: '9px', fontSize: 12, fontWeight: 650 }}
-          >
-            完成
-          </Button>
+          >{tr('完成')}</Button>
         </Box>
       </Paper>
     </Box>

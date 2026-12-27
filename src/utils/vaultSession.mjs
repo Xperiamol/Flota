@@ -1,5 +1,6 @@
 // 密码箱的解锁会话。明文只活在这里（内存），落盘的永远是密文；
 // 绝不能进笔记 store、数据库、AI、搜索索引。
+import { tr } from './tr.mjs'
 import {
   openVaultFile, sealNote, openLocalSpace, saveLocalSpace, hasSpaceRecovery,
   enableSpaceRecovery, resetSpacePassword, spaceKey,
@@ -25,7 +26,7 @@ export function createVaultSession({ storage, saveDelay = 800, now = Date.now })
 
   const read = () => storage.getItem(spaceKey) || ''
   const set = patch => { state = { ...state, ...patch }; listeners.forEach(listener => listener()) }
-  const requireUnlocked = () => { if (!secret) throw Error('密码箱已锁定') }
+  const requireUnlocked = () => { if (!secret) throw Error(tr('密码箱已锁定')) }
   const isDirty = () => Boolean(secret) && version !== savedVersion
 
   // 所有写盘串行执行，避免两次加密交错后旧内容盖掉新内容
@@ -36,7 +37,7 @@ export function createVaultSession({ storage, saveDelay = 800, now = Date.now })
   }
 
   function write(next) {
-    if (read() !== stored) throw Error('密码箱内容已在别处更改，请锁定后重新打开')
+    if (read() !== stored) throw Error(tr('密码箱内容已在别处更改，请锁定后重新打开'))
     storage.setItem(spaceKey, next)
     stored = next
   }
@@ -50,7 +51,7 @@ export function createVaultSession({ storage, saveDelay = 800, now = Date.now })
       savedVersion = target
       set({ save: version === savedVersion ? 'saved' : 'pending' })
     } catch (error) {
-      const message = error.name === 'QuotaExceededError' ? '本机存储空间不足，改动还没保存' : error.message || '保存失败'
+      const message = error.name === 'QuotaExceededError' ? tr('本机存储空间不足，改动还没保存') : error.message || tr('保存失败')
       set({ save: 'error', error: message })
       throw Error(message)
     }
@@ -79,16 +80,16 @@ export function createVaultSession({ storage, saveDelay = 800, now = Date.now })
 
   async function unlock(password) {
     const value = read()
-    if (!value) throw Error('还没有创建密码箱')
+    if (!value) throw Error(tr('还没有创建密码箱'))
     let opened
     try { opened = await openLocalSpace(value, password) }
-    catch { throw Error('密码错误') }
+    catch { throw Error(tr('密码错误')) }
     open(value, password, opened.dataKey, opened.notes)
   }
 
   async function create(password) {
-    if (read()) throw Error('密码箱已经存在')
-    if (password.length < 10) throw Error('密码至少 10 位')
+    if (read()) throw Error(tr('密码箱已经存在'))
+    if (password.length < 10) throw Error(tr('密码至少 10 位'))
     const value = await saveLocalSpace('', [], password)
     storage.setItem(spaceKey, value)
     open(value, password, password, [])
@@ -139,7 +140,7 @@ export function createVaultSession({ storage, saveDelay = 800, now = Date.now })
     requireUnlocked()
     let imported
     try { imported = await openVaultFile(text, filePassword) }
-    catch { throw Error('文件密码错误，或文件不是密码箱导出的') }
+    catch { throw Error(tr('文件密码错误，或文件不是密码箱导出的')) }
     requireUnlocked()
     const merged = [...state.notes]
     let added = 0
@@ -180,8 +181,8 @@ export function createVaultSession({ storage, saveDelay = 800, now = Date.now })
     const value = read()
     let next
     try { next = await resetSpacePassword(value, code, password) }
-    catch { throw Error('恢复码不正确') }
-    if (read() !== value) throw Error('密码箱内容已变化，请重试')
+    catch { throw Error(tr('恢复码不正确')) }
+    if (read() !== value) throw Error(tr('密码箱内容已变化，请重试'))
     storage.setItem(spaceKey, next)
   }
 

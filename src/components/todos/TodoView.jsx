@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from '../../utils/i18n';
 import {
@@ -122,7 +123,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       }
     } catch (error) {
       console.error('加载待办事项失败:', error);
-      showError(error, '加载待办事项失败');
+      showError(error, tr('加载待办事项失败'));
       setTodos([]);
       setSubtasksByParent({});
     } finally {
@@ -181,7 +182,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
         }
       } catch (error) {
         console.error('更新待办事项失败:', error);
-        showError(error, '更新待办事项失败');
+        showError(error, tr('更新待办事项失败'));
       }
       return;
     }
@@ -203,7 +204,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
             }
           } catch (err) {
             console.error('更新待办事项失败:', err);
-            showError(err, '更新待办事项失败');
+            showError(err, tr('更新待办事项失败'));
           }
 
           // 清除庆祝状态
@@ -224,7 +225,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
         });
       } catch (error) {
         console.error('更新待办事项失败:', error);
-        showError(error, '更新待办事项失败');
+        showError(error, tr('更新待办事项失败'));
       }
     } else {
       // 第一次点击，标记为待完成
@@ -252,7 +253,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       }
     } catch (error) {
       console.error('更新待办事项失败:', error);
-      showError(error, '更新待办事项失败');
+      showError(error, tr('更新待办事项失败'));
       throw error;
     }
   };
@@ -303,7 +304,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
           await loadTodos();
         } catch (parentError) {
           console.error('同步主任务完成状态失败:', parentError);
-          showError(parentError, '同步主任务完成状态失败');
+          showError(parentError, tr('同步主任务完成状态失败'));
         } finally {
           if (allSubtasksCompleted) {
             setTimeout(() => {
@@ -325,7 +326,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
           item.id === subtask.id ? { ...item, is_completed: previousCompleted } : item
         ))
       }));
-      showError(error, '更新子任务失败');
+      showError(error, tr('更新子任务失败'));
     } finally {
       setSubtaskBusyIds((current) => {
         const next = new Set(current);
@@ -369,9 +370,9 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       loadTodos();
       onRefresh?.();
       const [, month, date] = day.split('-');
-      showSuccess?.(`已改到 ${Number(month)} 月 ${Number(date)} 日`);
+      showSuccess?.(tr('已改到 {0} 月 {1} 日', Number(month), Number(date)));
     } catch (error) {
-      showError(error, '改期失败');
+      showError(error, tr('改期失败'));
     }
   };
 
@@ -386,7 +387,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       }
     } catch (error) {
       console.error('删除待办事项失败:', error);
-      showError(error, '删除待办事项失败');
+      showError(error, tr('删除待办事项失败'));
     }
   };
   // 渲染单个待办事项
@@ -571,7 +572,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
                       {quadrant.subtitle}
                     </Typography>
                     <Box
-                      aria-label={`${quadrant.todos.length} 项待办`}
+                      aria-label={tr('{0} 项待办', quadrant.todos.length)}
                       sx={{
                         flexShrink: 0,
                         fontSize: '0.8rem',
@@ -653,7 +654,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
   if (loading) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '400px' }}>
-        <Typography color="text.secondary">加载中...</Typography>
+        <Typography color="text.secondary">{tr('加载中...')}</Typography>
       </Box>
     );
   }
@@ -675,7 +676,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       setSelectedTodos([]);
     } catch (error) {
       console.error('批量完成待办事项失败:', error);
-      showError(error, '批量完成失败');
+      showError(error, tr('批量完成失败'));
     }
   };
 
@@ -690,7 +691,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       setSelectedTodos([]);
     } catch (error) {
       console.error('批量删除待办事项失败:', error);
-      showError(error, '批量删除失败');
+      showError(error, tr('批量删除失败'));
     }
   };
 
@@ -730,7 +731,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
         customActions={[
           {
             key: 'complete',
-            label: '设为完成',
+            label: tr('设为完成'),
             onClick: handleMultiSelectComplete,
             icon: <CheckCircleIcon />,
           },

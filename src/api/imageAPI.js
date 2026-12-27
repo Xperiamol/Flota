@@ -1,3 +1,4 @@
+import { tr } from '../utils/tr.mjs'
 import { imageUploadName } from '../utils/editorImageSource'
 
 const callImageAPI = async (method, args, errorMessage) => {
@@ -13,12 +14,12 @@ const callImageAPI = async (method, args, errorMessage) => {
 
 // 图片处理相关API
 export const imageAPI = {
-  saveFromBuffer: (buffer, fileName) => callImageAPI('saveFromBuffer', [buffer, fileName], '保存图片失败'),
-  saveFromPath: (sourcePath, fileName) => callImageAPI('saveFromPath', [sourcePath, fileName], '保存图片失败'),
-  selectFile: () => callImageAPI('selectFile', [], '选择图片失败'),
-  getPath: (relativePath) => callImageAPI('getPath', [relativePath], '获取图片路径失败'),
-  getBase64: (relativePath) => callImageAPI('getBase64', [relativePath], '获取图片base64失败'),
-  delete: (relativePath) => callImageAPI('delete', [relativePath], '删除图片失败'),
+  saveFromBuffer: (buffer, fileName) => callImageAPI('saveFromBuffer', [buffer, fileName], tr('保存图片失败')),
+  saveFromPath: (sourcePath, fileName) => callImageAPI('saveFromPath', [sourcePath, fileName], tr('保存图片失败')),
+  selectFile: () => callImageAPI('selectFile', [], tr('选择图片失败')),
+  getPath: (relativePath) => callImageAPI('getPath', [relativePath], tr('获取图片路径失败')),
+  getBase64: (relativePath) => callImageAPI('getBase64', [relativePath], tr('获取图片base64失败')),
+  delete: (relativePath) => callImageAPI('delete', [relativePath], tr('删除图片失败')),
 
   // 从粘贴板保存图片
   async saveFromClipboard() {
@@ -27,7 +28,7 @@ export const imageAPI = {
       const handlePaste = async (e) => {
         const items = e.clipboardData?.items
         if (!items) {
-          reject(new Error('没有找到剪贴板数据'))
+          reject(new Error(tr('没有找到剪贴板数据')))
           return
         }
 
@@ -50,7 +51,7 @@ export const imageAPI = {
             }
           }
         }
-        reject(new Error('剪贴板中没有图片'))
+        reject(new Error(tr('剪贴板中没有图片')))
       }
 
       // 临时添加事件监听器
@@ -59,7 +60,7 @@ export const imageAPI = {
       // 5秒后超时
       setTimeout(() => {
         document.removeEventListener('paste', handlePaste)
-        reject(new Error('粘贴超时'))
+        reject(new Error(tr('粘贴超时')))
       }, 5000)
     })
   },
@@ -77,7 +78,7 @@ export const imageAPI = {
     const imageFiles = files.filter(file => file.type.startsWith('image/'))
     
     if (imageFiles.length === 0) {
-      throw new Error('没有找到图片文件')
+      throw new Error(tr('没有找到图片文件'))
     }
 
     const results = []

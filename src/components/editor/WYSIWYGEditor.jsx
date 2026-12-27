@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { NotesRounded as OfflineOcrIcon } from '@mui/icons-material'
 import { editorImageSource, imageUploadName } from '../../utils/editorImageSource'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
@@ -152,7 +153,7 @@ const simplifyClipboardEscapes = (markdown) => transformOutsideMath(markdown, te
 const getClipboardMarkdown = (editor, slice = editor.state.selection.content()) => {
   const markdown = postprocessMarkdown(editor.storage.markdown.serializer.serialize(slice.content))
   if (isCorruptSerialization(slice.content.textBetween(0, slice.content.size, '\n'), markdown)) {
-    notifyError('复制时格式转换异常，已改为纯文本复制，笔记内容未改动')
+    notifyError(tr('复制时格式转换异常，已改为纯文本复制，笔记内容未改动'))
     return slice.content.textBetween(0, slice.content.size, '\n')
   }
   return simplifyClipboardEscapes(markdown.replace(/\s+$/, ''))
@@ -560,17 +561,17 @@ function isImageSrc(src) {
 // ─── 音频播放器组件 ──────────────────────────────────────────────────────────
 // ─── 附件卡片（PDF/文档等非图片非音频） ───────────────────────────────────────
 const AttachmentCard = ({ src, alt, selected, onContextMenu }) => {
-  const filename = (alt || '').trim() || (String(src).split('/').pop() || '附件').replace(/^[a-f0-9]{40}\.?/, '')
-  const ext = getExtFromSrc(src).replace('.', '').toUpperCase() || '文件'
+  const filename = (alt || '').trim() || (String(src).split('/').pop() || tr('附件')).replace(/^[a-f0-9]{40}\.?/, '')
+  const ext = getExtFromSrc(src).replace('.', '').toUpperCase() || tr('文件')
   const handleOpen = async (e) => {
     e.preventDefault(); e.stopPropagation()
     try {
       const result = await window.electronAPI?.attachments?.open?.(src)
       if (result && result.success === false) {
-        notifyError(`打开附件失败：${result.error || '未知原因'}`)
+        notifyError(tr('打开附件失败：{0}', result.error || tr('未知原因')))
       }
     } catch (err) {
-      notifyError(`打开附件失败：${err?.message || err}`)
+      notifyError(tr('打开附件失败：{0}', err?.message || err))
     }
   }
   return (
@@ -587,7 +588,7 @@ const AttachmentCard = ({ src, alt, selected, onContextMenu }) => {
         maxWidth: '100%', overflow: 'hidden',
         '&:hover': { backgroundColor: 'action.selected' },
       }}
-      title={`打开 ${filename}`}
+      title={tr('打开 {0}', filename)}
     >
       <Box sx={{
         flexShrink: 0, width: 32, height: 32, borderRadius: '6px',
@@ -653,7 +654,7 @@ const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
       const response = await fetch(displaySrc)
       const blob = await response.blob()
       await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })])
-      showSuccess('图片已复制到剪贴板')
+      showSuccess(tr('图片已复制到剪贴板'))
     } catch {
       try {
         const img = new window.Image()
@@ -665,8 +666,8 @@ const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
         canvas.getContext('2d').drawImage(img, 0, 0)
         const blob = await canvasToPngBlob(canvas)
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-        showSuccess('图片已复制到剪贴板')
-      } catch (err) { showError(err, '复制图片失败') }
+        showSuccess(tr('图片已复制到剪贴板'))
+      } catch (err) { showError(err, tr('复制图片失败')) }
     }
   }
 
@@ -676,31 +677,31 @@ const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
     setAssetMenu({ x: e.clientX + 2, y: e.clientY - 6 })
   }
 
-  const filename = (alt || '').trim() || (String(src).split('/').pop() || (isAudio ? '录音' : isAttachment ? '附件' : '图片')).replace(/^[a-f0-9]{40}\.?/, '')
+  const filename = (alt || '').trim() || (String(src).split('/').pop() || (isAudio ? tr('录音') : isAttachment ? tr('附件') : tr('图片'))).replace(/^[a-f0-9]{40}\.?/, '')
   const closeAssetMenu = () => setAssetMenu(null)
   const openAsset = async () => {
     closeAssetMenu()
     if (!isAttachment) { if (!isAudio) setModalOpen(true); return }
-    try { await window.electronAPI?.attachments?.open?.(src) } catch (error) { showError(error, '打开附件失败') }
+    try { await window.electronAPI?.attachments?.open?.(src) } catch (error) { showError(error, tr('打开附件失败')) }
   }
   const recognizeImage = async () => {
     closeAssetMenu()
     setReading(true)
     try {
       const text = await window.electronAPI.images.offlineOcr(src)
-      if (!text) throw Error('未识别到文字')
+      if (!text) throw Error(tr('未识别到文字'))
       const pos = getPos()
       if (editor.isDestroyed || typeof pos !== 'number' || editor.state.doc.nodeAt(pos)?.attrs.src !== src) return
       const paragraphs = text.split(/\r?\n/).filter(Boolean).map(line =>
         ({type:'paragraph', content:[{type:'text',text:line}]}))
       editor.chain().focus().insertContentAt(pos + node.nodeSize, paragraphs).run()
-      showSuccess('已将识别文字插入图片下方')
-    } catch (e) { showError(e, '图片识别失败') }
+      showSuccess(tr('已将识别文字插入图片下方'))
+    } catch (e) { showError(e, tr('图片识别失败')) }
     finally { setReading(false) }
   }
   const copyAssetLink = async () => {
     closeAssetMenu()
-    try { await navigator.clipboard.writeText(src) } catch (error) { showError(error, '复制链接失败') }
+    try { await navigator.clipboard.writeText(src) } catch (error) { showError(error, tr('复制链接失败')) }
   }
   const bookmarkAsset = () => {
     closeAssetMenu()
@@ -751,7 +752,7 @@ const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
         <Box sx={{ width: '100%', height: 80, backgroundColor: 'action.hover', borderRadius: 1,
           display: 'flex', alignItems: 'center', justifyContent: 'center', my: 1,
           fontSize: 12, color: 'text.disabled' }}>
-          {isAudio ? '音频加载中...' : '图片加载中...'}
+          {isAudio ? tr('音频加载中...') : tr('图片加载中...')}
         </Box>
       )}
       {/* 双击放大模态框（仅图片） */}
@@ -760,15 +761,15 @@ const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
       )}
       <Menu open={Boolean(assetMenu)} onClose={closeAssetMenu} anchorReference="anchorPosition"
         anchorPosition={assetMenu ? { top: assetMenu.y, left: assetMenu.x } : undefined}>
-        {!isAudio && <MenuItem onClick={openAsset}><ListItemIcon><OpenInNewIcon fontSize="small" /></ListItemIcon><ListItemText>{isAttachment ? '打开文件' : '查看原图'}</ListItemText></MenuItem>}
+        {!isAudio && <MenuItem onClick={openAsset}><ListItemIcon><OpenInNewIcon fontSize="small" /></ListItemIcon><ListItemText>{isAttachment ? tr('打开文件') : tr('查看原图')}</ListItemText></MenuItem>}
         {window.electronAPI?.images?.offlineOcr && /^(?:app:\/\/)?images\/[\w.-]+\.(?:png|jpe?g|webp|heic|tiff?)$/i.test(src) &&
           <MenuItem onClick={recognizeImage} disabled={reading}><ListItemIcon><OfflineOcrIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{reading ? '识别中…' : '离线识字并插入正文'}</ListItemText></MenuItem>}
-        {isAudio || isAttachment ? <MenuItem onClick={copyAssetLink}><ListItemIcon><LinkIcon fontSize="small" /></ListItemIcon><ListItemText>复制链接</ListItemText></MenuItem>
-          : <MenuItem onClick={copyImage} disabled={!displaySrc}><ListItemIcon><ContentCopyIcon fontSize="small" /></ListItemIcon><ListItemText>复制图片</ListItemText></MenuItem>}
-        <MenuItem onClick={bookmarkAsset} disabled={!noteId}><ListItemIcon><BookmarkIcon fontSize="small" /></ListItemIcon><ListItemText>添加书签</ListItemText></MenuItem>
+            <ListItemText>{reading ? tr('识别中…') : tr('离线识字并插入正文')}</ListItemText></MenuItem>}
+        {isAudio || isAttachment ? <MenuItem onClick={copyAssetLink}><ListItemIcon><LinkIcon fontSize="small" /></ListItemIcon><ListItemText>{tr('复制链接')}</ListItemText></MenuItem>
+          : <MenuItem onClick={copyImage} disabled={!displaySrc}><ListItemIcon><ContentCopyIcon fontSize="small" /></ListItemIcon><ListItemText>{tr('复制图片')}</ListItemText></MenuItem>}
+        <MenuItem onClick={bookmarkAsset} disabled={!noteId}><ListItemIcon><BookmarkIcon fontSize="small" /></ListItemIcon><ListItemText>{tr('添加书签')}</ListItemText></MenuItem>
         <Divider />
-        <MenuItem onClick={deleteAsset} sx={{ color: 'error.main' }}><ListItemIcon><DeleteOutlineIcon fontSize="small" color="error" /></ListItemIcon><ListItemText>删除</ListItemText></MenuItem>
+        <MenuItem onClick={deleteAsset} sx={{ color: 'error.main' }}><ListItemIcon><DeleteOutlineIcon fontSize="small" color="error" /></ListItemIcon><ListItemText>{tr('删除')}</ListItemText></MenuItem>
       </Menu>
     </NodeViewWrapper>
   )
@@ -813,7 +814,7 @@ const CODE_LANGUAGE_LABELS = {
 }
 
 const formatLanguageLabel = (lang) => {
-  if (!lang) return '纯文本'
+  if (!lang) return tr('纯文本')
   return CODE_LANGUAGE_LABELS[lang] || (lang.charAt(0).toUpperCase() + lang.slice(1))
 }
 
@@ -961,7 +962,7 @@ const CodeLanguageMenu = ({ anchorEl, filter, onFilterChange, languages, current
             autoFocus
             fullWidth
             size="small"
-            placeholder="搜索语言…"
+            placeholder={tr('搜索语言…')}
             value={filter}
             onChange={(e) => onFilterChange(e.target.value)}
             variant="outlined"
@@ -970,7 +971,7 @@ const CodeLanguageMenu = ({ anchorEl, filter, onFilterChange, languages, current
         </Box>
         <Box sx={{ ...editorScrollbarSx, minHeight: 0, overflowY: 'auto', py: 0.5 }}>
           <LanguageMenuRow
-            label="纯文本"
+            label={tr('纯文本')}
             active={!currentLang}
             onClick={() => onSelect('')}
           />
@@ -984,9 +985,7 @@ const CodeLanguageMenu = ({ anchorEl, filter, onFilterChange, languages, current
             />
           ))}
           {languages.length === 0 && (
-            <Box sx={{ px: 1.5, py: 1, fontSize: '0.75rem', color: 'text.disabled' }}>
-              无匹配语言
-            </Box>
+            <Box sx={{ px: 1.5, py: 1, fontSize: '0.75rem', color: 'text.disabled' }}>{tr('无匹配语言')}</Box>
           )}
         </Box>
       </Box>
@@ -1291,7 +1290,7 @@ const LinkBubbleMenu = ({ editor, containerRef }) => {
     if (!draftUrl.trim()) {
       editor.chain().focus().unsetLink().run()
     } else if (!url) {
-      setUrlError('请输入有效的网址、邮箱或本地文件链接')
+      setUrlError(tr('请输入有效的网址、邮箱或本地文件链接'))
       return
     } else {
       editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
@@ -1340,8 +1339,8 @@ const LinkBubbleMenu = ({ editor, containerRef }) => {
               minWidth: 240
             }}
           />
-          <Tooltip title="确定 (Enter)"><IconButton size="small" onClick={applyUrl} sx={{ color: 'primary.main' }}><LinkIcon sx={{ fontSize: 18 }} /></IconButton></Tooltip>
-          <Tooltip title="取消 (Esc)"><IconButton size="small" onClick={cancel}><CloseIcon sx={{ fontSize: 18 }} /></IconButton></Tooltip>
+          <Tooltip title={tr('确定 (Enter)')}><IconButton size="small" onClick={applyUrl} sx={{ color: 'primary.main' }}><LinkIcon sx={{ fontSize: 18 }} /></IconButton></Tooltip>
+          <Tooltip title={tr('取消 (Esc)')}><IconButton size="small" onClick={cancel}><CloseIcon sx={{ fontSize: 18 }} /></IconButton></Tooltip>
         </>
       ) : (
         <>
@@ -1353,12 +1352,12 @@ const LinkBubbleMenu = ({ editor, containerRef }) => {
             }}
             title={currentHref}
           >
-            {currentHref || '未设置链接'}
+            {currentHref || tr('未设置链接')}
           </MuiTypography>
-          <Tooltip title="打开链接"><span><IconButton size="small" onClick={open} disabled={!currentHref}><OpenInNewIcon sx={{ fontSize: 16 }} /></IconButton></span></Tooltip>
-          <Tooltip title="复制链接"><span><IconButton size="small" onClick={copy} disabled={!currentHref}><ContentCopyIcon sx={{ fontSize: 16 }} /></IconButton></span></Tooltip>
-          <Tooltip title="编辑链接"><IconButton size="small" onClick={startEdit}><LinkIcon sx={{ fontSize: 16 }} /></IconButton></Tooltip>
-          <Tooltip title="移除链接"><IconButton size="small" onClick={remove} sx={{ color: 'error.main' }}><LinkOffIcon sx={{ fontSize: 16 }} /></IconButton></Tooltip>
+          <Tooltip title={tr('打开链接')}><span><IconButton size="small" onClick={open} disabled={!currentHref}><OpenInNewIcon sx={{ fontSize: 16 }} /></IconButton></span></Tooltip>
+          <Tooltip title={tr('复制链接')}><span><IconButton size="small" onClick={copy} disabled={!currentHref}><ContentCopyIcon sx={{ fontSize: 16 }} /></IconButton></span></Tooltip>
+          <Tooltip title={tr('编辑链接')}><IconButton size="small" onClick={startEdit}><LinkIcon sx={{ fontSize: 16 }} /></IconButton></Tooltip>
+          <Tooltip title={tr('移除链接')}><IconButton size="small" onClick={remove} sx={{ color: 'error.main' }}><LinkOffIcon sx={{ fontSize: 16 }} /></IconButton></Tooltip>
         </>
       )}
     </Box>
@@ -1380,13 +1379,13 @@ const TableBubbleMenu = ({ editor, containerRef }) => {
 
   const c = () => editor.chain().focus()
   const items = [
-    { tip: '在上方添加行', label: '上行', onClick: () => c().addRowBefore().run() },
-    { tip: '在下方添加行', label: '下行', onClick: () => c().addRowAfter().run() },
-    { tip: '在左侧添加列', label: '左列', onClick: () => c().addColumnBefore().run() },
-    { tip: '在右侧添加列', label: '右列', onClick: () => c().addColumnAfter().run() },
-    { tip: '删除当前行', label: '删行', onClick: () => c().deleteRow().run(), danger: true },
-    { tip: '删除当前列', label: '删列', onClick: () => c().deleteColumn().run(), danger: true },
-    { tip: '删除整个表格', label: '删表', onClick: () => c().deleteTable().run(), danger: true, icon: true },
+    { tip: tr('在上方添加行'), label: tr('上行'), onClick: () => c().addRowBefore().run() },
+    { tip: tr('在下方添加行'), label: tr('下行'), onClick: () => c().addRowAfter().run() },
+    { tip: tr('在左侧添加列'), label: tr('左列'), onClick: () => c().addColumnBefore().run() },
+    { tip: tr('在右侧添加列'), label: tr('右列'), onClick: () => c().addColumnAfter().run() },
+    { tip: tr('删除当前行'), label: tr('删行'), onClick: () => c().deleteRow().run(), danger: true },
+    { tip: tr('删除当前列'), label: tr('删列'), onClick: () => c().deleteColumn().run(), danger: true },
+    { tip: tr('删除整个表格'), label: tr('删表'), onClick: () => c().deleteTable().run(), danger: true, icon: true },
   ]
 
   return (
@@ -1819,25 +1818,25 @@ const getSlashState = (editor) => {
 }
 
 const SLASH_COMMANDS = [
-  { id: 'paragraph', title: '正文', hint: '普通段落', keywords: 'text paragraph p', run: (editor) => editor.chain().focus().setParagraph().run() },
-  { id: 'h1', title: '标题 1', hint: '大标题', keywords: 'heading h1 title', run: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run() },
-  { id: 'h2', title: '标题 2', hint: '章节标题', keywords: 'heading h2 subtitle', run: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run() },
-  { id: 'h3', title: '标题 3', hint: '小标题', keywords: 'heading h3', run: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run() },
-  { id: 'bullet', title: '项目符号列表', hint: '无序列表', keywords: 'ul bullet list', run: (editor) => editor.chain().focus().toggleBulletList().run() },
-  { id: 'ordered', title: '编号列表', hint: '有序列表', keywords: 'ol ordered list', run: (editor) => editor.chain().focus().toggleOrderedList().run() },
-  { id: 'task', title: '任务列表', hint: '可勾选事项', keywords: 'todo task checkbox', run: (editor) => editor.chain().focus().toggleTaskList().run() },
-  { id: 'todo-reference', title: '引用待办', hint: '插入已有的或新建一条，两边同步', keywords: 'todo task 待办 任务 引用', run: editor => editor.commands.requestTodoReference('single') },
-  { id: 'todo-list-reference', title: '待办清单', hint: '按这篇笔记或标签动态列出', keywords: 'todo list 待办 清单', run: editor => editor.commands.requestTodoReference('list') },
-  { id: 'quote', title: '引用', hint: '突出一段话', keywords: 'quote blockquote', run: (editor) => editor.chain().focus().toggleBlockquote().run() },
-  { id: 'codeblock', title: '代码块', hint: '多行代码', keywords: 'code pre', run: (editor) => editor.chain().focus().setCodeBlock().run() },
-  { id: 'table', title: '表格', hint: '3 x 3 表格', keywords: 'table grid', run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-  { id: 'callout-note', title: '备注 Callout', hint: '现代提示块', keywords: 'callout note info', run: (editor) => insertCalloutBlock(editor, 'note') },
-  { id: 'callout-warning', title: '警告 Callout', hint: '强调风险', keywords: 'callout warning danger', run: (editor) => insertCalloutBlock(editor, 'warning') },
-  { id: 'hr', title: '分割线', hint: '分隔内容', keywords: 'divider hr line', run: (editor) => editor.chain().focus().setHorizontalRule().run() },
-  { id: 'image', title: '图片链接', hint: '插入图片 URL', keywords: 'image img picture', run: (editor) => {
+  { id: 'paragraph', title: tr('正文'), hint: tr('普通段落'), keywords: 'text paragraph p', run: (editor) => editor.chain().focus().setParagraph().run() },
+  { id: 'h1', title: tr('标题 1'), hint: tr('大标题'), keywords: 'heading h1 title', run: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run() },
+  { id: 'h2', title: tr('标题 2'), hint: tr('章节标题'), keywords: 'heading h2 subtitle', run: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+  { id: 'h3', title: tr('标题 3'), hint: tr('小标题'), keywords: 'heading h3', run: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+  { id: 'bullet', title: tr('项目符号列表'), hint: tr('无序列表'), keywords: 'ul bullet list', run: (editor) => editor.chain().focus().toggleBulletList().run() },
+  { id: 'ordered', title: tr('编号列表'), hint: tr('有序列表'), keywords: 'ol ordered list', run: (editor) => editor.chain().focus().toggleOrderedList().run() },
+  { id: 'task', title: tr('任务列表'), hint: tr('可勾选事项'), keywords: 'todo task checkbox', run: (editor) => editor.chain().focus().toggleTaskList().run() },
+  { id: 'todo-reference', title: tr('引用待办'), hint: tr('插入已有的或新建一条，两边同步'), keywords: tr('todo task 待办 任务 引用'), run: editor => editor.commands.requestTodoReference('single') },
+  { id: 'todo-list-reference', title: tr('待办清单'), hint: tr('按这篇笔记或标签动态列出'), keywords: tr('todo list 待办 清单'), run: editor => editor.commands.requestTodoReference('list') },
+  { id: 'quote', title: tr('引用'), hint: tr('突出一段话'), keywords: 'quote blockquote', run: (editor) => editor.chain().focus().toggleBlockquote().run() },
+  { id: 'codeblock', title: tr('代码块'), hint: tr('多行代码'), keywords: 'code pre', run: (editor) => editor.chain().focus().setCodeBlock().run() },
+  { id: 'table', title: tr('表格'), hint: tr('3 x 3 表格'), keywords: 'table grid', run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { id: 'callout-note', title: tr('备注 Callout'), hint: tr('现代提示块'), keywords: 'callout note info', run: (editor) => insertCalloutBlock(editor, 'note') },
+  { id: 'callout-warning', title: tr('警告 Callout'), hint: tr('强调风险'), keywords: 'callout warning danger', run: (editor) => insertCalloutBlock(editor, 'warning') },
+  { id: 'hr', title: tr('分割线'), hint: tr('分隔内容'), keywords: 'divider hr line', run: (editor) => editor.chain().focus().setHorizontalRule().run() },
+  { id: 'image', title: tr('图片链接'), hint: tr('插入图片 URL'), keywords: 'image img picture', run: (editor) => {
     // Electron 不支持 window.prompt（直接返回 null），这里用应用内输入框
     const insertAt = editor.state.selection.from
-    promptInput({ title: '插入图片链接', placeholder: 'https://example.com/image.png', confirmText: '插入' })
+    promptInput({ title: tr('插入图片链接'), placeholder: 'https://example.com/image.png', confirmText: tr('插入') })
       .then((url) => {
         if (!url || editor.isDestroyed) return
         editor.chain().focus().setTextSelection(Math.min(insertAt, editor.state.doc.content.size)).setImage({ src: url }).run()
@@ -1919,7 +1918,7 @@ const SlashCommandMenu = ({ editor, containerRef }) => {
       }}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <ContextMenuSection>插入</ContextMenuSection>
+      <ContextMenuSection>{tr('插入')}</ContextMenuSection>
       {commands.map((cmd, index) => (
         <ContextMenuButton
           key={cmd.id}
@@ -2108,31 +2107,23 @@ const BlockMultiSelectOverlay = ({
           }}
           onMouseDown={(e) => e.preventDefault()}
         >
-          <MuiTypography sx={{ px: 0.75, fontSize: 12, fontWeight: 800, color: 'text.secondary' }}>
-            已选 {selectedCount} / {blocks.length} 块
-          </MuiTypography>
-          <BlockSelectActionButton disabled={!blocks.length} onClick={selectAll}>全选</BlockSelectActionButton>
-          <BlockSelectActionButton disabled={!selectedCount} onClick={selectNone}>取消</BlockSelectActionButton>
+          <MuiTypography sx={{ px: 0.75, fontSize: 12, fontWeight: 800, color: 'text.secondary' }}>{tr('已选 {0} / {1} 块', selectedCount, blocks.length)}</MuiTypography>
+          <BlockSelectActionButton disabled={!blocks.length} onClick={selectAll}>{tr('全选')}</BlockSelectActionButton>
+          <BlockSelectActionButton disabled={!selectedCount} onClick={selectNone}>{tr('取消')}</BlockSelectActionButton>
           <BlockSelectActionButton
             disabled={!selectedCount}
             onClick={async () => { await copyBlockRanges(editor, selectedRanges); afterAction() }}
-          >
-            复制
-          </BlockSelectActionButton>
+          >{tr('复制')}</BlockSelectActionButton>
           <BlockSelectActionButton
             disabled={!selectedCount}
             onClick={() => { duplicateBlockRanges(editor, selectedRanges); afterAction() }}
-          >
-            复制一份
-          </BlockSelectActionButton>
+          >{tr('复制一份')}</BlockSelectActionButton>
           <BlockSelectActionButton
             danger
             disabled={!selectedCount}
             onClick={() => { deleteBlockRanges(editor, selectedRanges); afterAction() }}
-          >
-            删除
-          </BlockSelectActionButton>
-          <BlockSelectActionButton onClick={onExit}>退出</BlockSelectActionButton>
+          >{tr('删除')}</BlockSelectActionButton>
+          <BlockSelectActionButton onClick={onExit}>{tr('退出')}</BlockSelectActionButton>
         </Box>
       </Portal>
       {dropIndicatorTop !== null && (
@@ -2176,7 +2167,7 @@ const BlockMultiSelectOverlay = ({
             <Box
               component="button"
               type="button"
-              aria-label={selected ? '取消选择块' : '选择块'}
+              aria-label={selected ? tr('取消选择块') : tr('选择块')}
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => {
                 e.preventDefault()
@@ -2390,33 +2381,33 @@ const EditorContextMenu = ({ editor, menu, noteId, containerRef, undoBaseline, b
         onContextMenu={(e) => e.preventDefault()}
       >
       {isEnabled('bookmark') && noteId != null && (
-        <ContextMenuButton onClick={addBookmarkHere}>添加书签</ContextMenuButton>
+        <ContextMenuButton onClick={addBookmarkHere}>{tr('添加书签')}</ContextMenuButton>
       )}
       {showEdit && (
         <>
           {isEnabled('bookmark') && noteId != null && <ContextMenuDivider />}
-          <ContextMenuSection>编辑</ContextMenuSection>
-          {isEnabled('undo') && <ContextMenuButton shortcut="⌘Z" onClick={() => run(async () => safeUndo(editor, undoBaseline))}>撤销</ContextMenuButton>}
-          {isEnabled('redo') && <ContextMenuButton shortcut="⇧⌘Z" onClick={() => run(async () => editor.chain().focus().redo().run())}>重做</ContextMenuButton>}
-          {isEnabled('cut') && <ContextMenuButton disabled={!hasSelection} shortcut="⌘X" onClick={cutText}>剪切</ContextMenuButton>}
-          {isEnabled('copy') && <ContextMenuButton disabled={!hasSelection} shortcut="⌘C" onClick={copyText}>复制</ContextMenuButton>}
-          {isEnabled('paste') && <ContextMenuButton shortcut="⌘V" onClick={pasteText}>粘贴</ContextMenuButton>}
-          {isEnabled('pastePlain') && <ContextMenuButton shortcut="⇧⌘V" onClick={pastePlainText}>无格式粘贴</ContextMenuButton>}
-          {isEnabled('selectAll') && <ContextMenuButton shortcut="⌘A" onClick={() => run(async () => editor.chain().focus().selectAll().run())}>全选</ContextMenuButton>}
+          <ContextMenuSection>{tr('编辑')}</ContextMenuSection>
+          {isEnabled('undo') && <ContextMenuButton shortcut="⌘Z" onClick={() => run(async () => safeUndo(editor, undoBaseline))}>{tr('撤销')}</ContextMenuButton>}
+          {isEnabled('redo') && <ContextMenuButton shortcut="⇧⌘Z" onClick={() => run(async () => editor.chain().focus().redo().run())}>{tr('重做')}</ContextMenuButton>}
+          {isEnabled('cut') && <ContextMenuButton disabled={!hasSelection} shortcut="⌘X" onClick={cutText}>{tr('剪切')}</ContextMenuButton>}
+          {isEnabled('copy') && <ContextMenuButton disabled={!hasSelection} shortcut="⌘C" onClick={copyText}>{tr('复制')}</ContextMenuButton>}
+          {isEnabled('paste') && <ContextMenuButton shortcut="⌘V" onClick={pasteText}>{tr('粘贴')}</ContextMenuButton>}
+          {isEnabled('pastePlain') && <ContextMenuButton shortcut="⇧⌘V" onClick={pastePlainText}>{tr('无格式粘贴')}</ContextMenuButton>}
+          {isEnabled('selectAll') && <ContextMenuButton shortcut="⌘A" onClick={() => run(async () => editor.chain().focus().selectAll().run())}>{tr('全选')}</ContextMenuButton>}
         </>
       )}
       {showFormat && (
         <>
           {showEdit && <ContextMenuDivider />}
-          <ContextMenuSection>格式</ContextMenuSection>
-          {isEnabled('bold') && <ContextMenuButton active={isBold} shortcut="⌘B" onClick={() => run(async () => editor.chain().focus().toggleBold().run())}>加粗</ContextMenuButton>}
-          {isEnabled('italic') && <ContextMenuButton active={isItalic} shortcut="⌘I" onClick={() => run(async () => editor.chain().focus().toggleItalic().run())}>斜体</ContextMenuButton>}
-          {isEnabled('code') && <ContextMenuButton active={isCode} shortcut="⌘E" onClick={() => run(async () => editor.chain().focus().toggleCode().run())}>行内代码</ContextMenuButton>}
-          {isEnabled('link') && <ContextMenuButton active={isLink} shortcut="⌘K" onClick={createLink}>{isLink ? '编辑链接' : '添加链接'}</ContextMenuButton>}
+          <ContextMenuSection>{tr('格式')}</ContextMenuSection>
+          {isEnabled('bold') && <ContextMenuButton active={isBold} shortcut="⌘B" onClick={() => run(async () => editor.chain().focus().toggleBold().run())}>{tr('加粗')}</ContextMenuButton>}
+          {isEnabled('italic') && <ContextMenuButton active={isItalic} shortcut="⌘I" onClick={() => run(async () => editor.chain().focus().toggleItalic().run())}>{tr('斜体')}</ContextMenuButton>}
+          {isEnabled('code') && <ContextMenuButton active={isCode} shortcut="⌘E" onClick={() => run(async () => editor.chain().focus().toggleCode().run())}>{tr('行内代码')}</ContextMenuButton>}
+          {isEnabled('link') && <ContextMenuButton active={isLink} shortcut="⌘K" onClick={createLink}>{isLink ? tr('编辑链接') : tr('添加链接')}</ContextMenuButton>}
           {isLink && isEnabled('link') && (
             <>
-              <ContextMenuButton onClick={() => run(async () => navigator.clipboard?.writeText(linkHref))}>复制链接</ContextMenuButton>
-              <ContextMenuButton danger onClick={() => run(async () => editor.chain().focus().extendMarkRange('link').unsetLink().run())}>移除链接</ContextMenuButton>
+              <ContextMenuButton onClick={() => run(async () => navigator.clipboard?.writeText(linkHref))}>{tr('复制链接')}</ContextMenuButton>
+              <ContextMenuButton danger onClick={() => run(async () => editor.chain().focus().extendMarkRange('link').unsetLink().run())}>{tr('移除链接')}</ContextMenuButton>
             </>
           )}
         </>
@@ -2424,30 +2415,30 @@ const EditorContextMenu = ({ editor, menu, noteId, containerRef, undoBaseline, b
       {(showBlockTransforms || showBlockSelectAction || showBlockActions) && (
         <>
           {(showEdit || showFormat) && <ContextMenuDivider />}
-          <ContextMenuSection>块</ContextMenuSection>
-          {showBlockTransforms && isEnabled('paragraph') && <ContextMenuButton active={editor.isActive('paragraph')} onClick={() => run(async () => editor.chain().focus().setParagraph().run())}>转为正文</ContextMenuButton>}
-          {showBlockTransforms && isEnabled('heading1') && <ContextMenuButton active={editor.isActive('heading', { level: 1 })} onClick={() => run(async () => editor.chain().focus().toggleHeading({ level: 1 }).run())}>转为标题 1</ContextMenuButton>}
-          {showBlockTransforms && isEnabled('heading2') && <ContextMenuButton active={editor.isActive('heading', { level: 2 })} onClick={() => run(async () => editor.chain().focus().toggleHeading({ level: 2 }).run())}>转为标题 2</ContextMenuButton>}
-          {showBlockTransforms && isEnabled('bulletList') && <ContextMenuButton active={isBulletList} onClick={() => run(async () => editor.chain().focus().toggleBulletList().run())}>项目符号列表</ContextMenuButton>}
-          {showBlockTransforms && isEnabled('orderedList') && <ContextMenuButton active={isOrderedList} onClick={() => run(async () => editor.chain().focus().toggleOrderedList().run())}>编号列表</ContextMenuButton>}
-          {showBlockTransforms && isEnabled('taskList') && <ContextMenuButton active={isTaskList} onClick={() => run(async () => editor.chain().focus().toggleTaskList().run())}>任务列表</ContextMenuButton>}
-          {showBlockTransforms && isEnabled('blockquote') && <ContextMenuButton active={isBlockquote} onClick={() => run(async () => editor.chain().focus().toggleBlockquote().run())}>引用</ContextMenuButton>}
-          {showBlockActions && isEnabled('callout') && <ContextMenuButton onClick={() => run(async () => insertCalloutBlock(editor, 'note'))}>插入 Callout</ContextMenuButton>}
-          {showBlockSelectAction && <ContextMenuButton active={blockSelectActive} onClick={() => run(async () => onToggleBlockSelect?.())}>{blockSelectActive ? '退出块多选' : '进入块多选'}</ContextMenuButton>}
-          {showBlockActions && isEnabled('copyBlock') && <ContextMenuButton onClick={() => run(async () => copyCurrentBlock(editor))}>复制当前块</ContextMenuButton>}
-          {showBlockActions && isEnabled('duplicateBlock') && <ContextMenuButton onClick={() => run(async () => duplicateCurrentBlock(editor))}>复制一份当前块</ContextMenuButton>}
-          {showBlockActions && isEnabled('deleteBlock') && <ContextMenuButton danger onClick={() => run(async () => deleteCurrentBlock(editor))}>删除当前块</ContextMenuButton>}
+          <ContextMenuSection>{tr('块')}</ContextMenuSection>
+          {showBlockTransforms && isEnabled('paragraph') && <ContextMenuButton active={editor.isActive('paragraph')} onClick={() => run(async () => editor.chain().focus().setParagraph().run())}>{tr('转为正文')}</ContextMenuButton>}
+          {showBlockTransforms && isEnabled('heading1') && <ContextMenuButton active={editor.isActive('heading', { level: 1 })} onClick={() => run(async () => editor.chain().focus().toggleHeading({ level: 1 }).run())}>{tr('转为标题 1')}</ContextMenuButton>}
+          {showBlockTransforms && isEnabled('heading2') && <ContextMenuButton active={editor.isActive('heading', { level: 2 })} onClick={() => run(async () => editor.chain().focus().toggleHeading({ level: 2 }).run())}>{tr('转为标题 2')}</ContextMenuButton>}
+          {showBlockTransforms && isEnabled('bulletList') && <ContextMenuButton active={isBulletList} onClick={() => run(async () => editor.chain().focus().toggleBulletList().run())}>{tr('项目符号列表')}</ContextMenuButton>}
+          {showBlockTransforms && isEnabled('orderedList') && <ContextMenuButton active={isOrderedList} onClick={() => run(async () => editor.chain().focus().toggleOrderedList().run())}>{tr('编号列表')}</ContextMenuButton>}
+          {showBlockTransforms && isEnabled('taskList') && <ContextMenuButton active={isTaskList} onClick={() => run(async () => editor.chain().focus().toggleTaskList().run())}>{tr('任务列表')}</ContextMenuButton>}
+          {showBlockTransforms && isEnabled('blockquote') && <ContextMenuButton active={isBlockquote} onClick={() => run(async () => editor.chain().focus().toggleBlockquote().run())}>{tr('引用')}</ContextMenuButton>}
+          {showBlockActions && isEnabled('callout') && <ContextMenuButton onClick={() => run(async () => insertCalloutBlock(editor, 'note'))}>{tr('插入 Callout')}</ContextMenuButton>}
+          {showBlockSelectAction && <ContextMenuButton active={blockSelectActive} onClick={() => run(async () => onToggleBlockSelect?.())}>{blockSelectActive ? tr('退出块多选') : tr('进入块多选')}</ContextMenuButton>}
+          {showBlockActions && isEnabled('copyBlock') && <ContextMenuButton onClick={() => run(async () => copyCurrentBlock(editor))}>{tr('复制当前块')}</ContextMenuButton>}
+          {showBlockActions && isEnabled('duplicateBlock') && <ContextMenuButton onClick={() => run(async () => duplicateCurrentBlock(editor))}>{tr('复制一份当前块')}</ContextMenuButton>}
+          {showBlockActions && isEnabled('deleteBlock') && <ContextMenuButton danger onClick={() => run(async () => deleteCurrentBlock(editor))}>{tr('删除当前块')}</ContextMenuButton>}
         </>
       )}
       {isTable && isEnabled('table') && (
         <>
           <ContextMenuDivider />
-          <ContextMenuSection>表格</ContextMenuSection>
-          <ContextMenuButton onClick={() => run(async () => editor.chain().focus().addRowAfter().run())}>下方插入行</ContextMenuButton>
-          <ContextMenuButton onClick={() => run(async () => editor.chain().focus().addColumnAfter().run())}>右侧插入列</ContextMenuButton>
-          <ContextMenuButton danger onClick={() => run(async () => editor.chain().focus().deleteRow().run())}>删除当前行</ContextMenuButton>
-          <ContextMenuButton danger onClick={() => run(async () => editor.chain().focus().deleteColumn().run())}>删除当前列</ContextMenuButton>
-          <ContextMenuButton danger onClick={() => run(async () => editor.chain().focus().deleteTable().run())}>删除表格</ContextMenuButton>
+          <ContextMenuSection>{tr('表格')}</ContextMenuSection>
+          <ContextMenuButton onClick={() => run(async () => editor.chain().focus().addRowAfter().run())}>{tr('下方插入行')}</ContextMenuButton>
+          <ContextMenuButton onClick={() => run(async () => editor.chain().focus().addColumnAfter().run())}>{tr('右侧插入列')}</ContextMenuButton>
+          <ContextMenuButton danger onClick={() => run(async () => editor.chain().focus().deleteRow().run())}>{tr('删除当前行')}</ContextMenuButton>
+          <ContextMenuButton danger onClick={() => run(async () => editor.chain().focus().deleteColumn().run())}>{tr('删除当前列')}</ContextMenuButton>
+          <ContextMenuButton danger onClick={() => run(async () => editor.chain().focus().deleteTable().run())}>{tr('删除表格')}</ContextMenuButton>
         </>
       )}
       </Box>
@@ -2468,7 +2459,7 @@ const EditorContextMenu = ({ editor, menu, noteId, containerRef, undoBaseline, b
  * - editorRef：始终指向当前 editor 实例，供异步回调（粘贴/拖放）使用
  */
 // privateContent：密码箱这类加密内容。图片和附件会以明文落盘、AI 会把文字发出去、待办引用会写进数据库，都要关掉。
-const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, onBlockSelectModeChange, onWikiLinkClick, onOpenAI, enableTodoReferences: todoReferences = true, privateContent = false, placeholder = '开始输入...' }, ref) => {
+const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, onBlockSelectModeChange, onWikiLinkClick, onOpenAI, enableTodoReferences: todoReferences = true, privateContent = false, placeholder = tr('开始输入...') }, ref) => {
   const enableTodoReferences = todoReferences && !privateContent
   // 用 ref 追踪最新 onChange，避免在 useEditor 回调中因闭包失效而用到旧 handler
   const [todoPickerOpen, setTodoPickerOpen] = useState(false)
@@ -2548,7 +2539,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
     // 否则一次按键就把整篇笔记写坏，再经云同步带到所有设备
     if (isCorruptSerialization(pendingEditor.state.doc.textContent, markdown)) {
       console.error('[WYSIWYGEditor] 序列化结果含函数源码，已拒绝保存', markdown.slice(0, 500))
-      notifyError('编辑器保存出错，已阻止写入，原内容未改动。请把这篇笔记的内容反馈给我们')
+      notifyError(tr('编辑器保存出错，已阻止写入，原内容未改动。请把这篇笔记的内容反馈给我们'))
       return null
     }
     lastExternalContentRef.current = markdown
@@ -2604,7 +2595,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
     } catch (error) {
       assetUploadFailure.current = error
       console.error('[WYSIWYGEditor] 图片保存失败:', error)
-      notifyError(`图片保存失败：${error.message}`)
+      notifyError(tr('图片保存失败：{0}', error.message))
     }
   }
 
@@ -2619,9 +2610,9 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       const fileName = file.name || `attachment_${Date.now()}`
       const result = await window.electronAPI?.attachments?.saveFromBuffer?.(buffer, fileName)
       if (!result?.success || !result.data?.relativePath) {
-        const msg = result?.error || '未知原因'
+        const msg = result?.error || tr('未知原因')
         console.warn('[WYSIWYGEditor] 附件保存失败:', msg)
-        notifyError(`附件保存失败：${msg}`)
+        notifyError(tr('附件保存失败：{0}', msg))
         return
       }
       const { relativePath, displayName } = result.data
@@ -2637,7 +2628,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
   const handleAttachmentUploadRef = useRef(null)
 
   // 每次渲染都更新 ref，确保 editorProps 闭包用到的是最新版本
-  const rejectPrivateAsset = () => { notifyError('密码箱暂不支持图片和附件：它们没法一起加密'); return Promise.resolve() }
+  const rejectPrivateAsset = () => { notifyError(tr('密码箱暂不支持图片和附件：它们没法一起加密')); return Promise.resolve() }
   handleImageUploadRef.current = (...args) => {
     if (privateContent) return rejectPrivateAsset()
     return trackAssetUpload(handleImageUpload(...args))
@@ -2807,8 +2798,8 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
           event.preventDefault()
           ed.chain().focus().insertContent(preprocessMarkdown(plainText.replace(/\r\n?/g, '\n'))).run()
           const pastedDoc = ed.state.doc
-          notifyWithAction('已按 Markdown 格式粘贴', {
-            label: '保持原文',
+          notifyWithAction(tr('已按 Markdown 格式粘贴'), {
+            label: tr('保持原文'),
             onClick: () => {
               const current = editorRef.current
               // 粘贴之后又改过就不动，免得撤掉用户后来的输入
@@ -2852,7 +2843,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
           }).catch((err) => {
             assetUploadFailure.current = err
             console.warn('[WYSIWYGEditor] 处理粘贴 data URL 图片失败:', err)
-            notifyError(`图片持久化失败，未插入临时图片：${err.message}`)
+            notifyError(tr('图片持久化失败，未插入临时图片：{0}', err.message))
           })
           trackAssetUpload(task)
           return true
@@ -2913,7 +2904,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
 
         if (/^app:\/\/(?:note|todo)\//i.test(href)) {
           event.preventDefault(); event.stopPropagation()
-          openNoteLink(href).then(found => { if (!found) notifyError('引用内容已删除或尚未同步') }).catch(error => notifyError(error.message))
+          openNoteLink(href).then(found => { if (!found) notifyError(tr('引用内容已删除或尚未同步')) }).catch(error => notifyError(error.message))
           return true
         }
         if (/^file:\/\//i.test(href)) {
@@ -2936,7 +2927,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
           event.stopPropagation()
           window.electronAPI?.attachments?.open?.(cleaned).then((r) => {
             if (r && r.success === false) {
-              notifyError(`打开失败：${r.error || '未知原因'}`)
+              notifyError(tr('打开失败：{0}', r.error || tr('未知原因')))
             }
           }).catch(() => {})
           return true
@@ -3192,7 +3183,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       // 与 emitPendingMarkdown 同一道兜底：序列化坏了就交回上一次正常的内容，不让调用方存进去
       if (isCorruptSerialization(editor?.state?.doc?.textContent, markdown)) {
         console.error('[WYSIWYGEditor] 序列化结果含函数源码，已拒绝保存', markdown.slice(0, 500))
-        notifyError('编辑器保存出错，已阻止写入，原内容未改动。请把这篇笔记的内容反馈给我们')
+        notifyError(tr('编辑器保存出错，已阻止写入，原内容未改动。请把这篇笔记的内容反馈给我们'))
         return lastExternalContentRef.current
       }
       lastExternalContentRef.current = markdown
@@ -3484,18 +3475,18 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
         initialText={todoInsertRange.current ? editor.state.doc.textBetween(todoInsertRange.current.from, todoInsertRange.current.to, ' ') : ''}
         sourceNote={useStore.getState().notes.find(n => String(n.id) === String(noteId))}
         onSelect={todo => {
-          if (editor.isDestroyed) throw new Error('编辑器已关闭')
+          if (editor.isDestroyed) throw new Error(tr('编辑器已关闭'))
           const range = todoInsertRange.current
           const { type, attrs, content } = todoEmbedSelection(todo)
-          if (!editor.chain().focus().insertContentAt(range || editor.state.selection.from, [{ type, attrs, content }, { type: 'paragraph' }]).run()) throw new Error('当前位置无法插入待办')
+          if (!editor.chain().focus().insertContentAt(range || editor.state.selection.from, [{ type, attrs, content }, { type: 'paragraph' }]).run()) throw new Error(tr('当前位置无法插入待办'))
         }} />}
       {/* 关联任务行尾标记的菜单 */}
       <AppContextMenu
         anchor={linkedTaskMenu ? { x: linkedTaskMenu.x, y: linkedTaskMenu.y } : null}
         onClose={() => setLinkedTaskMenu(null)}
         items={linkedTaskMenu ? [
-          { key: 'open', label: '打开待办详情', hidden: !linkedTaskMenu.todo, onClick: () => window.dispatchEvent(new CustomEvent('flota:open-todo', { detail: linkedTaskMenu.todo })) },
-          { key: 'unlink', label: linkedTaskMenu.todo ? '取消关联（待办保留）' : '变回普通任务', hidden: !editor?.isEditable, onClick: () => editor.chain().focus().unlinkTask(linkedTaskMenu.pos).run() },
+          { key: 'open', label: tr('打开待办详情'), hidden: !linkedTaskMenu.todo, onClick: () => window.dispatchEvent(new CustomEvent('flota:open-todo', { detail: linkedTaskMenu.todo })) },
+          { key: 'unlink', label: linkedTaskMenu.todo ? tr('取消关联（待办保留）') : tr('变回普通任务'), hidden: !editor?.isEditable, onClick: () => editor.chain().focus().unlinkTask(linkedTaskMenu.pos).run() },
         ] : []}
       />
       <LinkEditorDialog editor={editor} />
@@ -3557,9 +3548,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
             boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
           }}
         >
-          <MuiTypography variant="body2" sx={{ flex: 1, fontSize: 13, color: 'text.primary' }}>
-            远端有新版本，未合并到当前编辑
-          </MuiTypography>
+          <MuiTypography variant="body2" sx={{ flex: 1, fontSize: 13, color: 'text.primary' }}>{tr('远端有新版本，未合并到当前编辑')}</MuiTypography>
           <IconButton
             size="small"
             onClick={() => {
@@ -3581,7 +3570,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
               '&:hover': { bgcolor: 'rgba(245,158,11,0.18)' },
             }}
           >
-            <span style={{ fontSize: 12 }}>应用</span>
+            <span style={{ fontSize: 12 }}>{tr('应用')}</span>
           </IconButton>
           <IconButton
             size="small"
@@ -3592,7 +3581,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
               '&:hover': { bgcolor: 'rgba(0,0,0,0.06)' },
             }}
           >
-            <span style={{ fontSize: 12 }}>忽略</span>
+            <span style={{ fontSize: 12 }}>{tr('忽略')}</span>
           </IconButton>
         </Box>
       )}

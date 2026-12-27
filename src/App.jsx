@@ -1,3 +1,4 @@
+import { tr } from './utils/tr.mjs'
 import React, { useEffect, useState, lazy, Suspense, useCallback, useRef, useMemo } from 'react'
 import ReactDOM from 'react-dom/client'
 import * as MaterialUI from '@mui/material'
@@ -785,8 +786,8 @@ function App() {
           checkForUpdates({ silent: true }).then((result) => {
             const info = result?.data
             if (!info?.hasUpdate) return
-            notifyWithAction(`Flota ${info.latestVersion} 已发布`, {
-              label: '前往下载',
+            notifyWithAction(tr('Flota {0} 已发布', info.latestVersion), {
+              label: tr('前往下载'),
               onClick: () => window.electronAPI?.system?.openExternal?.(info.downloadUrl || useStore.getState().appUpdateInfo?.downloadUrl),
             }, 'info')
           })
@@ -807,7 +808,7 @@ function App() {
         // 监听创建新笔记事件
         window.electronAPI.ipcRenderer.on('create-new-note', async () => {
           try {
-            if (reportResult(await createNote(), '新建笔记')) setCurrentView('notes')
+            if (reportResult(await createNote(), tr('新建笔记'))) setCurrentView('notes')
           } catch (error) {
             console.error('创建笔记失败:', error)
           }
@@ -1018,7 +1019,7 @@ function App() {
           pluginId: payload.pluginId,
           url: payload.url,
           htmlContent: htmlContent,
-          title: payload.title || '插件窗口',
+          title: payload.title || tr('插件窗口'),
           width: payload.width || 800,
           height: payload.height || 600,
           resizable: payload.resizable !== false,
@@ -1213,16 +1214,16 @@ function App() {
                     try {
                       if (multiSelectState.itemType === '笔记') {
                         const ids = [...multiSelectState.selectedIds];
-                        if (reportResult(await batchDeleteNotes(ids), '删除笔记')) offerNoteUndo(ids);
+                        if (reportResult(await batchDeleteNotes(ids), tr('删除笔记'))) offerNoteUndo(ids);
                       } else if (multiSelectState.itemType === '待办事项') {
                         await deleteTodosWithUndo(multiSelectState.selectedIds);
                         // 触发待办事项列表刷新
                         setTodoRefreshTrigger(prev => prev + 1);
                       } else if (multiSelectState.itemType === 'AI对话') {
                         const accepted = await confirmAction({
-                          title: '删除对话',
-                          message: `选中的 ${multiSelectState.selectedIds.length} 条对话删除后无法找回。`,
-                          confirmText: '删除',
+                          title: tr('删除对话'),
+                          message: tr('选中的 {0} 条对话删除后无法找回。', multiSelectState.selectedIds.length),
+                          confirmText: tr('删除'),
                           danger: true,
                         });
                         if (!accepted) return;
@@ -1247,7 +1248,7 @@ function App() {
                   customActions={
                     showDeleted && multiSelectState.itemType === '笔记' ? [
                       {
-                        label: '批量恢复',
+                        label: tr('批量恢复'),
                         icon: <RestoreIcon />,
                         onClick: async () => {
                           if (multiSelectState.selectedIds.length === 0) return;
@@ -1270,7 +1271,7 @@ function App() {
                         color: 'primary'
                       },
                       {
-                        label: permanentDeleteConfirm ? '确认删除' : '永久删除',
+                        label: permanentDeleteConfirm ? tr('确认删除') : tr('永久删除'),
                         icon: <DeleteForeverIcon />,
                         onClick: async () => {
                           if (multiSelectState.selectedIds.length === 0) return;
@@ -1312,7 +1313,7 @@ function App() {
                       }
                     ] : multiSelectState.itemType === '待办事项' ? [
                       {
-                        label: '设为完成',
+                        label: tr('设为完成'),
                         icon: <CheckCircleIcon />,
                         onClick: async () => {
                           if (multiSelectState.selectedIds.length === 0) return;
@@ -1352,7 +1353,7 @@ function App() {
               {/* 内容区域 */}
               <Box sx={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0, position: 'relative' }}>
                 {isMobile && visibleSecondarySidebar && currentView !== 'vault' && (
-                  <Box component="button" aria-label="关闭侧栏" onClick={() => setCompactSidebarOpen(false)}
+                  <Box component="button" aria-label={tr('关闭侧栏')} onClick={() => setCompactSidebarOpen(false)}
                     sx={{ position: 'absolute', inset: 0, zIndex: 49, border: 0, p: 0, bgcolor: 'rgba(0,0,0,.16)', borderRadius: 2, cursor: 'default' }} />
                 )}
                 {/* 二级侧边栏 - 始终渲染以支持动画 */}

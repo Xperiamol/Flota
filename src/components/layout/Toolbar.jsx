@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useMemo, useState, useCallback } from 'react'
 import {
   Box,
@@ -38,17 +39,17 @@ import { t } from '../../utils/i18n'
 
 // 工具栏左侧的文字按钮（新建、随手记、回收站的全部恢复 / 清空）统一尺寸
 const TIMELINE_RANGES = [
-  { value: 'all', label: '全部' },
-  { value: 'today', label: '今天' },
-  { value: 'week', label: '本周' },
-  { value: 'month', label: '本月' },
+  { value: 'all', label: tr('全部') },
+  { value: 'today', label: tr('今天') },
+  { value: 'week', label: tr('本周') },
+  { value: 'month', label: tr('本月') },
 ]
 
 const ASSISTANT_OPTIONS = [
-  ['due', '今天要处理的'],
-  ['followUps', '笔记里的事'],
-  ['weekly', '上周小结'],
-  ['reply', '记下后回一句（用 AI）'],
+  ['due', tr('今天要处理的')],
+  ['followUps', tr('笔记里的事')],
+  ['weekly', tr('上周小结')],
+  ['reply', tr('记下后回一句（用 AI）')],
 ]
 
 const TOOLBAR_PILL_SX = {
@@ -101,7 +102,7 @@ const Toolbar = ({
   const widgetPageId = parseWidgetViewId(currentView)
   const widgetTitle = useWidgetStore((state) => {
     const widgetId = parseWidgetViewId(currentView)
-    return widgetId ? state.widgets.find((widget) => widget.id === widgetId)?.name || '组件' : null
+    return widgetId ? state.widgets.find((widget) => widget.id === widgetId)?.name || tr('组件') : null
   })
   const timelineFilter = useStore((state) => state.timelineFilter)
   const [assistantMenu, setAssistantMenu] = useState(null)
@@ -128,7 +129,7 @@ const Toolbar = ({
   }, [pluginCommands])
 
   const handleOpenTaskPlanning = useCallback(() => {
-    aiNewChat({ title: '任务规划', mode: 'task-planning' })
+    aiNewChat({ title: tr('任务规划'), mode: 'task-planning' })
     setAiCommandCenterOpen(true)
   }, [aiNewChat, setAiCommandCenterOpen])
 
@@ -240,7 +241,7 @@ const Toolbar = ({
       <Box sx={{ minWidth: 112, '@container (max-width: 950px)': { minWidth: 0 }, textAlign: 'center', px: 1, py: 0.5, color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
         <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.875rem' }}>
           {button.currentDate
-            ? `${button.currentDate.getFullYear()}年${button.currentDate.getMonth() + 1}月`
+            ? tr('{0}年{1}月', button.currentDate.getFullYear(), button.currentDate.getMonth() + 1)
             : t('sidebar.calendar')}
         </Typography>
       </Box>
@@ -343,7 +344,7 @@ const Toolbar = ({
           ]
         };
       case 'ai':
-        return sidebarToggle?.open === false ? { createButtonText: '新对话', createAction: () => aiNewChat(), createIconOnly: true } : {};
+        return sidebarToggle?.open === false ? { createButtonText: tr('新对话'), createAction: () => aiNewChat(), createIconOnly: true } : {};
       case 'profile':
       case 'vault':
       case 'settings':
@@ -351,7 +352,7 @@ const Toolbar = ({
         return {};
       case 'timeline':
         return {
-          title: '时间轴',
+          title: tr('时间轴'),
           createButtonText: null,
           createAction: null,
           showDeletedButton: false
@@ -403,9 +404,7 @@ const Toolbar = ({
             disabled={!deletedNotesCount}
             onClick={() => restoreAllTrash(useStore.getState().trashNotes)}
             sx={TOOLBAR_PILL_SX}
-          >
-            全部恢复
-          </Button>
+          >{tr('全部恢复')}</Button>
           <Button
             variant="outlined"
             size="small"
@@ -413,9 +412,7 @@ const Toolbar = ({
             disabled={!deletedNotesCount}
             onClick={() => emptyTrash(deletedNotesCount)}
             sx={TOOLBAR_PILL_SX}
-          >
-            清空回收站
-          </Button>
+          >{tr('清空回收站')}</Button>
         </>
       )}
 
@@ -439,7 +436,7 @@ const Toolbar = ({
       {/* 回收站按钮 - 仅在笔记视图显示 */}
       {viewConfig.showDeletedButton && (
         <PanelIconButton
-          title="回收站"
+          title={tr('回收站')}
           aria-pressed={Boolean(showDeleted)}
           onClick={onToggleDeleted}
           sx={(theme) => windowToolSx(theme, showDeleted)}
@@ -465,12 +462,12 @@ const Toolbar = ({
                 return (
                   <Tooltip
                     key={index}
-                    title={checked ? '隐藏已完成事项' : '显示已完成事项'}
+                    title={checked ? tr('隐藏已完成事项') : tr('显示已完成事项')}
                   >
                     <Button
                       variant="text"
                       disableRipple
-                      aria-label={checked ? '隐藏已完成事项' : '显示已完成事项'}
+                      aria-label={checked ? tr('隐藏已完成事项') : tr('显示已完成事项')}
                       aria-pressed={Boolean(checked)}
                       className="titlebar-optional-label"
                       startIcon={checked
@@ -530,7 +527,7 @@ const Toolbar = ({
     <>
       {currentView === 'timeline' && (
         <SegmentedControl
-          ariaLabel="时间范围"
+          ariaLabel={tr('时间范围')}
           options={TIMELINE_RANGES}
           value={timelineFilter?.dateRange || 'all'}
           onChange={(value) => setTimelineFilter({ dateRange: value })}
@@ -546,7 +543,7 @@ const Toolbar = ({
             return (
               <SegmentedControl
                 key={index}
-                ariaLabel="日历视图"
+                ariaLabel={tr('日历视图')}
                 options={button.options}
                 value={calendarViewMode || 'todos'}
                 onChange={(value) => onCalendarViewModeChange?.(value)}
@@ -557,7 +554,7 @@ const Toolbar = ({
             return (
               <SegmentedControl
                 key={index}
-                ariaLabel="待办视图"
+                ariaLabel={tr('待办视图')}
                 options={button.options}
                 value={todoViewMode}
                 onChange={(value) => onTodoViewModeChange?.(value)}
@@ -578,17 +575,17 @@ const Toolbar = ({
       {widgetPageId && <WidgetToolbarRight widgetId={widgetPageId} />}
 
       {currentView === 'todo' && (
-        <Tooltip title="使用 FlotaAI 规划和拆解待办" placement="bottom">
+        <Tooltip title={tr('使用 FlotaAI 规划和拆解待办')} placement="bottom">
           <Button
             size="small"
             variant="outlined"
             startIcon={<FlotaAIIcon />}
             onClick={handleOpenTaskPlanning}
-            aria-label="AI 任务规划"
+            aria-label={tr('AI 任务规划')}
             className="titlebar-optional-label"
             sx={TOOLBAR_PILL_SX}
           >
-            <span className="titlebar-label">规划</span>
+            <span className="titlebar-label">{tr('规划')}</span>
           </Button>
         </Tooltip>
       )}
@@ -599,14 +596,12 @@ const Toolbar = ({
           variant="outlined"
           onClick={handleTimelineScrollLatest}
           sx={TOOLBAR_PILL_SX}
-        >
-          最新
-        </Button>
+        >{tr('最新')}</Button>
       )}
       {currentView === 'timeline' && (
         <>
           <PanelIconButton
-            title="Flota 的消息"
+            title={tr('Flota 的消息')}
             aria-haspopup="menu"
             aria-expanded={Boolean(assistantMenu)}
             onClick={(event) => {
@@ -668,14 +663,14 @@ const Toolbar = ({
       )}
 
       {currentView === 'notes' && showDeleted && (
-        <Tooltip title="回收站设置">
+        <Tooltip title={tr('回收站设置')}>
           <Button
             variant="text"
             size="small"
             onClick={openTrashSettings}
             sx={{ height: '30px', minHeight: '30px', px: 1.25, borderRadius: '10px', fontSize: '0.75rem', fontWeight: 400, color: 'text.secondary' }}
           >
-            {deletedNotesCount ? `${deletedNotesCount} 篇 · ` : ''}{trashPolicyDays ? `删除 ${trashPolicyDays} 天后自动清除` : '不自动清除'}
+            {deletedNotesCount ? tr('{0} 篇 · ', deletedNotesCount) : ''}{trashPolicyDays ? tr('删除 {0} 天后自动清除', trashPolicyDays) : tr('不自动清除')}
           </Button>
         </Tooltip>
       )}

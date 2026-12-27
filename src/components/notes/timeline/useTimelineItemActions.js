@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStore } from '../../../store/useStore'
 import { createTodo, deleteTodo, updateTodo } from '../../../api/todoAPI'
@@ -26,11 +27,11 @@ const ensureOk = (result, fallback) => {
   return result
 }
 
-const errorText = (error) => error?.message || '未知原因'
+const errorText = (error) => error?.message || tr('未知原因')
 
 const recordLabel = (item) => {
   const text = item.title || item.body || ''
-  return text.length > 14 ? `${text.slice(0, 14)}…` : text || '这条记录'
+  return text.length > 14 ? `${text.slice(0, 14)}…` : text || tr('这条记录')
 }
 
 export default function useTimelineItemActions({ refreshTodos, onTodoUpdated }) {
@@ -66,7 +67,7 @@ export default function useTimelineItemActions({ refreshTodos, onTodoUpdated }) 
       await deleteTodo(id)
       await todosChanged()
     } catch (error) {
-      notifyError(`删除失败：${errorText(error)}`)
+      notifyError(tr('删除失败：{0}', errorText(error)))
     } finally {
       unhideTodo(id)
     }
@@ -86,8 +87,8 @@ export default function useTimelineItemActions({ refreshTodos, onTodoUpdated }) 
       const id = item.rawId
       setHiddenTodoIds((prev) => new Set(prev).add(id))
       pendingTodoDeletes.current.set(id, window.setTimeout(() => commitTodoDelete(id), UNDO_WINDOW_MS))
-      notifyWithAction(`已删除「${label}」`, {
-        label: '撤销',
+      notifyWithAction(tr('已删除「{0}」', label), {
+        label: tr('撤销'),
         onClick: () => {
           window.clearTimeout(pendingTodoDeletes.current.get(id))
           pendingTodoDeletes.current.delete(id)
@@ -97,15 +98,15 @@ export default function useTimelineItemActions({ refreshTodos, onTodoUpdated }) 
       return
     }
     try {
-      ensureOk(await deleteNote(item.rawId), '删除失败')
-      notifyWithAction(`已删除「${label}」，可在回收站找回`, {
-        label: '撤销',
+      ensureOk(await deleteNote(item.rawId), tr('删除失败'))
+      notifyWithAction(tr('已删除「{0}」，可在回收站找回', label), {
+        label: tr('撤销'),
         onClick: async () => {
-          try { ensureOk(await restoreNote(item.rawId), '恢复失败') } catch (error) { notifyError(`撤销失败：${errorText(error)}`) }
+          try { ensureOk(await restoreNote(item.rawId), tr('恢复失败')) } catch (error) { notifyError(tr('撤销失败：{0}', errorText(error))) }
         },
       })
     } catch (error) {
-      notifyError(`删除失败：${errorText(error)}`)
+      notifyError(tr('删除失败：{0}', errorText(error)))
     }
   }, [commitTodoDelete, deleteNote, restoreNote, unhideTodo])
 
@@ -121,28 +122,28 @@ export default function useTimelineItemActions({ refreshTodos, onTodoUpdated }) 
     try {
       const todo = await createTodo({ content, tags })
       try {
-        ensureOk(await deleteNote(item.rawId), '原记录删除失败')
+        ensureOk(await deleteNote(item.rawId), tr('原记录删除失败'))
       } catch (error) {
         // 待办已经建好，只是原记录还在：告诉用户，不回滚
-        notifyError(`已建好待办，但原记录没删掉：${errorText(error)}`)
+        notifyError(tr('已建好待办，但原记录没删掉：{0}', errorText(error)))
         await todosChanged()
         return
       }
       await todosChanged()
-      notifyWithAction(`已转为待办「${toTodoText(content).slice(0, 14)}」`, {
-        label: '撤销',
+      notifyWithAction(tr('已转为待办「{0}」', toTodoText(content).slice(0, 14)), {
+        label: tr('撤销'),
         onClick: async () => {
           try {
-            ensureOk(await restoreNote(item.rawId), '恢复原记录失败')
+            ensureOk(await restoreNote(item.rawId), tr('恢复原记录失败'))
             if (todo?.id != null) await deleteTodo(todo.id)
             await todosChanged()
           } catch (error) {
-            notifyError(`撤销失败：${errorText(error)}`)
+            notifyError(tr('撤销失败：{0}', errorText(error)))
           }
         },
       })
     } catch (error) {
-      notifyError(`转为待办失败：${errorText(error)}`)
+      notifyError(tr('转为待办失败：{0}', errorText(error)))
     }
   }, [deleteNote, restoreNote, todosChanged])
 
@@ -157,10 +158,10 @@ export default function useTimelineItemActions({ refreshTodos, onTodoUpdated }) 
           await todosChanged()
         } else {
           // 与笔记编辑器一致：保存逗号分隔的标签字符串
-          ensureOk(await updateNote(item.rawId, { tags: value }), '保存标签失败')
+          ensureOk(await updateNote(item.rawId, { tags: value }), tr('保存标签失败'))
         }
       } catch (error) {
-        notifyError(`保存标签失败：${errorText(error)}`)
+        notifyError(tr('保存标签失败：{0}', errorText(error)))
       }
     })
   }, [todosChanged, updateNote])
@@ -173,14 +174,14 @@ export default function useTimelineItemActions({ refreshTodos, onTodoUpdated }) 
     const content = joinEditableContent(text, media)
     if (content === raw.content) return true
     if (!content.trim()) {
-      notifyError('内容不能为空；想删掉这条记录可以用右键菜单里的「删除」')
+      notifyError(tr('内容不能为空；想删掉这条记录可以用右键菜单里的「删除」'))
       return false
     }
     try {
-      ensureOk(await updateNote(item.rawId, { content }), '保存失败')
+      ensureOk(await updateNote(item.rawId, { content }), tr('保存失败'))
       return true
     } catch (error) {
-      notifyError(`保存失败：${errorText(error)}`)
+      notifyError(tr('保存失败：{0}', errorText(error)))
       return false
     }
   }, [updateNote])
@@ -199,28 +200,28 @@ export default function useTimelineItemActions({ refreshTodos, onTodoUpdated }) 
         content: buildMergedDayContent(records.map((item) => ({ time: item.time, content: item.raw.content }))),
         tags,
         selectAfterCreate: false,
-      }), '新建笔记失败')
+      }), tr('新建笔记失败'))
       const deleted = []
       for (const item of records) {
         const result = await deleteNote(item.rawId)
         if (result?.success) deleted.push(item.rawId)
       }
       if (deleted.length < records.length) {
-        notifyError(`已合并，但有 ${records.length - deleted.length} 条原记录没能移到回收站`)
+        notifyError(tr('已合并，但有 {0} 条原记录没能移到回收站', records.length - deleted.length))
       }
-      notifyWithAction(`已把 ${records.length} 条记录合并成「${created.data?.title || '新笔记'}」`, {
-        label: '撤销',
+      notifyWithAction(tr('已把 {0} 条记录合并成「{1}」', records.length, created.data?.title || tr('新笔记')), {
+        label: tr('撤销'),
         onClick: async () => {
           try {
-            for (const id of deleted) ensureOk(await restoreNote(id), '恢复原记录失败')
-            if (created.data?.id != null) ensureOk(await deleteNote(created.data.id), '删除合并笔记失败')
+            for (const id of deleted) ensureOk(await restoreNote(id), tr('恢复原记录失败'))
+            if (created.data?.id != null) ensureOk(await deleteNote(created.data.id), tr('删除合并笔记失败'))
           } catch (error) {
-            notifyError(`撤销失败：${errorText(error)}`)
+            notifyError(tr('撤销失败：{0}', errorText(error)))
           }
         },
       })
     } catch (error) {
-      notifyError(`合并失败：${errorText(error)}`)
+      notifyError(tr('合并失败：{0}', errorText(error)))
     }
   }, [createNote, deleteNote, restoreNote])
 

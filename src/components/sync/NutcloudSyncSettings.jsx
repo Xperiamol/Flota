@@ -1,3 +1,4 @@
+import { tr, locale } from '../../utils/tr.mjs'
 import { requireSyncSuccess } from '../../utils/syncResult'
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -62,54 +63,54 @@ const DEFAULT_ROOT_PATH = '/Flota/';
 const NUTSTORE_HELP_URL = 'https://help.jianguoyun.com/?p=2064';
 
 const SYNC_INTERVAL_OPTIONS = [
-  { value: 1, label: '每 1 分钟' },
-  { value: 5, label: '每 5 分钟' },
-  { value: 10, label: '每 10 分钟' },
-  { value: 30, label: '每 30 分钟' },
-  { value: 60, label: '每 1 小时' },
+  { value: 1, label: tr('每 1 分钟') },
+  { value: 5, label: tr('每 5 分钟') },
+  { value: 10, label: tr('每 10 分钟') },
+  { value: 30, label: tr('每 30 分钟') },
+  { value: 60, label: tr('每 1 小时') },
 ];
 
 const NUTSTORE_ERROR_HINTS = {
   auth: {
-    title: '账号或应用密码不正确',
-    advice: '请确认坚果云用户名（邮箱）正确，且使用的是「应用密码」而不是登录密码。',
+    title: tr('账号或应用密码不正确'),
+    advice: tr('请确认坚果云用户名（邮箱）正确，且使用的是「应用密码」而不是登录密码。'),
   },
   network: {
-    title: '无法连接到坚果云',
-    advice: '请检查网络连接，必要时尝试切换到代理或更稳定的网络。',
+    title: tr('无法连接到坚果云'),
+    advice: tr('请检查网络连接，必要时尝试切换到代理或更稳定的网络。'),
   },
   quota: {
-    title: '坚果云空间不足',
-    advice: '请前往坚果云释放空间，或升级套餐后再试。',
+    title: tr('坚果云空间不足'),
+    advice: tr('请前往坚果云释放空间，或升级套餐后再试。'),
   },
   server: {
-    title: '坚果云服务暂时不可用',
-    advice: '稍后再试一次；若长时间无响应可以查看坚果云官方状态页。',
+    title: tr('坚果云服务暂时不可用'),
+    advice: tr('稍后再试一次；若长时间无响应可以查看坚果云官方状态页。'),
   },
 };
 
 const WEBDAV_ERROR_HINTS = {
   auth: {
-    title: '用户名或密码不正确',
-    advice: '请核对 WebDAV 服务端配置里的用户名和密码。',
+    title: tr('用户名或密码不正确'),
+    advice: tr('请核对 WebDAV 服务端配置里的用户名和密码。'),
   },
   network: {
-    title: '无法连接到 WebDAV 服务器',
-    advice: '请检查网络，以及 WebDAV 地址、域名解析和 HTTPS 证书是否正常。',
+    title: tr('无法连接到 WebDAV 服务器'),
+    advice: tr('请检查网络，以及 WebDAV 地址、域名解析和 HTTPS 证书是否正常。'),
   },
   quota: {
-    title: 'WebDAV 服务器空间不足',
-    advice: '请清理服务器磁盘空间后再试。',
+    title: tr('WebDAV 服务器空间不足'),
+    advice: tr('请清理服务器磁盘空间后再试。'),
   },
   server: {
-    title: 'WebDAV 服务器暂时不可用',
-    advice: '稍后再试；自建服务器请确认 WebDAV 服务和反向代理都在正常运行。',
+    title: tr('WebDAV 服务器暂时不可用'),
+    advice: tr('稍后再试；自建服务器请确认 WebDAV 服务和反向代理都在正常运行。'),
   },
 };
 
 const UNKNOWN_ERROR_HINT = {
-  title: '同步失败',
-  advice: '请稍后重试。如果问题持续存在，可点击「测试连接」获取更详细的诊断信息。',
+  title: tr('同步失败'),
+  advice: tr('请稍后重试。如果问题持续存在，可点击「测试连接」获取更详细的诊断信息。'),
 };
 
 const getErrorHint = (category, baseUrl) => {
@@ -141,28 +142,28 @@ const buildConfigPayload = (draft, hasSavedPassword) => {
 };
 
 const formatRelativeTime = (timestamp) => {
-  if (!timestamp) return '从未同步';
+  if (!timestamp) return tr('从未同步');
   const diff = Date.now() - timestamp;
-  if (diff < 0) return '刚刚';
+  if (diff < 0) return tr('刚刚');
   const seconds = Math.floor(diff / 1000);
-  if (seconds < 60) return '刚刚';
+  if (seconds < 60) return tr('刚刚');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} 分钟前`;
+  if (minutes < 60) return tr('{0} 分钟前', minutes);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} 小时前`;
+  if (hours < 24) return tr('{0} 小时前', hours);
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} 天前`;
-  return new Date(timestamp).toLocaleString();
+  if (days < 30) return tr('{0} 天前', days);
+  return new Date(timestamp).toLocaleString(locale());
 };
 
 const formatCountdown = (timestamp) => {
   if (!timestamp) return null;
   const diff = timestamp - Date.now();
-  if (diff <= 0) return '即将同步';
+  if (diff <= 0) return tr('即将同步');
   const minutes = Math.ceil(diff / 60000);
-  if (minutes < 60) return `约 ${minutes} 分钟后`;
+  if (minutes < 60) return tr('约 {0} 分钟后', minutes);
   const hours = Math.ceil(minutes / 60);
-  return `约 ${hours} 小时后`;
+  return tr('约 {0} 小时后', hours);
 };
 
 const initialOf = (name) => {
@@ -182,29 +183,29 @@ const StatusHero = ({ syncStatus, syncing, onSyncNow }) => {
 
   let palette = 'info';
   let Icon = CloudQueueIcon;
-  let title = '尚未连接同步服务';
-  let subtitle = '配置 WebDAV 账户后即可在多端同步笔记、图片、待办与设置。';
+  let title = tr('尚未连接同步服务');
+  let subtitle = tr('配置 WebDAV 账户后即可在多端同步笔记、图片、待办与设置。');
 
   if (syncing) {
     palette = 'info';
     Icon = CloudSyncIcon;
-    title = '正在同步…';
-    subtitle = '请保持网络畅通，过程中可继续编辑笔记。';
+    title = tr('正在同步…');
+    subtitle = tr('请保持网络畅通，过程中可继续编辑笔记。');
   } else if (isError && isEnabled) {
     palette = 'error';
     Icon = ErrorOutlineIcon;
-    title = '上次同步未成功';
-    subtitle = syncStatus?.lastError || '请查看下方错误说明并重试。';
+    title = tr('上次同步未成功');
+    subtitle = syncStatus?.lastError || tr('请查看下方错误说明并重试。');
   } else if (isEnabled) {
     palette = 'success';
     Icon = CloudDoneIcon;
-    title = '同步已启用';
-    subtitle = `上次同步：${formatRelativeTime(lastSyncTime)}`;
+    title = tr('同步已启用');
+    subtitle = tr('上次同步：{0}', formatRelativeTime(lastSyncTime));
   } else if (syncStatus?.accountConfigured) {
     palette = 'warning';
     Icon = CloudOffIcon;
-    title = '同步已停用';
-    subtitle = '账户和应用密码已保存；当前不会自动同步，也不能手动同步。';
+    title = tr('同步已停用');
+    subtitle = tr('账户和应用密码已保存；当前不会自动同步，也不能手动同步。');
   }
 
   const bg = {
@@ -245,8 +246,7 @@ const StatusHero = ({ syncStatus, syncing, onSyncNow }) => {
             {subtitle}
           </Typography>
           {isEnabled && syncStatus?.config?.autoSync && syncStatus?.nextAutoSyncTime ? (
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-              下次自动同步：{formatCountdown(syncStatus.nextAutoSyncTime) || '—'}
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>{tr('下次自动同步：')}{formatCountdown(syncStatus.nextAutoSyncTime) || '—'}
             </Typography>
           ) : null}
         </Box>
@@ -259,7 +259,7 @@ const StatusHero = ({ syncStatus, syncing, onSyncNow }) => {
             disabled={syncing}
             sx={{ alignSelf: 'center' }}
           >
-            {syncing ? '同步中' : '立即同步'}
+            {syncing ? tr('同步中') : tr('立即同步')}
           </Button>
         )}
       </Box>
@@ -282,18 +282,14 @@ const ErrorGuide = ({ syncStatus, onRetry }) => {
       severity="error"
       sx={{ mb: 2 }}
       action={
-        <Button color="inherit" size="small" onClick={onRetry}>
-          重试同步
-        </Button>
+        <Button color="inherit" size="small" onClick={onRetry}>{tr('重试同步')}</Button>
       }
     >
       <AlertTitle>{hint.title}</AlertTitle>
       <Typography variant="body2" sx={{ mb: 0.5 }}>
         {hint.advice}
       </Typography>
-      <Typography variant="caption" color="text.secondary">
-        详情：{syncStatus.lastError}
-      </Typography>
+      <Typography variant="caption" color="text.secondary">{tr('详情：{0}', syncStatus.lastError)}</Typography>
     </Alert>
   );
 };
@@ -323,26 +319,16 @@ const EmptyState = ({ onStart }) => (
     >
       <CloudQueueIcon fontSize="large" />
     </Avatar>
-    <Typography variant="h6" sx={{ mb: 1 }}>
-      连接云端，开始多端同步
-    </Typography>
-    <Typography variant="body2" color="text.secondary" sx={{ mb: 3, maxWidth: 420, mx: 'auto' }}>
-      通过 WebDAV 协议，把你的笔记、图片、设置和待办保存到坚果云或你自己的服务器，
-      并在所有设备上保持一致。
-    </Typography>
-    <Button variant="contained" size="large" startIcon={<PlayArrowIcon />} onClick={onStart}>
-      开始配置
-    </Button>
-    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
-      使用坚果云？{' '}
+    <Typography variant="h6" sx={{ mb: 1 }}>{tr('连接云端，开始多端同步')}</Typography>
+    <Typography variant="body2" color="text.secondary" sx={{ mb: 3, maxWidth: 420, mx: 'auto' }}>{tr('通过 WebDAV 协议，把你的笔记、图片、设置和待办保存到坚果云或你自己的服务器， 并在所有设备上保持一致。')}</Typography>
+    <Button variant="contained" size="large" startIcon={<PlayArrowIcon />} onClick={onStart}>{tr('开始配置')}</Button>
+    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>{tr('使用坚果云？')}{' '}
       <MuiLink
         href={NUTSTORE_HELP_URL}
         target="_blank"
         rel="noopener noreferrer"
         underline="hover"
-      >
-        查看如何生成应用密码
-      </MuiLink>
+      >{tr('查看如何生成应用密码')}</MuiLink>
     </Typography>
   </Paper>
 );
@@ -385,7 +371,7 @@ const SetupWizard = ({
     }
   }, [testResult, activeStep]);
 
-  const steps = ['填写账户信息', '验证连接', '启用同步'];
+  const steps = [tr('填写账户信息'), tr('验证连接'), tr('启用同步')];
 
   const goNext = () => setActiveStep((s) => Math.min(s + 1, steps.length - 1));
   const goBack = () => setActiveStep((s) => Math.max(s - 1, 0));
@@ -422,33 +408,28 @@ const SetupWizard = ({
               value={provider}
               onChange={(e) => handleProviderChange(e.target.value)}
             >
-              <FormControlLabel value="nutstore" control={<Radio size="small" />} label="坚果云" />
-              <FormControlLabel value="custom" control={<Radio size="small" />} label="自建或其他 WebDAV" />
+              <FormControlLabel value="nutstore" control={<Radio size="small" />} label={tr('坚果云')} />
+              <FormControlLabel value="custom" control={<Radio size="small" />} label={tr('自建或其他 WebDAV')} />
             </RadioGroup>
           </FormControl>
           {isNutstore ? (
-            <Typography variant="body2" color="text.secondary">
-              登录{' '}
+            <Typography variant="body2" color="text.secondary">{tr('登录')}{' '}
               <MuiLink
                 href="https://www.jianguoyun.com/d/home"
                 target="_blank"
                 rel="noopener noreferrer"
                 underline="hover"
-              >
-                坚果云网页版
-              </MuiLink>
-              ，进入「账户信息 → 安全选项 → 添加应用」生成一个应用密码。
-            </Typography>
+              >{tr('坚果云网页版')}</MuiLink>{tr('，进入「账户信息 → 安全选项 → 添加应用」生成一个应用密码。')}</Typography>
           ) : (
             <>
               <TextField
                 fullWidth
                 autoFocus
-                label="WebDAV 地址"
+                label={tr('WebDAV 地址')}
                 value={draft.baseUrl}
                 onChange={(e) => setDraft((d) => ({ ...d, baseUrl: e.target.value }))}
                 placeholder="https://example.com/dav"
-                helperText={insecureUrl ? 'http 会明文传输密码，建议用 https' : ''}
+                helperText={insecureUrl ? tr('http 会明文传输密码，建议用 https') : ''}
                 error={!!draft.baseUrl.trim() && !baseUrlValid}
                 size="small"
               />
@@ -457,7 +438,7 @@ const SetupWizard = ({
           <TextField
             fullWidth
             autoFocus={isNutstore}
-            label={isNutstore ? '坚果云账号（邮箱）' : '用户名'}
+            label={isNutstore ? tr('坚果云账号（邮箱）') : tr('用户名')}
             value={draft.username}
             onChange={(e) => setDraft((d) => ({ ...d, username: e.target.value }))}
             placeholder={isNutstore ? 'example@domain.com' : ''}
@@ -465,14 +446,14 @@ const SetupWizard = ({
           />
           <TextField
             fullWidth
-            label={isNutstore ? '应用密码' : '密码'}
+            label={isNutstore ? tr('应用密码') : tr('密码')}
             type={showPassword ? 'text' : 'password'}
             value={draft.password}
             onChange={(e) => setDraft((d) => ({ ...d, password: e.target.value }))}
-            placeholder={isNutstore ? '坚果云生成的应用密码' : ''}
+            placeholder={isNutstore ? tr('坚果云生成的应用密码') : ''}
             helperText={isNutstore
-              ? '首次配置或更换账号时需要输入完整的坚果云应用密码'
-              : '首次配置或更换账号时需要输入完整的密码'}
+              ? tr('首次配置或更换账号时需要输入完整的坚果云应用密码')
+              : tr('首次配置或更换账号时需要输入完整的密码')}
             size="small"
             slotProps={{
               input: {
@@ -485,32 +466,25 @@ const SetupWizard = ({
             }}
           />
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
-            <Button onClick={onCancel}>取消</Button>
-            <Button variant="contained" onClick={goNext} disabled={!canNextFromAccount}>
-              下一步
-            </Button>
+            <Button onClick={onCancel}>{tr('取消')}</Button>
+            <Button variant="contained" onClick={goNext} disabled={!canNextFromAccount}>{tr('下一步')}</Button>
           </Box>
         </Stack>
       )}
 
       {activeStep === 1 && (
         <Stack spacing={2}>
-          <Typography variant="body2" color="text.secondary">
-            我们会用刚才填写的信息访问一次{isNutstore ? '你的坚果云' : 'WebDAV 服务器'}，确认账户可以正常连接。
-            此过程不会修改任何数据。
-          </Typography>
+          <Typography variant="body2" color="text.secondary">{tr('我们会用刚才填写的信息访问一次')}{isNutstore ? tr('你的坚果云') : tr('WebDAV 服务器')}{tr('，确认账户可以正常连接。 此过程不会修改任何数据。')}</Typography>
           <Box sx={{ p: 2, borderRadius: 1, bgcolor: 'action.hover' }}>
             <Stack spacing={0.5}>
-              <Typography variant="caption" color="text.secondary">将测试以下连接：</Typography>
-              <Typography variant="body2"><strong>账号：</strong>{draft.username}</Typography>
-              <Typography variant="body2"><strong>WebDAV：</strong>{draft.baseUrl}</Typography>
-              <Typography variant="body2"><strong>目录：</strong>{draft.rootPath}</Typography>
+              <Typography variant="caption" color="text.secondary">{tr('将测试以下连接：')}</Typography>
+              <Typography variant="body2"><strong>{tr('账号：')}</strong>{draft.username}</Typography>
+              <Typography variant="body2"><strong>{tr('WebDAV：')}</strong>{draft.baseUrl}</Typography>
+              <Typography variant="body2"><strong>{tr('目录：')}</strong>{draft.rootPath}</Typography>
             </Stack>
           </Box>
           {testResult?.type === 'success' && (
-            <Alert severity="success" icon={<CheckCircleIcon />}>
-              连接成功！正在为你跳转到「启用同步」步骤…
-            </Alert>
+            <Alert severity="success" icon={<CheckCircleIcon />}>{tr('连接成功！正在为你跳转到「启用同步」步骤…')}</Alert>
           )}
           {testResult?.type === 'error' && (
             <Alert severity="error">
@@ -518,21 +492,21 @@ const SetupWizard = ({
               <Box sx={{ mt: 1 }}>
                 <Typography variant="caption" color="text.secondary">
                   {isNutstore
-                    ? '如果你已确认账号和应用密码无误但仍然失败，可能是之前残留的错误配置在干扰，请返回上一步重新填写完整的密码。'
-                    : '请检查地址、用户名和密码。'}
+                    ? tr('如果你已确认账号和应用密码无误但仍然失败，可能是之前残留的错误配置在干扰，请返回上一步重新填写完整的密码。')
+                    : tr('请检查地址、用户名和密码。')}
                 </Typography>
               </Box>
             </Alert>
           )}
           <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Button onClick={goBack}>上一步</Button>
+            <Button onClick={goBack}>{tr('上一步')}</Button>
             <Button
               variant="contained"
               onClick={handleTest}
               disabled={testing || !canNextFromAccount}
               startIcon={testing ? <CircularProgress size={14} /> : null}
             >
-              {testing ? '测试中…' : (testResult?.type === 'error' ? '重新测试连接' : '测试连接并继续')}
+              {testing ? tr('测试中…') : (testResult?.type === 'error' ? tr('重新测试连接') : tr('测试连接并继续'))}
             </Button>
           </Box>
         </Stack>
@@ -542,23 +516,23 @@ const SetupWizard = ({
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
             {switching
-              ? '切换后会立即做一次完整同步。'
-              : '一切就绪！点击下方按钮启用同步，Flota 会立即执行一次首轮同步，随后保持自动同步。'}
+              ? tr('切换后会立即做一次完整同步。')
+              : tr('一切就绪！点击下方按钮启用同步，Flota 会立即执行一次首轮同步，随后保持自动同步。')}
           </Typography>
           <Alert severity="info">
             {switching
-              ? '首轮同步可能需要较长时间。'
-              : '首轮同步可能需要较长时间，具体取决于你的笔记和图片数量。'}
+              ? tr('首轮同步可能需要较长时间。')
+              : tr('首轮同步可能需要较长时间，具体取决于你的笔记和图片数量。')}
           </Alert>
           <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Button onClick={goBack}>上一步</Button>
+            <Button onClick={goBack}>{tr('上一步')}</Button>
             <Button
               variant="contained"
               onClick={onFinish}
               disabled={saving}
               startIcon={saving ? <CircularProgress size={14} /> : <CloudDoneIcon />}
             >
-              {saving ? (switching ? '切换中…' : '启用中…') : (switching ? '切换并同步' : '启用同步')}
+              {saving ? (switching ? tr('切换中…') : tr('启用中…')) : (switching ? tr('切换并同步') : tr('启用同步'))}
             </Button>
           </Box>
         </Stack>
@@ -614,11 +588,11 @@ const ManageView = ({
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 600 }} noWrap>
-                {username || '未命名账户'}
+                {username || tr('未命名账户')}
               </Typography>
               <Chip
                 size="small"
-                label={isEnabled ? '同步运行中' : '同步已停用'}
+                label={isEnabled ? tr('同步运行中') : tr('同步已停用')}
                 color={isEnabled ? 'success' : 'default'}
                 variant={isEnabled ? 'filled' : 'outlined'}
               />
@@ -633,20 +607,16 @@ const ManageView = ({
               variant="outlined"
               onClick={handlers.onDisable}
               disabled={loading}
-            >
-              停用同步
-            </Button>
+            >{tr('停用同步')}</Button>
           ) : (
             <Button
               size="small"
               variant="contained"
               onClick={handlers.onEnable}
               disabled={loading}
-            >
-              恢复同步
-            </Button>
+            >{tr('恢复同步')}</Button>
           )}
-          <Tooltip title="断开账户">
+          <Tooltip title={tr('断开账户')}>
             <IconButton onClick={handlers.onDisconnect} disabled={loading}>
               <LogoutIcon fontSize="small" />
             </IconButton>
@@ -662,9 +632,7 @@ const ManageView = ({
         elevation={0}
         sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}
       >
-        <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 600 }}>
-          自动同步
-        </Typography>
+        <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 600 }}>{tr('自动同步')}</Typography>
         <Box
           sx={{
             display: 'flex',
@@ -676,9 +644,9 @@ const ManageView = ({
           }}
         >
           <Box sx={{ flex: 1, minWidth: 0, pr: 1 }}>
-            <Typography variant="body2">在后台定时同步</Typography>
+            <Typography variant="body2">{tr('在后台定时同步')}</Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-              {isEnabled ? '应用运行时按指定间隔自动同步' : '同步停用时不会后台同步'}
+              {isEnabled ? tr('应用运行时按指定间隔自动同步') : tr('同步停用时不会后台同步')}
             </Typography>
           </Box>
           <Switch
@@ -689,10 +657,10 @@ const ManageView = ({
         </Box>
         <Collapse in={autoSync && isEnabled}>
           <FormControl size="small" sx={{ mt: 2, minWidth: 200, ml: 0.5 }}>
-            <InputLabel>同步频率</InputLabel>
+            <InputLabel>{tr('同步频率')}</InputLabel>
             <Select
               value={intervalMinutes}
-              label="同步频率"
+              label={tr('同步频率')}
               onChange={(e) => handlers.onSetInterval(Number(e.target.value))}
             >
               {SYNC_INTERVAL_OPTIONS.map((opt) => (
@@ -709,12 +677,8 @@ const ManageView = ({
           elevation={0}
           sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}
         >
-          <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 600 }}>
-            存储维护
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-            清理云端中已不再被任何笔记引用的图片，释放空间。
-          </Typography>
+          <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 600 }}>{tr('存储维护')}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{tr('清理云端中已不再被任何笔记引用的图片，释放空间。')}</Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
             <FormControl size="small">
               <RadioGroup
@@ -722,10 +686,10 @@ const ManageView = ({
                 value={retentionDays}
                 onChange={(e) => setRetentionDays(Number(e.target.value))}
               >
-                <FormControlLabel value={0} control={<Radio size="small" />} label="全部" />
-                <FormControlLabel value={7} control={<Radio size="small" />} label="超过 7 天" />
-                <FormControlLabel value={30} control={<Radio size="small" />} label="超过 30 天" />
-                <FormControlLabel value={90} control={<Radio size="small" />} label="超过 90 天" />
+                <FormControlLabel value={0} control={<Radio size="small" />} label={tr('全部')} />
+                <FormControlLabel value={7} control={<Radio size="small" />} label={tr('超过 7 天')} />
+                <FormControlLabel value={30} control={<Radio size="small" />} label={tr('超过 30 天')} />
+                <FormControlLabel value={90} control={<Radio size="small" />} label={tr('超过 90 天')} />
               </RadioGroup>
             </FormControl>
             <Button
@@ -734,9 +698,7 @@ const ManageView = ({
               onClick={handlers.onCleanup}
               disabled={syncing || cleaningImages}
               startIcon={cleaningImages ? <CircularProgress size={14} /> : <DeleteIcon />}
-            >
-              清理未引用图片
-            </Button>
+            >{tr('清理未引用图片')}</Button>
           </Box>
         </Paper>
       )}
@@ -758,10 +720,8 @@ const ManageView = ({
           }}
         >
           <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>高级设置</Typography>
-            <Typography variant="caption" color="text.secondary">
-              更换服务器或账号、修改远程目录或更新密码
-            </Typography>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{tr('高级设置')}</Typography>
+            <Typography variant="caption" color="text.secondary">{tr('更换服务器或账号、修改远程目录或更新密码')}</Typography>
           </Box>
           {showAdvanced ? <ExpandLessIcon /> : <ExpandMoreIcon />}
         </Box>
@@ -777,41 +737,39 @@ const ManageView = ({
               <TextField
                 fullWidth
                 size="small"
-                label="WebDAV 地址"
+                label={tr('WebDAV 地址')}
                 value={draft.baseUrl}
                 onChange={(e) => setDraft((d) => ({ ...d, baseUrl: e.target.value }))}
                 onBlur={saveAdvancedIfChanged}
-                helperText="离开输入框后保存"
+                helperText={tr('离开输入框后保存')}
               />
               <TextField
                 fullWidth
                 size="small"
-                label="远程根目录"
+                label={tr('远程根目录')}
                 value={draft.rootPath}
                 onChange={(e) => setDraft((d) => ({ ...d, rootPath: e.target.value }))}
                 onBlur={saveAdvancedIfChanged}
-                helperText="同步数据保存在 WebDAV 的哪个目录下，修改后会自动保存"
+                helperText={tr('同步数据保存在 WebDAV 的哪个目录下，修改后会自动保存')}
               />
               <TextField
                 fullWidth
                 size="small"
                 type="password"
-                label={savedIsNutstore ? '更新应用密码' : '更新密码'}
+                label={savedIsNutstore ? tr('更新应用密码') : tr('更新密码')}
                 value={draft.password}
                 onChange={(e) => setDraft((d) => ({ ...d, password: e.target.value }))}
                 onBlur={saveAdvancedIfChanged}
-                placeholder={hasSavedPassword ? '留空表示继续使用已保存密码' : '请输入完整的密码'}
+                placeholder={hasSavedPassword ? tr('留空表示继续使用已保存密码') : tr('请输入完整的密码')}
                 helperText={hasSavedPassword
-                  ? '留空不会清除旧密码；输入新密码并离开输入框后自动更新。'
-                  : (savedIsNutstore ? '首次配置必须填写完整的坚果云应用密码。' : '首次配置必须填写完整的密码。')}
+                  ? tr('留空不会清除旧密码；输入新密码并离开输入框后自动更新。')
+                  : (savedIsNutstore ? tr('首次配置必须填写完整的坚果云应用密码。') : tr('首次配置必须填写完整的密码。'))}
               />
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                 <Button size="small" variant="outlined" onClick={handlers.onTest} disabled={loading || testing}>
-                  {testing ? '测试中…' : '测试连接'}
+                  {testing ? tr('测试中…') : tr('测试连接')}
                 </Button>
-                <Button size="small" variant="outlined" onClick={handlers.onSwitch} disabled={loading || syncing}>
-                  更换服务器或账号
-                </Button>
+                <Button size="small" variant="outlined" onClick={handlers.onSwitch} disabled={loading || syncing}>{tr('更换服务器或账号')}</Button>
               </Stack>
             </Stack>
           </Box>
@@ -835,12 +793,8 @@ const ManageView = ({
           }}
         >
           <Box>
-            <Typography variant="subtitle2" color="error" sx={{ fontWeight: 600 }}>
-              危险操作
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              这些操作不可恢复，请谨慎使用
-            </Typography>
+            <Typography variant="subtitle2" color="error" sx={{ fontWeight: 600 }}>{tr('危险操作')}</Typography>
+            <Typography variant="caption" color="text.secondary">{tr('这些操作不可恢复，请谨慎使用')}</Typography>
           </Box>
           {showDanger ? <ExpandLessIcon /> : <ExpandMoreIcon />}
         </Box>
@@ -851,10 +805,8 @@ const ManageView = ({
               {isEnabled && (
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                   <Box>
-                    <Typography variant="body2">全量检查同步</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      仅用于修复 manifest 异常，不代表“本机覆盖云端”或“云端覆盖本机”
-                    </Typography>
+                    <Typography variant="body2">{tr('全量检查同步')}</Typography>
+                    <Typography variant="caption" color="text.secondary">{tr('仅用于修复 manifest 异常，不代表“本机覆盖云端”或“云端覆盖本机”')}</Typography>
                   </Box>
                   <Button
                     variant="outlined"
@@ -862,17 +814,13 @@ const ManageView = ({
                     color="warning"
                     onClick={handlers.onForceFull}
                     disabled={syncing}
-                  >
-                    检查
-                  </Button>
+                  >{tr('检查')}</Button>
                 </Box>
               )}
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                 <Box>
-                  <Typography variant="body2">清除所有同步配置和缓存</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    将本地保存的账户、密码和同步缓存全部清空
-                  </Typography>
+                  <Typography variant="body2">{tr('清除所有同步配置和缓存')}</Typography>
+                  <Typography variant="caption" color="text.secondary">{tr('将本地保存的账户、密码和同步缓存全部清空')}</Typography>
                 </Box>
                 <Button
                   variant="outlined"
@@ -880,9 +828,7 @@ const ManageView = ({
                   color="error"
                   onClick={handlers.onClearAll}
                   disabled={loading}
-                >
-                  清除
-                </Button>
+                >{tr('清除')}</Button>
               </Box>
             </Stack>
           </Box>
@@ -951,7 +897,7 @@ const NutcloudSyncSettings = () => {
       }));
     } catch (error) {
       console.error('加载同步状态失败:', error);
-      showError(error, '加载同步状态失败');
+      showError(error, tr('加载同步状态失败'));
     }
   }, [showError]);
 
@@ -990,11 +936,11 @@ const NutcloudSyncSettings = () => {
 
   const ensureFormValid = ({ allowSavedPassword = false } = {}) => {
     if (!draft.username.trim()) {
-      setMessage({ type: 'error', text: '请填写账号' });
+      setMessage({ type: 'error', text: tr('请填写账号') });
       return false;
     }
     if (!draft.password && !(allowSavedPassword && canReuseSavedPassword)) {
-      setMessage({ type: 'error', text: '请填写完整的密码' });
+      setMessage({ type: 'error', text: tr('请填写完整的密码') });
       return false;
     }
     return true;
@@ -1003,7 +949,7 @@ const NutcloudSyncSettings = () => {
   /* ------------- 操作 ------------- */
   const handleTest = async () => {
     if (!draft.username.trim() || (!draft.password && !canReuseSavedPassword)) {
-      const nextMessage = { type: 'error', text: '请先填写账号和完整的密码', scope: 'advanced' };
+      const nextMessage = { type: 'error', text: tr('请先填写账号和完整的密码'), scope: 'advanced' };
       setTestResult(nextMessage);
       if (stage === 'MANAGE') setMessage(nextMessage);
       return false;
@@ -1013,12 +959,12 @@ const NutcloudSyncSettings = () => {
     if (stage === 'MANAGE') setMessage(null);
     try {
       await window.electronAPI.sync.testConnection('Flota-v3', buildConfigPayload(draft, canReuseSavedPassword));
-      const nextMessage = { type: 'success', text: '连接成功', scope: 'advanced' };
+      const nextMessage = { type: 'success', text: tr('连接成功'), scope: 'advanced' };
       setTestResult(nextMessage);
       if (stage === 'MANAGE') setMessage(nextMessage);
       return true;
     } catch (error) {
-      const nextMessage = { type: 'error', text: `连接失败：${error.message}`, scope: 'advanced' };
+      const nextMessage = { type: 'error', text: tr('连接失败：{0}', error.message), scope: 'advanced' };
       setTestResult(nextMessage);
       if (stage === 'MANAGE') setMessage(nextMessage);
       return false;
@@ -1034,10 +980,10 @@ const NutcloudSyncSettings = () => {
     setTestResult(null);
     try {
       await window.electronAPI.sync.saveConfig(buildConfigPayload(draft, canReuseSavedPassword));
-      setMessage({ type: 'success', text: '账户已保存', scope: 'advanced' });
+      setMessage({ type: 'success', text: tr('账户已保存'), scope: 'advanced' });
       await loadStatus();
     } catch (error) {
-      setMessage({ type: 'error', text: `保存失败：${error.message}`, scope: 'advanced' });
+      setMessage({ type: 'error', text: tr('保存失败：{0}', error.message), scope: 'advanced' });
     } finally {
       setLoading(false);
     }
@@ -1053,15 +999,15 @@ const NutcloudSyncSettings = () => {
       await window.electronAPI.sync.switchService('Flota-v3', buildConfigPayload(draft, canReuseSavedPassword));
       setMessage({
         type: 'success',
-        text: switching ? `已切换到 ${getWebdavServerLabel(draft.baseUrl)}` : '同步已恢复',
+        text: switching ? tr('已切换到 {0}', getWebdavServerLabel(draft.baseUrl)) : tr('同步已恢复'),
       });
       setViewMode('auto');
       setTestResult(null);
       await loadStatus();
     } catch (error) {
-      setMessage({ type: 'error', text: `${switching ? '切换' : '恢复'}失败：${error.message}` });
+      setMessage({ type: 'error', text: tr('{0}失败：{1}', switching ? tr('切换') : tr('恢复'), error.message) });
       // 恢复过程中失败（多半是密码错），把测试结果重置为错误，让 wizard 回到验证步骤
-      setTestResult({ type: 'error', text: `连接被拒绝：${error.message}` });
+      setTestResult({ type: 'error', text: tr('连接被拒绝：{0}', error.message) });
     } finally {
       setSaving(false);
       setLoading(false);
@@ -1081,10 +1027,10 @@ const NutcloudSyncSettings = () => {
     setMessage(null);
     try {
       await window.electronAPI.sync.disable();
-      setMessage({ type: 'success', text: '同步已停用，账户和应用密码仍会保留' });
+      setMessage({ type: 'success', text: tr('同步已停用，账户和应用密码仍会保留') });
       await loadStatus();
     } catch (error) {
-      setMessage({ type: 'error', text: `停用失败：${error.message}` });
+      setMessage({ type: 'error', text: tr('停用失败：{0}', error.message) });
     } finally {
       setLoading(false);
     }
@@ -1099,12 +1045,12 @@ const NutcloudSyncSettings = () => {
         await window.electronAPI.sync.disable();
       }
       await window.electronAPI.sync.disconnect();
-      setMessage({ type: 'success', text: '账户已断开' });
+      setMessage({ type: 'success', text: tr('账户已断开') });
       setSyncStatus(null);
       setDraft(createEmptyDraft());
       setViewMode('auto');
     } catch (error) {
-      setMessage({ type: 'error', text: `断开失败：${error.message}` });
+      setMessage({ type: 'error', text: tr('断开失败：{0}', error.message) });
     } finally {
       setLoading(false);
     }
@@ -1116,17 +1062,17 @@ const NutcloudSyncSettings = () => {
     try {
       const result = await window.electronAPI.sync.manualSync();
       if (result?.offline) {
-        setMessage({ type: 'info', text: '内容已保存在本机，联网后会自动重试同步' });
+        setMessage({ type: 'info', text: tr('内容已保存在本机，联网后会自动重试同步') });
         return;
       }
       requireSyncSuccess(result);
       setMessage({
         type: 'success',
-        text: `同步完成：上传 ${result.uploaded || 0}，下载 ${result.downloaded || 0}，跳过 ${result.skipped || 0}`,
+        text: tr('同步完成：上传 {0}，下载 {1}，跳过 {2}', result.uploaded || 0, result.downloaded || 0, result.skipped || 0),
       });
       await loadStatus({ keepPassword: true });
     } catch (error) {
-      setMessage({ type: 'error', text: `同步失败：${error.message}` });
+      setMessage({ type: 'error', text: tr('同步失败：{0}', error.message) });
     } finally {
       setSyncing(false);
     }
@@ -1140,11 +1086,11 @@ const NutcloudSyncSettings = () => {
       const result = requireSyncSuccess(await window.electronAPI.sync.forceFullSync());
       setMessage({
         type: 'success',
-        text: `全量检查已完成：上传 ${result.uploaded || 0}`,
+        text: tr('全量检查已完成：上传 {0}', result.uploaded || 0),
       });
       await loadStatus({ keepPassword: true });
     } catch (error) {
-      setMessage({ type: 'error', text: `全量检查同步失败：${error.message}` });
+      setMessage({ type: 'error', text: tr('全量检查同步失败：{0}', error.message) });
     } finally {
       setSyncing(false);
     }
@@ -1153,48 +1099,48 @@ const NutcloudSyncSettings = () => {
   const handleToggleAutoSync = async (enabled) => {
     try {
       await window.electronAPI.sync.toggleAutoSync(enabled);
-      setMessage({ type: 'success', text: `自动同步已${enabled ? '启用' : '关闭'}` });
+      setMessage({ type: 'success', text: tr('自动同步已{0}', enabled ? tr('启用') : tr('关闭')) });
       await loadStatus({ keepPassword: true });
     } catch (error) {
-      setMessage({ type: 'error', text: `切换失败：${error.message}` });
+      setMessage({ type: 'error', text: tr('切换失败：{0}', error.message) });
     }
   };
 
   const handleSetInterval = async (minutes) => {
     try {
       await window.electronAPI.sync.setAutoSyncInterval(minutes);
-      setMessage({ type: 'success', text: `同步频率已更新为每 ${minutes} 分钟` });
+      setMessage({ type: 'success', text: tr('同步频率已更新为每 {0} 分钟', minutes) });
       await loadStatus({ keepPassword: true });
     } catch (error) {
-      setMessage({ type: 'error', text: `设置失败：${error.message}` });
+      setMessage({ type: 'error', text: tr('设置失败：{0}', error.message) });
     }
   };
 
   const handleCleanup = async () => {
     if (!window.electronAPI?.sync?.cleanupUnusedImages) {
-      setMessage({ type: 'error', text: '清理功能不可用' });
+      setMessage({ type: 'error', text: tr('清理功能不可用') });
       return;
     }
     try {
       setCleaningImages(true);
       const statsResult = await window.electronAPI.sync.getUnusedImagesStats(retentionDays);
       if (!statsResult.success) {
-        setMessage({ type: 'error', text: statsResult.error || '获取统计信息失败' });
+        setMessage({ type: 'error', text: statsResult.error || tr('获取统计信息失败') });
         return;
       }
       const { orphanedCount, totalSizeMB, blocked } = statsResult.data;
       if (blocked) {
-        setMessage({ type: 'info', text: '你有上锁的笔记或密码箱，应用看不到里面用了哪些图片，为避免误删不会清理' });
+        setMessage({ type: 'info', text: tr('你有上锁的笔记或密码箱，应用看不到里面用了哪些图片，为避免误删不会清理') });
         return;
       }
       if (orphanedCount === 0) {
-        setMessage({ type: 'info', text: '没有需要清理的未引用图片' });
+        setMessage({ type: 'info', text: tr('没有需要清理的未引用图片') });
         return;
       }
       setCleanupStats({ orphanedCount, totalSizeMB });
       setShowCleanupDialog(true);
     } catch (error) {
-      showError(error, '清理图片失败');
+      showError(error, tr('清理图片失败'));
     } finally {
       setCleaningImages(false);
     }
@@ -1209,13 +1155,13 @@ const NutcloudSyncSettings = () => {
         const sizeMB = (result.data.totalSize / 1024 / 1024).toFixed(2);
         setMessage({
           type: 'success',
-          text: `已清理 ${result.data.deletedCount} 个文件，释放 ${sizeMB} MB`,
+          text: tr('已清理 {0} 个文件，释放 {1} MB', result.data.deletedCount, sizeMB),
         });
       } else {
-        setMessage({ type: 'error', text: result.error || '清理失败' });
+        setMessage({ type: 'error', text: result.error || tr('清理失败') });
       }
     } catch (error) {
-      showError(error, '清理图片失败');
+      showError(error, tr('清理图片失败'));
     } finally {
       setCleaningImages(false);
     }
@@ -1226,7 +1172,7 @@ const NutcloudSyncSettings = () => {
     setLoading(true);
     try {
       await window.electronAPI.sync.clearAll();
-      setMessage({ type: 'success', text: '所有配置和缓存已清除，请重新配置' });
+      setMessage({ type: 'success', text: tr('所有配置和缓存已清除，请重新配置') });
       setSyncStatus(null);
       setDraft(createEmptyDraft());
       setTestResult(null);
@@ -1234,7 +1180,7 @@ const NutcloudSyncSettings = () => {
       // 主动刷新一次，确保 stage 落回 EMPTY
       await loadStatus();
     } catch (error) {
-      setMessage({ type: 'error', text: `清除失败：${error.message}` });
+      setMessage({ type: 'error', text: tr('清除失败：{0}', error.message) });
     } finally {
       setLoading(false);
     }
@@ -1245,13 +1191,11 @@ const NutcloudSyncSettings = () => {
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
         <Box>
-          <Typography variant="h6">WebDAV 同步</Typography>
-          <Typography variant="caption" color="text.secondary">
-            坚果云或自建 WebDAV
-          </Typography>
+          <Typography variant="h6">{tr('WebDAV 同步')}</Typography>
+          <Typography variant="caption" color="text.secondary">{tr('坚果云或自建 WebDAV')}</Typography>
         </Box>
         {isNutstoreUrl(syncStatus?.config?.baseUrl || draft.baseUrl) && (
-          <Tooltip title="查看坚果云帮助">
+          <Tooltip title={tr('查看坚果云帮助')}>
             <IconButton
               size="small"
               component="a"
@@ -1276,9 +1220,7 @@ const NutcloudSyncSettings = () => {
                 color="inherit"
                 size="small"
                 onClick={() => setClearAllDialog(true)}
-              >
-                清除残留配置
-              </Button>
+              >{tr('清除残留配置')}</Button>
             ) : null
           }
         >
@@ -1308,14 +1250,9 @@ const NutcloudSyncSettings = () => {
               severity="info"
               sx={spacing.mb2}
               action={
-                <Button color="inherit" size="small" onClick={() => setClearAllDialog(true)}>
-                  清除残留配置
-                </Button>
+                <Button color="inherit" size="small" onClick={() => setClearAllDialog(true)}>{tr('清除残留配置')}</Button>
               }
-            >
-              检测到本地仍保留上次的同步配置（账号：{syncStatus?.config?.username}）。
-              如果要彻底重新配置，请先清除残留。
-            </Alert>
+            >{tr('检测到本地仍保留上次的同步配置（账号：{0}）。 如果要彻底重新配置，请先清除残留。', syncStatus?.config?.username)}</Alert>
           )}
           <SetupWizard
             draft={draft}
@@ -1366,67 +1303,49 @@ const NutcloudSyncSettings = () => {
 
       {/* ------------ 弹窗 ------------ */}
       <Dialog open={showCleanupDialog} onClose={() => setShowCleanupDialog(false)}>
-        <DialogTitle>清理未引用图片</DialogTitle>
+        <DialogTitle>{tr('清理未引用图片')}</DialogTitle>
         <DialogContent>
-          <Typography>
-            发现 {cleanupStats.orphanedCount} 个未引用图片，共 {cleanupStats.totalSizeMB.toFixed(2)} MB
-            {retentionDays > 0 && `，超过 ${retentionDays} 天未被使用`}
+          <Typography>{tr('发现 {0} 个未引用图片，共 {1} MB', cleanupStats.orphanedCount, cleanupStats.totalSizeMB.toFixed(2))}{retentionDays > 0 && tr('，超过 {0} 天未被使用', retentionDays)}
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-            此操作不可恢复，确定继续吗？
-          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>{tr('此操作不可恢复，确定继续吗？')}</Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setShowCleanupDialog(false)}>取消</Button>
-          <Button onClick={handleConfirmCleanup} variant="contained" color="error">
-            确认删除
-          </Button>
+          <Button onClick={() => setShowCleanupDialog(false)}>{tr('取消')}</Button>
+          <Button onClick={handleConfirmCleanup} variant="contained" color="error">{tr('确认删除')}</Button>
         </DialogActions>
       </Dialog>
 
       <Dialog open={forceFullSyncDialog} onClose={() => setForceFullSyncDialog(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>确认全量检查同步</DialogTitle>
+        <DialogTitle>{tr('确认全量检查同步')}</DialogTitle>
         <DialogContent>
-          <DialogContentText>
-            将重新读取本地全部正文，并与云端进行比较和同步。保留现有同步基线和云端索引；检查期间的并发修改仍受保护。
-          </DialogContentText>
+          <DialogContentText>{tr('将重新读取本地全部正文，并与云端进行比较和同步。保留现有同步基线和云端索引；检查期间的并发修改仍受保护。')}</DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setForceFullSyncDialog(false)}>取消</Button>
-          <Button onClick={confirmForceFullSync} variant="contained" color="warning">
-            确认检查
-          </Button>
+          <Button onClick={() => setForceFullSyncDialog(false)}>{tr('取消')}</Button>
+          <Button onClick={confirmForceFullSync} variant="contained" color="warning">{tr('确认检查')}</Button>
         </DialogActions>
       </Dialog>
 
       <Dialog open={clearAllDialog} onClose={() => setClearAllDialog(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>确认清除全部配置</DialogTitle>
+        <DialogTitle>{tr('确认清除全部配置')}</DialogTitle>
         <DialogContent>
-          <DialogContentText>
-            将清除本地保存的账户、密码和同步缓存，下次需要重新配置。是否继续？
-          </DialogContentText>
+          <DialogContentText>{tr('将清除本地保存的账户、密码和同步缓存，下次需要重新配置。是否继续？')}</DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setClearAllDialog(false)}>取消</Button>
-          <Button onClick={confirmClearAll} variant="contained" color="error">
-            确认清除
-          </Button>
+          <Button onClick={() => setClearAllDialog(false)}>{tr('取消')}</Button>
+          <Button onClick={confirmClearAll} variant="contained" color="error">{tr('确认清除')}</Button>
         </DialogActions>
       </Dialog>
 
       <Dialog open={showDisconnectDialog} onClose={() => setShowDisconnectDialog(false)}>
-        <DialogTitle>断开同步账户</DialogTitle>
+        <DialogTitle>{tr('断开同步账户')}</DialogTitle>
         <DialogContent>
-          <Typography>断开后将停止同步并清除已保存的密码。</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-            本地数据不会受到影响，下次仍可重新配置。
-          </Typography>
+          <Typography>{tr('断开后将停止同步并清除已保存的密码。')}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>{tr('本地数据不会受到影响，下次仍可重新配置。')}</Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setShowDisconnectDialog(false)}>取消</Button>
-          <Button onClick={handleConfirmDisconnect} variant="contained" color="error">
-            确认断开
-          </Button>
+          <Button onClick={() => setShowDisconnectDialog(false)}>{tr('取消')}</Button>
+          <Button onClick={handleConfirmDisconnect} variant="contained" color="error">{tr('确认断开')}</Button>
         </DialogActions>
       </Dialog>
     </Box>

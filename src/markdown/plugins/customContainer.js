@@ -12,6 +12,7 @@
  * :::
  */
 
+import { tr } from '../../utils/tr.mjs'
 import markdownItContainer from 'markdown-it-container'
 import { CALLOUT_TYPES } from '../calloutConfig.js'
 
@@ -64,7 +65,7 @@ export default function customContainerPlugin(md, options = {}) {
       const match = info.match(/^details\s*(.*)$/)
       
       if (token.nesting === 1) {
-        const title = match && match[1] ? match[1] : '详情'
+        const title = match && match[1] ? match[1] : tr('详情')
         const typeConfig = allTypes.details || { icon: '📋', color: '#6b7280' }
         return `<details class="${className} ${className}-details">
   <summary class="${className}-header">

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Box, ButtonBase, Checkbox, InputBase, Popover, Tooltip, Typography, alpha } from '@mui/material'
 import {
@@ -16,7 +17,7 @@ import { extractFollowUps, followUpToTodo } from '../../utils/followUps.mjs'
 import { lastTopWords, scheduleTopWords } from '../../utils/topWords.mjs'
 import { notifyError } from '../../utils/notify'
 import { formatRelativeNoteTime, parseNoteDate } from '../../utils/noteDateUtils'
-import { zhCN as dateFnsZhCN } from 'date-fns/locale/zh-CN'
+import { dateLocale } from '../../utils/dateLocale'
 import { pluginDisplayName } from '../plugins/pluginUtils'
 
 // ---------- 卡片外壳：细边框、无投影；标题是小号灰字，数字才是主角 ----------
@@ -62,7 +63,7 @@ function HomeCardMoreButton({ items, overlay, open, onOpenChange }) {
           : { width: 0, overflow: 'hidden', flexShrink: 0, ml: '-7px', transition: 'opacity 140ms ease, width 140ms ease, margin-left 140ms ease' }),
       }}
     >
-      <PanelIconButton title="更多" size="sm" onClick={(event) => setMenu({ el: event.currentTarget })}>
+      <PanelIconButton title={tr('更多')} size="sm" onClick={(event) => setMenu({ el: event.currentTarget })}>
         <MoreHorizRounded />
       </PanelIconButton>
       <AppContextMenu anchor={anchor} onClose={() => setMenu(null)} items={items} />
@@ -138,10 +139,10 @@ const localDateKey = (date = new Date()) => (
 /** 秒数 → 「1 小时 25 分」 */
 const formatDuration = (seconds = 0) => {
   const minutes = Math.round((Number(seconds) || 0) / 60)
-  if (minutes < 60) return `${minutes} 分钟`
+  if (minutes < 60) return tr('{0} 分钟', minutes)
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
-  return rest ? `${hours} 小时 ${rest} 分` : `${hours} 小时`
+  return rest ? tr('{0} 小时 {1} 分', hours, rest) : tr('{0} 小时', hours)
 }
 
 /** 进入待办的专注模式；传入待办时直接开始计时 */
@@ -158,13 +159,13 @@ export function TodoRateCard({ stats, onOpen }) {
   const rate = Number.isFinite(stats.todayCompletionRate) ? stats.todayCompletionRate : null
   const workload = stats.todayWorkload || 0
   const done = stats.todayCompleted || 0
-  const caption = workload === 0 ? '今天还没有待办' : done >= workload ? '今天的都完成了' : `还差 ${workload - done} 项`
+  const caption = workload === 0 ? tr('今天还没有待办') : done >= workload ? tr('今天的都完成了') : tr('还差 {0} 项', workload - done)
   return (
-    <HomeCard icon={CheckCircle} title="待办完成率" onOpen={onOpen}>
+    <HomeCard icon={CheckCircle} title={tr('待办完成率')} onOpen={onOpen}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
         <WaveOrb percent={rate} size={96} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>今天</Typography>
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{tr('今天')}</Typography>
           <Typography sx={{ fontSize: 22, fontWeight: 650, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums', lineHeight: 1.3 }}>
             {done}<Box component="span" sx={{ fontSize: 15, color: 'text.secondary', fontWeight: 500 }}> / {workload}</Box>
           </Typography>
@@ -172,8 +173,8 @@ export function TodoRateCard({ stats, onOpen }) {
         </Box>
       </Box>
       <Rows>
-        <StatRow label="按时完成率" value={stats.completedWithDueDate > 0 ? `${stats.onTimeRate || 0}%` : '—'} />
-        <StatRow label="待完成" value={stats.pending || 0} />
+        <StatRow label={tr('按时完成率')} value={stats.completedWithDueDate > 0 ? `${stats.onTimeRate || 0}%` : '—'} />
+        <StatRow label={tr('待完成')} value={stats.pending || 0} />
       </Rows>
     </HomeCard>
   )
@@ -182,8 +183,8 @@ export function TodoRateCard({ stats, onOpen }) {
 export function OverdueCard({ stats, onOpen }) {
   const overdue = stats.overdue || 0
   return (
-    <HomeCard icon={Warning} title="逾期待办" onOpen={onOpen}>
-      <BigNumber value={overdue} unit={overdue > 0 ? '项需要处理' : '没有逾期'} color={overdue > 0 ? 'error.main' : 'text.primary'} />
+    <HomeCard icon={Warning} title={tr('逾期待办')} onOpen={onOpen}>
+      <BigNumber value={overdue} unit={overdue > 0 ? tr('项需要处理') : tr('没有逾期')} color={overdue > 0 ? 'error.main' : 'text.primary'} />
     </HomeCard>
   )
 }
@@ -229,7 +230,7 @@ export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }) {
     try {
       await toggleTodoComplete(todo.id)
     } catch (error) {
-      notifyError(error.message || '操作失败')
+      notifyError(error.message || tr('操作失败'))
     }
     // 留一下划线的完成效果再移出列表
     setTimeout(() => {
@@ -248,7 +249,7 @@ export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }) {
       load()
       onChanged?.()
     } catch (error) {
-      notifyError(error.message || '添加失败')
+      notifyError(error.message || tr('添加失败'))
     }
   }
 
@@ -266,13 +267,13 @@ export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }) {
       <Box key={todo.id} onClick={stop}
         sx={{ display: 'flex', alignItems: 'center', minHeight: 34, borderRadius: 1, pr: 1, position: 'relative', '&:hover': { bgcolor: 'action.hover' }, '&:hover .focus-button, & .focus-button:focus-visible': { opacity: 1 }, '&:hover .due-label, &:has(.focus-button:focus-visible) .due-label': { opacity: 0 } }}>
         <Checkbox size="small" checked={checked} disabled={checked} onChange={() => complete(todo)}
-          inputProps={{ 'aria-label': `完成「${todo.content}」` }} sx={{ p: 0.75 }} />
+          inputProps={{ 'aria-label': tr('完成「{0}」', todo.content) }} sx={{ p: 0.75 }} />
         <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 14, color: checked ? 'text.disabled' : 'text.primary', textDecoration: checked ? 'line-through' : 'none' }}>
           {todo.content}
         </Typography>
         {/* 日期与卡片右边对齐；悬停时「开始专注」顶替它 */}
         {due && <Typography className="due-label" sx={{ fontSize: 12, ml: 1, transition: 'opacity 140ms ease', color: todo.overdue ? 'error.main' : 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{due}</Typography>}
-        <PanelIconButton title="开始专注" size="sm" className="focus-button" aria-label={`专注「${todo.content}」`} onClick={() => startFocus(todo)}
+        <PanelIconButton title={tr('开始专注')} size="sm" className="focus-button" aria-label={tr('专注「{0}」', todo.content)} onClick={() => startFocus(todo)}
           sx={{ position: 'absolute', right: 4, opacity: 0 }}>
           <PlayArrowRounded />
         </PanelIconButton>
@@ -281,26 +282,22 @@ export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }) {
   }
 
   return (
-    <HomeCard icon={Today} title="今日待办" meta={todayItems.length || null} onOpen={onOpen}>
-      {items && !todayItems.length && <Typography sx={{ fontSize: 14, color: 'text.secondary', pb: 1 }}>今天没有待办</Typography>}
+    <HomeCard icon={Today} title={tr('今日待办')} meta={todayItems.length || null} onOpen={onOpen}>
+      {items && !todayItems.length && <Typography sx={{ fontSize: 14, color: 'text.secondary', pb: 1 }}>{tr('今天没有待办')}</Typography>}
       <Box sx={{ mx: -1 }}>
         {visibleToday.map(renderRow)}
         {visibleOverdue.length > 0 && (
-          <Typography sx={{ px: 1, pt: visibleToday.length ? 1 : 0, pb: 0.25, fontSize: 12, fontWeight: 600, color: 'error.main' }}>
-            已逾期 {overdueItems.length}
-          </Typography>
+          <Typography sx={{ px: 1, pt: visibleToday.length ? 1 : 0, pb: 0.25, fontSize: 12, fontWeight: 600, color: 'error.main' }}>{tr('已逾期 {0}', overdueItems.length)}</Typography>
         )}
         {visibleOverdue.map(renderRow)}
       </Box>
       {more > 0 && (
-        <ButtonBase onClick={(event) => { stop(event); onOpen() }} sx={{ mt: 0.5, fontSize: 13, color: 'text.secondary', borderRadius: 1, '&:hover': { color: 'text.primary' } }}>
-          还有 {more} 项
-        </ButtonBase>
+        <ButtonBase onClick={(event) => { stop(event); onOpen() }} sx={{ mt: 0.5, fontSize: 13, color: 'text.secondary', borderRadius: 1, '&:hover': { color: 'text.primary' } }}>{tr('还有 {0} 项', more)}</ButtonBase>
       )}
       <Box onClick={stop} sx={(theme) => ({ mt: 1, pt: 1, borderTop: `1px solid ${theme.palette.divider}` })}>
-        <InputBase data-draft fullWidth value={draft} placeholder="＋ 添加今天的待办" onChange={(event) => setDraft(event.target.value)}
+        <InputBase data-draft fullWidth value={draft} placeholder={tr('＋ 添加今天的待办')} onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) add() }}
-          inputProps={{ 'aria-label': '添加今天的待办' }} sx={{ fontSize: 14, py: 0.25 }} />
+          inputProps={{ 'aria-label': tr('添加今天的待办') }} sx={{ fontSize: 14, py: 0.25 }} />
       </Box>
     </HomeCard>
   )
@@ -318,17 +315,16 @@ export function FocusCard({ stats, onOpen }) {
     }
   }
   return (
-    <HomeCard icon={TrendingUp} title="专注时长" onOpen={onOpen}
+    <HomeCard icon={TrendingUp} title={tr('专注时长')} onOpen={onOpen}
       action={(
         <ButtonBase onClick={begin} sx={(theme) => ({ height: 26, px: 1.25, borderRadius: 1, fontSize: 12.5, fontWeight: 600, color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1), '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.16) } })}>
-          <PlayArrowRounded sx={{ fontSize: 16, mr: 0.25 }} />开始专注
-        </ButtonBase>
+          <PlayArrowRounded sx={{ fontSize: 16, mr: 0.25 }} />{tr('开始专注')}</ButtonBase>
       )}>
-      <BigNumber value={formatDuration(stats.todayFocusTime)} unit="今天" />
+      <BigNumber value={formatDuration(stats.todayFocusTime)} unit={tr('今天')} />
       <Rows>
-        <StatRow label="本周" value={formatDuration(stats.weekFocusTime)} />
-        <StatRow label="本月" value={formatDuration(stats.monthFocusTime)} />
-        <StatRow label="累计" value={formatDuration(stats.totalFocusTime)} />
+        <StatRow label={tr('本周')} value={formatDuration(stats.weekFocusTime)} />
+        <StatRow label={tr('本月')} value={formatDuration(stats.monthFocusTime)} />
+        <StatRow label={tr('累计')} value={formatDuration(stats.totalFocusTime)} />
       </Rows>
     </HomeCard>
   )
@@ -358,11 +354,11 @@ export function RecentNotesCard({ onOpen }) {
     .sort((a, b) => (parseNoteDate(b.updated_at)?.getTime() || 0) - (parseNoteDate(a.updated_at)?.getTime() || 0))
     .slice(0, 5), [notes])
   return (
-    <HomeCard icon={Notes} title="最近笔记" onOpen={onOpen}>
-      {!recent.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>还没有笔记</Typography>}
+    <HomeCard icon={Notes} title={tr('最近笔记')} onOpen={onOpen}>
+      {!recent.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{tr('还没有笔记')}</Typography>}
       <Box sx={{ mx: -1 }}>
         {recent.map((note) => (
-          <NoteLink key={note.id} note={note} meta={formatRelativeNoteTime(note.updated_at || note.created_at, { locale: dateFnsZhCN })} />
+          <NoteLink key={note.id} note={note} meta={formatRelativeNoteTime(note.updated_at || note.created_at, { locale: dateLocale })} />
         ))}
       </Box>
     </HomeCard>
@@ -371,17 +367,17 @@ export function RecentNotesCard({ onOpen }) {
 
 export function NotesOverviewCard({ noteStats, onOpen }) {
   return (
-    <HomeCard icon={Notes} title="笔记概览" onOpen={onOpen}>
-      <BigNumber value={noteStats.active} unit="篇笔记" />
+    <HomeCard icon={Notes} title={tr('笔记概览')} onOpen={onOpen}>
+      <BigNumber value={noteStats.active} unit={tr('篇笔记')} />
       <Rows>
-        <StatRow label="置顶" value={noteStats.pinned} />
-        <StatRow label="回收站" value={noteStats.deleted} />
+        <StatRow label={tr('置顶')} value={noteStats.pinned} />
+        <StatRow label={tr('回收站')} value={noteStats.deleted} />
       </Rows>
     </HomeCard>
   )
 }
 
-const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
+const WEEKDAYS = [tr('日'), tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六')]
 
 const HEAT_CELL = 14
 const HEAT_GAP = 3
@@ -418,12 +414,12 @@ export function HeatmapCard({ days, notes, onOpen }) {
   }, [picked, notes])
 
   return (
-    <HomeCard icon={CalendarMonth} title="笔记热力图" meta={`近 ${weeks} 周 ${total} 次编辑`} onOpen={onOpen}>
+    <HomeCard icon={CalendarMonth} title={tr('笔记热力图')} meta={tr('近 {0} 周 {1} 次编辑', weeks, total)} onOpen={onOpen}>
       <Box ref={gridRef} onClick={stop}
         sx={{ display: 'grid', gridTemplateColumns: `repeat(${weeks}, ${HEAT_CELL}px)`, gridTemplateRows: `repeat(7, ${HEAT_CELL}px)`, gridAutoFlow: 'column', gap: `${HEAT_GAP}px`, justifyContent: 'space-between' }}>
         {cells.map((day, index) => (day ? (
-          <Tooltip key={day.date} title={`${day.date} · ${day.count} 次编辑`} placement="top" disableInteractive>
-            <Box component="button" aria-label={`${day.date}，${day.count} 次编辑`} onClick={(event) => setPicked({ el: event.currentTarget, day })}
+          <Tooltip key={day.date} title={tr('{0} · {1} 次编辑', day.date, day.count)} placement="top" disableInteractive>
+            <Box component="button" aria-label={tr('{0}，{1} 次编辑', day.date, day.count)} onClick={(event) => setPicked({ el: event.currentTarget, day })}
               sx={(theme) => ({
                 width: HEAT_CELL, height: HEAT_CELL, p: 0, border: 0, borderRadius: '3px', cursor: 'pointer',
                 bgcolor: day.count === 0
@@ -438,18 +434,16 @@ export function HeatmapCard({ days, notes, onOpen }) {
       </Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
         <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>{shown[0] ? `${Number(shown[0].date.slice(5, 7))}/${Number(shown[0].date.slice(8))}` : ''}</Typography>
-        <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>今天</Typography>
+        <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>{tr('今天')}</Typography>
       </Box>
       <Popover open={Boolean(picked)} anchorEl={picked?.el} onClose={() => setPicked(null)} onClick={stop}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} transformOrigin={{ vertical: 'top', horizontal: 'center' }}
         slotProps={{ paper: { sx: { width: 280, p: 1, borderRadius: 1.5 } } }}>
         {picked && (
           <>
-            <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', px: 1, pt: 0.5, pb: 0.75 }}>
-              {Number(picked.day.date.slice(5, 7))} 月 {Number(picked.day.date.slice(8))} 日 周{WEEKDAYS[new Date(`${picked.day.date}T00:00:00`).getDay()]} · {picked.day.count} 次编辑
-            </Typography>
+            <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', px: 1, pt: 0.5, pb: 0.75 }}>{tr('{0} 月 {1} 日 周{2} · {3} 次编辑', Number(picked.day.date.slice(5, 7)), Number(picked.day.date.slice(8)), WEEKDAYS[new Date(`${picked.day.date}T00:00:00`).getDay()], picked.day.count)}</Typography>
             {notesOfDay.map((note) => <NoteLink key={note.id} note={note} />)}
-            {!notesOfDay.length && <Typography sx={{ fontSize: 13, color: 'text.secondary', px: 1, pb: 0.75 }}>这天编辑过的笔记已删除，或之后又被修改过</Typography>}
+            {!notesOfDay.length && <Typography sx={{ fontSize: 13, color: 'text.secondary', px: 1, pb: 0.75 }}>{tr('这天编辑过的笔记已删除，或之后又被修改过')}</Typography>}
           </>
         )}
       </Popover>
@@ -467,8 +461,8 @@ export function TopWordsCard({ onOpen }) {
     useStore.getState().openNoteSearch(word)
   }
   return (
-    <HomeCard icon={Tag} title="高频词" onOpen={onOpen}>
-      {!words.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>笔记还不够多</Typography>}
+    <HomeCard icon={Tag} title={tr('高频词')} onOpen={onOpen}>
+      {!words.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{tr('笔记还不够多')}</Typography>}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px' }}>
         {words.slice(0, 12).map((item, index) => (
           <ButtonBase key={item.word} onClick={(event) => search(event, item.word)}
@@ -484,15 +478,15 @@ export function TopWordsCard({ onOpen }) {
 
 export function PluginsCard({ plugins, onOpen }) {
   return (
-    <HomeCard icon={Extension} title="插件" meta={plugins.length || null} onOpen={onOpen}>
-      {!plugins.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>还没有安装插件</Typography>}
+    <HomeCard icon={Extension} title={tr('插件')} meta={plugins.length || null} onOpen={onOpen}>
+      {!plugins.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{tr('还没有安装插件')}</Typography>}
       {plugins.slice(0, 5).map((plugin) => (
         <Box key={plugin.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
           <Box sx={{ width: 6, height: 6, borderRadius: 99, flexShrink: 0, bgcolor: plugin.enabled === false ? 'text.disabled' : 'success.main' }} />
           <Typography noWrap sx={{ fontSize: 14, flex: 1, minWidth: 0 }}>{pluginDisplayName(plugin)}</Typography>
         </Box>
       ))}
-      {plugins.length > 5 && <Typography sx={{ fontSize: 13, color: 'text.secondary', pt: 0.5 }}>还有 {plugins.length - 5} 个</Typography>}
+      {plugins.length > 5 && <Typography sx={{ fontSize: 13, color: 'text.secondary', pt: 0.5 }}>{tr('还有 {0} 个', plugins.length - 5)}</Typography>}
     </HomeCard>
   )
 }
@@ -512,7 +506,7 @@ export function QuickNoteCard() {
     setSaving(true)
     const result = await useStore.getState().createNote({ content, selectAfterCreate: false })
     setSaving(false)
-    if (!result?.success) return notifyError(result?.error || '保存失败')
+    if (!result?.success) return notifyError(result?.error || tr('保存失败'))
     setDraft('')
     setSaved(result.data)
     const hint = detectTaskHint(content)
@@ -532,28 +526,28 @@ export function QuickNoteCard() {
     const { text, note, hint } = suggestion
     setSuggestion(null)
     try {
-      await createTodo({ content: text, description: `[来源笔记](app://note/${encodeURIComponent(note.sync_id || note.id)})`, due_date: hint.dueDate })
+      await createTodo({ content: text, description: tr('[来源笔记](app://note/{0})', encodeURIComponent(note.sync_id || note.id)), due_date: hint.dueDate })
     } catch (error) {
-      notifyError(error?.message || '建待办失败')
+      notifyError(error?.message || tr('建待办失败'))
     }
   }
   return (
-    <HomeCard icon={EditNote} title="快速记录" meta={saved ? (
-      <ButtonBase onClick={() => openNote(saved)} sx={{ fontSize: 12, color: 'success.main', borderRadius: 1 }}>已保存 · 打开</ButtonBase>
+    <HomeCard icon={EditNote} title={tr('快速记录')} meta={saved ? (
+      <ButtonBase onClick={() => openNote(saved)} sx={{ fontSize: 12, color: 'success.main', borderRadius: 1 }}>{tr('已保存 · 打开')}</ButtonBase>
     ) : null}>
       <Box onClick={stop} sx={(theme) => ({
         borderRadius: 1.5, px: 1.25, py: 0.75, bgcolor: alpha(theme.palette.background.paper, theme.palette.mode === 'dark' ? 0.06 : 0.7),
         border: `1px solid ${theme.palette.divider}`, transition: 'border-color 150ms ease, box-shadow 150ms ease',
         '&:focus-within': { borderColor: alpha(theme.palette.primary.main, 0.55), boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.1)}` },
       })}>
-        <InputBase data-draft fullWidth multiline minRows={2} maxRows={8} value={draft} placeholder="记下一个想法…"
+        <InputBase data-draft fullWidth multiline minRows={2} maxRows={8} value={draft} placeholder={tr('记下一个想法…')}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) { event.preventDefault(); save() }
           }}
-          inputProps={{ 'aria-label': '快速记录' }} sx={{ fontSize: 14, lineHeight: 1.6 }} />
+          inputProps={{ 'aria-label': tr('快速记录') }} sx={{ fontSize: 14, lineHeight: 1.6 }} />
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 0.5 }}>
-          <Typography sx={{ fontSize: 11.5, color: 'text.disabled' }}>{navigator.platform?.includes('Mac') ? '⌘' : 'Ctrl'} + Enter 保存</Typography>
+          <Typography sx={{ fontSize: 11.5, color: 'text.disabled' }}>{navigator.platform?.includes('Mac') ? '⌘' : 'Ctrl'}{' '}{tr('+ Enter 保存')}</Typography>
           <ButtonBase onClick={save} disabled={!draft.trim() || saving}
             sx={(theme) => ({
               height: 26, px: 1.25, borderRadius: 1, fontSize: 12.5, fontWeight: 600,
@@ -561,22 +555,22 @@ export function QuickNoteCard() {
               bgcolor: draft.trim() ? 'primary.main' : alpha(theme.palette.text.primary, 0.06),
               transition: 'background-color 150ms ease',
             })}>
-            {saving ? '保存中…' : '保存为笔记'}
+            {saving ? tr('保存中…') : tr('保存为笔记')}
           </ButtonBase>
         </Box>
       </Box>
       {suggestion && (
         <Box onClick={stop} sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, px: 0.25 }}>
-          <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'text.secondary' }}>像是待办 · {suggestion.hint.label}</Typography>
-          <ButtonBase onClick={convert} sx={{ flexShrink: 0, px: 0.75, height: 24, borderRadius: 1, fontSize: 12.5, fontWeight: 600, color: 'primary.main' }}>转为待办</ButtonBase>
-          <ButtonBase onClick={() => setSuggestion(null)} sx={{ flexShrink: 0, px: 0.75, height: 24, borderRadius: 1, fontSize: 12.5, color: 'text.secondary' }}>不用</ButtonBase>
+          <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'text.secondary' }}>{tr('像是待办 · {0}', suggestion.hint.label)}</Typography>
+          <ButtonBase onClick={convert} sx={{ flexShrink: 0, px: 0.75, height: 24, borderRadius: 1, fontSize: 12.5, fontWeight: 600, color: 'primary.main' }}>{tr('转为待办')}</ButtonBase>
+          <ButtonBase onClick={() => setSuggestion(null)} sx={{ flexShrink: 0, px: 0.75, height: 24, borderRadius: 1, fontSize: 12.5, color: 'text.secondary' }}>{tr('不用')}</ButtonBase>
         </Box>
       )}
     </HomeCard>
   )
 }
 
-const WEEKDAY_SHORT = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const WEEKDAY_SHORT = [tr('周日'), tr('周一'), tr('周二'), tr('周三'), tr('周四'), tr('周五'), tr('周六')]
 
 /** 未来 7 天：按天列出即将到期的待办，提前看到这周要做什么 */
 export function UpcomingCard({ onOpen, refreshKey = 0 }) {
@@ -603,21 +597,21 @@ export function UpcomingCard({ onOpen, refreshKey = 0 }) {
   const total = (groups || []).reduce((sum, [, list]) => sum + list.length, 0)
   const tomorrow = localDateKey(new Date(Date.now() + 86400000))
   return (
-    <HomeCard icon={EventRounded} title="未来 7 天" meta={total || null} onOpen={onOpen}>
-      {groups && !groups.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>接下来一周没有安排</Typography>}
+    <HomeCard icon={EventRounded} title={tr('未来 7 天')} meta={total || null} onOpen={onOpen}>
+      {groups && !groups.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{tr('接下来一周没有安排')}</Typography>}
       {(groups || []).slice(0, 4).map(([day, list]) => {
         const date = new Date(`${day}T00:00:00`)
         return (
           <Box key={day} sx={{ display: 'flex', gap: 1.5, py: 0.5 }}>
             <Typography sx={{ width: 44, flexShrink: 0, fontSize: 12, color: 'text.secondary', pt: '2px', fontVariantNumeric: 'tabular-nums' }}>
-              {day === tomorrow ? '明天' : WEEKDAY_SHORT[date.getDay()]}
+              {day === tomorrow ? tr('明天') : WEEKDAY_SHORT[date.getDay()]}
               <Box component="span" sx={{ display: 'block', fontSize: 11, color: 'text.disabled' }}>{date.getMonth() + 1}/{date.getDate()}</Box>
             </Typography>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               {list.slice(0, 3).map((todo) => (
                 <Typography key={todo.id} noWrap sx={{ fontSize: 13.5, lineHeight: 1.7 }}>{todo.content}</Typography>
               ))}
-              {list.length > 3 && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>还有 {list.length - 3} 项</Typography>}
+              {list.length > 3 && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{tr('还有 {0} 项', list.length - 3)}</Typography>}
             </Box>
           </Box>
         )
@@ -644,8 +638,8 @@ export function RecentClipsCard({ onOpen }) {
     .sort((a, b) => (parseNoteDate(b.created_at)?.getTime() || 0) - (parseNoteDate(a.created_at)?.getTime() || 0))
     .slice(0, 5), [notes])
   return (
-    <HomeCard icon={BookmarkBorder} title="最近剪藏" onOpen={onOpen}>
-      {!clips.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>用浏览器扩展剪藏网页后会出现在这里</Typography>}
+    <HomeCard icon={BookmarkBorder} title={tr('最近剪藏')} onOpen={onOpen}>
+      {!clips.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{tr('用浏览器扩展剪藏网页后会出现在这里')}</Typography>}
       <Box sx={{ mx: -1 }}>
         {clips.map((note) => <NoteLink key={note.id} note={note} meta={clipSite(note)} />)}
       </Box>
@@ -658,8 +652,8 @@ export function PinnedNotesCard({ onOpen }) {
   const notes = useStore((state) => state.notes)
   const pinned = useMemo(() => notes.filter((note) => note.is_pinned && !note.is_deleted).slice(0, 6), [notes])
   return (
-    <HomeCard icon={PushPinRounded} title="置顶笔记" meta={pinned.length || null} onOpen={onOpen}>
-      {!pinned.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>在笔记菜单里选择「置顶」，常用笔记会出现在这里</Typography>}
+    <HomeCard icon={PushPinRounded} title={tr('置顶笔记')} meta={pinned.length || null} onOpen={onOpen}>
+      {!pinned.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{tr('在笔记菜单里选择「置顶」，常用笔记会出现在这里')}</Typography>}
       <Box sx={{ mx: -1 }}>
         {pinned.map((note) => <NoteLink key={note.id} note={note} />)}
       </Box>
@@ -688,15 +682,15 @@ export function ReviewCard() {
     }
     return { note: null, text: '' }
   }, [candidates, daySeed, offset])
-  const age = note ? formatRelativeNoteTime(note.created_at || note.updated_at, { locale: dateFnsZhCN }) : ''
+  const age = note ? formatRelativeNoteTime(note.created_at || note.updated_at, { locale: dateLocale }) : ''
   return (
-    <HomeCard icon={AutoStoriesRounded} title="温故" onOpen={note ? () => openNote(note) : undefined}
+    <HomeCard icon={AutoStoriesRounded} title={tr('温故')} onOpen={note ? () => openNote(note) : undefined}
       action={candidates.length > 1 ? (
-        <PanelIconButton title="换一篇" size="sm" onClick={(event) => { stop(event); setOffset((value) => value + 1) }}>
+        <PanelIconButton title={tr('换一篇')} size="sm" onClick={(event) => { stop(event); setOffset((value) => value + 1) }}>
           <RefreshRounded />
         </PanelIconButton>
       ) : null}>
-      {!note && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>笔记攒多一些后，这里会帮你翻出旧笔记重读</Typography>}
+      {!note && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{tr('笔记攒多一些后，这里会帮你翻出旧笔记重读')}</Typography>}
       {note && (
         <>
           <Typography sx={{ fontSize: 15, fontWeight: 600, mb: 0.5 }} noWrap>{getNoteDisplayTitle(note)}</Typography>
@@ -706,7 +700,7 @@ export function ReviewCard() {
           }}>
             {text.slice(0, 240)}
           </Typography>
-          <Typography sx={{ fontSize: 12, color: 'text.disabled', mt: 1 }}>写于{age}</Typography>
+          <Typography sx={{ fontSize: 12, color: 'text.disabled', mt: 1 }}>{tr('写于{0}', age)}</Typography>
         </>
       )}
     </HomeCard>
@@ -725,7 +719,7 @@ const FOLLOW_UP_PREVIEW = 4
 // 随手记的标题就是这句话本身，不重复显示
 const followUpSource = (note, item) => {
   const title = getNoteDisplayTitle(note || { title: item.noteTitle })
-  return title.startsWith(item.text) || item.text.startsWith(title) ? '随手记' : title
+  return title.startsWith(item.text) || item.text.startsWith(title) ? tr('随手记') : title
 }
 
 /** 待跟进：笔记里写了要做、还没建待办的事（本地识别，不改动原笔记） */
@@ -760,7 +754,7 @@ export function FollowUpsCard({ refreshKey = 0 }) {
       setTodos((list) => [...(list || []), todo || { content: item.text }])
     } catch (error) {
       settle(item.key, false)
-      notifyError(error?.message || '建待办失败')
+      notifyError(error?.message || tr('建待办失败'))
     }
   }
   const open = (item) => {
@@ -769,11 +763,9 @@ export function FollowUpsCard({ refreshKey = 0 }) {
   }
   const shown = expanded ? items : items.slice(0, FOLLOW_UP_PREVIEW)
   return (
-    <HomeCard icon={TaskAlt} title="待跟进" meta={items.length || null}>
+    <HomeCard icon={TaskAlt} title={tr('待跟进')} meta={items.length || null}>
       {todos && !items.length && (
-        <Typography sx={{ fontSize: 14, color: 'text.secondary', lineHeight: 1.65 }}>
-          最近的笔记里没有漏掉的事。没勾的清单项、「周五交报告」这样的句子会出现在这里。
-        </Typography>
+        <Typography sx={{ fontSize: 14, color: 'text.secondary', lineHeight: 1.65 }}>{tr('最近的笔记里没有漏掉的事。没勾的清单项、「周五交报告」这样的句子会出现在这里。')}</Typography>
       )}
       <Box sx={{ mx: -1 }}>
         {shown.map((item) => (
@@ -788,22 +780,22 @@ export function FollowUpsCard({ refreshKey = 0 }) {
               <Typography noWrap sx={{ width: '100%', fontSize: 11.5, color: 'text.secondary' }}>
                 {item.label && (
                   <Box component="span" sx={{ color: item.overdue ? 'error.main' : 'primary.main', mr: 0.75 }}>
-                    {item.overdue ? `${item.label} 已过` : item.label}
+                    {item.overdue ? tr('{0} 已过', item.label) : item.label}
                   </Box>
                 )}
                 {followUpSource(notes.find((entry) => entry.id === item.noteId), item)}
               </Typography>
             </ButtonBase>
             <Box className="follow-up-actions" sx={{ display: 'flex', flexShrink: 0 }}>
-              <PanelIconButton title="转为待办" size="sm" onClick={() => convert(item)}><AddTask /></PanelIconButton>
-              <PanelIconButton title="忽略" size="sm" onClick={() => settle(item.key, true)}><Close /></PanelIconButton>
+              <PanelIconButton title={tr('转为待办')} size="sm" onClick={() => convert(item)}><AddTask /></PanelIconButton>
+              <PanelIconButton title={tr('忽略')} size="sm" onClick={() => settle(item.key, true)}><Close /></PanelIconButton>
             </Box>
           </Box>
         ))}
       </Box>
       {items.length > FOLLOW_UP_PREVIEW && (
         <ButtonBase onClick={() => setExpanded((value) => !value)} sx={{ mt: 0.5, fontSize: 12, color: 'text.secondary', borderRadius: 1 }}>
-          {expanded ? '收起' : `还有 ${items.length - FOLLOW_UP_PREVIEW} 条`}
+          {expanded ? tr('收起') : tr('还有 {0} 条', items.length - FOLLOW_UP_PREVIEW)}
         </ButtonBase>
       )}
     </HomeCard>
@@ -823,8 +815,8 @@ export function TagsCard({ onOpen }) {
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 16)
   }, [notes])
   return (
-    <HomeCard icon={SellRounded} title="常用标签" meta={tags.length || null} onOpen={onOpen}>
-      {!tags.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>给笔记加上标签后，可以从这里快速筛选</Typography>}
+    <HomeCard icon={SellRounded} title={tr('常用标签')} meta={tags.length || null} onOpen={onOpen}>
+      {!tags.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{tr('给笔记加上标签后，可以从这里快速筛选')}</Typography>}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
         {tags.map(([tag, count]) => (
           <ButtonBase key={tag} onClick={(event) => { stop(event); useStore.getState().openNoteSearch(tag) }}

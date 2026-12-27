@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState, useEffect } from 'react';
 import { Box } from '@mui/material';
 import { Flag as FlagIcon } from '../common/AppIcons';
@@ -88,7 +89,7 @@ const PriorityFilter = ({
 
   return (
     <BaseFilter
-      title="优先级"
+      title={tr('优先级')}
       icon={<FlagIcon />}
       selectedItems={selectedPriorities}
       onClearAll={clearAllFilters}

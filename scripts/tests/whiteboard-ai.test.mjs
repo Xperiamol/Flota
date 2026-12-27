@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { withTr } from './with-tr.mjs'
+import { tr } from '../../src/utils/tr.mjs'
 const require = createRequire(import.meta.url)
 const AIService = require('../../electron/services/AIService.js')
 const { ImageStorageService } = require('../../electron/services/ImageStorageService.js')
@@ -46,7 +48,7 @@ source = source.replace("import logger from './logger'", 'const logger = { warn(
   .replace('../../electron/utils/notePrivacy.mjs', new URL('../../electron/utils/notePrivacy.mjs', import.meta.url).href)
   .replaceAll("await import('./diagrams/agentCanvas')", "({ readCanvasSpec: (args) => (args.canvas ? { canvas: args.canvas } : null), renderCanvasSpec: (...a) => globalThis.__whiteboardGenerate(...a) })")
   .replaceAll("await import('./diagrams/canvasSvgPolicy')", "({ isAiCanvasSvgAllowed: async () => true })")
-const board = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
+const board = await import(`data:text/javascript;base64,${Buffer.from(withTr(source)).toString('base64')}`)
 const note = { id: 1, title: 'NTU', note_type: 'whiteboard', content: board.buildWhiteboardContent({ elements: [{ id: 'old', type: 'text', text: '2026-10-23' }], fileMap: { old: { fileName: 'old.svg' } } }) }
 const setup = () => {
   globalThis.window = { electronAPI: { whiteboard: { saveImages: async () => ({ success: true, data: { fresh: { fileName: 'fresh.svg' } } }) } }, dispatchEvent() {} }
@@ -126,7 +128,7 @@ const makeEditor = () => {
     haveElementsChanged: (a, b) => JSON.stringify(a) !== JSON.stringify(b), haveFilesChanged: () => false,
     hasCanvasSettingsChanged: () => false, parseWhiteboardContent: board.parseWhiteboardContent,
     generateWhiteboardElementsByAction: () => generating.promise, getPersistedAppState: x => x,
-    commitWhiteboardScene: async ({ validate }) => { validate(); state.writes++ }, setTimeout: callback => callback(),
+    commitWhiteboardScene: async ({ validate }) => { validate(); state.writes++ }, setTimeout: callback => callback(), tr,
   }
   const handler = Function(...Object.keys(dependencies), `${handlerSource}; return handleExternalGenerate`)(...Object.values(dependencies))
   const event = () => ({ detail: { noteId: 1, action: 'replace', spec: { canvas: {} }, resolve: value => { state.result = value }, reject: error => { state.error = error } } })

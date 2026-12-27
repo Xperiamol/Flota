@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useRef, useState } from 'react'
 import useFitWindowHeight from '../../hooks/useFitWindowHeight'
 import useDesktopWidgetAppearance, { desktopCardSurfaceSx } from '../../hooks/useDesktopWidgetAppearance'
@@ -71,18 +72,18 @@ export default function WidgetWindow({ instanceId, size = 'medium', desktop = fa
           {desktop && <DesktopDragHandle iconSize={15} sx={{ m: '5px' }} />}
           {desktop && <DesktopAppearanceButton appearance={appearance} onPreview={previewAppearance} iconSize={15} />}
           {canSwitch && (
-            <Tooltip title={compact ? '展开' : '收成卡片'}>
+            <Tooltip title={compact ? tr('展开') : tr('收成卡片')}>
               <IconButton size="small" onClick={() => window.electronAPI.widgets.setDesktopSize(desktopKey, other)}>
                 {compact ? <OpenInFullRounded sx={{ fontSize: 15 }} /> : <CloseFullscreenRounded sx={{ fontSize: 15 }} />}
               </IconButton>
             </Tooltip>
           )}
-          <Tooltip title={pinned ? '取消置顶（贴在桌面）' : '置顶'}>
+          <Tooltip title={pinned ? tr('取消置顶（贴在桌面）') : tr('置顶')}>
             <IconButton size="small" onClick={toggleLayer}>
               {pinned ? <PushPin sx={{ fontSize: 16 }} /> : <PushPinOutlined sx={{ fontSize: 16 }} />}
             </IconButton>
           </Tooltip>
-          <Tooltip title={desktop ? '从桌面移除' : '关闭'}>
+          <Tooltip title={desktop ? tr('从桌面移除') : tr('关闭')}>
             <IconButton size="small" onClick={close}><Close sx={{ fontSize: 16 }} /></IconButton>
           </Tooltip>
         </Box>

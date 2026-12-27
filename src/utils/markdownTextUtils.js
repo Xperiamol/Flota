@@ -1,6 +1,7 @@
+import { tr } from './tr.mjs'
 const AUDIO_MARKDOWN_PATTERN = /!\[[^\]]*\]\((audio\/[^)]+|app:\/\/audio\/[^)]+|[^)]+\.(?:m4a|mp3|wav|ogg|aac|opus|flac|webm)(?:\?[^)]*)?)\)/gi
 
-export const isPlaceholderOnlyPreview = (text = '') => ['【语音】', '【图片】'].includes(String(text || '').trim())
+export const isPlaceholderOnlyPreview = (text = '') => [tr('【语音】'), tr('【图片】')].includes(String(text || '').trim())
 
 /**
  * 去掉块级 Markdown 语法，只留可读文字（列表预览、时间轴卡片、拖拽预览共用）。
@@ -8,9 +9,9 @@ export const isPlaceholderOnlyPreview = (text = '') => ['【语音】', '【图�
  */
 export const stripMarkdownBlocks = (content = '') => String(content || '')
   .replace(/\r\n?/g, '\n')
-  .replace(/```[\s\S]*?(?:```|$)/g, '\n【代码】\n')
-  .replace(/~~~[\s\S]*?(?:~~~|$)/g, '\n【代码】\n')
-  .replace(/\$\$[\s\S]*?\$\$/g, '\n【公式】\n')
+  .replace(/```[\s\S]*?(?:```|$)/g, tr('\n【代码】\n'))
+  .replace(/~~~[\s\S]*?(?:~~~|$)/g, tr('\n【代码】\n'))
+  .replace(/\$\$[\s\S]*?\$\$/g, tr('\n【公式】\n'))
   // 表格：删掉 |---|---| 分隔行，内容行的竖线换成空格
   .replace(/^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)+\|?[ \t]*$/gm, '')
   .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => row.split('|').map((cell) => cell.trim()).filter(Boolean).join('  '))
@@ -40,10 +41,10 @@ export const stripMarkdownInline = (text = '') => String(text || '')
   .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '$1')
   .replace(/\$(?=\S)([^$\n]+?\S)\$/g, '$1')
 
-export const stripMarkdownToPreviewText = (content = '') => String(content).startsWith('FLOTA-LOCK-1:') ? '已加密' : stripMarkdownInline(
+export const stripMarkdownToPreviewText = (content = '') => String(content).startsWith('FLOTA-LOCK-1:') ? tr('已加密') : stripMarkdownInline(
   stripMarkdownBlocks(content)
-    .replace(AUDIO_MARKDOWN_PATTERN, '【语音】')
-    .replace(/!\[[^\]]*\]\([^)]+\)/g, '【图片】')
+    .replace(AUDIO_MARKDOWN_PATTERN, tr('【语音】'))
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, tr('【图片】'))
     .replace(/<\/?[a-zA-Z][^>]*>/g, ' ')
     .replace(/<\/?[a-zA-Z][^<\n]*?(?=<|$)/g, ' ')
     .replace(/&nbsp;/g, ' ')
@@ -60,5 +61,5 @@ export const stripMarkdownToPreviewText = (content = '') => String(content).star
 export const noteLabel = (note, length = 24) => {
   const title = String(note?.title || '').trim()
   if (title && title !== '无标题' && title !== 'Untitled') return title
-  return stripMarkdownToPreviewText(note?.content || '').trim().slice(0, length) || '未命名'
+  return stripMarkdownToPreviewText(note?.content || '').trim().slice(0, length) || tr('未命名')
 }

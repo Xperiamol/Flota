@@ -1,3 +1,4 @@
+import { tr } from '../utils/tr.mjs'
 import { useRef, useCallback, useEffect } from 'react'
 import { registerEditorSaver, trackEditorSave } from '../utils/editorSaveRegistry'
 
@@ -33,7 +34,7 @@ export const useDebouncedSave = (saveCallback, delay = 2000, maxWait = Math.max(
     if (!draft || !window.electronAPI?.notes?.stageDraft) return
     draftWrite.current = draftWrite.current.catch(() => {}).then(async () => {
       const result = await window.electronAPI.notes.stageDraft(draft)
-      if (result?.success === false) throw new Error(result.error || '草稿暂存失败')
+      if (result?.success === false) throw new Error(result.error || tr('草稿暂存失败'))
     })
     draftWrite.current.catch(error => console.error('草稿暂存失败，保留正式保存重试:', error))
   }, [])
@@ -71,7 +72,7 @@ export const useDebouncedSave = (saveCallback, delay = 2000, maxWait = Math.max(
         if (pendingSaveRef.current) stageDraft()
         isSavingRef.current = true
         const result = await callbackRef.current()
-        if (result === false || result?.success === false || result?.cancelled) throw new Error(result?.error || '保存未完成')
+        if (result === false || result?.success === false || result?.cancelled) throw new Error(result?.error || tr('保存未完成'))
         if (changeVersionRef.current === savingVersion) {
           pendingSaveRef.current = false
         }

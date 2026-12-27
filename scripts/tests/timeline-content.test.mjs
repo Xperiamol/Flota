@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { withTr } from './with-tr.mjs'
 
 // 纯函数模块，直接按源码加载（与 pending-actions.test.mjs 一致，不引入测试框架）
 const source = await readFile(new URL('../../src/components/notes/timeline/timelineContent.js', import.meta.url), 'utf8')
 const {
   splitEditableContent, joinEditableContent, parseTodoInput,
   buildMergedDayContent, buildMergedDayTitle, toTodoText, appendDraftText,
-} = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
+} = await import(`data:text/javascript;base64,${Buffer.from(withTr(source)).toString('base64')}`)
 
 test('原地编辑只拆出文字，图片 / 录音 / 附件行原样保留', () => {
   const content = '今天的想法\n第二行\n\n![录音](audio/a.m4a)\n![截图.png](images/x.png)\n[报告.pdf](attachments/r.pdf)'

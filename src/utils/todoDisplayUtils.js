@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 /**
  * Schedule Model 前端显示工具
  *
@@ -195,6 +196,6 @@ export function shortDueLabel(todo) {
   const today = new Date();
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   const key = localDayKey(date);
-  const day = key === localDayKey(today) ? '今天' : key === localDayKey(tomorrow) ? '明天' : `${date.getMonth() + 1}/${date.getDate()}`;
+  const day = key === localDayKey(today) ? tr('今天') : key === localDayKey(tomorrow) ? tr('明天') : `${date.getMonth() + 1}/${date.getDate()}`;
   return dateOnly ? day : `${day} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }

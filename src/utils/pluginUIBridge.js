@@ -10,6 +10,7 @@
  */
 
 // 导入 CSS 类库（将在打包时内联）
+import { tr } from './tr.mjs'
 import FlotaUICSS from './flota-ui.css?inline'
 import { registerFlotaComponents } from './flota-components'
 import { injectReactBridge } from './flota-react-bridge'
@@ -251,7 +252,7 @@ export function injectUIBridge(iframeWindow, theme, manifestOrOptions = null) {
     },
     async executeCommand(firstArg, secondArg, thirdArg) {
       if (typeof commandExecutor !== 'function') {
-        return Promise.reject(new Error('插件命令执行器不可用'))
+        return Promise.reject(new Error(tr('插件命令执行器不可用')))
       }
 
       let targetPluginId = pluginId || null
@@ -280,12 +281,12 @@ export function injectUIBridge(iframeWindow, theme, manifestOrOptions = null) {
       }
 
       if (!commandId) {
-        return Promise.reject(new Error('缺少 commandId'))
+        return Promise.reject(new Error(tr('缺少 commandId')))
       }
 
       const resolvedPluginId = targetPluginId || pluginId
       if (!resolvedPluginId) {
-        return Promise.reject(new Error('缺少 pluginId'))
+        return Promise.reject(new Error(tr('缺少 pluginId')))
       }
 
       return commandExecutor(resolvedPluginId, commandId, payload)

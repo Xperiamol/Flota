@@ -1,9 +1,10 @@
+import { tr } from '../../utils/tr.mjs'
 import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch'
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Button, IconButton, InputAdornment, List, TextField, Typography, alpha } from '@mui/material'
 import AppContextMenu from '../common/AppContextMenu'
 import { useShallow } from 'zustand/react/shallow'
-import { zhCN as dateFnsZhCN } from 'date-fns/locale/zh-CN'
+import { dateLocale } from '../../utils/dateLocale'
 import { DeleteForever, DeleteSweepRounded, RestoreFromTrashRounded, Search, Close } from '../common/AppIcons'
 import MarkdownPreview from '../editor/MarkdownPreview'
 import { useStore } from '../../store/useStore'
@@ -13,11 +14,11 @@ import { getNoteDisplayTitle, getNoteRowPreview } from '../../utils/notePreviewC
 import { thinScrollbarSx } from '../../styles/commonStyles'
 import NoteRow, { NOTE_LIST_GUTTER } from './NoteRow'
 
-const noteTitle = (note) => note?.title?.trim() || (note?.note_type === 'whiteboard' ? '未命名画布' : '未命名笔记')
+const noteTitle = (note) => note?.title?.trim() || (note?.note_type === 'whiteboard' ? tr('未命名画布') : tr('未命名笔记'))
 
 const deletedLabel = (note) => {
   const when = note?.deleted_at || note?.updated_at
-  return when ? `删除于${formatRelativeNoteTime(when, { locale: dateFnsZhCN })}` : '已删除'
+  return when ? tr('删除于{0}', formatRelativeNoteTime(when, { locale: dateLocale })) : tr('已删除')
 }
 
 // SQLite 时间（UTC，'YYYY-MM-DD HH:MM:SS'）→ 毫秒
@@ -35,7 +36,7 @@ const daysLeft = (note, policy) => {
   return Math.max(0, Math.ceil((start + policy.days * 86400000 - Date.now()) / 86400000))
 }
 
-const leftLabel = (left) => (left <= 0 ? '即将清除' : left === 1 ? '明天清除' : `${left} 天后清除`)
+const leftLabel = (left) => (left <= 0 ? tr('即将清除') : left === 1 ? tr('明天清除') : tr('{0} 天后清除', left))
 
 export const openTrashSettings = () => {
   const state = useStore.getState()
@@ -54,39 +55,39 @@ export const useTrashActions = () => {
 
   const restore = async (note) => {
     const result = await restoreNote(note.id)
-    if (result?.success) notifySuccess(`已恢复「${noteTitle(note)}」`)
-    else notifyError(result?.error || '恢复失败')
+    if (result?.success) notifySuccess(tr('已恢复「{0}」', noteTitle(note)))
+    else notifyError(result?.error || tr('恢复失败'))
   }
 
   const destroy = async (note) => {
     const ok = await confirmAction({
-      title: '永久删除',
-      message: `「${noteTitle(note)}」将被彻底删除，无法恢复。`,
-      confirmText: '永久删除',
+      title: tr('永久删除'),
+      message: tr('「{0}」将被彻底删除，无法恢复。', noteTitle(note)),
+      confirmText: tr('永久删除'),
       danger: true,
     })
     if (!ok) return
     const result = await permanentDeleteNote(note.id)
-    if (!result?.success) notifyError(result?.error || '删除失败')
+    if (!result?.success) notifyError(result?.error || tr('删除失败'))
   }
 
   const empty = async (count) => {
     const ok = await confirmAction({
-      title: '清空回收站',
-      message: `回收站中的 ${count} 篇笔记将被彻底删除，无法恢复。`,
-      confirmText: '清空',
+      title: tr('清空回收站'),
+      message: tr('回收站中的 {0} 篇笔记将被彻底删除，无法恢复。', count),
+      confirmText: tr('清空'),
       danger: true,
     })
     if (!ok) return
     const result = await emptyTrash()
-    if (result?.success) notifySuccess(`已清空回收站（${result.count} 篇）`)
-    else notifyError(result?.error || '清空失败')
+    if (result?.success) notifySuccess(tr('已清空回收站（{0} 篇）', result.count))
+    else notifyError(result?.error || tr('清空失败'))
   }
 
   const restoreAll = async (notes) => {
     const result = await batchRestoreNotes(notes.map((note) => note.id))
-    if (result?.success) notifySuccess(`已恢复 ${notes.length} 篇笔记`)
-    else notifyError(result?.error || '恢复失败')
+    if (result?.success) notifySuccess(tr('已恢复 {0} 篇笔记', notes.length))
+    else notifyError(result?.error || tr('恢复失败'))
   }
 
   return { restore, destroy, empty, restoreAll }
@@ -131,7 +132,7 @@ export function TrashList() {
             fullWidth
             size="small"
             value={query}
-            placeholder="搜索回收站"
+            placeholder={tr('搜索回收站')}
             onChange={(event) => setQuery(event.target.value)}
             // 与笔记列表的搜索框同尺寸同样式
             sx={listSearchFieldSx}
@@ -140,11 +141,11 @@ export function TrashList() {
                 startAdornment: <InputAdornment position="start"><Search color="action" /></InputAdornment>,
                 endAdornment: query ? (
                   <InputAdornment position="end">
-                    <IconButton size="small" aria-label="清除搜索" onClick={() => setQuery('')}><Close /></IconButton>
+                    <IconButton size="small" aria-label={tr('清除搜索')} onClick={() => setQuery('')}><Close /></IconButton>
                   </InputAdornment>
                 ) : null,
               },
-              htmlInput: { 'aria-label': '搜索回收站' },
+              htmlInput: { 'aria-label': tr('搜索回收站') },
             }}
           />
         )}
@@ -155,11 +156,11 @@ export function TrashList() {
         {trashLoaded && trashNotes.length === 0 && (
           <Box sx={{ py: 8, textAlign: 'center', color: 'text.secondary' }}>
             <DeleteSweepRounded sx={{ fontSize: 40, opacity: 0.35 }} />
-            <Typography sx={{ fontSize: 14, mt: 1 }}>回收站是空的</Typography>
+            <Typography sx={{ fontSize: 14, mt: 1 }}>{tr('回收站是空的')}</Typography>
           </Box>
         )}
         {trashNotes.length > 0 && visible.length === 0 && (
-          <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: 'text.secondary' }}>没有匹配的笔记</Typography>
+          <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: 'text.secondary' }}>{tr('没有匹配的笔记')}</Typography>
         )}
         {visible.length > 0 && (
           <List sx={{ py: 0, px: NOTE_LIST_GUTTER }}>
@@ -169,8 +170,8 @@ export function TrashList() {
                 <NoteRow
                   key={note.id}
                   note={note}
-                  title={getNoteDisplayTitle(note, note.note_type === 'whiteboard' ? '未命名画布' : '未命名笔记')}
-                  preview={getNoteRowPreview(note, '空笔记')}
+                  title={getNoteDisplayTitle(note, note.note_type === 'whiteboard' ? tr('未命名画布') : tr('未命名笔记'))}
+                  preview={getNoteRowPreview(note, tr('空笔记'))}
                   timeLabel={left == null ? deletedLabel(note) : leftLabel(left)}
                   timeColor={left != null && left <= 3 ? 'warning.main' : undefined}
                   selected={note.id === selectedId}
@@ -185,9 +186,9 @@ export function TrashList() {
         )}
       </Box>
       <AppContextMenu anchor={menu?.anchor || null} onClose={() => setMenu(null)} items={menu ? [
-        { label: '恢复', icon: <RestoreFromTrashRounded fontSize="small" />, onClick: () => restore(menu.note) },
+        { label: tr('恢复'), icon: <RestoreFromTrashRounded fontSize="small" />, onClick: () => restore(menu.note) },
         { divider: true },
-        { label: '永久删除', icon: <DeleteForever fontSize="small" />, danger: true, onClick: () => destroy(menu.note) },
+        { label: tr('永久删除'), icon: <DeleteForever fontSize="small" />, danger: true, onClick: () => destroy(menu.note) },
       ] : []} />
     </Box>
   )
@@ -203,8 +204,8 @@ export function TrashNotePreview() {
     return (
       <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', gap: 1 }}>
         <DeleteSweepRounded sx={{ fontSize: 44, opacity: 0.3 }} />
-        <Typography sx={{ fontSize: 15, fontWeight: 600, color: 'text.primary' }}>回收站</Typography>
-        <Typography sx={{ fontSize: 13 }}>选择一篇笔记查看内容，可以恢复或永久删除</Typography>
+        <Typography sx={{ fontSize: 15, fontWeight: 600, color: 'text.primary' }}>{tr('回收站')}</Typography>
+        <Typography sx={{ fontSize: 13 }}>{tr('选择一篇笔记查看内容，可以恢复或永久删除')}</Typography>
       </Box>
     )
   }
@@ -219,19 +220,14 @@ export function TrashNotePreview() {
       })}>
         <DeleteSweepRounded sx={{ fontSize: 20, color: 'warning.main' }} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>这篇笔记在回收站中</Typography>
+          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{tr('这篇笔记在回收站中')}</Typography>
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-            {deletedLabel(note)}{daysLeft(note, policy) != null ? ` · ${leftLabel(daysLeft(note, policy)).replace('清除', '自动永久删除')}` : ''} · 恢复后才能编辑
-          </Typography>
+            {deletedLabel(note)}{daysLeft(note, policy) != null ? ` · ${leftLabel(daysLeft(note, policy)).replace('清除', '自动永久删除')}` : ''}{' '}{tr('· 恢复后才能编辑')}</Typography>
         </Box>
         <Button size="small" variant="contained" startIcon={<RestoreFromTrashRounded />} onClick={() => restore(note)}
-          sx={{ borderRadius: '8px', flexShrink: 0 }}>
-          恢复
-        </Button>
+          sx={{ borderRadius: '8px', flexShrink: 0 }}>{tr('恢复')}</Button>
         <Button size="small" color="error" startIcon={<DeleteForever />} onClick={() => destroy(note)}
-          sx={{ borderRadius: '8px', flexShrink: 0 }}>
-          永久删除
-        </Button>
+          sx={{ borderRadius: '8px', flexShrink: 0 }}>{tr('永久删除')}</Button>
       </Box>
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', px: { xs: 2.5, md: 5 }, py: 3, ...thinScrollbarSx }}>
         <Box sx={{ maxWidth: 820, mx: 'auto', opacity: 0.92 }}>
@@ -242,9 +238,9 @@ export function TrashNotePreview() {
             </Box>
           )}
           {note.note_type === 'whiteboard' ? (
-            <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>这是一张画布，恢复后可以查看和编辑。</Typography>
+            <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>{tr('这是一张画布，恢复后可以查看和编辑。')}</Typography>
           ) : (
-            <MarkdownPreview content={note.content || '（空笔记）'} showAudioTranscription={false} sx={{ backgroundColor: 'transparent', p: 0 }} />
+            <MarkdownPreview content={note.content || tr('（空笔记）')} showAudioTranscription={false} sx={{ backgroundColor: 'transparent', p: 0 }} />
           )}
         </Box>
       </Box>

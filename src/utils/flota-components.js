@@ -10,6 +10,7 @@
  * @requires UI Bridge Phase 1 (CSS Variables)
  */
 
+import { tr } from './tr.mjs'
 import logger from './logger'
 
 /**
@@ -450,7 +451,7 @@ class FlotaChip extends HTMLElement {
       </style>
       <div class="chip">
         <slot></slot>
-        ${deletable ? '<button class="delete-btn" aria-label="删除">×</button>' : ''}
+        ${deletable ? tr('<button class="delete-btn" aria-label="删除">×</button>') : ''}
       </div>
     `
 

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { alpha, Box, Button, Divider, Typography } from '@mui/material';
 import { Close as CloseIcon } from '../common/AppIcons';
@@ -126,7 +127,7 @@ const FilterPopover = ({
       ref={panelRef}
       open={open}
       layer="selectionPanel"
-      ariaLabel="排序和筛选"
+      ariaLabel={tr('排序和筛选')}
       onClickAway={(event) => {
         if (!anchorRef.current?.contains(event.target)) onClose?.();
       }}
@@ -152,8 +153,8 @@ const FilterPopover = ({
           cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none',
         }}
       >
-        <Typography sx={{ flex: 1, fontSize: 14, fontWeight: 650 }}>排序和筛选</Typography>
-        <PanelIconButton title="关闭" onClick={onClose}>
+        <Typography sx={{ flex: 1, fontSize: 14, fontWeight: 650 }}>{tr('排序和筛选')}</Typography>
+        <PanelIconButton title={tr('关闭')} onClick={onClose}>
           <CloseIcon />
         </PanelIconButton>
       </Box>
@@ -171,11 +172,11 @@ const FilterPopover = ({
         {hasSort && (
           <>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-              <Typography sx={{ fontSize: 12, fontWeight: 650 }}>排序</Typography>
+              <Typography sx={{ fontSize: 12, fontWeight: 650 }}>{tr('排序')}</Typography>
               <SegmentedControl
                 fullWidth
                 size="small"
-                ariaLabel="排序"
+                ariaLabel={tr('排序')}
                 options={sortDisabled ? sortOptions.map((option) => ({ ...option, disabled: true })) : sortOptions}
                 value={sortValue}
                 onChange={onSortChange}
@@ -197,9 +198,7 @@ const FilterPopover = ({
             {resultText}
           </Typography>
           {canClear && (
-            <Button size="small" onClick={clearAll} sx={{ minWidth: 0, height: 28, px: 1.25, fontSize: 12.5 }}>
-              全部清除
-            </Button>
+            <Button size="small" onClick={clearAll} sx={{ minWidth: 0, height: 28, px: 1.25, fontSize: 12.5 }}>{tr('全部清除')}</Button>
           )}
         </Box>
       )}

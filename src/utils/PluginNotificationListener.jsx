@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import { useEffect } from 'react';
 import { useError } from '../components/common/ErrorProvider';
 
@@ -15,7 +16,7 @@ export function PluginNotificationListener() {
 
       switch (type) {
         case 'error':
-          showError(new Error(body), title || '插件错误');
+          showError(new Error(body), title || tr('插件错误'));
           break;
         case 'warning':
           showWarning(message);

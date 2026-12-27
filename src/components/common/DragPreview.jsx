@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect, useLayoutEffect } from 'react';
 import { Box, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
@@ -12,17 +13,17 @@ import { isPlaceholderOnlyPreview, stripMarkdownToPreviewText } from '../../util
 
 // 四象限文案，与待办页四象限视图（TodoView）的标题保持一致
 const QUADRANT_DROP_LABELS = {
-  urgent_important: '重要且紧急',
-  not_urgent_important: '重要不紧急',
-  urgent_not_important: '紧急不重要',
-  not_urgent_not_important: '不紧急不重要',
+  urgent_important: tr('重要且紧急'),
+  not_urgent_important: tr('重要不紧急'),
+  urgent_not_important: tr('紧急不重要'),
+  not_urgent_not_important: tr('不紧急不重要'),
 };
 
 // data-calendar-day 是 "YYYY-MM-DD"（本地日期），这里只做展示，不需要处理时区
 const formatCalendarDayLabel = (isoDate) => {
   // match() 返回 [完整匹配, 年, 月, 日]，前面漏跳了一位导致"年"被当成"月"显示
   const [, , month, day] = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/) || [];
-  return month && day ? `${Number(month)}月${Number(day)}日` : '';
+  return month && day ? tr('{0}月{1}日', Number(month), Number(day)) : '';
 };
 
 const hasRealTitle = (note) => note.title && note.title !== '无标题' && note.title !== 'Untitled';
@@ -30,7 +31,7 @@ const hasRealTitle = (note) => note.title && note.title !== '无标题' && note.
 const getItemTitle = (item, type) => {
   if (type === 'note') {
     if (hasRealTitle(item)) return item.title;
-    if (item.note_type === 'whiteboard') return '画布笔记';
+    if (item.note_type === 'whiteboard') return tr('画布笔记');
     if (item.content) {
       const clean = stripMarkdownToPreviewText(item.content)
       if (isPlaceholderOnlyPreview(clean)) return '';
@@ -39,10 +40,10 @@ const getItemTitle = (item, type) => {
     return '';
   }
   if (type === 'todo') {
-    if (Array.isArray(item)) return `多选待办 (${item.length}项)`;
-    return item.content || item.title || '未命名待办';
+    if (Array.isArray(item)) return tr('多选待办 ({0}项)', item.length);
+    return item.content || item.title || tr('未命名待办');
   }
-  return '未知项目';
+  return tr('未知项目');
 };
 
 const getItemSubtitle = (item, type) => {
@@ -55,7 +56,7 @@ const getItemSubtitle = (item, type) => {
     return clean ? clean.substring(0, 50) + (clean.length > 50 ? '...' : '') : '';
   }
   if (type === 'todo') {
-    if (Array.isArray(item)) return '拖拽选中项...';
+    if (Array.isArray(item)) return tr('拖拽选中项...');
     return item.description ? item.description.substring(0, 30) : '';
   }
   return '';
@@ -65,18 +66,18 @@ const getItemSubtitle = (item, type) => {
 // 待办依次判断"边缘专注" > "悬停在象限上" > "悬停在日历日期格上" > 默认引导语
 const getDropHint = (type, isNearBoundary, hoverTarget) => {
   if (type === 'todo') {
-    if (isNearBoundary) return '释放并开始专注';
-    if (hoverTarget?.quadrant) return `释放设为${QUADRANT_DROP_LABELS[hoverTarget.quadrant] || ''}`;
+    if (isNearBoundary) return tr('释放并开始专注');
+    if (hoverTarget?.quadrant) return tr('释放设为{0}', QUADRANT_DROP_LABELS[hoverTarget.quadrant] || '');
     if (hoverTarget?.calendarDay) {
       const dayLabel = formatCalendarDayLabel(hoverTarget.calendarDay)
-      return dayLabel ? `释放移到 ${dayLabel}` : '释放以更改日期';
+      return dayLabel ? tr('释放移到 {0}', dayLabel) : tr('释放以更改日期');
     }
-    return '拖到象限调整优先级';
+    return tr('拖到象限调整优先级');
   }
-  return isNearBoundary ? '释放创建独立窗口' : '拖动到屏幕边缘创建独立窗口';
+  return isNearBoundary ? tr('释放创建独立窗口') : tr('拖动到屏幕边缘创建独立窗口');
 };
 
-const PRIORITY_LABELS = { high: '高优先级', medium: '中优先级', low: '低优先级' };
+const PRIORITY_LABELS = { high: tr('高优先级'), medium: tr('中优先级'), low: tr('低优先级') };
 const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
 const prefersReducedMotion = () => {
@@ -237,7 +238,7 @@ const DragPreview = ({ state, previewRef }) => {
                         px: 0.75, py: 0.125, borderRadius: '4px', whiteSpace: 'nowrap',
                         fontSize: '0.7rem', color: primaryColor, bgcolor: alpha(primaryColor, 0.1),
                       }}>
-                        {PRIORITY_LABELS[draggedItem.priority] || '优先级'}
+                        {PRIORITY_LABELS[draggedItem.priority] || tr('优先级')}
                       </Box>
                     )}
                     {itemSubtitle && (

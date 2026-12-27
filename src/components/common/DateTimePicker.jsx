@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import InlinePropertyButton from './InlinePropertyButton';
 import { useState, useRef } from 'react';
 import {
@@ -19,7 +20,7 @@ import {
 } from './AppIcons';
 import { FlotaCalendarIcon as CalendarIcon } from './FlotaIcons';
 import { format, parseISO, isValid, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
+import { dateLocale } from '../../utils/dateLocale'
 
 // 自定义日期选择器组件
 const CustomDatePicker = ({ value, onChange, onClose, anchorEl }) => {
@@ -109,7 +110,7 @@ const CustomDatePicker = ({ value, onChange, onClose, anchorEl }) => {
           <IconButton
             onClick={handlePrevMonth}
             size="small"
-            aria-label="上个月"
+            aria-label={tr('上个月')}
             sx={{
               borderRadius: 1, // Match smaller button radius
               '&:hover': {
@@ -120,12 +121,12 @@ const CustomDatePicker = ({ value, onChange, onClose, anchorEl }) => {
             <ChevronLeftIcon />
           </IconButton>
           <Typography variant="h6" sx={{ fontWeight: 600 }}>
-            {format(currentMonth, 'yyyy年MM月', { locale: zhCN })}
+            {format(currentMonth, tr('yyyy年MM月'), { locale: dateLocale })}
           </Typography>
           <IconButton
             onClick={handleNextMonth}
             size="small"
-            aria-label="下个月"
+            aria-label={tr('下个月')}
             sx={{
               borderRadius: 1, // Match smaller button radius
               '&:hover': {
@@ -139,7 +140,7 @@ const CustomDatePicker = ({ value, onChange, onClose, anchorEl }) => {
 
         {/* 星期标题 */}
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0, mb: 1 }}>
-          {['日', '一', '二', '三', '四', '五', '六'].map((day) => (
+          {[tr('日'), tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六')].map((day) => (
             <Box
               key={day}
               sx={{
@@ -202,9 +203,7 @@ const CustomDatePicker = ({ value, onChange, onClose, anchorEl }) => {
               textTransform: 'none',
               color: theme.palette.text.secondary,
             }}
-          >
-            清除
-          </Button>
+          >{tr('清除')}</Button>
           <Button
             onClick={handleToday}
             size="small"
@@ -213,9 +212,7 @@ const CustomDatePicker = ({ value, onChange, onClose, anchorEl }) => {
               borderRadius: '8px',
               textTransform: 'none',
             }}
-          >
-            今天
-          </Button>
+          >{tr('今天')}</Button>
         </Box>
       </Box>
     </Popover>
@@ -273,16 +270,12 @@ const CustomTimePicker = ({ value, onChange, onClose, anchorEl }) => {
           minWidth: 280,
         }}
       >
-        <Typography variant="h6" sx={{ mb: 3, fontWeight: 600, textAlign: 'center' }}>
-          选择时间
-        </Typography>
+        <Typography variant="h6" sx={{ mb: 3, fontWeight: 600, textAlign: 'center' }}>{tr('选择时间')}</Typography>
 
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2, mb: 3 }}>
           {/* 小时选择 */}
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <Typography variant="body2" sx={{ mb: 1, color: theme.palette.text.secondary }}>
-              时
-            </Typography>
+            <Typography variant="body2" sx={{ mb: 1, color: theme.palette.text.secondary }}>{tr('时')}</Typography>
             <TextField
               type="number"
               value={hours}
@@ -312,9 +305,7 @@ const CustomTimePicker = ({ value, onChange, onClose, anchorEl }) => {
 
           {/* 分钟选择 */}
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <Typography variant="body2" sx={{ mb: 1, color: theme.palette.text.secondary }}>
-              分
-            </Typography>
+            <Typography variant="body2" sx={{ mb: 1, color: theme.palette.text.secondary }}>{tr('分')}</Typography>
             <TextField
               type="number"
               value={minutes}
@@ -380,9 +371,7 @@ const CustomTimePicker = ({ value, onChange, onClose, anchorEl }) => {
               textTransform: 'none',
               color: theme.palette.text.secondary,
             }}
-          >
-            清除
-          </Button>
+          >{tr('清除')}</Button>
           <Button
             onClick={handleConfirm}
             size="small"
@@ -391,9 +380,7 @@ const CustomTimePicker = ({ value, onChange, onClose, anchorEl }) => {
               borderRadius: '8px',
               textTransform: 'none',
             }}
-          >
-            确定
-          </Button>
+          >{tr('确定')}</Button>
         </Box>
       </Box>
     </Popover>
@@ -406,8 +393,8 @@ const DateTimePicker = ({
   timeValue, 
   onDateChange, 
   onTimeChange, 
-  dateLabel = '截止日期',
-  timeLabel = '截止时间',
+  dateLabel = tr('截止日期'),
+  timeLabel = tr('截止时间'),
   disableDate = false,
   // dense：紧凑一行（弹层里用，不显示上方标签）；clearable：是否显示清除按钮
   dense = false,
@@ -446,17 +433,17 @@ const DateTimePicker = ({
   };
 
   const formatDisplayDate = (dateStr) => {
-    if (!dateStr) return compact ? '截止日期' : '选择日期';
+    if (!dateStr) return compact ? tr('截止日期') : tr('选择日期');
     try {
       const date = parseISO(dateStr);
-      return format(date, compact ? 'MM/dd' : 'yyyy年MM月dd日', { locale: zhCN });
+      return format(date, compact ? 'MM/dd' : tr('yyyy年MM月dd日'), { locale: dateLocale });
     } catch {
-      return '选择日期';
+      return tr('选择日期');
     }
   };
 
   const formatDisplayTime = (timeStr) => {
-    if (!timeStr) return compact ? '时间' : '选择时间';
+    if (!timeStr) return compact ? tr('时间') : tr('选择时间');
     return timeStr;
   };
 
@@ -513,7 +500,7 @@ const DateTimePicker = ({
                 onDateChange('');
                 onTimeChange('');
               }}
-              aria-label="清除日期"
+              aria-label={tr('清除日期')}
               sx={{
                 position: 'absolute',
                 right: compact ? 2 : 8,
@@ -582,7 +569,7 @@ const DateTimePicker = ({
                 e.stopPropagation();
                 onTimeChange('');
               }}
-              aria-label="清除时间"
+              aria-label={tr('清除时间')}
               sx={{
                 position: 'absolute',
                 right: compact ? 2 : 8,

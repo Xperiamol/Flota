@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useMemo, useState } from 'react'
 import {
   Box,
@@ -53,23 +54,23 @@ const EraserIcon = props => <StrokeIcon {...props}><path d="m8.2 17.8-3-3a2 2 0 
 const FrameIcon = props => <StrokeIcon {...props}><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" /></StrokeIcon>
 
 const PRIMARY_TOOLS = [
-  { type: 'hand', label: '抓手', shortcut: 'H', Icon: HandIcon },
-  { type: 'selection', label: '选择', shortcut: 'V / 1', Icon: CursorIcon },
-  { type: 'rectangle', label: '矩形', shortcut: 'R / 2', Icon: RectangleIcon },
-  { type: 'diamond', label: '菱形', shortcut: 'D / 3', Icon: DiamondIcon },
-  { type: 'ellipse', label: '椭圆', shortcut: 'O / 4', Icon: EllipseIcon },
-  { type: 'arrow', label: '箭头', shortcut: 'A / 5', Icon: ArrowIcon },
-  { type: 'line', label: '直线', shortcut: 'L / 6', Icon: LineIcon },
-  { type: 'freedraw', label: '画笔', shortcut: 'P / 7', Icon: DrawIcon },
-  { type: 'text', label: '文本', shortcut: 'T / 8', Icon: TextIcon },
-  { type: 'image', label: '图片', shortcut: 'I / 9', Icon: ImageIcon },
-  { type: 'eraser', label: '橡皮擦', shortcut: 'E / 0', Icon: EraserIcon },
+  { type: 'hand', label: tr('抓手'), shortcut: 'H', Icon: HandIcon },
+  { type: 'selection', label: tr('选择'), shortcut: 'V / 1', Icon: CursorIcon },
+  { type: 'rectangle', label: tr('矩形'), shortcut: 'R / 2', Icon: RectangleIcon },
+  { type: 'diamond', label: tr('菱形'), shortcut: 'D / 3', Icon: DiamondIcon },
+  { type: 'ellipse', label: tr('椭圆'), shortcut: 'O / 4', Icon: EllipseIcon },
+  { type: 'arrow', label: tr('箭头'), shortcut: 'A / 5', Icon: ArrowIcon },
+  { type: 'line', label: tr('直线'), shortcut: 'L / 6', Icon: LineIcon },
+  { type: 'freedraw', label: tr('画笔'), shortcut: 'P / 7', Icon: DrawIcon },
+  { type: 'text', label: tr('文本'), shortcut: 'T / 8', Icon: TextIcon },
+  { type: 'image', label: tr('图片'), shortcut: 'I / 9', Icon: ImageIcon },
+  { type: 'eraser', label: tr('橡皮擦'), shortcut: 'E / 0', Icon: EraserIcon },
 ]
 
 const EXTRA_TOOLS = [
-  { type: 'frame', label: '画框', shortcut: 'F', Icon: FrameIcon },
-  { type: 'embeddable', label: '嵌入网页', Icon: LanguageRounded },
-  { type: 'laser', label: '激光笔', shortcut: 'K', Icon: FlashOnRounded },
+  { type: 'frame', label: tr('画框'), shortcut: 'F', Icon: FrameIcon },
+  { type: 'embeddable', label: tr('嵌入网页'), Icon: LanguageRounded },
+  { type: 'laser', label: tr('激光笔'), shortcut: 'K', Icon: FlashOnRounded },
 ]
 
 const EXTRA_TYPES = new Set(EXTRA_TOOLS.map(tool => tool.type))
@@ -178,7 +179,7 @@ export default function WhiteboardToolbar({
       className="flota-whiteboard-toolbar"
       elevation={0}
       role="toolbar"
-      aria-label="白板绘图工具"
+      aria-label={tr('白板绘图工具')}
       sx={() => ({
         display: 'flex',
         alignItems: 'center',
@@ -244,7 +245,7 @@ export default function WhiteboardToolbar({
     >
       <ToolButton
         active={locked}
-        label={locked ? '关闭连续绘制' : '开启连续绘制'}
+        label={locked ? tr('关闭连续绘制') : tr('开启连续绘制')}
         shortcut="Q"
         Icon={locked ? LockRounded : LockOpenRounded}
         onClick={toggleLock}
@@ -262,7 +263,7 @@ export default function WhiteboardToolbar({
       <ToolButton
         active={moreActive}
         open={menuOpen}
-        label="更多工具与成图"
+        label={tr('更多工具与成图')}
         Icon={MoreHorizRounded}
         onClick={(event) => setMenuAnchor(current => current ? null : event.currentTarget)}
       />
@@ -283,19 +284,17 @@ export default function WhiteboardToolbar({
           </MenuItem>
         ))}
         <Divider sx={{ my: 0.75 }} />
-        <ListSubheader sx={{ bgcolor: 'transparent', color: tokens.muted, fontSize: 11, lineHeight: '28px', fontWeight: 700 }}>
-          成图
-        </ListSubheader>
+        <ListSubheader sx={{ bgcolor: 'transparent', color: tokens.muted, fontSize: 11, lineHeight: '28px', fontWeight: 700 }}>{tr('成图')}</ListSubheader>
         <MenuItem onClick={() => runCreateAction(onMermaidCreate)}>
           <ListItemIcon><AccountTreeRounded fontSize="small" /></ListItemIcon>
-          <ListItemText primary="Mermaid 图表" />
+          <ListItemText primary={tr('Mermaid 图表')} />
         </MenuItem>
         <MenuItem onClick={() => runCreateAction(onSvgCreate)}>
           <ListItemIcon><DataObjectRounded fontSize="small" /></ListItemIcon>
-          <ListItemText primary="SVG 源码" />
+          <ListItemText primary={tr('SVG 源码')} />
         </MenuItem>
         <Divider />
-        <MenuItem onClick={() => runCreateAction(onNoteReference)}><ListItemIcon><Description fontSize="small" /></ListItemIcon><ListItemText primary="引用笔记" /></MenuItem>
+        <MenuItem onClick={() => runCreateAction(onNoteReference)}><ListItemIcon><Description fontSize="small" /></ListItemIcon><ListItemText primary={tr('引用笔记')} /></MenuItem>
       </Menu>
     </Paper>
   )

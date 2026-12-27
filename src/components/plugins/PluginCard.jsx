@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState } from 'react'
 import {
   Box,
@@ -40,7 +41,7 @@ const PluginCard = ({
   avatarContent,
   statusChip,
   actions,
-  detailLabel = '查看详情', // null：不显示（整张卡片可点）
+  detailLabel = tr('查看详情'), // null：不显示（整张卡片可点）
   metaLabel, // null：不显示版本
   hideCategories = false
 }) => {
@@ -49,7 +50,7 @@ const PluginCard = ({
 
   const name = pluginDisplayName(plugin)
   const categories = getDisplayCategories(plugin)
-  const description = plugin.shortDescription || plugin.description || plugin.manifest?.description || '暂未提供描述'
+  const description = plugin.shortDescription || plugin.description || plugin.manifest?.description || tr('暂未提供描述')
 
   return (
     <Card
@@ -90,7 +91,7 @@ const PluginCard = ({
                 {[metaLabel === null ? null : (metaLabel || `v${plugin.manifest?.version || plugin.version || '0.0.0'}`), plugin.author?.name].filter(Boolean).join(' · ')}
               </Typography>
               {statusChip !== undefined ? statusChip : isBuiltinPlugin(plugin) ? (
-                <Chip size="small" label="内置" sx={{ height: 20, fontSize: 11, fontWeight: 600 }} />
+                <Chip size="small" label={tr('内置')} sx={{ height: 20, fontSize: 11, fontWeight: 600 }} />
               ) : null}
             </Stack>
           </Box>
@@ -110,8 +111,8 @@ const PluginCard = ({
                   ? (plugin.sourceLabel === 'examples' ? <Extension /> : <Computer />)
                   : <Cloud />}
                 label={plugin.sourceType === 'development'
-                  ? (plugin.sourceLabel === 'examples' ? '示例' : '本地')
-                  : '云端'}
+                  ? (plugin.sourceLabel === 'examples' ? tr('示例') : tr('本地'))
+                  : tr('云端')}
                 color={plugin.sourceType === 'development' ? 'secondary' : 'default'}
                 variant="filled" sx={{ fontWeight: 500, opacity: 0.9 }} />
             )}
@@ -121,7 +122,7 @@ const PluginCard = ({
             {!hideCategories && categories.length > 2 && (
               <Chip size="small" label={`+${categories.length - 2}`} variant="outlined" sx={{ opacity: 0.6 }} />
             )}
-            {hasUpdate && <Chip size="small" color="warning" label="🔄 可更新" sx={{ fontWeight: 500 }} />}
+            {hasUpdate && <Chip size="small" color="warning" label={tr('🔄 可更新')} sx={{ fontWeight: 500 }} />}
           </Stack>
         </Box>
       </CardContent>
@@ -144,21 +145,19 @@ const PluginCard = ({
             <Button size="small" variant="contained" startIcon={<CloudDownloadRounded fontSize="small" />}
               disabled={Boolean(pendingAction)}
               onClick={(e) => { e.stopPropagation(); onInstall(plugin.id) }}
-              sx={{ textTransform: 'none', fontWeight: 500 }}>
-              安装
-            </Button>
+              sx={{ textTransform: 'none', fontWeight: 500 }}>{tr('安装')}</Button>
           )}
           {!actions && isInstalled && (
             <>
               {/* 启用 / 停用用开关；卸载这种不常用又危险的操作收进「更多」 */}
               <Typography component="label" htmlFor={`plugin-enable-${plugin.id}`} variant="caption" sx={{ color: 'text.secondary', cursor: 'pointer' }}>
-                {isEnabled ? '已启用' : '已停用'}
+                {isEnabled ? tr('已启用') : tr('已停用')}
               </Typography>
               <Switch size="small" checked={Boolean(isEnabled)} disabled={Boolean(pendingAction)}
-                inputProps={{ id: `plugin-enable-${plugin.id}`, 'aria-label': `启用「${name}」` }}
+                inputProps={{ id: `plugin-enable-${plugin.id}`, 'aria-label': tr('启用「{0}」', name) }}
                 onChange={(e) => onEnableToggle(plugin.id, e.target.checked)} />
-              <Tooltip title="更多">
-                <IconButton size="small" aria-label={`「${name}」的更多操作`} disabled={Boolean(pendingAction)}
+              <Tooltip title={tr('更多')}>
+                <IconButton size="small" aria-label={tr('「{0}」的更多操作', name)} disabled={Boolean(pendingAction)}
                   onClick={(e) => setMenuAnchor({ el: e.currentTarget })}>
                   <MoreHoriz fontSize="small" />
                 </IconButton>
@@ -166,7 +165,7 @@ const PluginCard = ({
               <AppContextMenu
                 anchor={menuAnchor}
                 onClose={() => setMenuAnchor(null)}
-                items={[{ key: 'uninstall', label: '卸载', icon: <DeleteRounded fontSize="small" />, danger: true, onClick: () => onUninstall(plugin.id) }]}
+                items={[{ key: 'uninstall', label: tr('卸载'), icon: <DeleteRounded fontSize="small" />, danger: true, onClick: () => onUninstall(plugin.id) }]}
               />
             </>
           )}

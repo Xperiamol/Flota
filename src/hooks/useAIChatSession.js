@@ -1,3 +1,4 @@
+import { tr } from '../utils/tr.mjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import usePendingActionExecution from './usePendingActionExecution'
@@ -61,7 +62,7 @@ export default function useAIChatSession({
   scene,
   requestPrefix,
   getLocation,
-  defaultTitle = '新对话',
+  defaultTitle = tr('新对话'),
   actionDeps,
   onTodoUpdated,
   onConversationSwitched,
@@ -78,7 +79,7 @@ export default function useAIChatSession({
   const loading = Boolean(stream) || preparing.has(conversationId)
   const draft = stream?.draft || EMPTY_DRAFT
   const activeTool = useStickyActiveTool(draft.activeTool)
-  const [thinkingPhrase, setThinkingPhrase] = useState('Thinking… 思考中')
+  const [thinkingPhrase, setThinkingPhrase] = useState(tr('Thinking… 思考中'))
 
   const messagesRef = useRef(messages)
   messagesRef.current = messages
@@ -116,7 +117,7 @@ export default function useAIChatSession({
     if (!conversationIdRef.current || !Array.isArray(changes)) return
     const result = await window.electronAPI?.mem0?.revertChanges?.({ changes })
     if (!result?.success) {
-      notifyError(`撤销失败：${result?.error || '未知原因'}`)
+      notifyError(tr('撤销失败：{0}', result?.error || tr('未知原因')))
       return
     }
     await window.electronAPI?.ai?.session?.markMemoryReverted(conversationIdRef.current, message.metadata?.requestId)

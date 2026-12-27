@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useRef, useState } from 'react'
 import { Box, Typography, Stack, Portal } from '@mui/material'
 import { DescriptionOutlined as DescriptionOutlinedIcon } from '../common/AppIcons'
@@ -202,16 +203,14 @@ const WikiLinkHoverPreview = () => {
           <DescriptionOutlinedIcon sx={{ fontSize: 14, color: 'text.disabled' }} />
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 700 }}>
-              {title || '(无标题)'}
+              {title || tr('(无标题)')}
               {section ? <Typography component="span" sx={{ fontSize: 11, color: 'text.disabled', ml: 0.5 }}>#{section}</Typography> : null}
             </Typography>
           </Box>
         </Box>
         <Box sx={{ px: 1.25, py: 1, fontSize: 12, lineHeight: 1.55, color: 'text.secondary', maxHeight: PREVIEW_MAX_HEIGHT - 38, overflow: 'auto' }}>
           {notFound ? (
-            <Typography sx={{ fontSize: 12, color: 'text.disabled', fontStyle: 'italic' }}>
-              笔记不存在 · 点击此双链将创建
-            </Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.disabled', fontStyle: 'italic' }}>{tr('笔记不存在 · 点击此双链将创建')}</Typography>
           ) : isWhiteboard ? (
             whiteboardPreviewUrl && !whiteboardPreviewFailed ? (
               <Box
@@ -226,7 +225,7 @@ const WikiLinkHoverPreview = () => {
                 <Box
                   component="img"
                   src={whiteboardPreviewUrl}
-                  alt="白板缩略预览"
+                  alt={tr('白板缩略预览')}
                   onError={() => setWhiteboardPreviewFailed(true)}
                   sx={{
                     width: '100%',
@@ -237,14 +236,10 @@ const WikiLinkHoverPreview = () => {
                 />
               </Box>
             ) : (
-              <Typography sx={{ fontSize: 12, color: 'text.disabled', fontStyle: 'italic' }}>
-                白板内容暂时无法预览
-              </Typography>
+              <Typography sx={{ fontSize: 12, color: 'text.disabled', fontStyle: 'italic' }}>{tr('白板内容暂时无法预览')}</Typography>
             )
           ) : !preview ? (
-            <Typography sx={{ fontSize: 12, color: 'text.disabled', fontStyle: 'italic' }}>
-              （空内容）
-            </Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.disabled', fontStyle: 'italic' }}>{tr('（空内容）')}</Typography>
           ) : (
             <Stack spacing={0.4}>
               {preview.split('\n').slice(0, 18).map((line, i) => {

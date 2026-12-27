@@ -1,3 +1,4 @@
+import { tr } from '../tr.mjs'
 import { useStore } from '../../store/useStore'
 
 /**
@@ -20,13 +21,13 @@ export const openAI = () => {
   else state.setCurrentView('ai')
 }
 
-export const askAIToCreateWidget = () => askAI('帮我做一个组件：')
+export const askAIToCreateWidget = () => askAI(tr('帮我做一个组件：'))
 
 export const askAIToModifyWidget = (widget, instanceId) => askAI(
-  `修改组件「${widget.name}」（组件 ID：${widget.id}${instanceId ? `，预览用实例 ID：${instanceId}` : ''}）：`
+  tr('修改组件「{0}」（组件 ID：{1}{2}）：', widget.name, widget.id, instanceId ? tr('，预览用实例 ID：{0}', instanceId) : '')
 )
 
 export const askAIToFixWidget = (widget, instanceId, errors = []) => askAI([
-  `组件「${widget.name}」（组件 ID：${widget.id}，实例 ID：${instanceId}）运行时出错了，请修复：`,
+  tr('组件「{0}」（组件 ID：{1}，实例 ID：{2}）运行时出错了，请修复：', widget.name, widget.id, instanceId),
   ...errors.slice(0, 5).map((error, index) => `${index + 1}. ${error.message}${error.stack ? `\n${String(error.stack).split('\n').slice(0, 3).join('\n')}` : ''}`),
 ].join('\n'), { autoSend: true })

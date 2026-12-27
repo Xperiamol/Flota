@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import { toDateKey } from './todoDisplayUtils.js'
 
 /**
@@ -11,8 +12,8 @@ export function rescheduleOptions(todo, now = new Date()) {
     ? toDateKey(/^\d{4}-\d{2}-\d{2}$/.test(todo.due_date) ? new Date(`${todo.due_date}T00:00`) : new Date(todo.due_date))
     : null
   return [
-    { label: '改到今天', day: inDays(0) },
-    { label: '改到明天', day: inDays(1) },
-    { label: '改到下周一', day: inDays(((8 - now.getDay()) % 7) || 7) },
+    { label: tr('改到今天'), day: inDays(0) },
+    { label: tr('改到明天'), day: inDays(1) },
+    { label: tr('改到下周一'), day: inDays(((8 - now.getDay()) % 7) || 7) },
   ].filter((option, index, all) => option.day !== due && all.findIndex((other) => other.day === option.day) === index)
 }

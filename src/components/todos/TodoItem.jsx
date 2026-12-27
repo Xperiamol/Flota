@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState } from 'react';
 import {
   ListItem,
@@ -23,7 +24,7 @@ import {
 } from '../common/AppIcons';
 import { useTheme } from '@mui/material/styles';
 import { format } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
+import { dateLocale } from '../../utils/dateLocale'
 import {
   getPriorityFromQuadrant,
   getPriorityIcon,
@@ -95,7 +96,7 @@ const formatTime = (dateString, hasTime) => {
   try {
     const date = new Date(dateString);
     if (Number.isNaN(date.getTime())) return '';
-    return format(date, 'HH:mm', { locale: zhCN });
+    return format(date, 'HH:mm', { locale: dateLocale });
   } catch (error) {
     return '';
   }
@@ -192,7 +193,7 @@ const TodoItem = ({
     // 未来重复周期：显示时钟图标，不可点击
     if (isFutureRecurring) {
       return (
-        <Tooltip title="下一周期未到，暂不可完成">
+        <Tooltip title={tr('下一周期未到，暂不可完成')}>
           <IconButton className="row-inline-action" size="small" disabled sx={completionButtonBaseSx}>
             <ScheduleIcon sx={completionIconSx} />
           </IconButton>
@@ -252,7 +253,7 @@ const TodoItem = ({
     // 未来重复周期：显示时钟图标，不可点击
     if (isFutureRecurring) {
       return (
-        <Tooltip title="下一周期未到，暂不可完成">
+        <Tooltip title={tr('下一周期未到，暂不可完成')}>
           <IconButton className="row-inline-action" size="small" disabled sx={completionButtonBaseSx}>
             <ScheduleIcon sx={completionIconSx} />
           </IconButton>
@@ -335,7 +336,7 @@ const TodoItem = ({
                   <Chip
                     icon={<RepeatIcon sx={{ fontSize: '0.8rem !important' }} />}
                     size="small"
-                    label={todo.repeat_type === 'daily' ? '每天' : todo.repeat_type === 'weekly' ? '每周' : todo.repeat_type === 'monthly' ? '每月' : '重复'}
+                    label={todo.repeat_type === 'daily' ? tr('每天') : todo.repeat_type === 'weekly' ? tr('每周') : todo.repeat_type === 'monthly' ? tr('每月') : tr('重复')}
                     sx={{
                       backgroundColor: `${theme.palette.primary.main}15`,
                       color: theme.palette.primary.main,

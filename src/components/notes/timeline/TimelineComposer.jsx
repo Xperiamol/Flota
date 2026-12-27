@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { Box, Chip, IconButton, InputBase, Stack, Tooltip, alpha, useTheme } from '@mui/material'
 import { AttachFile, Close, Image, KeyboardVoice, Send, TaskAlt } from '../../common/AppIcons'
@@ -46,7 +47,7 @@ const getClipboardFiles = (clipboardData) => {
 }
 
 const toAttachment = (result, fallbackName) => ({
-  name: result.data.displayName || fallbackName || '附件',
+  name: result.data.displayName || fallbackName || tr('附件'),
   path: result.data.relativePath,
   url: `app://${result.data.relativePath}`,
 })
@@ -60,7 +61,7 @@ const AttachmentQueue = ({ attachments, onRemove }) => {
         <Chip
           key={item.id}
           size="small"
-          label={item.type === 'image' ? item.name || '图片' : item.type === 'audio' ? '语音' : item.name || '文件'}
+          label={item.type === 'image' ? item.name || tr('图片') : item.type === 'audio' ? tr('语音') : item.name || tr('文件')}
           variant="outlined"
           icon={
             item.type === 'image' && item.previewUrl
@@ -146,10 +147,10 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
       const result = await window.electronAPI?.attachments?.saveFromPath?.(filePath, fallbackName)
       if (result?.success && result.data?.relativePath) return toAttachment(result, fallbackName)
       // 导入失败：明确告知用户，不静默降级为 file://（那样的链接不能云同步）
-      notifyError(`附件导入失败：${result?.error || '未知原因'}`)
+      notifyError(tr('附件导入失败：{0}', result?.error || tr('未知原因')))
       return null
     } catch (error) {
-      notifyError(`附件导入失败：${error.message}`)
+      notifyError(tr('附件导入失败：{0}', error.message))
       return null
     }
   }, [])
@@ -176,7 +177,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
               ownsPreview: true,
             })
           } catch (error) {
-            notifyError(`图片导入失败：${error.message}`)
+            notifyError(tr('图片导入失败：{0}', error.message))
           }
           continue
         }
@@ -189,12 +190,12 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
           try {
             const result = await window.electronAPI?.attachments?.saveFromBuffer?.(
               new Uint8Array(await file.arrayBuffer()),
-              file.name || '附件'
+              file.name || tr('附件')
             )
-            if (!result?.success || !result.data?.relativePath) throw new Error(result?.error || '未知原因')
+            if (!result?.success || !result.data?.relativePath) throw new Error(result?.error || tr('未知原因'))
             imported = toAttachment(result, file.name)
           } catch (error) {
-            notifyError(`附件导入失败：${error.message}`)
+            notifyError(tr('附件导入失败：{0}', error.message))
           }
         }
         if (imported) addAttachment({ type: 'file', ...imported })
@@ -216,7 +217,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
       setImporting(true)
       try {
         for (const filePath of result.filePaths) {
-          const fileName = filePath.split(/[\\/]/).pop() || '附件'
+          const fileName = filePath.split(/[\\/]/).pop() || tr('附件')
           if (IMAGE_EXT.test(fileName)) {
             try {
               const imagePath = await imageAPI.saveFromPath(filePath, fileName)
@@ -235,7 +236,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
         setImporting(false)
       }
     } catch (error) {
-      notifyError(`选择附件失败：${error.message}`)
+      notifyError(tr('选择附件失败：{0}', error.message))
     }
   }
 
@@ -270,7 +271,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
       clearAttachments()
     } catch (error) {
       // 内容留在输入框里，用户可以直接重试
-      notifyError(`没有记上：${error?.message || '未知原因'}。内容还在输入框里，可以重试`)
+      notifyError(tr('没有记上：{0}。内容还在输入框里，可以重试', error?.message || tr('未知原因')))
     } finally {
       setSubmitting(false)
       window.requestAnimationFrame(() => inputRef.current?.focus())
@@ -278,10 +279,10 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
   }
 
   const placeholder = dragActive
-    ? '松开以添加文件'
+    ? tr('松开以添加文件')
     : importing
-      ? '正在添加附件…'
-      : '记点什么…「待办：」开头会建成待办，也可以拖入图片、文件'
+      ? tr('正在添加附件…')
+      : tr('记点什么…「待办：」开头会建成待办，也可以拖入图片、文件')
 
   return (
     <Box ref={dockRef} sx={{ ...floatingComposerDockSx, px: { xs: 2, md: 5 }, maxWidth: 'none' }}>
@@ -309,9 +310,9 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
         <WinterTrim />
         <AttachmentQueue attachments={attachments} onRemove={removeAttachment} />
         <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 0.25, '& > span': { display: 'inline-flex' } }}>
-          <Tooltip title="添加文件">
+          <Tooltip title={tr('添加文件')}>
             <span>
-              <IconButton size="small" aria-label="添加文件" disabled={submitting} onClick={handleAttachFile}
+              <IconButton size="small" aria-label={tr('添加文件')} disabled={submitting} onClick={handleAttachFile}
                 sx={{ ...floatingComposerToolSx(theme), mb: '2px' }}>
                 <AttachFile fontSize="small" />
               </IconButton>
@@ -338,7 +339,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
               }
             }}
             placeholder={placeholder}
-            inputProps={{ 'aria-label': '新记录' }}
+            inputProps={{ 'aria-label': tr('新记录') }}
             sx={{
               flex: 1,
               minWidth: 0,
@@ -357,16 +358,14 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
               borderRadius: 1, fontSize: 12, fontWeight: 600, color: 'primary.main',
               bgcolor: alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.16 : 0.08),
             }}>
-              <TaskAlt sx={{ fontSize: 14 }} />
-              待办
-            </Box>
+              <TaskAlt sx={{ fontSize: 14 }} />{tr('待办')}</Box>
           )}
-          <Tooltip title={todoText ? '添加待办' : '发送'}>
+          <Tooltip title={todoText ? tr('添加待办') : tr('发送')}>
             <span>
               <IconButton
                 disabled={!canSubmit}
                 onClick={handleSubmit}
-                aria-label={todoText ? '添加待办' : '发送'}
+                aria-label={todoText ? tr('添加待办') : tr('发送')}
                 sx={floatingComposerSendSx(theme, { active: canSubmit })}
               >
                 <Send sx={{ fontSize: 18 }} />

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useCallback, useEffect, useState } from 'react'
 import { Box, Button, List, Paper, Slider, Switch, Typography } from '@mui/material'
 import { SettingGroupLabel, SettingRow } from './SettingRow'
@@ -10,9 +11,9 @@ const HOME_PREFIX = 'home:'
 
 /** 桌面上那张卡片叫什么：首页内置卡片用卡片名，组件用「组件名 · 实例名」 */
 async function cardName(entry) {
-  if (entry.cardId) return HOME_BUILTIN_CARDS.find((card) => card.id === entry.cardId)?.name || '首页卡片'
+  if (entry.cardId) return HOME_BUILTIN_CARDS.find((card) => card.id === entry.cardId)?.name || tr('首页卡片')
   const result = await window.electronAPI?.widgets?.getInstance?.(entry.instanceId)
-  return result?.success ? instanceLabel(result.data.widget.name, result.data.instance.name) : '组件'
+  return result?.success ? instanceLabel(result.data.widget.name, result.data.instance.name) : tr('组件')
 }
 
 function SliderAction({ value, min, max, step, onChange, onCommit, label }) {
@@ -69,52 +70,52 @@ export default function DesktopCardSettings() {
   return (
     <Paper elevation={0} sx={settingsSectionSx}>
       <List disablePadding>
-        <SettingGroupLabel first>桌面上的卡片</SettingGroupLabel>
+        <SettingGroupLabel first>{tr('桌面上的卡片')}</SettingGroupLabel>
         {cards.length === 0 && (
-          <SettingRow primary="还没有固定的卡片" secondary="在首页卡片或组件的「…」菜单里选「固定到桌面」" />
+          <SettingRow primary={tr('还没有固定的卡片')} secondary={tr('在首页卡片或组件的「…」菜单里选「固定到桌面」')} />
         )}
         {cards.map((card) => (
           <SettingRow
             key={card.key}
             primary={card.name}
-            secondary={card.key.startsWith(HOME_PREFIX) ? (card.top ? '首页卡片 · 置顶' : '首页卡片') : (card.top ? '组件 · 置顶' : '组件')}
-            action={<Button size="small" color="inherit" onClick={() => remove(card.key)}>移除</Button>}
+            secondary={card.key.startsWith(HOME_PREFIX) ? (card.top ? tr('首页卡片 · 置顶') : tr('首页卡片')) : (card.top ? tr('组件 · 置顶') : tr('组件'))}
+            action={<Button size="small" color="inherit" onClick={() => remove(card.key)}>{tr('移除')}</Button>}
           />
         ))}
         <SettingRow
-          primary="启动时放回桌面"
-          secondary="打开 Flota 时把卡片放回原来的位置"
-          action={<Switch checked={restore} onChange={(e) => saveRestore(e.target.checked)} inputProps={{ 'aria-label': '启动时放回桌面' }} />}
+          primary={tr('启动时放回桌面')}
+          secondary={tr('打开 Flota 时把卡片放回原来的位置')}
+          action={<Switch checked={restore} onChange={(e) => saveRestore(e.target.checked)} inputProps={{ 'aria-label': tr('启动时放回桌面') }} />}
         />
 
         {appearance && (
           <>
-            <SettingGroupLabel>外观</SettingGroupLabel>
+            <SettingGroupLabel>{tr('外观')}</SettingGroupLabel>
             <SettingRow
-              primary="不透明度"
-              secondary="卡片底色的深浅"
-              action={<SliderAction label="不透明度" min={0.15} max={1} step={0.01} value={appearance.opacity}
+              primary={tr('不透明度')}
+              secondary={tr('卡片底色的深浅')}
+              action={<SliderAction label={tr('不透明度')} min={0.15} max={1} step={0.01} value={appearance.opacity}
                 onChange={(opacity) => preview({ opacity })} onCommit={(opacity) => save({ opacity })} />}
             />
             <SettingRow
-              primary="大小"
-              secondary="卡片和文字一起缩放"
-              action={<SliderAction label="大小" min={0.7} max={1.25} step={0.05} value={appearance.scale}
+              primary={tr('大小')}
+              secondary={tr('卡片和文字一起缩放')}
+              action={<SliderAction label={tr('大小')} min={0.7} max={1.25} step={0.05} value={appearance.scale}
                 onChange={(scale) => preview({ scale })} onCommit={(scale) => save({ scale })} />}
             />
             <SettingRow
-              primary="玻璃效果"
-              secondary={appearance.blurSupported ? '支持的 macOS 使用液态玻璃，其他系统使用毛玻璃' : '需要 macOS 或 Windows 11'}
+              primary={tr('玻璃效果')}
+              secondary={appearance.blurSupported ? tr('支持的 macOS 使用液态玻璃，其他系统使用毛玻璃') : tr('需要 macOS 或 Windows 11')}
               disabled={!appearance.blurSupported}
               action={<Switch checked={Boolean(appearance.blur)} disabled={!appearance.blurSupported}
-                onChange={(e) => save({ blur: e.target.checked })} inputProps={{ 'aria-label': '玻璃效果' }} />}
+                onChange={(e) => save({ blur: e.target.checked })} inputProps={{ 'aria-label': tr('玻璃效果') }} />}
             />
             <SettingRow
-              primary="点击穿透"
-              secondary={appearance.blur ? '关闭玻璃效果后可用' : '鼠标点击会穿过卡片，顶部仍可拖动和设置'}
+              primary={tr('点击穿透')}
+              secondary={appearance.blur ? tr('关闭玻璃效果后可用') : tr('鼠标点击会穿过卡片，顶部仍可拖动和设置')}
               disabled={Boolean(appearance.blur)}
               action={<Switch checked={Boolean(appearance.clickThrough) && !appearance.blur} disabled={Boolean(appearance.blur)}
-                onChange={(e) => save({ clickThrough: e.target.checked })} inputProps={{ 'aria-label': '点击穿透' }} />}
+                onChange={(e) => save({ clickThrough: e.target.checked })} inputProps={{ 'aria-label': tr('点击穿透') }} />}
             />
           </>
         )}

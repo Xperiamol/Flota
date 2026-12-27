@@ -1,4 +1,5 @@
 // Portable envelope shared with Android. Byte layout is salt | nonce | ciphertext | GCM tag.
+import { tr } from './tr.mjs'
 import { vaultPrefix } from '../../electron/utils/notePrivacy.mjs'
 export { vaultPrefix }
 export const spaceKey = 'flota.private-space.v1'
@@ -7,14 +8,14 @@ const randomHex = size => Array.from(crypto.getRandomValues(new Uint8Array(size)
 export const generateRecoveryCode = () => randomHex(16).match(/.{8}/g).join('-')
 function recoverySecret(code) {
   const normalized = code.replace(/[\s-]/g, '').toUpperCase()
-  if (!/^[0-9A-F]{32}$/.test(normalized)) throw Error('恢复码格式不正确')
+  if (!/^[0-9A-F]{32}$/.test(normalized)) throw Error(tr('恢复码格式不正确'))
   return normalized
 }
 export const hasSpaceRecovery = value => value.startsWith(SPACE_PREFIX)
 const parseSpace = value => JSON.parse(value.slice(SPACE_PREFIX.length))
 const packSpace = envelope => SPACE_PREFIX + JSON.stringify(envelope)
 function requireDataKey(value) {
-  if (typeof value !== 'string' || !/^[0-9A-F]{64}$/.test(value)) throw Error('密码箱密钥不正确')
+  if (typeof value !== 'string' || !/^[0-9A-F]{64}$/.test(value)) throw Error(tr('密码箱密钥不正确'))
   return value
 }
 export async function openLocalSpace(value, password) {
@@ -37,7 +38,7 @@ export async function enableSpaceRecovery(value, password, code) {
   return packSpace({ data, recovery, password: wrapped })
 }
 export async function resetSpacePassword(value, code, newPassword) {
-  if (!hasSpaceRecovery(value) || newPassword.length < 10) throw Error('无法重设密码')
+  if (!hasSpaceRecovery(value) || newPassword.length < 10) throw Error(tr('无法重设密码'))
   const envelope = parseSpace(value)
   const dataKey = requireDataKey(await decrypt(envelope.recovery, recoverySecret(code)))
   await openVaultFile(envelope.data, dataKey)
@@ -64,7 +65,7 @@ export async function sealNote(note, password) {
   return vaultPrefix + btoa(binary)
 }
 async function decrypt(content, password) {
-  if (!content.startsWith(vaultPrefix)) throw Error('无法识别的格式')
+  if (!content.startsWith(vaultPrefix)) throw Error(tr('无法识别的格式'))
   const bytes = Uint8Array.from(atob(content.slice(vaultPrefix.length)), c => c.charCodeAt(0))
   const key = await keyFor(password, bytes.slice(0, 16))
   const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(16, 28) }, key, bytes.slice(28))
@@ -76,11 +77,11 @@ export async function openVaultFile(content, password) {
       typeof n.title !== 'string' || typeof n.content !== 'string' ||
       !Array.isArray(n.tags) || !n.tags.every(t => typeof t === 'string') ||
       !Number.isSafeInteger(n.createdAt) || !Number.isSafeInteger(n.updatedAt)) ||
-      new Set(notes.map(n => n.id)).size !== notes.length) throw Error('密码箱文件格式不正确')
+      new Set(notes.map(n => n.id)).size !== notes.length) throw Error(tr('密码箱文件格式不正确'))
   return notes
 }
 export async function openNote(content, password) {
   const note = await decrypt(content, password)
-  if (!['title','content','tags'].every(k => typeof note[k] === 'string')) throw Error('笔记格式不正确')
+  if (!['title','content','tags'].every(k => typeof note[k] === 'string')) throw Error(tr('笔记格式不正确'))
   return note
 }

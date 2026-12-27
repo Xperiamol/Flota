@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect, useRef } from 'react';
 import {
   Box,
@@ -24,7 +25,7 @@ import { isImeComposing } from '../../utils/imeUtils'
 const TagInput = ({
   value = '',
   onChange,
-  placeholder = '添加标签…',
+  placeholder = tr('添加标签…'),
   disabled = false,
   maxTags = 10,
   showSuggestions = true,
@@ -235,7 +236,7 @@ const TagInput = ({
           onFocus={handleFocus}
           onBlur={() => setFocused(false)}
           disabled={disabled || atLimit}
-          placeholder={tags.length === 0 ? placeholder : (atLimit ? '' : '继续添加…')}
+          placeholder={tags.length === 0 ? placeholder : (atLimit ? '' : tr('继续添加…'))}
           sx={{
             flex: 1,
             minWidth: compact ? 32 : 80,
@@ -264,7 +265,7 @@ const TagInput = ({
         })}
 
         {tags.length > 0 && !disabled && (
-          <Tooltip title="清空标签">
+          <Tooltip title={tr('清空标签')}>
             <IconButton
               size="small"
               onClick={(e) => { e.stopPropagation(); clearAllTags(); }}
@@ -279,9 +280,7 @@ const TagInput = ({
       {/* 建议云：聚焦时常驻展示，点击即添加 */}
       {showSuggestions && focused && visibleSuggestions.length > 0 && !atLimit && (
         <Box sx={{ mt: 0.85, ...(compact ? { position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 2, p: 1, bgcolor: 'background.paper', boxShadow: 3, borderRadius: 2, maxHeight: 180, overflow: 'auto' } : {}) }}>
-          <Typography sx={{ fontSize: 10.5, fontWeight: 700, color: 'text.disabled', letterSpacing: '0.05em', mb: 0.5 }}>
-            建议标签
-          </Typography>
+          <Typography sx={{ fontSize: 10.5, fontWeight: 700, color: 'text.disabled', letterSpacing: '0.05em', mb: 0.5 }}>{tr('建议标签')}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.6 }}>
             {visibleSuggestions.map((suggestion, index) => (
               <Chip

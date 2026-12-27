@@ -1,3 +1,4 @@
+import { tr, locale } from './tr.mjs'
 /**
  * 前端时区处理工具类
  * 与后端TimeZoneUtils配合，处理前端的时区转换
@@ -156,12 +157,12 @@ class TimeZoneUtils {
       // 检查是否是今天
       if (this.isToday(utcISOString)) {
         if (showTime) {
-          return `今天 ${date.toLocaleTimeString('zh-CN', { 
+          return tr('今天 {0}', date.toLocaleTimeString(locale(), { 
             hour: '2-digit', 
             minute: '2-digit' 
-          })}`;
+          }));
         } else {
-          return '今天';
+          return tr('今天');
         }
       }
       
@@ -172,12 +173,12 @@ class TimeZoneUtils {
           date.getMonth() === tomorrow.getMonth() &&
           date.getDate() === tomorrow.getDate()) {
         if (showTime) {
-          return `明天 ${date.toLocaleTimeString('zh-CN', { 
+          return tr('明天 {0}', date.toLocaleTimeString(locale(), { 
             hour: '2-digit', 
             minute: '2-digit' 
-          })}`;
+          }));
         } else {
-          return '明天';
+          return tr('明天');
         }
       }
       
@@ -188,33 +189,33 @@ class TimeZoneUtils {
           date.getMonth() === yesterday.getMonth() &&
           date.getDate() === yesterday.getDate()) {
         if (showTime) {
-          return `昨天 ${date.toLocaleTimeString('zh-CN', { 
+          return tr('昨天 {0}', date.toLocaleTimeString(locale(), { 
             hour: '2-digit', 
             minute: '2-digit' 
-          })}`;
+          }));
         } else {
-          return '昨天';
+          return tr('昨天');
         }
       }
       
       // 其他日期
       if (shortFormat) {
         if (showTime) {
-          return date.toLocaleString('zh-CN', {
+          return date.toLocaleString(locale(), {
             month: '2-digit',
             day: '2-digit',
             hour: '2-digit',
             minute: '2-digit'
           });
         } else {
-          return date.toLocaleDateString('zh-CN', {
+          return date.toLocaleDateString(locale(), {
             month: '2-digit',
             day: '2-digit'
           });
         }
       } else {
         if (showTime) {
-          return date.toLocaleString('zh-CN', {
+          return date.toLocaleString(locale(), {
             year: 'numeric',
             month: '2-digit',
             day: '2-digit',
@@ -222,7 +223,7 @@ class TimeZoneUtils {
             minute: '2-digit'
           });
         } else {
-          return date.toLocaleDateString('zh-CN', {
+          return date.toLocaleDateString(locale(), {
             year: 'numeric',
             month: '2-digit',
             day: '2-digit'

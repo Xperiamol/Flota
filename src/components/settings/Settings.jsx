@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState, useEffect } from 'react';
 import {
     MenuItem,
@@ -327,9 +328,9 @@ function EditorSettingsPanel({ aiPanelMode, setAiPanelMode, toolbarOrder, setToo
     }
 
     const aiModeChips = [
-        { value: 'selection', label: '右键选中文本' },
-        { value: 'always', label: '始终显示' },
-        { value: 'disabled', label: '禁用' },
+        { value: 'selection', label: tr('右键选中文本') },
+        { value: 'always', label: tr('始终显示') },
+        { value: 'disabled', label: tr('禁用') },
     ]
 
     /* ── 渲染单个 chip ── */
@@ -407,7 +408,7 @@ function EditorSettingsPanel({ aiPanelMode, setAiPanelMode, toolbarOrder, setToo
 
     return (
         <Box>
-            <Typography variant="h6" gutterBottom>浮动面板</Typography>
+            <Typography variant="h6" gutterBottom>{tr('浮动面板')}</Typography>
 
             <Box sx={{ display: 'flex', gap: 1, mb: 3 }}>
                 {aiModeChips.map(o => (
@@ -421,16 +422,13 @@ function EditorSettingsPanel({ aiPanelMode, setAiPanelMode, toolbarOrder, setToo
             <Divider sx={{ my: 3 }} />
 
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="h6">工具栏与浮动面板</Typography>
-                <Button size="small" variant="text" onClick={handleReset}>恢复默认</Button>
+                <Typography variant="h6">{tr('工具栏与浮动面板')}</Typography>
+                <Button size="small" variant="text" onClick={handleReset}>{tr('恢复默认')}</Button>
             </Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
-                拖拽按钮在三个区域间移动 · 工具栏内可拖拽排序
-            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>{tr('拖拽按钮在三个区域间移动 · 工具栏内可拖拽排序')}</Typography>
 
             <Typography variant="subtitle2" color="text.secondary" sx={labelSx}>
-                <MoreVert sx={{ fontSize: 16, verticalAlign: 'text-bottom', mr: 0.75 }} />右键菜单
-            </Typography>
+                <MoreVert sx={{ fontSize: 16, verticalAlign: 'text-bottom', mr: 0.75 }} />{tr('右键菜单')}</Typography>
             <Box sx={zoneSx('context')}>
                 {ALL_CONTEXT_MENU_ITEMS.map(id => {
                     const enabled = enabledContextItems.includes(id)
@@ -447,14 +445,11 @@ function EditorSettingsPanel({ aiPanelMode, setAiPanelMode, toolbarOrder, setToo
                     )
                 })}
             </Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75, mb: 2 }}>
-                默认仅启用高频编辑项；高级块操作可手动开启，且只会在对应上下文中显示。
-            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75, mb: 2 }}>{tr('默认仅启用高频编辑项；高级块操作可手动开启，且只会在对应上下文中显示。')}</Typography>
 
             {/* ── 工具栏 ── */}
             <Typography variant="subtitle2" color="text.secondary" sx={labelSx} style={{ marginTop: 0 }}>
-                <EditNote sx={{ fontSize: 16, verticalAlign: 'text-bottom', mr: 0.75 }} />工具栏
-            </Typography>
+                <EditNote sx={{ fontSize: 16, verticalAlign: 'text-bottom', mr: 0.75 }} />{tr('工具栏')}</Typography>
             <Box ref={toolbarZoneRef} sx={zoneSx('toolbar')}>
                 {localToolbar.map((id, idx) => {
                     if (id === '|') return (
@@ -471,13 +466,12 @@ function EditorSettingsPanel({ aiPanelMode, setAiPanelMode, toolbarOrder, setToo
                     )
                 })}
                 {drag && hoverZone === 'toolbar' && tbInsertIdx >= localToolbar.length && <InsertBar />}
-                {toolbarIds.length === 0 && <Typography variant="body2" color="text.disabled" sx={{ px: 1 }}>拖拽项目到此处</Typography>}
+                {toolbarIds.length === 0 && <Typography variant="body2" color="text.disabled" sx={{ px: 1 }}>{tr('拖拽项目到此处')}</Typography>}
             </Box>
 
             {/* ── 浮动面板 ── */}
             <Typography variant="subtitle2" color="text.secondary" sx={labelSx}>
-                <AutoAwesome sx={{ fontSize: 16, verticalAlign: 'text-bottom', mr: 0.75 }} />浮动面板（选中文字时出现）
-            </Typography>
+                <AutoAwesome sx={{ fontSize: 16, verticalAlign: 'text-bottom', mr: 0.75 }} />{tr('浮动面板（选中文字时出现）')}</Typography>
             <Box ref={floatingZoneRef} sx={zoneSx('floating')}>
                 {localFloating.map((id, idx) => (
                     <React.Fragment key={id}>
@@ -486,16 +480,15 @@ function EditorSettingsPanel({ aiPanelMode, setAiPanelMode, toolbarOrder, setToo
                     </React.Fragment>
                 ))}
                 {drag && hoverZone === 'floating' && fpInsertIdx >= localFloating.length && <InsertBar />}
-                {localFloating.length === 0 && <Typography variant="body2" color="text.disabled" sx={{ px: 1 }}>拖拽项目到此处</Typography>}
+                {localFloating.length === 0 && <Typography variant="body2" color="text.disabled" sx={{ px: 1 }}>{tr('拖拽项目到此处')}</Typography>}
             </Box>
 
             {/* ── 回收站 ── */}
             <Typography variant="subtitle2" color="text.secondary" sx={labelSx}>
-                <Delete sx={{ fontSize: 16, verticalAlign: 'text-bottom', mr: 0.75 }} />回收站（隐藏的项目）
-            </Typography>
+                <Delete sx={{ fontSize: 16, verticalAlign: 'text-bottom', mr: 0.75 }} />{tr('回收站（隐藏的项目）')}</Typography>
             <Box ref={recycleZoneRef} sx={zoneSx('recycle')}>
                 {recycleIds.map(id => <React.Fragment key={id}>{renderChip(id, 'recycle')}</React.Fragment>)}
-                {recycleIds.length === 0 && <Typography variant="body2" color="text.disabled" sx={{ px: 1 }}>所有项目已启用</Typography>}
+                {recycleIds.length === 0 && <Typography variant="body2" color="text.disabled" sx={{ px: 1 }}>{tr('所有项目已启用')}</Typography>}
             </Box>
 
             {/* ── 拖拽幽灵 ── */}
@@ -702,7 +695,7 @@ const Settings = () => {
             setLocalUsageError('');
         } catch (error) {
             console.error('Failed to load local storage usage:', error);
-            setLocalUsageError(error?.message || '本地使用量读取失败');
+            setLocalUsageError(error?.message || tr('本地使用量读取失败'));
         } finally {
             setLocalUsageLoading(false);
         }
@@ -732,9 +725,9 @@ const Settings = () => {
             } else {
                 throw new Error('Clipboard API not available');
             }
-            setSnackbar({ open: true, message: t('about.copyDebugInfoSuccess') || '调试信息已复制', severity: 'success' });
+            setSnackbar({ open: true, message: t('about.copyDebugInfoSuccess') || tr('调试信息已复制'), severity: 'success' });
         } catch (error) {
-            setSnackbar({ open: true, message: t('about.copyDebugInfoFailed') || '复制失败', severity: 'error' });
+            setSnackbar({ open: true, message: t('about.copyDebugInfoFailed') || tr('复制失败'), severity: 'error' });
         }
     };
 
@@ -763,7 +756,7 @@ const Settings = () => {
             }
         } catch (error) {
             console.error('Failed to load settings:', error);
-            showError(error, '加载设置失败');
+            showError(error, tr('加载设置失败'));
         }
     };
 
@@ -791,7 +784,7 @@ const Settings = () => {
             }
         } catch (error) {
             console.error('Failed to load shortcuts:', error);
-            showError(error, '加载快捷键失败');
+            showError(error, tr('加载快捷键失败'));
             setShortcuts(DEFAULT_SHORTCUTS);
         }
     };
@@ -799,10 +792,8 @@ const Settings = () => {
     // 设置处理器配置 - 遵循开闭原则（OCP）
     const settingHandlers = {
         language: {
-            syncGlobalState: setLanguage,
-            beforeSave: async (value) => {
-                initI18n(value); // 更新i18n系统
-            }
+            // 保存之后才切换：语言不同会重载窗口
+            syncGlobalState: (value) => { setLanguage(value); initI18n(value); }
         },
         autoLaunch: {
             customSave: async (value) => {
@@ -877,7 +868,7 @@ const Settings = () => {
             showSnackbar(t('settings.settingsSaved'), 'success');
         } catch (error) {
             console.error('Failed to save setting:', error);
-            showError(error, '保存设置失败');
+            showError(error, tr('保存设置失败'));
             // 恢复原状态
             setSettings(prev => ({ ...prev, [key]: prevValue }));
             if (handler?.syncGlobalState) handler.syncGlobalState(prevValue);
@@ -889,7 +880,7 @@ const Settings = () => {
         try {
             setImportDialog(true);
             setImportProgress(0);
-            setImportStatus('选择文件...');
+            setImportStatus(tr('选择文件...'));
 
             if (window.electronAPI?.dataImport) {
                 const filePath = await window.electronAPI.dataImport.selectFile();
@@ -898,13 +889,13 @@ const Settings = () => {
                     return;
                 }
 
-                setImportStatus('正在导入数据...');
+                setImportStatus(tr('正在导入数据...'));
                 setImportProgress(25);
 
                 const result = await window.electronAPI.dataImport.importNotes({ filePath });
 
                 setImportProgress(100);
-                setImportStatus(`导入完成！成功导入 ${result.count} 条笔记`);
+                setImportStatus(tr('导入完成！成功导入 {0} 条笔记', result.count));
 
                 setTimeout(() => {
                     setImportDialog(false);
@@ -913,8 +904,8 @@ const Settings = () => {
             }
         } catch (error) {
             console.error('Import failed:', error);
-            showError(error, '导入失败');
-            setImportStatus('导入失败：' + error.message);
+            showError(error, tr('导入失败'));
+            setImportStatus(tr('导入失败：') + error.message);
             setImportProgress(0);
             showSnackbar(t('settings.importFailed'), 'error');
         }
@@ -936,9 +927,9 @@ const Settings = () => {
             if (!window.electronAPI?.system) return;
 
             const result = await window.electronAPI.system.showOpenDialog({
-                title: '选择头像图片',
+                title: tr('选择头像图片'),
                 filters: [
-                    { name: '图片文件', extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'] }
+                    { name: tr('图片文件'), extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'] }
                 ],
                 properties: ['openFile']
             });
@@ -973,7 +964,7 @@ const Settings = () => {
             await window.electronAPI.settings.set('backgroundPattern', id);
         } catch {
             setBackgroundPattern(prev);
-            showSnackbar('背景样式切换失败', 'error');
+            showSnackbar(tr('背景样式切换失败'), 'error');
         }
     };
 
@@ -998,14 +989,14 @@ const Settings = () => {
                     backgroundPattern: 'custom',
                     wallpaperPath: url,
                 });
-                showSnackbar('壁纸已更新', 'success');
+                showSnackbar(tr('壁纸已更新'), 'success');
             } catch {
                 setBackgroundPattern(prevBg);
                 setWallpaperPath(prevPath);
-                showSnackbar('壁纸保存失败', 'error');
+                showSnackbar(tr('壁纸保存失败'), 'error');
             }
         } catch (error) {
-            showSnackbar(error?.message || '选择壁纸失败', 'error');
+            showSnackbar(error?.message || tr('选择壁纸失败'), 'error');
         } finally {
             setSelectingWallpaper(false);
         }
@@ -1022,11 +1013,11 @@ const Settings = () => {
                 backgroundPattern: nextPattern,
                 wallpaperPath: '',
             });
-            showSnackbar('壁纸已移除', 'success');
+            showSnackbar(tr('壁纸已移除'), 'success');
         } catch {
             setBackgroundPattern(prevBg);
             setWallpaperPath(prevPath);
-            showSnackbar('移除壁纸失败', 'error');
+            showSnackbar(tr('移除壁纸失败'), 'error');
         }
     };
 
@@ -1049,14 +1040,14 @@ const Settings = () => {
 
                 if (!result.success) {
                     console.error(`更新快捷键 ${shortcutId} 失败:`, result.error);
-                    throw new Error(result.error || '更新快捷键失败');
+                    throw new Error(result.error || tr('更新快捷键失败'));
                 }
 
                 logger.log(`快捷键 ${shortcutId} 已成功更新并保存`);
             }
         } catch (error) {
             console.error(`保存快捷键 ${shortcutId} 失败:`, error);
-            showError(error, `保存快捷键失败`);
+            showError(error, tr('保存快捷键失败'));
             throw error;
         }
     };
@@ -1151,24 +1142,24 @@ const Settings = () => {
     ];
 
     const themeColorPresets = [
-        { name: '经典蓝', color: '#1976d2' },
-        { name: '远黛', color: '#4F90A0' },
-        { name: '松烟', color: '#5A8E72' },
-        { name: '琥珀', color: '#C99151' },
-        { name: '朱砂', color: '#D6604F' },
-        { name: '海棠', color: '#D17B8E' },
-        { name: '紫藤', color: '#8B6FD4' },
-        { name: '玄铁', color: '#6B7280' },
+        { name: tr('经典蓝'), color: '#1976d2' },
+        { name: tr('远黛'), color: '#4F90A0' },
+        { name: tr('松烟'), color: '#5A8E72' },
+        { name: tr('琥珀'), color: '#C99151' },
+        { name: tr('朱砂'), color: '#D6604F' },
+        { name: tr('海棠'), color: '#D17B8E' },
+        { name: tr('紫藤'), color: '#8B6FD4' },
+        { name: tr('玄铁'), color: '#6B7280' },
     ];
     const maskOpacityOptions = [
-        { value: 'none', label: '无遮罩' },
-        { value: 'light', label: '轻度' },
-        { value: 'medium', label: '中度' },
-        { value: 'heavy', label: '重度' },
+        { value: 'none', label: tr('无遮罩') },
+        { value: 'light', label: tr('轻度') },
+        { value: 'medium', label: tr('中度') },
+        { value: 'heavy', label: tr('重度') },
     ];
     const whiteboardStyleOptions = [
-        { value: 'neat', label: '规整' },
-        { value: 'sketchy', label: '手绘' },
+        { value: 'neat', label: tr('规整') },
+        { value: 'sketchy', label: tr('手绘') },
     ];
     const isMacOS =
         typeof navigator !== 'undefined' &&
@@ -1195,16 +1186,16 @@ const Settings = () => {
             ? 'none'
             : 'pattern';
     const backgroundModeOptions = [
-        { value: 'none', label: '无背景' },
-        { value: 'pattern', label: '材质纹理' },
-        { value: 'wallpaper', label: '自定义壁纸' },
+        { value: 'none', label: tr('无背景') },
+        { value: 'pattern', label: tr('材质纹理') },
+        { value: 'wallpaper', label: tr('自定义壁纸') },
     ];
     const patternEntries = Object.entries(TEXTURE_STYLES);
     const fallbackPatternId = patternEntries[0]?.[0] || 'leather';
     const activePatternId = backgroundMode === 'pattern' && TEXTURE_STYLES[normalizeTextureId(backgroundPattern)]
         ? normalizeTextureId(backgroundPattern)
         : fallbackPatternId;
-    const backgroundEffectLabel = backgroundMode === 'wallpaper' ? '壁纸显现' : '纹理强度';
+    const backgroundEffectLabel = backgroundMode === 'wallpaper' ? tr('壁纸显现') : tr('纹理强度');
     const effectSliderMin = backgroundMode === 'wallpaper' ? 0.15 : 0.2;
     const effectSliderMax = backgroundMode === 'wallpaper' ? 1 : 2;
     const effectSliderStep = 0.05;
@@ -1250,17 +1241,15 @@ const Settings = () => {
                     <Paper elevation={0} sx={settingsSurfaceSx}>
 
                     <List disablePadding>
-                        <SettingGroupLabel first>启动</SettingGroupLabel>
-                        <SettingRow primary="首次使用引导" action={<Button size="small" onClick={() => window.dispatchEvent(new Event('flota:show-onboarding'))}>重新查看</Button>} />
+                        <SettingGroupLabel first>{tr('启动')}</SettingGroupLabel>
+                        <SettingRow primary={tr('首次使用引导')} action={<Button size="small" onClick={() => window.dispatchEvent(new Event('flota:show-onboarding'))}>{tr('重新查看')}</Button>} />
                         {isStoreBuild ? (
                             <SettingRow
                                 primary={t('settings.autoLaunch')}
-                                secondary="在 Windows 设置的「启动应用」里开关"
+                                secondary={tr('在 Windows 设置的「启动应用」里开关')}
                                 action={(
                                     <Button variant="outlined" size="small"
-                                        onClick={() => window.electronAPI?.system?.openSystemPage?.('startup-apps')}>
-                                        打开设置
-                                    </Button>
+                                        onClick={() => window.electronAPI?.system?.openSystemPage?.('startup-apps')}>{tr('打开设置')}</Button>
                                 )}
                             />
                         ) : (
@@ -1276,8 +1265,8 @@ const Settings = () => {
                             />
                         )}
                         <SettingRow
-                            primary="启动时打开"
-                            secondary="打开 Flota 后先进入的页面"
+                            primary={tr('启动时打开')}
+                            secondary={tr('打开 Flota 后先进入的页面')}
                             action={(
                                 <TextField
                                     select
@@ -1285,7 +1274,7 @@ const Settings = () => {
                                     value={startupView}
                                     onChange={(e) => useHomeStore.getState().setStartupView(e.target.value)}
                                     sx={{ minWidth: 180 }}
-                                    slotProps={{ htmlInput: { 'aria-label': '启动时打开的页面' } }}
+                                    slotProps={{ htmlInput: { 'aria-label': tr('启动时打开的页面') } }}
                                 >
                                     {STARTUP_VIEWS.map((view) => (
                                         <MenuItem key={view.value} value={view.value}>{view.label}</MenuItem>
@@ -1297,36 +1286,36 @@ const Settings = () => {
 
                         {!isStoreBuild && (
                         <SettingRow
-                            primary="自动检查更新"
-                            secondary="每次启动时看看有没有新版本，有的话提醒你，不会自动下载"
+                            primary={tr('自动检查更新')}
+                            secondary={tr('每次启动时看看有没有新版本，有的话提醒你，不会自动下载')}
                             action={(
                                 <Switch
                                     checked={prefs.autoCheckUpdates !== false}
                                     onChange={(e) => savePref('autoCheckUpdates', e.target.checked)}
-                                    inputProps={{ 'aria-label': '启动时自动检查更新' }}
+                                    inputProps={{ 'aria-label': tr('启动时自动检查更新') }}
                                 />
                             )}
                         />
                         )}
 
-                        <SettingGroupLabel>窗口</SettingGroupLabel>
+                        <SettingGroupLabel>{tr('窗口')}</SettingGroupLabel>
                         <SettingRow
-                            primary="关闭主窗口时"
-                            secondary="隐藏到托盘时，快捷键和提醒仍然可用"
+                            primary={tr('关闭主窗口时')}
+                            secondary={tr('隐藏到托盘时，快捷键和提醒仍然可用')}
                             action={<ChipSelector
-                                options={[{ value: 'tray', label: '隐藏到托盘' }, { value: 'quit', label: '退出 Flota' }]}
+                                options={[{ value: 'tray', label: tr('隐藏到托盘') }, { value: 'quit', label: tr('退出 Flota') }]}
                                 value={closeToTray ? 'tray' : 'quit'}
                                 onChange={(value) => { setCloseToTray(value === 'tray'); handleSettingChange('close_to_tray', value === 'tray'); }} />}
                         />
                         {closeToTray && (
                         <SettingRow
-                            primary="隐藏到托盘后释放内存"
-                            secondary="隐藏 5 分钟后关掉界面，少占几百 MB；再打开会多等一两秒"
+                            primary={tr('隐藏到托盘后释放内存')}
+                            secondary={tr('隐藏 5 分钟后关掉界面，少占几百 MB；再打开会多等一两秒')}
                             action={(
                                 <Switch
                                     checked={releaseHiddenWindow}
                                     onChange={(event) => { setReleaseHiddenWindow(event.target.checked); handleSettingChange('release_hidden_window', event.target.checked); }}
-                                    inputProps={{ 'aria-label': '隐藏到托盘后释放内存' }}
+                                    inputProps={{ 'aria-label': tr('隐藏到托盘后释放内存') }}
                                 />
                             )}
                         />
@@ -1352,7 +1341,7 @@ const Settings = () => {
                             )}
                         />
 
-                        <SettingGroupLabel>语言</SettingGroupLabel>
+                        <SettingGroupLabel>{tr('语言')}</SettingGroupLabel>
                         <SettingRow
                             primary={t('settings.language')}
                             secondary={t('settings.languageDesc')}
@@ -1442,7 +1431,7 @@ const Settings = () => {
                                     />
                                 </Tooltip>
                             ))}
-                            <Tooltip title="自定义颜色">
+                            <Tooltip title={tr('自定义颜色')}>
                                 <Box
                                     component="label"
                                     sx={{
@@ -1469,7 +1458,7 @@ const Settings = () => {
                                             padding: 0,
                                         },
                                     }}
-                                    aria-label="自定义主题颜色"
+                                    aria-label={tr('自定义主题颜色')}
                                 >
                                     <input
                                         type="color"
@@ -1483,7 +1472,7 @@ const Settings = () => {
                     </SettingBlock>
 
                     {/* 主题壁纸 */}
-                    <SettingBlock primary="背景" secondary="给界面铺一层材质纹理，或者用自己的图片">
+                    <SettingBlock primary={tr('背景')} secondary={tr('给界面铺一层材质纹理，或者用自己的图片')}>
                         <Box sx={{ mb: backgroundMode === 'none' ? 0 : 2 }}>
                             <ChipSelector
                                 options={backgroundModeOptions}
@@ -1499,7 +1488,7 @@ const Settings = () => {
                                     return (
                                         <ButtonBase
                                             key={id}
-                                            aria-label={`使用${style.name}纹理`}
+                                            aria-label={tr('使用{0}纹理', style.name)}
                                             aria-pressed={selected}
                                             onClick={() => applyBackground(id)}
                                             sx={{
@@ -1562,28 +1551,22 @@ const Settings = () => {
                                         <Box
                                             component="img"
                                             src={wallpaperPath}
-                                            alt="当前壁纸"
+                                            alt={tr('当前壁纸')}
                                             sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
                                         />
                                     ) : (
                                         <Box sx={{ textAlign: 'center', color: 'text.secondary' }}>
                                             <ImageIcon sx={{ fontSize: 28, mb: 1 }} />
-                                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                                还没有选择壁纸
-                                            </Typography>
-                                            <Typography variant="caption" color="text.secondary">
-                                                建议选择较暗或留白较多的图片，内容更易读
-                                            </Typography>
+                                            <Typography variant="body2" sx={{ fontWeight: 600 }}>{tr('还没有选择壁纸')}</Typography>
+                                            <Typography variant="caption" color="text.secondary">{tr('建议选择较暗或留白较多的图片，内容更易读')}</Typography>
                                         </Box>
                                     )}
                                 </Box>
                                 <Box>
                                     <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                                        {wallpaperPath ? '当前已使用自定义壁纸' : '选择一张壁纸'}
+                                        {wallpaperPath ? tr('当前已使用自定义壁纸') : tr('选择一张壁纸')}
                                     </Typography>
-                                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.25 }}>
-                                        壁纸只作为底层氛围背景，内容可读性主要受下方“背景遮罩”和“壁纸显现”影响。
-                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.25 }}>{tr('壁纸只作为底层氛围背景，内容可读性主要受下方“背景遮罩”和“壁纸显现”影响。')}</Typography>
                                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                                         <Button
                                             variant="contained"
@@ -1592,7 +1575,7 @@ const Settings = () => {
                                             onClick={handleSelectWallpaper}
                                             disabled={selectingWallpaper}
                                         >
-                                            {wallpaperPath ? '重新选择' : '选择图片'}
+                                            {wallpaperPath ? tr('重新选择') : tr('选择图片')}
                                         </Button>
                                         {wallpaperPath && (
                                             <Button
@@ -1600,9 +1583,7 @@ const Settings = () => {
                                                 size="small"
                                                 startIcon={<Delete />}
                                                 onClick={handleClearWallpaper}
-                                            >
-                                                移除壁纸
-                                            </Button>
+                                            >{tr('移除壁纸')}</Button>
                                         )}
                                     </Box>
                                 </Box>
@@ -1623,7 +1604,7 @@ const Settings = () => {
                                             {backgroundEffectLabel}
                                         </Typography>
                                         <Typography variant="caption" color="text.secondary">
-                                            {backgroundMode === 'wallpaper' ? '降低显现能减少干扰，适合文字阅读。' : '提高强度会让材质肌理更明显。'}
+                                            {backgroundMode === 'wallpaper' ? tr('降低显现能减少干扰，适合文字阅读。') : tr('提高强度会让材质肌理更明显。')}
                                         </Typography>
                                     </Box>
                                     <Typography variant="caption" color="text.secondary" sx={{ minWidth: 36, textAlign: 'right' }}>
@@ -1649,14 +1630,14 @@ const Settings = () => {
 
                         {/* 界面选项 */}
                         <SettingRow
-                            primary="背景遮罩"
-                            secondary="内容区盖住背景的程度，越重越不受背景干扰"
+                            primary={tr('背景遮罩')}
+                            secondary={tr('内容区盖住背景的程度，越重越不受背景干扰')}
                             action={<ChipSelector options={maskOpacityOptions} value={maskOpacity}
                                 onChange={v => handleSettingChange('maskOpacity', v)} />}
                         />
                         <SettingRow
-                            primary="画布风格"
-                            secondary="规整：使用规范字体与直线；手绘：使用 Excalidraw 默认手绘风格（同时影响 Mermaid 生成的图表）"
+                            primary={tr('画布风格')}
+                            secondary={tr('规整：使用规范字体与直线；手绘：使用 Excalidraw 默认手绘风格（同时影响 Mermaid 生成的图表）')}
                             action={<ChipSelector options={whiteboardStyleOptions} value={whiteboardStyle || 'neat'}
                                 onChange={v => handleSettingChange('whiteboardStyle', v)} />}
                         />
@@ -1671,8 +1652,8 @@ const Settings = () => {
                             />
                         )}
                         <SettingRow
-                            primary="圣诞模式"
-                            secondary="来点惊喜如何？"
+                            primary={tr('圣诞模式')}
+                            secondary={tr('来点惊喜如何？')}
                             action={(
                                 <Switch
                                     checked={christmasMode || false}
@@ -1752,9 +1733,7 @@ const Settings = () => {
                                                                 variant="caption"
                                                                 color="text.secondary"
                                                                 sx={{ ml: 1, fontWeight: 400, fontSize: 10 }}
-                                                            >
-                                                                内置
-                                                            </Typography>
+                                                            >{tr('内置')}</Typography>
                                                         )}
                                                     </Typography>
                                                     {shortcutConflicts[config.id] && (
@@ -1829,31 +1808,29 @@ const Settings = () => {
                     <Paper elevation={0} sx={settingsSurfaceSx}>
                     <Box sx={{ mb: 3 }}>
                         <UsageWaveCard
-                            title="本地使用量"
-                            subtitle="统计 Flota 在当前设备上的本地占用，便于判断是否需要清理图片、音频和插件数据。"
+                            title={tr('本地使用量')}
+                            subtitle={tr('统计 Flota 在当前设备上的本地占用，便于判断是否需要清理图片、音频和插件数据。')}
                             valueLabel={formatUsageBytes(localUsage?.totalBytes)}
                             metaLabel={
                                 localUsage?.diskTotalBytes
-                                    ? `占所在磁盘 ${formatUsagePercent(localUsage.usageRatio)} · 可用 ${formatUsageBytes(localUsage.diskAvailableBytes)}`
-                                    : `数据目录：${localUsage?.userDataPath || '读取中'}`
+                                    ? tr('占所在磁盘 {0} · 可用 {1}', formatUsagePercent(localUsage.usageRatio), formatUsageBytes(localUsage.diskAvailableBytes))
+                                    : tr('数据目录：{0}', localUsage?.userDataPath || tr('读取中'))
                             }
                             percent={Number.isFinite(localUsage?.usageRatio) ? localUsage.usageRatio * 100 : null}
                             percentLabel={formatUsagePercent(localUsage?.usageRatio)}
                             segments={buildTopUsageSegments(localUsage?.categories)}
-                            hint="统计范围包含数据库、图片与壁纸、音频、插件、同步缓存和日志状态文件。"
+                            hint={tr('统计范围包含数据库、图片与壁纸、音频、插件、同步缓存和日志状态文件。')}
                             loading={localUsageLoading}
                             error={localUsageError}
                             onRefresh={loadLocalUsage}
-                            refreshLabel="刷新统计"
+                            refreshLabel={tr('刷新统计')}
                         />
                     </Box>
 
                     <TrashRetentionSetting />
 
                     <Box sx={{ mb: 3 }}>
-                        <Typography variant="h6" sx={{ ...sectionTitleSx, mb: 1.5 }}>
-                            本地备份与恢复
-                        </Typography>
+                        <Typography variant="h6" sx={{ ...sectionTitleSx, mb: 1.5 }}>{tr('本地备份与恢复')}</Typography>
 
                         <Box sx={{ display: 'flex', gap: 2 }}>
                             <Button
@@ -1862,14 +1839,12 @@ const Settings = () => {
                                 onClick={async () => {
                                     const res = await window.electronAPI?.backup?.create();
                                     if (res?.success) {
-                                        showSnackbar(`备份成功：${(res.data.size / 1024 / 1024).toFixed(1)} MB`);
+                                        showSnackbar(tr('备份成功：{0} MB', (res.data.size / 1024 / 1024).toFixed(1)));
                                     } else if (res?.error && res.error !== '用户取消') {
-                                        showSnackbar(`备份失败：${res.error}`);
+                                        showSnackbar(tr('备份失败：{0}', res.error));
                                     }
                                 }}
-                            >
-                                创建备份
-                            </Button>
+                            >{tr('创建备份')}</Button>
                             <Button
                                 variant="outlined"
                                 size="small"
@@ -1877,21 +1852,17 @@ const Settings = () => {
                                 onClick={async () => {
                                     const res = await window.electronAPI?.backup?.restore();
                                     if (res?.success) {
-                                        showSnackbar(`恢复成功：${res.data.restoredItems.join('、')}。原数据已另存，应用即将重启`);
+                                        showSnackbar(tr('恢复成功：{0}。原数据已另存，应用即将重启', res.data.restoredItems.join(tr('、'))));
                                     } else if (res?.error && res.error !== '用户取消') {
-                                        showSnackbar(`恢复失败：${res.error}`);
+                                        showSnackbar(tr('恢复失败：{0}', res.error));
                                     }
                                 }}
-                            >
-                                从备份恢复
-                            </Button>
+                            >{tr('从备份恢复')}</Button>
                         </Box>
                     </Box>
 
                     <Box sx={{ mb: 3 }}>
-                        <Typography variant="h6" sx={{ ...sectionTitleSx, mb: 1.5 }}>
-                            Obsidian 导入导出
-                        </Typography>
+                        <Typography variant="h6" sx={{ ...sectionTitleSx, mb: 1.5 }}>{tr('Obsidian 导入导出')}</Typography>
 
                         <ObsidianImportExport />
                     </Box>
@@ -1948,55 +1919,55 @@ const Settings = () => {
                     <Paper elevation={0} sx={settingsSurfaceSx}>
 
                     <List disablePadding sx={{ mb: 1 }}>
-                        <SettingGroupLabel first>编辑</SettingGroupLabel>
+                        <SettingGroupLabel first>{tr('编辑')}</SettingGroupLabel>
                         <SettingRow
                             primary={t('settings.editorMode')}
                             secondary={t('settings.editorModeDesc')}
                             action={<ChipSelector options={editorModeOptions} value={editorMode}
                                 onChange={(value) => handleSettingChange('editorMode', value)} getIcon={o => o.icon} />}
                         />
-                        <SettingGroupLabel>历史版本</SettingGroupLabel>
+                        <SettingGroupLabel>{tr('历史版本')}</SettingGroupLabel>
                         <SettingRow
-                            primary="自动保存历史快照"
-                            secondary="修改前保留旧内容；关闭后已有历史仍可查看和恢复"
+                            primary={tr('自动保存历史快照')}
+                            secondary={tr('修改前保留旧内容；关闭后已有历史仍可查看和恢复')}
                             action={<Switch checked={settings.noteHistoryEnabled} onChange={e => handleSettingChange('noteHistoryEnabled', e.target.checked)} />}
                         />
                         <SettingRow
-                            primary="快照最小间隔"
-                            secondary="间隔内的连续编辑共用一份快照，并非定时保存"
-                            action={<ChipSelector options={[{ value: 30, label: '30 秒' }, { value: 60, label: '1 分钟' }, { value: 300, label: '5 分钟' }, { value: 600, label: '10 分钟' }]}
+                            primary={tr('快照最小间隔')}
+                            secondary={tr('间隔内的连续编辑共用一份快照，并非定时保存')}
+                            action={<ChipSelector options={[{ value: 30, label: tr('30 秒') }, { value: 60, label: tr('1 分钟') }, { value: 300, label: tr('5 分钟') }, { value: 600, label: tr('10 分钟') }]}
                                 value={settings.noteHistoryIntervalSeconds} onChange={value => handleSettingChange('noteHistoryIntervalSeconds', value)} />}
                         />
                         <SettingRow
-                            primary="每篇保留版本"
-                            secondary="下次生成快照时按此数量保留，优先删除最早的版本；恢复前仍会保存当前内容"
-                            action={<ChipSelector options={[20, 50, 100, 200].map(value => ({ value, label: `${value} 份` }))}
+                            primary={tr('每篇保留版本')}
+                            secondary={tr('下次生成快照时按此数量保留，优先删除最早的版本；恢复前仍会保存当前内容')}
+                            action={<ChipSelector options={[20, 50, 100, 200].map(value => ({ value, label: tr('{0} 份', value) }))}
                                 value={settings.noteHistoryLimit} onChange={value => handleSettingChange('noteHistoryLimit', value)} />}
                         />
-                        <SettingGroupLabel>正文统计</SettingGroupLabel>
+                        <SettingGroupLabel>{tr('正文统计')}</SettingGroupLabel>
                         <SettingRow
-                            primary="显示字数"
-                            secondary="在笔记右下角显示字数"
+                            primary={tr('显示字数')}
+                            secondary={tr('在笔记右下角显示字数')}
                             action={<Switch checked={prefs.editorShowWordCount} onChange={(e) => savePref('editorShowWordCount', e.target.checked)} />}
                         />
                         <SettingRow
-                            primary="显示阅读时长"
-                            secondary="在笔记右下角显示预计阅读分钟数，按每分钟约 400 字估算"
+                            primary={tr('显示阅读时长')}
+                            secondary={tr('在笔记右下角显示预计阅读分钟数，按每分钟约 400 字估算')}
                             action={<Switch checked={prefs.editorShowReadingTime} onChange={(e) => savePref('editorShowReadingTime', e.target.checked)} />}
                         />
-                        <SettingGroupLabel>排版</SettingGroupLabel>
+                        <SettingGroupLabel>{tr('排版')}</SettingGroupLabel>
                         <SettingRow
-                            primary="正文字号"
-                            secondary="笔记正文的文字大小，标题按比例跟着变化"
+                            primary={tr('正文字号')}
+                            secondary={tr('笔记正文的文字大小，标题按比例跟着变化')}
                             action={<ChipSelector
-                                options={[{ value: 'small', label: '小' }, { value: 'standard', label: '标准' }, { value: 'large', label: '大' }]}
+                                options={[{ value: 'small', label: tr('小') }, { value: 'standard', label: tr('标准') }, { value: 'large', label: tr('大') }]}
                                 value={prefs.editorFontSize} onChange={(value) => savePref('editorFontSize', value)} />}
                         />
                         <SettingRow
-                            primary="内容宽度"
-                            secondary="宽屏上限制正文宽度并居中，长文读起来更舒服"
+                            primary={tr('内容宽度')}
+                            secondary={tr('宽屏上限制正文宽度并居中，长文读起来更舒服')}
                             action={<ChipSelector
-                                options={[{ value: 'full', label: '铺满' }, { value: 'readable', label: '适合阅读' }]}
+                                options={[{ value: 'full', label: tr('铺满') }, { value: 'readable', label: tr('适合阅读') }]}
                                 value={prefs.editorWidth} onChange={(value) => savePref('editorWidth', value)} />}
                         />
                     </List>
@@ -2024,34 +1995,34 @@ const Settings = () => {
                     <Paper elevation={0} sx={settingsSurfaceSx}>
 
                     <List disablePadding>
-                        <SettingGroupLabel first>笔记列表</SettingGroupLabel>
+                        <SettingGroupLabel first>{tr('笔记列表')}</SettingGroupLabel>
                         <SettingRow
-                            primary="显示正文预览"
-                            secondary="在标题下面显示一行正文；关掉后列表更紧凑"
+                            primary={tr('显示正文预览')}
+                            secondary={tr('在标题下面显示一行正文；关掉后列表更紧凑')}
                             action={<Switch checked={prefs.noteListPreview} onChange={(e) => savePref('noteListPreview', e.target.checked)} />}
                         />
                         <SettingRow
-                            primary="时间显示"
-                            secondary="「3 分钟前」或具体的日期和时间"
+                            primary={tr('时间显示')}
+                            secondary={tr('「3 分钟前」或具体的日期和时间')}
                             action={<ChipSelector
-                                options={[{ value: 'relative', label: '相对时间' }, { value: 'absolute', label: '具体日期' }]}
+                                options={[{ value: 'relative', label: tr('相对时间') }, { value: 'absolute', label: tr('具体日期') }]}
                                 value={prefs.noteListTime} onChange={(value) => savePref('noteListTime', value)} />}
                         />
 
-                        <SettingGroupLabel>用 Flota 打开的文件</SettingGroupLabel>
+                        <SettingGroupLabel>{tr('用 Flota 打开的文件')}</SettingGroupLabel>
                         <FileTypesSetting />
                         <SettingRow
-                            primary="打开外部文件时"
-                            secondary="只读文件总是以预览打开"
+                            primary={tr('打开外部文件时')}
+                            secondary={tr('只读文件总是以预览打开')}
                             action={<ChipSelector
-                                options={[{ value: 'preview', label: '先预览' }, { value: 'edit', label: '直接编辑' }]}
+                                options={[{ value: 'preview', label: tr('先预览') }, { value: 'edit', label: tr('直接编辑') }]}
                                 value={prefs.externalFileMode} onChange={(value) => savePref('externalFileMode', value)} />}
                         />
 
-                        <SettingGroupLabel>附件</SettingGroupLabel>
+                        <SettingGroupLabel>{tr('附件')}</SettingGroupLabel>
                         <SettingRow
-                            primary="附件最大大小 (MB)"
-                            secondary="超过此大小的文件无法添加为附件，0 表示不限制"
+                            primary={tr('附件最大大小 (MB)')}
+                            secondary={tr('超过此大小的文件无法添加为附件，0 表示不限制')}
                             action={(
                                 <TextField
                                     size="small"
@@ -2076,32 +2047,32 @@ const Settings = () => {
                     <Paper elevation={0} sx={settingsSurfaceSx}>
 
                     <List disablePadding>
-                        <SettingGroupLabel first>待办页</SettingGroupLabel>
+                        <SettingGroupLabel first>{tr('待办页')}</SettingGroupLabel>
                         <SettingRow
-                            primary="默认视图"
-                            secondary="四象限按重要 / 紧急分组；专注视图适合一项一项做"
+                            primary={tr('默认视图')}
+                            secondary={tr('四象限按重要 / 紧急分组；专注视图适合一项一项做')}
                             action={<ChipSelector
-                                options={[{ value: 'quadrant', label: '四象限' }, { value: 'focus', label: '专注' }]}
+                                options={[{ value: 'quadrant', label: tr('四象限') }, { value: 'focus', label: tr('专注') }]}
                                 value={prefs.todoDefaultView} onChange={(value) => savePref('todoDefaultView', value)} />}
                         />
                         <SettingRow
-                            primary="默认排序"
-                            secondary="侧栏待办列表的排列方式"
+                            primary={tr('默认排序')}
+                            secondary={tr('侧栏待办列表的排列方式')}
                             action={<ChipSelector
-                                options={[{ value: 'priority', label: '优先级' }, { value: 'dueDate', label: '截止日期' }, { value: 'createdAt', label: '创建日期' }]}
+                                options={[{ value: 'priority', label: tr('优先级') }, { value: 'dueDate', label: tr('截止日期') }, { value: 'createdAt', label: tr('创建日期') }]}
                                 value={prefs.todoSortBy} onChange={(value) => savePref('todoSortBy', value)} />}
                         />
                         <SettingRow
-                            primary="显示已完成的待办"
-                            secondary="打开待办页时默认显示已经完成的事项"
+                            primary={tr('显示已完成的待办')}
+                            secondary={tr('打开待办页时默认显示已经完成的事项')}
                             action={<Switch checked={Boolean(prefs.todoShowCompleted)} onChange={(e) => savePref('todoShowCompleted', e.target.checked)} />}
                         />
-                        <SettingGroupLabel>新建待办</SettingGroupLabel>
+                        <SettingGroupLabel>{tr('新建待办')}</SettingGroupLabel>
                         <SettingRow
-                            primary="默认截止日期"
-                            secondary="新建待办时自动填上的截止日期，之后可以改"
+                            primary={tr('默认截止日期')}
+                            secondary={tr('新建待办时自动填上的截止日期，之后可以改')}
                             action={<ChipSelector
-                                options={[{ value: 'none', label: '不设置' }, { value: 'today', label: '今天' }]}
+                                options={[{ value: 'none', label: tr('不设置') }, { value: 'today', label: tr('今天') }]}
                                 value={prefs.todoDefaultDue} onChange={(value) => savePref('todoDefaultDue', value)} />}
                         />
                     </List>
@@ -2139,7 +2110,7 @@ const Settings = () => {
                                     px: 1.8
                                 }}
                             >
-                                {t('about.copyDebugInfo') || '复制调试信息'}
+                                {t('about.copyDebugInfo') || tr('复制调试信息')}
                             </Button>
                             <Button
                                 variant="outlined"

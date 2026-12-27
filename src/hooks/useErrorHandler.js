@@ -1,3 +1,4 @@
+import { tr } from '../utils/tr.mjs'
 import { useState, useCallback } from 'react';
 
 /**
@@ -18,7 +19,7 @@ export function useErrorHandler() {
     const message = customMessage || 
                    error?.message || 
                    error?.error || 
-                   (typeof error === 'string' ? error : '操作失败');
+                   (typeof error === 'string' ? error : tr('操作失败'));
     
     setSnackbar({
       open: true,

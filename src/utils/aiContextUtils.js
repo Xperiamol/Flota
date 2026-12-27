@@ -1,4 +1,5 @@
 import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
+import { tr } from './tr.mjs'
 import { isContentOmitted } from './noteContent'
 import { summarizeWhiteboardContentForAI } from './whiteboardAI'
 
@@ -182,11 +183,11 @@ const getRelatedNoteSignals = (note, query, currentNote) => {
   const score = matchScore + recencyScore
 
   const reasons = [
-    ...sharedTags.map(tag => `同标签：${tag}`),
-    ...(titleOverlap ? ['标题高度相近'] : []),
-    ...(matchedInTitle.length > 0 ? [`标题命中：${matchedInTitle.slice(0, 2).join('、')}`] : []),
-    ...(matchedInContent.length > 0 ? [`内容命中：${matchedInContent.slice(0, 3).join('、')}`] : []),
-    ...(recencyScore > 0.8 ? ['最近更新'] : [])
+    ...sharedTags.map(tag => tr('同标签：{0}', tag)),
+    ...(titleOverlap ? [tr('标题高度相近')] : []),
+    ...(matchedInTitle.length > 0 ? [tr('标题命中：{0}', matchedInTitle.slice(0, 2).join(tr('、')))] : []),
+    ...(matchedInContent.length > 0 ? [tr('内容命中：{0}', matchedInContent.slice(0, 3).join(tr('、')))] : []),
+    ...(recencyScore > 0.8 ? [tr('最近更新')] : [])
   ].slice(0, 3)
 
   return { score, reasons }

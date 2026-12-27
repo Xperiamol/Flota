@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { timeGreeting } from '../../utils/greeting.mjs';
 import SlidingHighlight from '../common/SlidingHighlight';
 import React, { useState, useMemo } from 'react';
@@ -153,12 +154,12 @@ const NavItem = React.memo(function NavItem({
 
 // 圣诞问候语
 const CHRISTMAS_GREETINGS = [
-  '🎄 圣诞快乐',
+  tr('🎄 圣诞快乐'),
   '🎅 Ho Ho Ho!',
   '✨ Merry Christmas!',
-  '🎁 愿你的圣诞充满欢乐',
-  '❄️ 祝你幸福安康',
-  '🌟 愿圣诞之光照亮你的心'
+  tr('🎁 愿你的圣诞充满欢乐'),
+  tr('❄️ 祝你幸福安康'),
+  tr('🌟 愿圣诞之光照亮你的心')
 ];
 
 const Sidebar = () => {
@@ -219,8 +220,8 @@ const Sidebar = () => {
     {
       id: 'timeline',
       icon: <Timeline />,
-      label: '时间轴',
-      tooltip: '时间轴'
+      label: tr('时间轴'),
+      tooltip: tr('时间轴')
     },
     ...pluginViews.map((view) => ({
       id: view.navId,
@@ -412,7 +413,7 @@ const Sidebar = () => {
             <Box
               component="img"
               src={userAvatar}
-              alt="用户头像"
+              alt={tr('用户头像')}
               sx={{
                 width: '100%',
                 height: '100%',
@@ -459,8 +460,7 @@ const Sidebar = () => {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <WavingHand sx={{ fontSize: 18, color: theme.palette.primary.main }} />
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {christmasMode ? CHRISTMAS_GREETINGS[Math.floor(Math.random() * CHRISTMAS_GREETINGS.length)] : timeGreeting()}，{displayName}！
-              </Typography>
+                {christmasMode ? CHRISTMAS_GREETINGS[Math.floor(Math.random() * CHRISTMAS_GREETINGS.length)] : timeGreeting()}{tr('，{0}！', displayName)}</Typography>
             </Box>
           </Box>
         </Zoom>
@@ -585,7 +585,7 @@ const Sidebar = () => {
             opacity: 0.5,
           }}
         />
-        <NavItem tooltip="密码箱" active={currentView === 'vault'} onClick={() => handleMenuClick('vault')}>
+        <NavItem tooltip={tr('密码箱')} active={currentView === 'vault'} onClick={() => handleMenuClick('vault')}>
           <LockIcon sx={{ fontSize: '20px' }} />
         </NavItem>
         <NavItem
@@ -602,7 +602,7 @@ const Sidebar = () => {
         onClose={() => setWidgetMenu(null)}
         items={widgetMenu ? [
           {
-            label: '新建实例',
+            label: tr('新建实例'),
             icon: <Add fontSize="small" />,
             onClick: () => {
               const widget = allWidgets.find((item) => item.id === widgetMenu.widgetId);
@@ -610,7 +610,7 @@ const Sidebar = () => {
             },
           },
           {
-            label: '使用说明',
+            label: tr('使用说明'),
             icon: <HelpOutline fontSize="small" />,
             onClick: () => {
               useWidgetStore.getState().setIntroDismissed(widgetMenu.widgetId, false);
@@ -618,7 +618,7 @@ const Sidebar = () => {
             },
           },
           { divider: true },
-          { label: '从侧边栏取消固定', icon: <PushPinOutlined fontSize="small" />, onClick: () => useWidgetStore.getState().setPinned(widgetMenu.widgetId, false) },
+          { label: tr('从侧边栏取消固定'), icon: <PushPinOutlined fontSize="small" />, onClick: () => useWidgetStore.getState().setPinned(widgetMenu.widgetId, false) },
         ] : []}
       />
     </Box>

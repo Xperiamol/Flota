@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Add as AddIcon, Close, HorizontalRule, WebAsset } from '../common/AppIcons';
 import { Box, Typography, Tooltip, alpha } from '@mui/material';
@@ -15,7 +16,7 @@ import { FlotaSidebarIcon as SidebarIcon } from '../common/FlotaIcons';
 import { wallpaperControlGlassSx } from '../../styles/paneStyles';
 import { usePageTitle } from '../../utils/pageTitle';
 
-const STANDALONE_TITLES = { todo: '待办', widget: '组件' };
+const STANDALONE_TITLES = { todo: tr('待办'), widget: tr('组件') };
 
 const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false, sidebarToggle = null, left, center, right, hidePageTitle = false, onWallpaper = false }) => {
   const theme = useTheme();
@@ -51,7 +52,7 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
   const standaloneNoteTitle = useStore((state) => {
     if (!isStandalone || windowType !== 'note') return null;
     const note = state.notes.find((item) => String(item.id) === String(state.selectedNoteId));
-    return note ? (note.title?.trim() || '未命名笔记') : '笔记';
+    return note ? (note.title?.trim() || tr('未命名笔记')) : tr('笔记');
   });
   const getViewTitle = () => (isStandalone ? (standaloneNoteTitle || STANDALONE_TITLES[windowType] || 'Flota') : pageTitle);
 
@@ -183,7 +184,7 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
     <>
       {sidebarToggle && (
         <PanelIconButton
-          title={sidebarToggle.open ? '收起侧栏' : '展开侧栏'}
+          title={sidebarToggle.open ? tr('收起侧栏') : tr('展开侧栏')}
           aria-expanded={sidebarToggle.open}
           onClick={sidebarToggle.onToggle}
           sx={windowToolSx}

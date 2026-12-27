@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, Paper, Typography } from '@mui/material';
 import { useStore } from '../../store/useStore';
@@ -6,9 +7,9 @@ import { settingsSectionSx, sectionDescriptionSx, sectionTitleSx } from '../../s
 
 const SHOW_SECONDS = 60;
 const PARTS = [
-  { id: 'sync', title: '同步账号', hint: '连上后笔记、待办和组件会自动同步' },
-  { id: 'ai', title: 'AI 设置', hint: '服务商、接口地址、API Key 和模型' },
-  { id: 'stt', title: '语音转文字', hint: '火山引擎语音识别' },
+  { id: 'sync', title: tr('同步账号'), hint: tr('连上后笔记、待办和组件会自动同步') },
+  { id: 'ai', title: tr('AI 设置'), hint: tr('服务商、接口地址、API Key 和模型') },
+  { id: 'stt', title: tr('语音转文字'), hint: tr('火山引擎语音识别') },
 ];
 
 function QrBox({ src, revealed, onReveal, size = 220, placeholder }) {
@@ -21,7 +22,7 @@ function QrBox({ src, revealed, onReveal, size = 220, placeholder }) {
       }}
     >
       {src && (
-        <Box component="img" src={src} alt="二维码"
+        <Box component="img" src={src} alt={tr('二维码')}
           sx={{ width: '100%', height: '100%', display: 'block', filter: revealed ? 'none' : 'blur(14px)', transition: 'filter 200ms ease' }} />
       )}
       {!revealed && (
@@ -80,7 +81,7 @@ export default function ConnectPhoneSettings() {
     setRevealed(false);
     window.electronAPI.sync.connectQr({ sync: chosen('sync'), ai: chosen('ai'), stt: chosen('stt') }).then((result) => {
       if (cancelled) return;
-      if (!result?.success) return notifyError(result?.error || '生成二维码失败');
+      if (!result?.success) return notifyError(result?.error || tr('生成二维码失败'));
       setQr(result.data.qr);
     });
     return () => { cancelled = true; };
@@ -107,30 +108,24 @@ export default function ConnectPhoneSettings() {
   return (
     <Box>
       <Box sx={settingsSectionSx}>
-        <Typography variant="caption" sx={{ ...sectionDescriptionSx }}>
-          装上安卓版 Flota，扫码就能把这台电脑的同步账号和 AI 设置填进手机。
-        </Typography>
+        <Typography variant="caption" sx={{ ...sectionDescriptionSx }}>{tr('装上安卓版 Flota，扫码就能把这台电脑的同步账号和 AI 设置填进手机。')}</Typography>
       </Box>
 
       <Box sx={settingsSectionSx}>
-        <StepTitle index={1}>下载手机版</StepTitle>
+        <StepTitle index={1}>{tr('下载手机版')}</StepTitle>
         <Box sx={{ display: 'flex', gap: 2.5, alignItems: 'center', mt: 1 }}>
-          <QrBox src={download?.qr} revealed size={150} placeholder="正在生成…" />
+          <QrBox src={download?.qr} revealed size={150} placeholder={tr('正在生成…')} />
           <Box sx={{ minWidth: 0 }}>
-            <Typography variant="body2">用手机扫一扫下载安卓安装包。</Typography>
+            <Typography variant="body2">{tr('用手机扫一扫下载安卓安装包。')}</Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, wordBreak: 'break-all' }}>{download?.url}</Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-              微信里打不开的话，点右上角「在浏览器中打开」。
-            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>{tr('微信里打不开的话，点右上角「在浏览器中打开」。')}</Typography>
           </Box>
         </Box>
       </Box>
 
       <Box sx={settingsSectionSx}>
-        <StepTitle index={2}>扫码连接</StepTitle>
-        <Typography variant="caption" sx={{ ...sectionDescriptionSx, mb: 1 }}>
-          在手机版打开 <b>设置 → 同步 → 扫码连接电脑</b>，勾选要带过去的项：
-        </Typography>
+        <StepTitle index={2}>{tr('扫码连接')}</StepTitle>
+        <Typography variant="caption" sx={{ ...sectionDescriptionSx, mb: 1 }}>{tr('在手机版打开')}{' '}<b>{tr('设置 → 同步 → 扫码连接电脑')}</b>{tr('，勾选要带过去的项：')}</Typography>
 
         <Box sx={{ display: 'flex', gap: 3, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <Box sx={{ flex: '1 1 300px', minWidth: 0 }}>
@@ -151,10 +146,10 @@ export default function ConnectPhoneSettings() {
                       )}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                      {available ? part.hint : option?.reason || '正在检查…'}
+                      {available ? part.hint : option?.reason || tr('正在检查…')}
                     </Typography>
                     {!available && part.id === 'sync' && options && (
-                      <Button size="small" sx={{ mt: 0.5, px: 0 }} onClick={(event) => { event.stopPropagation(); goToCloudSync(); }}>去设置云同步</Button>
+                      <Button size="small" sx={{ mt: 0.5, px: 0 }} onClick={(event) => { event.stopPropagation(); goToCloudSync(); }}>{tr('去设置云同步')}</Button>
                     )}
                   </Box>
                 </Paper>
@@ -167,17 +162,15 @@ export default function ConnectPhoneSettings() {
               src={anyChosen ? qr : null}
               revealed={revealed && anyChosen && Boolean(qr)}
               onReveal={() => anyChosen && qr && setRevealed(true)}
-              placeholder={!anyChosen ? '至少选择一项' : qr ? '点击显示二维码' : '正在生成…'}
+              placeholder={!anyChosen ? tr('至少选择一项') : qr ? tr('点击显示二维码') : tr('正在生成…')}
             />
             <Typography variant="caption" color="text.secondary" sx={{ minHeight: 20 }}>
-              {revealed && anyChosen ? `${left} 秒后自动隐藏` : ''}
+              {revealed && anyChosen ? tr('{0} 秒后自动隐藏', left) : ''}
             </Typography>
           </Box>
         </Box>
 
-        <Alert severity="warning" sx={{ mt: 1, borderRadius: 2 }}>
-          二维码里有密码和密钥，不要截图发给别人。主题等其他设置连上同步后会自动同步。
-        </Alert>
+        <Alert severity="warning" sx={{ mt: 1, borderRadius: 2 }}>{tr('二维码里有密码和密钥，不要截图发给别人。主题等其他设置连上同步后会自动同步。')}</Alert>
       </Box>
     </Box>
   );

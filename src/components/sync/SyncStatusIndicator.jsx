@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { requireSyncSuccess } from '../../utils/syncResult'
 import { notifyError } from '../../utils/notify'
 import { useState, useEffect } from 'react';
@@ -276,7 +277,7 @@ const SyncStatusIndicator = () => {
       setTimeout(() => loadSyncStatus(), 500);
     } catch (error) {
       console.error('手动同步失败:', error);
-      notifyError(error.message || '同步未完成，请重试');
+      notifyError(error.message || tr('同步未完成，请重试'));
       // 出错时也刷新状态，清除转圈
       loadSyncStatus();
     }

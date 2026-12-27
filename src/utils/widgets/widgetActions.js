@@ -1,3 +1,4 @@
+import { tr } from '../tr.mjs'
 import { useStore } from '../../store/useStore'
 import { confirmAction, notifyError, notifySuccess, promptInput } from '../notify'
 import { openWidgetHome } from '../../store/useWidgetStore'
@@ -16,17 +17,17 @@ export const insertInstanceIntoNote = async (note, widgetName, instance) => {
   const state = useStore.getState()
   const content = String(note.content || '').replace(/\s+$/, '')
   const result = await state.updateNote(note.id, { content: `${content}${content ? '\n\n' : ''}${widgetEmbedMarkdown(widgetName, instance)}\n` })
-  if (result?.success === false) throw new Error(result.error || '插入失败')
-  notifySuccess(`已插入到「${note.title || '未命名笔记'}」`)
+  if (result?.success === false) throw new Error(result.error || tr('插入失败'))
+  notifySuccess(tr('已插入到「{0}」', note.title || tr('未命名笔记')))
 }
 
 /** 新建实例（询问名称）并直接打开 */
 export const createInstanceInteractive = async (widget) => {
-  const name = await promptInput({ title: '新建实例', label: '名称', defaultValue: `${widget.name} ${(widget.instanceCount || 0) + 1}`, confirmText: '新建' })
+  const name = await promptInput({ title: tr('新建实例'), label: tr('名称'), defaultValue: `${widget.name} ${(widget.instanceCount || 0) + 1}`, confirmText: tr('新建') })
   if (!name) return null
   const result = await window.electronAPI.widgets.createInstance(widget.id, name)
   if (!result?.success) {
-    notifyError(result?.error || '新建失败')
+    notifyError(result?.error || tr('新建失败'))
     return null
   }
   openWidgetHome(widget.id, result.data.id)
@@ -34,39 +35,39 @@ export const createInstanceInteractive = async (widget) => {
 }
 
 export const renameInstance = async (instance) => {
-  const name = await promptInput({ title: '重命名实例', label: '名称', defaultValue: instance.name, confirmText: '保存' })
+  const name = await promptInput({ title: tr('重命名实例'), label: tr('名称'), defaultValue: instance.name, confirmText: tr('保存') })
   if (!name) return
   const result = await window.electronAPI.widgets.renameInstance(instance.id, name)
-  if (!result?.success) notifyError(result?.error || '重命名失败')
+  if (!result?.success) notifyError(result?.error || tr('重命名失败'))
 }
 
 /** 删除实例（进入最近删除），返回是否已删除 */
 export const deleteInstance = async (instance) => {
-  const refs = instance.notes?.length ? `引用它的 ${instance.notes.length} 篇笔记会显示可恢复。` : ''
-  const ok = await confirmAction({ title: '删除实例', message: `删除「${instance.name}」？30 天内可以在“最近删除”里恢复。${refs}`, confirmText: '删除', danger: true })
+  const refs = instance.notes?.length ? tr('引用它的 {0} 篇笔记会显示可恢复。', instance.notes.length) : ''
+  const ok = await confirmAction({ title: tr('删除实例'), message: tr('删除「{0}」？30 天内可以在“最近删除”里恢复。{1}', instance.name, refs), confirmText: tr('删除'), danger: true })
   if (!ok) return false
   const result = await window.electronAPI.widgets.deleteInstance(instance.id)
-  if (!result?.success) notifyError(result?.error || '删除失败')
+  if (!result?.success) notifyError(result?.error || tr('删除失败'))
   return Boolean(result?.success)
 }
 
 /** 删除组件及其全部实例（实例进入最近删除），返回是否已删除 */
 export const deleteWidget = async (widget) => {
   const ok = await confirmAction({
-    title: '删除组件',
-    message: `删除「${widget.name}」和它的 ${widget.instanceCount || 0} 个实例？30 天内可以恢复实例。`,
-    confirmText: '删除', danger: true,
+    title: tr('删除组件'),
+    message: tr('删除「{0}」和它的 {1} 个实例？30 天内可以恢复实例。', widget.name, widget.instanceCount || 0),
+    confirmText: tr('删除'), danger: true,
   })
   if (!ok) return false
   const result = await window.electronAPI.widgets.delete(widget.id)
-  if (!result?.success) notifyError(result?.error || '删除失败')
+  if (!result?.success) notifyError(result?.error || tr('删除失败'))
   return Boolean(result?.success)
 }
 
 export const exportWidget = async (widget) => {
   const result = await window.electronAPI.widgets.exportFile(widget.id)
-  if (!result?.success) return notifyError(result?.error || '导出失败')
-  if (result.data) notifySuccess('组件已导出')
+  if (!result?.success) return notifyError(result?.error || tr('导出失败'))
+  if (result.data) notifySuccess(tr('组件已导出'))
 }
 
 /**
@@ -75,15 +76,15 @@ export const exportWidget = async (widget) => {
  */
 export const pinToDesktop = async (instanceId, { size = 'medium' } = {}) => {
   const result = await window.electronAPI.widgets.pinToDesktop(instanceId, { size })
-  if (!result?.success) return notifyError(result?.error || '固定到桌面失败')
-  if (result.data?.pinned) notifySuccess('已固定到桌面')
+  if (!result?.success) return notifyError(result?.error || tr('固定到桌面失败'))
+  if (result.data?.pinned) notifySuccess(tr('已固定到桌面'))
 }
 
 /** 把首页内置卡片（今日待办、快速记录……）固定到桌面 */
 export const pinHomeCardToDesktop = async (cardId) => {
   const result = await window.electronAPI.widgets.pinToDesktop({ cardId })
-  if (!result?.success) return notifyError(result?.error || '固定到桌面失败')
-  if (result.data?.pinned) notifySuccess('已固定到桌面')
+  if (!result?.success) return notifyError(result?.error || tr('固定到桌面失败'))
+  if (result.data?.pinned) notifySuccess(tr('已固定到桌面'))
 }
 
 // 旧名字保留给其他入口：现在等同于固定到桌面
@@ -91,5 +92,5 @@ export const openMiniWindow = (instanceId) => pinToDesktop(instanceId, { size: '
 
 export const toggleHomeInstance = async (instanceId) => {
   const { toggleInstanceOnHome } = await import('../../store/useHomeStore')
-  if (toggleInstanceOnHome(instanceId)) notifySuccess('已放到首页')
+  if (toggleInstanceOnHome(instanceId)) notifySuccess(tr('已放到首页'))
 }

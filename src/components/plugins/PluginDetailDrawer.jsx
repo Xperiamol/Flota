@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React from 'react'
 import {
   Box,
@@ -69,16 +70,16 @@ const PluginDetailDrawer = ({
               {pluginDisplayName(plugin)}
             </Typography>
             <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }}>
-              <Chip size="small" label={metaLabel || `版本 ${plugin.manifest?.version || plugin.version || '未知'}`} />
+              <Chip size="small" label={metaLabel || tr('版本 {0}', plugin.manifest?.version || plugin.version || tr('未知'))} />
               {plugin.manifest?.minAppVersion && (
-                <Chip size="small" variant="outlined" label={`最低版本 ${plugin.manifest.minAppVersion}`} />
+                <Chip size="small" variant="outlined" label={tr('最低版本 {0}', plugin.manifest.minAppVersion)} />
               )}
             </Stack>
           </Box>
         </Stack>
 
         <Typography variant="body1" color="text.secondary">
-          {plugin.shortDescription || plugin.description || plugin.manifest?.description || '暂无详细描述'}
+          {plugin.shortDescription || plugin.description || plugin.manifest?.description || tr('暂无详细描述')}
         </Typography>
 
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
@@ -92,26 +93,24 @@ const PluginDetailDrawer = ({
         {actions ? <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>{actions}</Stack> : <Stack direction="row" spacing={1}>
           <Button variant="contained" startIcon={<CloudDownloadRounded />}
             disabled={pendingAction === 'install'} onClick={() => onInstall(plugin.id)}>
-            {plugin.installed ? '重新安装' : '安装插件'}
+            {plugin.installed ? tr('重新安装') : tr('安装插件')}
           </Button>
           <Button variant={plugin.enabled ? 'outlined' : 'contained'}
             color={plugin.enabled ? 'warning' : 'primary'}
             startIcon={<PowerSettingsNewRounded />}
             disabled={pendingAction === 'toggle'}
             onClick={() => onEnableToggle(plugin.id, !plugin.enabled)}>
-            {plugin.enabled ? '禁用' : '启用'}
+            {plugin.enabled ? tr('禁用') : tr('启用')}
           </Button>
           {plugin.installed && (
             <>
-              <Tooltip title="打开插件位置">
+              <Tooltip title={tr('打开插件位置')}>
                 <IconButton color="primary" onClick={() => onOpenFolder(plugin.id)}>
                   <FolderOpenRounded />
                 </IconButton>
               </Tooltip>
               <Button color="error" variant="text" startIcon={<DeleteRounded />}
-                disabled={pendingAction === 'uninstall'} onClick={() => onUninstall(plugin.id)}>
-                卸载
-              </Button>
+                disabled={pendingAction === 'uninstall'} onClick={() => onUninstall(plugin.id)}>{tr('卸载')}</Button>
             </>
           )}
         </Stack>}
@@ -120,12 +119,12 @@ const PluginDetailDrawer = ({
 
         {permissions.length > 0 && (
           <Box>
-            <Typography variant="subtitle1" sx={{ mb: 1 }}>权限需求</Typography>
+            <Typography variant="subtitle1" sx={{ mb: 1 }}>{tr('权限需求')}</Typography>
             <List dense>
               {permissions.map((permission) => (
                 <ListItem key={permission} disableGutters>
                   <ListItemText primary={permission} slotProps={{ primary: { variant: 'body2' } }}
-                    secondary={permissionDescriptions[permission] || '自定义权限'} />
+                    secondary={permissionDescriptions[permission] || tr('自定义权限')} />
                 </ListItem>
               ))}
             </List>
@@ -134,7 +133,7 @@ const PluginDetailDrawer = ({
 
         {commands.length > 0 && (
           <Box>
-            <Typography variant="subtitle1" sx={{ mb: 1 }}>可用命令</Typography>
+            <Typography variant="subtitle1" sx={{ mb: 1 }}>{tr('可用命令')}</Typography>
             <Stack spacing={1}>
               {commands.map((command) => (
                 <Card key={command.id} variant="outlined">
@@ -147,9 +146,7 @@ const PluginDetailDrawer = ({
                   <CardActions sx={{ justifyContent: 'flex-end', pt: 0 }}>
                     <Button size="small" variant="contained" startIcon={<RocketLaunchRounded />}
                       disabled={commandPending === command.id}
-                      onClick={() => onExecuteCommand(plugin.id, command.id)}>
-                      运行
-                    </Button>
+                      onClick={() => onExecuteCommand(plugin.id, command.id)}>{tr('运行')}</Button>
                   </CardActions>
                 </Card>
               ))}

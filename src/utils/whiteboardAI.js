@@ -1,8 +1,9 @@
+import { tr } from './tr.mjs'
 import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
 // 画布的渲染、保存与对话卡片执行。画布内容由对话智能体直接给出（见 diagrams/agentCanvas），这里按需加载排版引擎
 import logger from './logger'
 
-const LEGACY_CARD_ERROR = '这张卡片来自旧版画布生成，已不再支持，请在对话里让 AI 重新画一次'
+const LEGACY_CARD_ERROR = tr('这张卡片来自旧版画布生成，已不再支持，请在对话里让 AI 重新画一次')
 
 export const WHITEBOARD_AI_GENERATE_EVENT = 'flota:whiteboard-ai-generate'
 export const WHITEBOARD_AI_ACTIONS = {
@@ -115,7 +116,7 @@ export const parseWhiteboardContent = (content = '') => {
 
   const data = JSON.parse(content)
   if (!data || typeof data !== 'object' || !Array.isArray(data.elements)) {
-    throw new Error('画布数据格式错误')
+    throw new Error(tr('画布数据格式错误'))
   }
 
   return {
@@ -130,8 +131,8 @@ export const saveWhiteboardFiles = async (files = {}) => {
   const ids = Object.keys(files || {})
   if (!ids.length) return {}
   const result = await window.electronAPI.whiteboard.saveImages(files)
-  if (!result?.success) throw new Error(result?.error || '画布图片保存失败')
-  if (!result.data || ids.some(id => !result.data[id])) throw new Error('画布图片保存不完整，原内容未覆盖')
+  if (!result?.success) throw new Error(result?.error || tr('画布图片保存失败'))
+  if (!result.data || ids.some(id => !result.data[id])) throw new Error(tr('画布图片保存不完整，原内容未覆盖'))
   return result.data
 }
 
@@ -162,7 +163,7 @@ export const generateWhiteboardElementsByAction = async ({
     const r = await renderCanvasSpec(spec, { existingElements: activeElements, append: isAppend, allowSvg: await isAiCanvasSvgAllowed() })
     task?.throwIfCancelled()
     if (!Array.isArray(r.elements) || !r.elements.some(element => element && !element.isDeleted)) {
-      throw new Error('画布生成结果为空，原画布未修改')
+      throw new Error(tr('画布生成结果为空，原画布未修改'))
     }
     return {
       action: spec.patch ? WHITEBOARD_AI_ACTIONS.EDIT : normalizedAction,
@@ -182,9 +183,9 @@ const normalizeWhiteboardGenerationError = (error) => {
   const message = String(error?.message || error || '')
   if (error?.name === 'AbortError') return error
   if (/fetch failed|network|网络|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket|timeout|超时|aborted|abort/i.test(message)) {
-    return new Error('画布生成失败：网络请求失败，请检查网络或 AI 配置后重试')
+    return new Error(tr('画布生成失败：网络请求失败，请检查网络或 AI 配置后重试'))
   }
-  return error instanceof Error ? error : new Error(message || '画布生成失败')
+  return error instanceof Error ? error : new Error(message || tr('画布生成失败'))
 }
 
 export const requestActiveWhiteboardGeneration = ({ noteId, spec = null, action = WHITEBOARD_AI_ACTIONS.APPEND, task }) => {
@@ -209,12 +210,12 @@ export const requestActiveWhiteboardGeneration = ({ noteId, spec = null, action 
 }
 
 export const applyWhiteboardGenerationToNote = async ({ note, spec = null, action = WHITEBOARD_AI_ACTIONS.APPEND, updateNote, task }) => {
-  if (isLockedNote(note)) throw new Error('笔记已上锁')
+  if (isLockedNote(note)) throw new Error(tr('笔记已上锁'))
   if (!isWhiteboardNote(note)) {
-    throw new Error('当前笔记不是画布')
+    throw new Error(tr('当前笔记不是画布'))
   }
   if (typeof updateNote !== 'function') {
-    throw new Error('缺少笔记更新能力')
+    throw new Error(tr('缺少笔记更新能力'))
   }
 
   const currentData = parseWhiteboardContent(note.content)
@@ -247,7 +248,7 @@ export const applyWhiteboardGenerationToNote = async ({ note, spec = null, actio
   })
 
   if (result?.success === false) {
-    throw new Error(result.error || '画布写入失败')
+    throw new Error(result.error || tr('画布写入失败'))
   }
 
   return { ...nextData, fileMap: persistedFileMap }
@@ -256,15 +257,15 @@ export const applyWhiteboardGenerationToNote = async ({ note, spec = null, actio
 const buildWhiteboardActionMessage = (result = {}) => {
   const action = normalizeWhiteboardAction(result.action)
   const warningText = Array.isArray(result.warnings) && result.warnings.length > 0
-    ? ` 提示：${result.warnings.slice(0, 2).join('；')}${result.warnings.length > 2 ? '；...' : ''}`
+    ? tr(' 提示：{0}{1}', result.warnings.slice(0, 2).join('；'), result.warnings.length > 2 ? '；...' : '')
     : ''
   if (action === WHITEBOARD_AI_ACTIONS.REPLACE) {
-    return `已重新生成画布，共 ${result.addedCount || 0} 个元素。${warningText}`
+    return tr('已重新生成画布，共 {0} 个元素。{1}', result.addedCount || 0, warningText)
   }
   if (action === WHITEBOARD_AI_ACTIONS.EDIT) {
-    return `已基于当前画布完成修改，生成 ${result.addedCount || 0} 个元素。${warningText}`
+    return tr('已基于当前画布完成修改，生成 {0} 个元素。{1}', result.addedCount || 0, warningText)
   }
-  return `已在当前画布插入 ${result.addedCount || 0} 个元素。${warningText}`
+  return tr('已在当前画布插入 {0} 个元素。{1}', result.addedCount || 0, warningText)
 }
 
 // 数据已保存后的列表刷新失败不能把操作标成失败，否则用户重试会重复创建。
@@ -273,7 +274,7 @@ const refreshWhiteboardNotes = async (loadNotes, result) => {
     await loadNotes?.()
   } catch (error) {
     logger.warn('[whiteboardAI] 画布已保存，但列表刷新失败:', error)
-    result.warnings = [...(result.warnings || []), '画布已保存，但列表刷新失败，请重新打开笔记列表']
+    result.warnings = [...(result.warnings || []), tr('画布已保存，但列表刷新失败，请重新打开笔记列表')]
   }
 }
 
@@ -289,13 +290,13 @@ export const executeCreateWhiteboardToolAction = async ({
   task,
 }) => {
   if (typeof createNote !== 'function' || typeof updateNote !== 'function') {
-    throw new Error('缺少画布创建能力')
+    throw new Error(tr('缺少画布创建能力'))
   }
 
   const { readCanvasSpec } = await import('./diagrams/agentCanvas')
   const spec = readCanvasSpec(args)
   if (!spec) throw new Error(LEGACY_CARD_ERROR)
-  const title = String(args.title || '').trim() || String(spec.canvas?.title || '').trim() || '未命名画布'
+  const title = String(args.title || '').trim() || String(spec.canvas?.title || '').trim() || tr('未命名画布')
 
   const created = await createNote({
     note_type: 'whiteboard',
@@ -304,7 +305,7 @@ export const executeCreateWhiteboardToolAction = async ({
     selectAfterCreate: false,
   })
   if (!created?.success || !created.data?.id) {
-    throw new Error(created?.error || '创建画布笔记失败')
+    throw new Error(created?.error || tr('创建画布笔记失败'))
   }
 
   const newNote = created.data
@@ -335,7 +336,7 @@ export const executeCreateWhiteboardToolAction = async ({
     noteId: newNote.id,
     title: newNote.title || title,
     addedCount: result.addedCount || 0,
-    message: `已创建画布《${newNote.title || title}》并生成 ${result.addedCount || 0} 个元素。${result.warnings?.length ? ` 提示：${result.warnings.join('；')}` : ''}`,
+    message: tr('已创建画布《{0}》并生成 {1} 个元素。{2}', newNote.title || title, result.addedCount || 0, result.warnings?.length ? tr(' 提示：{0}', result.warnings.join('；')) : ''),
     result,
   }
 }
@@ -351,7 +352,7 @@ export const executeUpdateWhiteboardToolAction = async ({
   task,
 }) => {
   if (typeof updateNote !== 'function') {
-    throw new Error('缺少画布更新能力')
+    throw new Error(tr('缺少画布更新能力'))
   }
 
   const { readCanvasSpec } = await import('./diagrams/agentCanvas')
@@ -365,14 +366,14 @@ export const executeUpdateWhiteboardToolAction = async ({
   if (args.target_note_id != null && args.target_note_id !== '') {
     targetNote = resolveNoteById(notes, args.target_note_id)
     if (!targetNote) {
-      throw new Error('未找到指定的目标画布，可能已被删除')
+      throw new Error(tr('未找到指定的目标画布，可能已被删除'))
     }
   } else {
     const snapshotId = resolveContextNoteId(actionContext)
     targetNote = snapshotId != null ? resolveNoteById(notes, snapshotId) : currentNote
   }
   if (!targetNote || isLockedNote(targetNote) || !isWhiteboardNote(targetNote)) {
-    throw new Error('未找到可修改的目标画布')
+    throw new Error(tr('未找到可修改的目标画布'))
   }
 
   const action = spec.patch
@@ -401,7 +402,7 @@ export const executeUpdateWhiteboardToolAction = async ({
   return {
     success: true,
     noteId: targetNote.id,
-    title: targetNote.title || '未命名画布',
+    title: targetNote.title || tr('未命名画布'),
     addedCount: result.addedCount || 0,
     action,
     message: buildWhiteboardActionMessage(result),

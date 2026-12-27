@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect } from 'react';
 import { useError } from '../common/ErrorProvider';
 import {
@@ -101,7 +102,7 @@ const SyncRegistryView = ({ onOpenSettings }) => {
       }
     } catch (error) {
       console.error('加载后端状态失败:', error);
-      showError(error, '加载同步状态失败');
+      showError(error, tr('加载同步状态失败'));
     }
   };
 
@@ -138,37 +139,37 @@ const SyncRegistryView = ({ onOpenSettings }) => {
     const registry = [
       buildNutcloudCategory({
         id: 'notes',
-        name: '笔记',
+        name: tr('笔记'),
         icon: <DescriptionIcon />,
         category: 'notes',
       }),
       buildNutcloudCategory({
         id: 'images',
-        name: '图片',
+        name: tr('图片'),
         icon: <ImageIcon />,
         category: 'images',
       }),
       buildNutcloudCategory({
         id: 'attachments',
-        name: '附件',
+        name: tr('附件'),
         icon: <AttachFileIcon />,
         category: 'attachments',
       }),
       buildNutcloudCategory({
         id: 'settings',
-        name: '设置项',
+        name: tr('设置项'),
         icon: <TuneIcon />,
         category: 'settings',
       }),
       buildNutcloudCategory({
         id: 'widgets',
-        name: '组件与组件数据',
+        name: tr('组件与组件数据'),
         icon: <WidgetIcon />,
         category: 'widgets',
       }),
       {
         id: 'todos',
-        name: '待办',
+        name: tr('待办'),
         icon: <TodoIcon />,
         type: 'calendar',
         selectedProvider: providerSelections.todos,
@@ -328,7 +329,7 @@ const SyncRegistryView = ({ onOpenSettings }) => {
       await loadBackendStatus();
     } catch (error) {
       console.error('切换同步状态失败:', error);
-      showError(error, '切换同步状态失败');
+      showError(error, tr('切换同步状态失败'));
     }
   };
 
@@ -359,39 +360,39 @@ const SyncRegistryView = ({ onOpenSettings }) => {
   const getStatusText = (item) => {
     if (item.selectedProvider === 'nutcloud' && !item.serviceEnabled) {
       const name = item.availableProviders?.find((p) => p.id === 'nutcloud')?.name || 'WebDAV';
-      return item.accountConfigured ? `${name}已停用` : `${name}未配置`;
+      return item.accountConfigured ? tr('{0}已停用', name) : tr('{0}未配置', name);
     }
 
     if (!item.enabled) {
-      return '未参与同步';
+      return tr('未参与同步');
     }
 
     if (item.selectedProvider === 'google-calendar' && !item.connected) {
-      return '未连接';
+      return tr('未连接');
     }
 
     if (item.status === 'syncing') {
-      return '同步中...';
+      return tr('同步中...');
     }
 
     if (item.error) {
-      return '同步失败';
+      return tr('同步失败');
     }
 
     if (!item.lastSync) {
-      return '从未同步';
+      return tr('从未同步');
     }
 
     const lastSync = new Date(item.lastSync);
     const now = new Date();
     const diffMinutes = Math.floor((now - lastSync) / (1000 * 60));
 
-    if (diffMinutes < 1) return '刚刚';
-    if (diffMinutes < 60) return `${diffMinutes}分钟前`;
+    if (diffMinutes < 1) return tr('刚刚');
+    if (diffMinutes < 60) return tr('{0}分钟前', diffMinutes);
     const diffHours = Math.floor(diffMinutes / 60);
-    if (diffHours < 24) return `${diffHours}小时前`;
+    if (diffHours < 24) return tr('{0}小时前', diffHours);
     const diffDays = Math.floor(diffHours / 24);
-    return `${diffDays}天前`;
+    return tr('{0}天前', diffDays);
   };
 
   // 所有数据类型都还没有可用的同步服务时，给一个明确的入口，而不是一排「未配置」
@@ -408,12 +409,10 @@ const SyncRegistryView = ({ onOpenSettings }) => {
         })}>
           <CloudOffIcon sx={{ color: 'primary.main', fontSize: 20 }} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>还没有配置同步服务</Typography>
-            <Typography variant="caption" color="text.secondary">配置坚果云或自建 WebDAV 后，笔记、图片、待办等会在设备之间同步</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{tr('还没有配置同步服务')}</Typography>
+            <Typography variant="caption" color="text.secondary">{tr('配置坚果云或自建 WebDAV 后，笔记、图片、待办等会在设备之间同步')}</Typography>
           </Box>
-          <Button size="small" variant="contained" onClick={() => onOpenSettings('nutcloud')} sx={{ flexShrink: 0, borderRadius: '8px' }}>
-            配置同步
-          </Button>
+          <Button size="small" variant="contained" onClick={() => onOpenSettings('nutcloud')} sx={{ flexShrink: 0, borderRadius: '8px' }}>{tr('配置同步')}</Button>
         </Box>
       )}
 
@@ -473,9 +472,9 @@ const SyncRegistryView = ({ onOpenSettings }) => {
                 checked={item.enabled}
                 onChange={() => handleToggleEnabled(item)}
                 disabled={item.controlDisabled}
-                inputProps={{ 'aria-label': `${item.name}参与同步` }}
+                inputProps={{ 'aria-label': tr('{0}参与同步', item.name) }}
               />
-              <PanelIconButton title={`${item.availableProviders.find((p) => p.id === item.selectedProvider)?.name || ''}设置`}
+              <PanelIconButton title={tr('{0}设置', item.availableProviders.find((p) => p.id === item.selectedProvider)?.name || '')}
                 onClick={() => onOpenSettings(item.selectedProvider)} stopDrag={false}>
                 <SettingsIcon />
               </PanelIconButton>

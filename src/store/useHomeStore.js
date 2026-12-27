@@ -1,24 +1,25 @@
+import { tr } from '../utils/tr.mjs'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 /** 首页内置卡片（顺序即默认布局） */
 export const HOME_BUILTIN_CARDS = [
-  { id: 'quick-note', name: '快速记录', description: '写一句话直接存成笔记' },
-  { id: 'todo-rate', name: '待办完成率' },
-  { id: 'todo-today', name: '今日待办' },
-  { id: 'upcoming', name: '未来 7 天', description: '按天列出即将到期的待办' },
-  { id: 'recent-notes', name: '最近笔记' },
-  { id: 'todo-overdue', name: '逾期待办' },
-  { id: 'notes-overview', name: '笔记概览' },
-  { id: 'focus', name: '专注时长' },
-  { id: 'heatmap', name: '笔记热力图' },
-  { id: 'top-words', name: '高频词' },
-  { id: 'plugins', name: '插件' },
-  { id: 'recent-clips', name: '最近剪藏', description: '网页剪藏进来的文章' },
-  { id: 'pinned-notes', name: '置顶笔记', description: '常用笔记的快捷入口' },
-  { id: 'review', name: '温故', description: '每天翻出一篇旧笔记重读' },
-  { id: 'tags', name: '常用标签', description: '点标签筛选笔记' },
-  { id: 'follow-ups', name: '待跟进', description: '笔记里写了要做、还没建待办的事' },
+  { id: 'quick-note', name: tr('快速记录'), description: tr('写一句话直接存成笔记') },
+  { id: 'todo-rate', name: tr('待办完成率') },
+  { id: 'todo-today', name: tr('今日待办') },
+  { id: 'upcoming', name: tr('未来 7 天'), description: tr('按天列出即将到期的待办') },
+  { id: 'recent-notes', name: tr('最近笔记') },
+  { id: 'todo-overdue', name: tr('逾期待办') },
+  { id: 'notes-overview', name: tr('笔记概览') },
+  { id: 'focus', name: tr('专注时长') },
+  { id: 'heatmap', name: tr('笔记热力图') },
+  { id: 'top-words', name: tr('高频词') },
+  { id: 'plugins', name: tr('插件') },
+  { id: 'recent-clips', name: tr('最近剪藏'), description: tr('网页剪藏进来的文章') },
+  { id: 'pinned-notes', name: tr('置顶笔记'), description: tr('常用笔记的快捷入口') },
+  { id: 'review', name: tr('温故'), description: tr('每天翻出一篇旧笔记重读') },
+  { id: 'tags', name: tr('常用标签'), description: tr('点标签筛选笔记') },
+  { id: 'follow-ups', name: tr('待跟进'), description: tr('笔记里写了要做、还没建待办的事') },
 ]
 
 // 新用户的默认首页：不放全部卡片，其余的在「添加卡片」里
@@ -26,13 +27,13 @@ const DEFAULT_CARD_IDS = ['quick-note', 'todo-rate', 'todo-today', 'follow-ups',
 
 /** 启动时可以打开的页面；'last' 表示上次离开时所在的页面 */
 export const STARTUP_VIEWS = [
-  { value: 'profile', label: '首页' },
-  { value: 'notes', label: '笔记' },
-  { value: 'todo', label: '待办' },
-  { value: 'calendar', label: '日历' },
-  { value: 'timeline', label: '时间轴' },
+  { value: 'profile', label: tr('首页') },
+  { value: 'notes', label: tr('笔记') },
+  { value: 'todo', label: tr('待办') },
+  { value: 'calendar', label: tr('日历') },
+  { value: 'timeline', label: tr('时间轴') },
   { value: 'ai', label: 'AI' },
-  { value: 'last', label: '上次离开时的页面' },
+  { value: 'last', label: tr('上次离开时的页面') },
 ]
 const RESTORABLE_VIEWS = new Set(STARTUP_VIEWS.map((view) => view.value).filter((value) => value !== 'last'))
 export const isRestorableView = (view) => RESTORABLE_VIEWS.has(view)

@@ -1,6 +1,7 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState } from 'react'
 import { Box, Button, ButtonBase, Tooltip, Typography } from '@mui/material'
-import { zhCN } from 'date-fns/locale/zh-CN'
+import { dateLocale } from '../../utils/dateLocale'
 import { Close as CloseIcon, EditRounded, LaunchRounded, AddRounded } from '../common/AppIcons'
 import PanelIconButton from '../common/PanelIconButton'
 import DateTimePicker from '../common/DateTimePicker'
@@ -8,11 +9,11 @@ import { useStore } from '../../store/useStore'
 import { notifyError, notifySuccess } from '../../utils/notify'
 import { formatRelativeNoteTime, parseNoteDate } from '../../utils/noteDateUtils'
 
-const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const WEEKDAYS = [tr('周日'), tr('周一'), tr('周二'), tr('周三'), tr('周四'), tr('周五'), tr('周六')]
 const pad = (n) => String(n).padStart(2, '0')
 const fullDate = (date) => (date
-  ? `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAYS[date.getDay()]} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-  : '未知')
+  ? tr('{0}年{1}月{2}日 {3} {4}:{5}', date.getFullYear(), date.getMonth() + 1, date.getDate(), WEEKDAYS[date.getDay()], pad(date.getHours()), pad(date.getMinutes()))
+  : tr('未知'))
 
 const clipSource = (note) => {
   try {
@@ -48,7 +49,7 @@ export default function NoteInfoSummary({ note, noteType, wordCount, tags, lastS
   const [dateValue, setDateValue] = useState('')
   const [timeValue, setTimeValue] = useState('')
   const source = clipSource(note)
-  const typeLabel = noteType === 'whiteboard' ? '画布' : source ? '剪藏' : '笔记'
+  const typeLabel = noteType === 'whiteboard' ? tr('画布') : source ? tr('剪藏') : tr('笔记')
   const minutes = Math.max(1, Math.round((wordCount || 0) / 400))
 
   const startEdit = () => {
@@ -60,56 +61,54 @@ export default function NoteInfoSummary({ note, noteType, wordCount, tags, lastS
 
   const save = async () => {
     const next = new Date(`${dateValue}T${timeValue || '00:00'}:00`)
-    if (Number.isNaN(next.getTime())) return notifyError('日期或时间不正确')
-    if (next > new Date()) return notifyError('创建时间不能晚于现在')
+    if (Number.isNaN(next.getTime())) return notifyError(tr('日期或时间不正确'))
+    if (next > new Date()) return notifyError(tr('创建时间不能晚于现在'))
     const result = await useStore.getState().updateNote(note.id, { created_at: next.toISOString() })
-    if (!result?.success) return notifyError(result?.error || '修改失败')
+    if (!result?.success) return notifyError(result?.error || tr('修改失败'))
     setEditing(false)
-    notifySuccess(`创建时间已改为 ${fullDate(next)}`)
+    notifySuccess(tr('创建时间已改为 {0}', fullDate(next)))
   }
 
   return (
     <Box sx={{ pt: 1, pb: 0.75 }}>
       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, px: 1.25, pb: 0.75 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography noWrap sx={{ fontSize: 15, fontWeight: 650 }}>{note?.title || '未命名'}</Typography>
+          <Typography noWrap sx={{ fontSize: 15, fontWeight: 650 }}>{note?.title || tr('未命名')}</Typography>
           <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}>
             {typeLabel}
-            {noteType !== 'whiteboard' && ` · ${wordCount} 字 · 约 ${minutes} 分钟读完`}
+            {noteType !== 'whiteboard' && tr(' · {0} 字 · 约 {1} 分钟读完', wordCount, minutes)}
           </Typography>
         </Box>
-        <PanelIconButton title="关闭详情" onClick={onClose}><CloseIcon /></PanelIconButton>
+        <PanelIconButton title={tr('关闭详情')} onClick={onClose}><CloseIcon /></PanelIconButton>
       </Box>
 
       {!editing ? (
-        <InfoRow label="创建" action={(
-          <PanelIconButton title="修改创建时间" size="sm" onClick={startEdit} stopDrag={false}><EditRounded /></PanelIconButton>
+        <InfoRow label={tr('创建')} action={(
+          <PanelIconButton title={tr('修改创建时间')} size="sm" onClick={startEdit} stopDrag={false}><EditRounded /></PanelIconButton>
         )}>
           <Typography sx={{ fontSize: 13 }} noWrap>{fullDate(created)}</Typography>
         </InfoRow>
       ) : (
         <Box sx={{ px: 1.25, pt: 0.5, pb: 1 }}>
-          <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mb: 0.75 }}>修改创建时间</Typography>
+          <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mb: 0.75 }}>{tr('修改创建时间')}</Typography>
           <DateTimePicker dense clearable={false} dateValue={dateValue} timeValue={timeValue}
             onDateChange={setDateValue} onTimeChange={setTimeValue} />
-          <Typography sx={{ fontSize: 11.5, color: 'text.secondary', mt: 0.5 }}>
-            也可以在日历的笔记视图里，把笔记拖到另一天
-          </Typography>
+          <Typography sx={{ fontSize: 11.5, color: 'text.secondary', mt: 0.5 }}>{tr('也可以在日历的笔记视图里，把笔记拖到另一天')}</Typography>
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.75, mt: 0.75 }}>
-            <Button size="small" color="inherit" onClick={() => setEditing(false)} sx={{ color: 'text.secondary' }}>取消</Button>
-            <Button size="small" variant="contained" onClick={save} disabled={!dateValue}>保存</Button>
+            <Button size="small" color="inherit" onClick={() => setEditing(false)} sx={{ color: 'text.secondary' }}>{tr('取消')}</Button>
+            <Button size="small" variant="contained" onClick={save} disabled={!dateValue}>{tr('保存')}</Button>
           </Box>
         </Box>
       )}
-      <InfoRow label="修改">
+      <InfoRow label={tr('修改')}>
         <Tooltip title={fullDate(updated)} placement="top-start" disableInteractive>
           <Typography component="span" sx={{ fontSize: 13 }}>
-            {updated ? formatRelativeNoteTime(updated.toISOString(), { locale: zhCN, unknownText: '未知' }) : '未知'}
+            {updated ? formatRelativeNoteTime(updated.toISOString(), { locale: dateLocale, unknownText: tr('未知') }) : tr('未知')}
           </Typography>
         </Tooltip>
       </InfoRow>
       {source && (
-        <InfoRow label="来源">
+        <InfoRow label={tr('来源')}>
           <ButtonBase onClick={() => window.electronAPI?.system?.openExternal?.(source.url)}
             sx={{ gap: 0.5, fontSize: 13, color: 'primary.main', borderRadius: '6px', maxWidth: '100%', '&:hover': { textDecoration: 'underline' } }}>
             <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{source.site}</Box>
@@ -117,8 +116,8 @@ export default function NoteInfoSummary({ note, noteType, wordCount, tags, lastS
           </ButtonBase>
         </InfoRow>
       )}
-      <InfoRow label="标签" action={onEditTags && (
-        <PanelIconButton title="编辑标签" size="sm" onClick={onEditTags} stopDrag={false}><AddRounded /></PanelIconButton>
+      <InfoRow label={tr('标签')} action={onEditTags && (
+        <PanelIconButton title={tr('编辑标签')} size="sm" onClick={onEditTags} stopDrag={false}><AddRounded /></PanelIconButton>
       )}>
         {tags.length ? (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, py: 0.5 }}>
@@ -129,7 +128,7 @@ export default function NoteInfoSummary({ note, noteType, wordCount, tags, lastS
               })}>#{tag}</Typography>
             ))}
           </Box>
-        ) : <Typography sx={{ fontSize: 13, color: 'text.disabled' }}>没有标签</Typography>}
+        ) : <Typography sx={{ fontSize: 13, color: 'text.disabled' }}>{tr('没有标签')}</Typography>}
       </InfoRow>
     </Box>
   )

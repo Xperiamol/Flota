@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import TaskItem from '@tiptap/extension-task-item'
 import { createTodo, deleteTodo, fetchSubtasks, toggleTodoComplete, updateTodo } from '../../../api/todoAPI'
 import { findTodoByReference, refreshTodoReferences, retainTodoReferences, todoReferenceStore } from '../../../hooks/useTodoReferences'
@@ -57,7 +58,7 @@ export async function promoteTask(editor, pos, sourceNote) {
   if (!text) return false
   const todo = await createTodo({ content: text.slice(0, 200), description: sourceNote ? referenceLink('note', sourceNote) : '' })
   const reference = todo?.sync_id || todo?.id
-  if (reference == null) throw new Error('待办没有建成')
+  if (reference == null) throw new Error(tr('待办没有建成'))
   if (node.attrs.checked && todo?.id != null) await toggleTodoComplete(todo.id)
   // 建待办期间这一项可能挪了位置：按原节点找回来
   let target = pos
@@ -208,16 +209,16 @@ export const LinkedTaskItem = TaskItem.extend({
         if (!reference) {
           checkbox.disabled = false
           if (options.linking && editor.isEditable && firstText(node)) {
-            meta.append(button('加入待办', 'flota-task-promote', async () => {
+            meta.append(button(tr('加入待办'), 'flota-task-promote', async () => {
               if (busy) return
               busy = true
               try {
                 const pos = position()
                 if (typeof pos === 'number') await promoteTask(editor, pos, options.getSourceNote?.())
               } catch (error) {
-                notifyError(`加入待办失败：${error?.message || '未知原因'}`)
+                notifyError(tr('加入待办失败：{0}', error?.message || tr('未知原因')))
               } finally { busy = false }
-            }, '建成待办，之后勾选和改名两边同步'))
+            }, tr('建成待办，之后勾选和改名两边同步')))
           }
           return
         }
@@ -227,7 +228,7 @@ export const LinkedTaskItem = TaskItem.extend({
         if (!todo) {
           if (loading) return
           item.classList.add('is-missing')
-          meta.append(button('待办已删除', 'flota-task-badge is-missing', openMenu))
+          meta.append(button(tr('待办已删除'), 'flota-task-badge is-missing', openMenu))
           return
         }
         item.classList.remove('is-missing')
@@ -236,7 +237,7 @@ export const LinkedTaskItem = TaskItem.extend({
         item.dataset.checked = String(done)
         checkbox.disabled = !editor.isEditable || (!done && isFutureRecurringTodo(todo))
 
-        const badge = button('', 'flota-task-badge', openMenu, '已同步到待办 · 点击查看')
+        const badge = button('', 'flota-task-badge', openMenu, tr('已同步到待办 · 点击查看'))
         const color = quadrantColor(todo)
         if (color) {
           const dot = document.createElement('span')
@@ -255,7 +256,7 @@ export const LinkedTaskItem = TaskItem.extend({
         icon.className = 'flota-task-link-icon'
         icon.setAttribute('aria-hidden', 'true')
         badge.append(icon)
-        badge.setAttribute('aria-label', `待办「${todo.content}」${due ? `，${due}到期` : ''}`)
+        badge.setAttribute('aria-label', tr('待办「{0}」{1}', todo.content, due ? tr('，{0}到期', due) : ''))
         meta.append(badge)
       }
 
@@ -278,7 +279,7 @@ export const LinkedTaskItem = TaskItem.extend({
         busy = true
         try {
           if (desired && (await fetchSubtasks(todo.sync_id)).some((child) => !child.is_completed)) {
-            throw new Error('这条待办还有没完成的子任务，先在待办里处理')
+            throw new Error(tr('这条待办还有没完成的子任务，先在待办里处理'))
           }
           await toggleTodoComplete(todo.id)
           // 正文里的快照也跟着改，撤销时回到原来的状态
@@ -287,7 +288,7 @@ export const LinkedTaskItem = TaskItem.extend({
           await refreshTodoReferences()
         } catch (error) {
           checkbox.checked = !desired
-          notifyError(error?.message || '操作失败')
+          notifyError(error?.message || tr('操作失败'))
         } finally {
           busy = false
           render()
@@ -397,7 +398,7 @@ export const LinkedTaskItem = TaskItem.extend({
         if (!todo || todo.content === entry.text) return
         updateTodo(todo.id, { content: entry.text.slice(0, 200) })
           .then(() => refreshTodoReferences())
-          .catch((error) => notifyError(`待办改名没成功：${error?.message || '未知原因'}`))
+          .catch((error) => notifyError(tr('待办改名没成功：{0}', error?.message || tr('未知原因'))))
       })
     }, RENAME_DELAY)
 
@@ -414,15 +415,15 @@ export const LinkedTaskItem = TaskItem.extend({
         .map((reference) => findTodoByReference(todos, reference)).filter(Boolean)
       this.storage.pendingRemoval.clear()
       if (!gone.length) return
-      const label = gone.length === 1 ? `「${gone[0].content}」` : `${gone.length} 条任务`
-      notifyWithAction(`已从笔记移除${label}，待办仍保留`, {
-        label: '同时删除待办',
+      const label = gone.length === 1 ? tr('「{0}」', gone[0].content) : tr('{0} 条任务', gone.length)
+      notifyWithAction(tr('已从笔记移除{0}，待办仍保留', label), {
+        label: tr('同时删除待办'),
         onClick: async () => {
           try {
             for (const todo of gone) await deleteTodo(todo.id)
             refreshTodoReferences()
           } catch (error) {
-            notifyError(`删除待办失败：${error?.message || '未知原因'}`)
+            notifyError(tr('删除待办失败：{0}', error?.message || tr('未知原因')))
           }
         },
       }, 'info')

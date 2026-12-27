@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useCallback, useEffect, useState } from 'react'
 import { Box, Button, Card, CardContent, Collapse, IconButton, List, ListItem, ListItemText, Typography } from '@mui/material'
 import ReactMarkdown from 'react-markdown'
@@ -20,8 +21,8 @@ import WidgetHost from './WidgetHost'
 function InstanceCard({ instance, onOpen, onMenu }) {
   const onHome = useHomeStore((state) => isInstanceOnHome(state, instance.id))
   const usage = [
-    instance.notes?.length ? `${instance.notes.length} 篇笔记` : '',
-    onHome ? '首页' : '',
+    instance.notes?.length ? tr('{0} 篇笔记', instance.notes.length) : '',
+    onHome ? tr('首页') : '',
   ].filter(Boolean).join(' · ')
   return (
     <Card sx={(theme) => ({ ...createSoftGlassCardSx(theme.palette.primary.main)(theme), cursor: 'pointer' })} onClick={onOpen}
@@ -69,7 +70,7 @@ export default function WidgetHomeView({ widgetId }) {
   if (!widget) {
     return (
       <Box sx={{ height: '100%', display: 'grid', placeItems: 'center', color: 'text.secondary' }}>
-        <Typography variant="body2">这个组件已删除或尚未同步到本设备</Typography>
+        <Typography variant="body2">{tr('这个组件已删除或尚未同步到本设备')}</Typography>
       </Box>
     )
   }
@@ -105,7 +106,7 @@ export default function WidgetHomeView({ widgetId }) {
         </Box>
       )}
 
-      <Typography variant="subtitle2" color="text.secondary" sx={{ fontWeight: 650, mb: 1.5 }}>实例</Typography>
+      <Typography variant="subtitle2" color="text.secondary" sx={{ fontWeight: 650, mb: 1.5 }}>{tr('实例')}</Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 2 }}>
         {(instances || []).map((instance) => (
           <InstanceCard key={instance.id} instance={instance} onOpen={() => setActive(instance.id)}
@@ -113,22 +114,20 @@ export default function WidgetHomeView({ widgetId }) {
         ))}
       </Box>
       {instances && !instances.length && (
-        <Typography variant="body2" color="text.secondary">还没有实例，点左上角「新建实例」开始使用。</Typography>
+        <Typography variant="body2" color="text.secondary">{tr('还没有实例，点左上角「新建实例」开始使用。')}</Typography>
       )}
 
       {deleted.length > 0 && (
         <Box sx={{ mt: 4 }}>
           <Button size="small" color="inherit" onClick={() => setDeletedOpen((value) => !value)}
-            endIcon={deletedOpen ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />} sx={{ color: 'text.secondary' }}>
-            最近删除（{deleted.length}）
-          </Button>
+            endIcon={deletedOpen ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />} sx={{ color: 'text.secondary' }}>{tr('最近删除（{0}）', deleted.length)}</Button>
           <Collapse in={deletedOpen}>
             <List dense>
               {deleted.map((instance) => (
                 <ListItem key={instance.id} secondaryAction={
-                  <Button size="small" startIcon={<Restore fontSize="small" />} onClick={() => window.electronAPI.widgets.restoreInstance(instance.id)}>恢复</Button>
+                  <Button size="small" startIcon={<Restore fontSize="small" />} onClick={() => window.electronAPI.widgets.restoreInstance(instance.id)}>{tr('恢复')}</Button>
                 }>
-                  <ListItemText primary={instance.name} secondary={`删除于 ${formatTime(instance.deletedAt)}`} />
+                  <ListItemText primary={instance.name} secondary={tr('删除于 {0}', formatTime(instance.deletedAt))} />
                 </ListItem>
               ))}
             </List>
@@ -137,16 +136,16 @@ export default function WidgetHomeView({ widgetId }) {
       )}
 
       <AppContextMenu anchor={instanceMenu} onClose={() => setInstanceMenu(null)} items={menuInstance ? [
-        { label: '插入到笔记…', icon: <NoteAdd fontSize="small" />, onClick: () => setNotePickerFor(menuInstance) },
+        { label: tr('插入到笔记…'), icon: <NoteAdd fontSize="small" />, onClick: () => setNotePickerFor(menuInstance) },
         {
-          label: isInstanceOnHome(useHomeStore.getState(), menuInstance.id) ? '从首页移除' : '放到首页',
+          label: isInstanceOnHome(useHomeStore.getState(), menuInstance.id) ? tr('从首页移除') : tr('放到首页'),
           icon: <Dashboard fontSize="small" />,
           onClick: () => toggleHomeInstance(menuInstance.id),
         },
-        { label: '固定到桌面', icon: <OpenInNew fontSize="small" />, onClick: () => openMiniWindow(menuInstance.id) },
-        { label: '重命名', icon: <Edit fontSize="small" />, onClick: () => renameInstance(menuInstance) },
+        { label: tr('固定到桌面'), icon: <OpenInNew fontSize="small" />, onClick: () => openMiniWindow(menuInstance.id) },
+        { label: tr('重命名'), icon: <Edit fontSize="small" />, onClick: () => renameInstance(menuInstance) },
         { divider: true },
-        { label: '删除实例', icon: <DeleteOutline fontSize="small" />, danger: true, onClick: () => deleteInstance(menuInstance) },
+        { label: tr('删除实例'), icon: <DeleteOutline fontSize="small" />, danger: true, onClick: () => deleteInstance(menuInstance) },
       ] : []} />
       <NoteReferencePicker open={Boolean(notePickerFor)} onClose={() => setNotePickerFor(null)}
         onSelect={(note) => insertInstanceIntoNote(note, widget.name, notePickerFor)} />

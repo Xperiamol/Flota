@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
+import { withTr } from './with-tr.mjs'
 const source = await readFile(new URL('../../src/utils/aiCore/generationTask.js', import.meta.url), 'utf8')
-const { createGenerationTask, cancelGenerationTask, getGenerationTaskPhase } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
+const { createGenerationTask, cancelGenerationTask, getGenerationTaskPhase } = await import(`data:text/javascript;base64,${Buffer.from(withTr(source)).toString('base64')}`)
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
 
 test('停止只取消对应生成请求，即使供应商不回应也立即退出', async () => {
@@ -95,7 +96,7 @@ test('正文读取中用户停止：报已停止，不误报为超时', async ()
 })
 
 const imageSource = await readFile(new URL('../../src/utils/editorImageSource.js', import.meta.url), 'utf8')
-const { editorImageSource } = await import(`data:text/javascript;base64,${Buffer.from(imageSource).toString('base64')}`)
+const { editorImageSource } = await import(`data:text/javascript;base64,${Buffer.from(withTr(imageSource)).toString('base64')}`)
 test('编辑器临时 DOM 使用 app 协议，不再相对安装目录解析图片', () => {
   assert.equal(editorImageSource('images/a.png'), 'app://images/a.png')
   assert.equal(editorImageSource('./images/a.png'), 'app://images/a.png')

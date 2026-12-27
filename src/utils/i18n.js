@@ -1,5 +1,7 @@
 import zhCN from '../locales/zh-CN';
 import enUS from '../locales/en-US';
+import { uiLanguage, rememberLanguage } from './tr.mjs';
+import { flushEditorSaves } from './editorSaveRegistry';
 
 // 预声明 date-fns locale，使用显式映射避免包导出限制导致的 glob 报错
 const DATE_FNS_LOCALE_MODULES = {
@@ -19,12 +21,7 @@ const LANGUAGE_RESOURCES = {
   'en-US': enUS
 };
 
-// 默认语言：跟随系统语言，中文系统用 zh-CN，其余回退到 en-US
-function detectSystemLanguage() {
-  const nav = typeof navigator !== 'undefined' ? (navigator.language || '') : '';
-  return /^zh\b/i.test(nav) ? 'zh-CN' : 'en-US';
-}
-const DEFAULT_LANGUAGE = detectSystemLanguage();
+const DEFAULT_LANGUAGE = uiLanguage;
 
 // 当前语言
 let currentLanguage = DEFAULT_LANGUAGE;
@@ -44,6 +41,12 @@ export function initI18n(language = DEFAULT_LANGUAGE) {
     document.documentElement.lang = lang;
   }
   
+  // 界面文案在启动时就定下了，换语言要重载；先把正在编辑的内容存好
+  rememberLanguage(lang);
+  if (lang !== uiLanguage && typeof window !== 'undefined') {
+    flushEditorSaves().then(() => window.location.reload()).catch(() => {});
+  }
+
   return currentMessages;
 }
 

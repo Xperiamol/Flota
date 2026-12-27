@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useState } from 'react'
 import { Box } from '@mui/material'
 import { ThemeProvider, createTheme } from '@mui/material/styles'
@@ -24,14 +25,14 @@ export const probeWidget = (draftId, size = 'full', signal, viewport = {}) => ne
 
 /** 由预跑结果得出需要修复的问题 */
 export const collectProblems = (probe) => {
-  if (probe.skipped) return [{ message: '预览检查不可用，不能将未检查的草稿发布为组件', fatal: true }]
+  if (probe.skipped) return [{ message: tr('预览检查不可用，不能将未检查的草稿发布为组件'), fatal: true }]
   const problems = [...probe.errors]
   if (probe.health && probe.health.elements <= 2 && probe.health.text === 0) {
-    problems.push({ message: '白屏：组件加载后页面上没有渲染出任何内容' })
+    problems.push({ message: tr('白屏：组件加载后页面上没有渲染出任何内容') })
   } else if (!probe.health && !problems.length) {
-    problems.push({ message: '组件加载超时，没有完成渲染（可能有死循环，或脚本在加载时就中断了）' })
+    problems.push({ message: tr('组件加载超时，没有完成渲染（可能有死循环，或脚本在加载时就中断了）') })
   }
-  if (probe.health?.overflowX > 8) problems.push({ message: `页面横向溢出 ${probe.health.overflowX}px，请使用响应式宽度，避免内容被裁切` })
+  if (probe.health?.overflowX > 8) problems.push({ message: tr('页面横向溢出 {0}px，请使用响应式宽度，避免内容被裁切', probe.health.overflowX) })
   for (const issue of probe.health?.issues || []) problems.push({ message: issue })
   return problems
 }

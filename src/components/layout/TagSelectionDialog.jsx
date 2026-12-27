@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState, useEffect } from 'react';
 import {
   Dialog,
@@ -34,7 +35,7 @@ const TagSelectionDialog = ({
   onConfirm,
   noteIds = [],
   getAllTags,
-  title = '批量设置标签'
+  title = tr('批量设置标签')
 }) => {
   const [selectedTags, setSelectedTags] = useState(new Set());
   const [searchQuery, setSearchQuery] = useState('');
@@ -143,9 +144,7 @@ const TagSelectionDialog = ({
           <LabelIcon color="primary" />
           <Typography variant="h6">{title}</Typography>
         </Box>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          为 {noteIds.length} 个笔记设置标签
-        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{tr('为 {0} 个笔记设置标签', noteIds.length)}</Typography>
       </DialogTitle>
 
       <DialogContent sx={{ pt: 1 }}>
@@ -159,7 +158,7 @@ const TagSelectionDialog = ({
                 size="small"
               />
             }
-            label="替换现有标签（取消勾选则为添加标签）"
+            label={tr('替换现有标签（取消勾选则为添加标签）')}
           />
         </Box>
 
@@ -169,10 +168,10 @@ const TagSelectionDialog = ({
         <TextField
           fullWidth
           size="small"
-          placeholder="搜索标签..."
+          placeholder={tr('搜索标签...')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          aria-label="搜索标签"
+          aria-label={tr('搜索标签')}
           slotProps={{
             input: {
               startAdornment: (
@@ -182,7 +181,7 @@ const TagSelectionDialog = ({
               ),
               endAdornment: searchQuery && (
                 <InputAdornment position="end">
-                  <IconButton size="small" onClick={handleClearSearch} aria-label="清除搜索">
+                  <IconButton size="small" onClick={handleClearSearch} aria-label={tr('清除搜索')}>
                     <ClearIcon />
                   </IconButton>
                 </InputAdornment>
@@ -196,12 +195,12 @@ const TagSelectionDialog = ({
         <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
           <TextField
             size="small"
-            placeholder="添加新标签..."
+            placeholder={tr('添加新标签...')}
             value={newTagInput}
             onChange={(e) => setNewTagInput(e.target.value)}
             onKeyDown={handleNewTagKeyDown}
             sx={{ flex: 1 }}
-            aria-label="添加新标签"
+            aria-label={tr('添加新标签')}
           />
           <Button
             variant="outlined"
@@ -209,9 +208,7 @@ const TagSelectionDialog = ({
             startIcon={<AddIcon />}
             onClick={handleAddNewTag}
             disabled={!newTagInput.trim()}
-          >
-            添加
-          </Button>
+          >{tr('添加')}</Button>
         </Box>
 
         <Divider sx={{ mb: 2 }} />
@@ -219,9 +216,7 @@ const TagSelectionDialog = ({
         {/* 已选择的标签 */}
         {selectedTags.size > 0 && (
           <Box sx={{ mb: 2 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
-              已选择的标签 ({selectedTags.size})
-            </Typography>
+            <Typography variant="subtitle2" sx={{ mb: 1 }}>{tr('已选择的标签 ({0})', selectedTags.size)}</Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
               {Array.from(selectedTags).map(tag => (
                 <Chip
@@ -238,9 +233,7 @@ const TagSelectionDialog = ({
         )}
 
         {/* 可选标签列表 */}
-        <Typography variant="subtitle2" sx={{ mb: 1 }}>
-          可选标签 ({filteredTags.length})
-        </Typography>
+        <Typography variant="subtitle2" sx={{ mb: 1 }}>{tr('可选标签 ({0})', filteredTags.length)}</Typography>
         <Box
           sx={{
             maxHeight: 200,
@@ -267,24 +260,20 @@ const TagSelectionDialog = ({
             </Box>
           ) : (
             <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 2 }}>
-              {searchQuery ? '没有找到匹配的标签' : '暂无可用标签'}
+              {searchQuery ? tr('没有找到匹配的标签') : tr('暂无可用标签')}
             </Typography>
           )}
         </Box>
       </DialogContent>
 
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={handleCancel}>
-          取消
-        </Button>
+        <Button onClick={handleCancel}>{tr('取消')}</Button>
         <Button
           variant="contained"
           onClick={handleConfirm}
           disabled={selectedTags.size === 0}
           startIcon={<LabelIcon />}
-        >
-          确认设置 ({selectedTags.size} 个标签)
-        </Button>
+        >{tr('确认设置 ({0} 个标签)', selectedTags.size)}</Button>
       </DialogActions>
     </Dialog>
   );

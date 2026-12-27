@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-const load = async path => import(`data:text/javascript;base64,${Buffer.from(await readFile(new URL(path, import.meta.url), 'utf8')).toString('base64')}`)
+import { withTr } from './with-tr.mjs'
+const load = async path => import(`data:text/javascript;base64,${Buffer.from(withTr(await readFile(new URL(path, import.meta.url), 'utf8'))).toString('base64')}`)
 const { readAIAttachment, buildAttachmentMessage } = await load('../../src/utils/aiAttachments.js')
 const { imageUploadName } = await load('../../src/utils/editorImageSource.js')
 
@@ -33,7 +34,7 @@ test('粘贴图片文件名与真实 MIME 一致，不强制命名为 PNG', () =
 })
 let dataSource = await readFile(new URL('../../src/utils/dataUrlImage.js', import.meta.url), 'utf8')
 dataSource = dataSource.replace("import { imageAPI } from '../api/imageAPI'", 'const imageAPI = {}')
-const { dataUrlToBuffer } = await import(`data:text/javascript;base64,${Buffer.from(dataSource).toString('base64')}`)
+const { dataUrlToBuffer } = await import(`data:text/javascript;base64,${Buffer.from(withTr(dataSource)).toString('base64')}`)
 test('非 base64 的中文 SVG 使用 UTF-8 编码，保存后不损坏文字', () => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>日期与挑战赛</text></svg>'
   const parsed = dataUrlToBuffer(`data:image/svg+xml,${encodeURIComponent(svg)}`)

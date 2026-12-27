@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, IconButton, Snackbar, Tooltip } from '@mui/material'
 import { FolderOpen } from '../common/AppIcons'
@@ -47,20 +48,20 @@ export default function OpenNoteButton() {
       await window.__saveBeforeClose?.()
       for (const file of files) {
         try {
-          if (!supported(file)) throw new Error('这种文件没有在「设置 → 笔记与文件」里开启')
+          if (!supported(file)) throw new Error(tr('这种文件没有在「设置 → 笔记与文件」里开启'))
           const whiteboard = /\.excalidraw$/i.test(file.name)
           let content
           let title = file.name.replace(/\.[^.]+$/, '')
           if (PLAIN_EXTENSIONS.has(extensionOf(file.name))) {
-            if (file.size > MAX_PLAIN_BYTES) throw new Error('文件超过 20 MB')
+            if (file.size > MAX_PLAIN_BYTES) throw new Error(tr('文件超过 20 MB'))
             content = (await file.text()).replace(/^\uFEFF/, '')
             if (whiteboard) {
               const data = JSON.parse(content)
-              if (!Array.isArray(data.elements)) throw new Error('画布格式无效')
+              if (!Array.isArray(data.elements)) throw new Error(tr('画布格式无效'))
             }
           } else {
             const converted = await window.electronAPI?.externalFiles?.convert?.(new Uint8Array(await file.arrayBuffer()), file.name)
-            if (!converted?.success) throw new Error(converted?.error || '无法解析这个文件')
+            if (!converted?.success) throw new Error(converted?.error || tr('无法解析这个文件'))
             // 文档内的图片保存进应用图片目录，笔记里不留 data URL
             content = await replaceDataImagesInMarkdown(converted.data.markdown)
             title = converted.data.title || title
@@ -73,16 +74,16 @@ export default function OpenNoteButton() {
             created_at: fileTime, updated_at: fileTime,
             selectAfterCreate: false,
           })
-          if (!result?.success) throw new Error(result?.error || '保存失败')
+          if (!result?.success) throw new Error(result?.error || tr('保存失败'))
           count++
           lastId = result.data.id
-        } catch (error) { errors.push(`${file.name}：${error.message}`) }
+        } catch (error) { errors.push(tr('{0}：{1}', file.name, error.message)) }
       }
       if (count) {
         useStore.getState().setSelectedNoteId(lastId)
         useStore.getState().setCurrentView('notes')
       }
-      setNotice({ severity: errors.length ? 'warning' : 'success', message: [`已打开 ${count} 个文件并保存为笔记`, ...errors].join('；') })
+      setNotice({ severity: errors.length ? 'warning' : 'success', message: [tr('已打开 {0} 个文件并保存为笔记', count), ...errors].join(tr('；')) })
     } catch (error) {
       setNotice({ severity: 'error', message: error.message })
     } finally { busyRef.current = false }
@@ -131,8 +132,8 @@ export default function OpenNoteButton() {
       void openFiles(Array.from(event.target.files || []))
       event.target.value = ''
     }} />
-    <Tooltip title="打开文件，保存为笔记">
-      <IconButton aria-label="打开文件" size="small" disableRipple onClick={() => inputRef.current?.click()} sx={(theme) => ({
+    <Tooltip title={tr('打开文件，保存为笔记')}>
+      <IconButton aria-label={tr('打开文件')} size="small" disableRipple onClick={() => inputRef.current?.click()} sx={(theme) => ({
         width: 28, height: 28, p: 0, borderRadius: '7px', color: 'text.secondary', opacity: 0.58,
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         backgroundColor: 'transparent',

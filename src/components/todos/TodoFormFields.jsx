@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { Flag, PriorityHigh } from '../common/AppIcons';
 import React, { forwardRef, useImperativeHandle, useRef } from 'react';
 import { isImeComposing } from '../../utils/imeUtils';
@@ -7,11 +8,11 @@ import TagInput from '../common/TagInput';
 import RepeatSettings from './RepeatSettings';
 import DateTimePicker from '../common/DateTimePicker';
 import TimeZoneUtils from '../../utils/timeZoneUtils';
-import zhCN from '../../locales/zh-CN';
+import { getMessages } from '../../utils/i18n'
 
 const {
   todo: { fields }
-} = zhCN;
+} = getMessages();
 
 const TodoFormFields = forwardRef(({
   value,
@@ -100,7 +101,7 @@ const TodoFormFields = forwardRef(({
               <Icon sx={{ fontSize: 18 }} />{label}
             </ButtonBase>)}
           </Box>
-          <TagInput compact value={value.tags || ''} onChange={handleTagChange} getSuggestions={getTagSuggestions} placeholder="添加标签"
+          <TagInput compact value={value.tags || ''} onChange={handleTagChange} getSuggestions={getTagSuggestions} placeholder={tr('添加标签')}
             noteContent={`${value.content || ''}\n${value.description || ''}`.trim()} noteId={value.id || null} contextType="todo" sx={{ minWidth: 0, borderLeft: '1px solid', borderColor: 'divider' }} />
         </Box>
         {errors.tags && <FormHelperText error>{errors.tags}</FormHelperText>}

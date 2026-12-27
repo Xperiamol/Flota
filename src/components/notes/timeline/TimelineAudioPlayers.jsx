@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { Box, Stack, Typography } from '@mui/material'
 import MarkdownPreview from '../../editor/MarkdownPreview'
 
@@ -26,17 +27,13 @@ export default function TimelineAudioPlayers({ audios = [], resolved: sources, s
                 color: 'text.secondary',
                 fontSize: 13
               }}
-            >
-              录音文件缺失
-            </Box>
+            >{tr('录音文件缺失')}</Box>
           )
         }
 
         if (!resolved?.url) {
           return (
-            <Typography key={itemKey} sx={{ fontSize: 13, color: 'text.secondary' }}>
-              录音加载中...
-            </Typography>
+            <Typography key={itemKey} sx={{ fontSize: 13, color: 'text.secondary' }}>{tr('录音加载中...')}</Typography>
           )
         }
 
@@ -55,7 +52,7 @@ export default function TimelineAudioPlayers({ audios = [], resolved: sources, s
             }}
           >
             <MarkdownPreview
-              content={`![录音](${resolved.url})`}
+              content={tr('![录音]({0})', resolved.url)}
               showAudioTranscription={false}
               sx={AUDIO_PREVIEW_SX}
             />

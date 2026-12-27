@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState, useEffect, useRef } from 'react'
 import { Box, Typography, Collapse, Chip, CircularProgress } from '@mui/material'
 import { useTheme, alpha } from '@mui/material/styles'
@@ -41,7 +42,7 @@ export default function LongDocSteps({ steps, renderContent, onOpenNote }) {
           : <CheckCircleIcon sx={{ fontSize: 18, color: 'success.main' }} />}
         <Typography variant="body2" sx={{ fontWeight: 700 }}>{root.title}</Typography>
         {total > 0 && (
-          <Chip size="small" label={`${doneCount}/${total} 章`} variant="outlined" sx={{ height: 20, fontSize: '0.7rem' }} />
+          <Chip size="small" label={tr('{0}/{1} 章', doneCount, total)} variant="outlined" sx={{ height: 20, fontSize: '0.7rem' }} />
         )}
       </Box>
 
@@ -63,8 +64,7 @@ export default function LongDocSteps({ steps, renderContent, onOpenNote }) {
           }}
         >
           <ArticleIcon sx={{ fontSize: 16 }} />
-          <Typography variant="caption" sx={{ fontWeight: 600 }}>
-            已保存为笔记：{noteTitle || '点击打开'}
+          <Typography variant="caption" sx={{ fontWeight: 600 }}>{tr('已保存为笔记：')}{noteTitle || tr('点击打开')}
           </Typography>
         </Box>
       )}
@@ -117,8 +117,7 @@ function StepNode({ node, renderContent }) {
         </Typography>
         {words > 0 && (
           <Typography variant="caption" sx={{ opacity: 0.6, flexShrink: 0 }}>
-            {words}{targetWords > 0 ? `/${targetWords}` : ''} 字
-          </Typography>
+            {words}{targetWords > 0 ? `/${targetWords}` : ''}{' '}{tr('字')}</Typography>
         )}
       </Box>
       {hasContent && (

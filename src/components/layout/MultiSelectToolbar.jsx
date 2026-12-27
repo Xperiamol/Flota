@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import {
   Box,
   Toolbar,
@@ -116,7 +117,7 @@ const MultiSelectToolbar = ({
           <IconButton
             size="small"
             onClick={onClose}
-            aria-label="关闭多选"
+            aria-label={tr('关闭多选')}
             sx={{
               color: 'inherit',
               ml: inline ? 0 : -1.6,
@@ -130,9 +131,7 @@ const MultiSelectToolbar = ({
           </IconButton>
           
           {/* 选中数量显示 */}
-          <Typography variant="body2" sx={{ fontSize: '0.8125rem', fontWeight: 650, whiteSpace: 'nowrap' }}>
-            已选择 {selectedCount} 个{itemType}
-          </Typography>
+          <Typography variant="body2" sx={{ fontSize: '0.8125rem', fontWeight: 650, whiteSpace: 'nowrap' }}>{tr('已选择 {0} 个{1}', selectedCount, tr(itemType).toLowerCase())}</Typography>
           
           <Divider orientation="vertical" flexItem sx={{ mx: 0.25, borderColor: 'divider' }} />
           
@@ -143,7 +142,7 @@ const MultiSelectToolbar = ({
              onClick={isAllSelected ? onSelectNone : onSelectAll}
              sx={actionButtonSx}
            >
-             {isAllSelected ? '取消全选' : '全选'}
+             {isAllSelected ? tr('取消全选') : tr('全选')}
            </Button>
           
           {/* 只有在有操作时显示分隔符 */}
@@ -159,9 +158,7 @@ const MultiSelectToolbar = ({
               onClick={onDelete}
               disabled={selectedCount === 0}
               sx={dangerButtonSx}
-            >
-              删除
-            </Button>
+            >{tr('删除')}</Button>
           )}
           
           {/* 批量设置标签按钮 - 始终显示（如果提供） */}
@@ -172,9 +169,7 @@ const MultiSelectToolbar = ({
               onClick={onSetTags}
               disabled={selectedCount === 0}
               sx={actionButtonSx}
-            >
-              设置标签
-            </Button>
+            >{tr('设置标签')}</Button>
           )}
 
           {exportNoteIds && (

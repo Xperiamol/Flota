@@ -1,9 +1,10 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect } from 'react';
 import { Box, ButtonBase, Typography, IconButton, Tooltip, alpha } from '@mui/material';
 import { Clear as ClearIcon, Refresh as ResetIcon } from './AppIcons';
 import { validateShortcut, formatShortcutDisplay } from '../../utils/shortcutUtils';
 
-const ShortcutInput = ({ value = '', defaultValue = '', onChange, onValidationChange, disabled = false, label = '快捷键', placeholder = '设置快捷键' }) => {
+const ShortcutInput = ({ value = '', defaultValue = '', onChange, onValidationChange, disabled = false, label = tr('快捷键'), placeholder = tr('设置快捷键') }) => {
   const [recording, setRecording] = useState(false);
   const [currentKeys, setCurrentKeys] = useState([]);
   const [error, setError] = useState('');
@@ -45,10 +46,10 @@ const ShortcutInput = ({ value = '', defaultValue = '', onChange, onValidationCh
 
   return <Box sx={{ minWidth: 0 }}>
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5 }}>
-      <Tooltip title={disabled ? '由编辑器内置' : recording ? 'Esc 取消' : '点击后按下新的快捷键'}>
+      <Tooltip title={disabled ? tr('由编辑器内置') : recording ? tr('Esc 取消') : tr('点击后按下新的快捷键')}>
         <Box component="span" sx={{ minWidth: 0 }}>
           <ButtonBase
-            aria-label={`${label}：${value ? formatShortcutDisplay(value) : '未设置'}`}
+            aria-label={tr('{0}：{1}', label, value ? formatShortcutDisplay(value) : tr('未设置'))}
             aria-pressed={recording}
             disabled={disabled}
             onClick={() => { setRecording(true); setCurrentKeys([]); setError(''); }}
@@ -69,13 +70,13 @@ const ShortcutInput = ({ value = '', defaultValue = '', onChange, onValidationCh
               border: `1px solid ${alpha(theme.palette.text.primary, 0.07)}`,
               boxShadow: `0 1px 0 ${alpha(theme.palette.text.primary, 0.12)}`,
               fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: 'text.primary',
-            })}>{key}</Box>) : <Typography sx={{ fontSize: 12, color: recording ? 'primary.main' : 'text.disabled', px: 0.5 }}>{recording ? '请按下组合键…' : placeholder}</Typography>}
+            })}>{key}</Box>) : <Typography sx={{ fontSize: 12, color: recording ? 'primary.main' : 'text.disabled', px: 0.5 }}>{recording ? tr('请按下组合键…') : placeholder}</Typography>}
           </ButtonBase>
         </Box>
       </Tooltip>
       {!disabled && <Box sx={{ display: 'flex', width: 60, flexShrink: 0 }}>
-        <Tooltip title="清除快捷键"><span><IconButton aria-label={`清除${label}`} size="small" disabled={!value} onClick={() => { stopRecording(); onChange?.(''); }} sx={{ width: 28, height: 28 }}><ClearIcon sx={{ fontSize: 16 }} /></IconButton></span></Tooltip>
-        <Tooltip title="恢复默认快捷键"><span><IconButton aria-label={`恢复${label}默认值`} size="small" disabled={!defaultValue || value === defaultValue} onClick={() => { stopRecording(); onChange?.(defaultValue); }} sx={{ width: 28, height: 28 }}><ResetIcon sx={{ fontSize: 16 }} /></IconButton></span></Tooltip>
+        <Tooltip title={tr('清除快捷键')}><span><IconButton aria-label={tr('清除{0}', label)} size="small" disabled={!value} onClick={() => { stopRecording(); onChange?.(''); }} sx={{ width: 28, height: 28 }}><ClearIcon sx={{ fontSize: 16 }} /></IconButton></span></Tooltip>
+        <Tooltip title={tr('恢复默认快捷键')}><span><IconButton aria-label={tr('恢复{0}默认值', label)} size="small" disabled={!defaultValue || value === defaultValue} onClick={() => { stopRecording(); onChange?.(defaultValue); }} sx={{ width: 28, height: 28 }}><ResetIcon sx={{ fontSize: 16 }} /></IconButton></span></Tooltip>
       </Box>}
     </Box>
     {error && <Typography role="alert" variant="caption" color="error" sx={{ display: 'block', textAlign: 'right', mt: 0.5 }}>{error}</Typography>}

@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import { stripMarkdownToPreviewText } from './markdownTextUtils'
 
 // 画布内容动辄几 MB，一次保存里补图片映射、生成列表摘要都要它。
@@ -51,5 +52,5 @@ export const canvasSummaryOf = note => {
 export const canvasPreviewText = note => {
   const { texts, live } = canvasSummaryOf(note)
   const text = texts.map(item => stripMarkdownToPreviewText(item).trim()).filter(Boolean).join(' ').slice(0, PREVIEW_LENGTH)
-  return text || (live > 0 ? `画布笔记 · ${live} 个元素` : '画布笔记')
+  return text || (live > 0 ? tr('画布笔记 · {0} 个元素', live) : tr('画布笔记'))
 }

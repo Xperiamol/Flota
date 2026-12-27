@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useMemo, useState } from 'react'
 import { Box, Typography, ButtonBase, Stack, IconButton, Tooltip } from '@mui/material'
 import { LinkOff as LinkOffIcon } from '../common/AppIcons'
@@ -89,7 +90,7 @@ const UnlinkedMentionsPanel = ({ noteTitle, currentNoteId }) => {
       if (n.content.toLowerCase().indexOf(titleLower) < 0) continue
       const snippet = findUnlinkedSnippet(n.content, noteTitle)
       if (!snippet) continue
-      list.push({ id: n.id, title: n.title || '(无标题)', snippet })
+      list.push({ id: n.id, title: n.title || tr('(无标题)'), snippet })
       if (list.length >= 50) break
     }
     list.sort((a, b) => a.title.localeCompare(b.title))
@@ -105,7 +106,7 @@ const UnlinkedMentionsPanel = ({ noteTitle, currentNoteId }) => {
     try {
       const { newContent, count } = convertUnlinkedToLinks(note.content || '', noteTitle)
       if (count > 0 && newContent !== note.content) {
-        reportResult(await updateNote(item.id, { content: newContent }), '转为双链')
+        reportResult(await updateNote(item.id, { content: newContent }), tr('转为双链'))
       }
     } catch (err) {
       console.warn('[UnlinkedMentionsPanel] 转链失败:', err)
@@ -120,9 +121,7 @@ const UnlinkedMentionsPanel = ({ noteTitle, currentNoteId }) => {
     <Box sx={{ px: 1.25, py: 0.85 }}>
       <Stack direction="row" alignItems="center" spacing={0.6} sx={{ px: 0.4, mb: 0.6 }}>
         <LinkOffIcon sx={{ fontSize: 14, color: 'text.disabled' }} />
-        <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.04em', color: 'text.disabled' }}>
-          未链接的提及 · {items.length}
-        </Typography>
+        <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.04em', color: 'text.disabled' }}>{tr('未链接的提及 · {0}', items.length)}</Typography>
       </Stack>
       <Stack spacing={0.35}>
         {items.map((it) => (
@@ -163,7 +162,7 @@ const UnlinkedMentionsPanel = ({ noteTitle, currentNoteId }) => {
                 )}
               </Box>
             </ButtonBase>
-            <Tooltip title={`将该笔记中所有"${noteTitle}"转为双链`}>
+            <Tooltip title={tr('将该笔记中所有"{0}"转为双链', noteTitle)}>
               <span>
                 <IconButton
                   size="small"

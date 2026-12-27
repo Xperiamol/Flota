@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useState } from 'react'
 import { Button, IconButton, Tooltip, Typography } from '@mui/material'
 import {
@@ -47,9 +48,7 @@ export function WidgetToolbarLeft({ widgetId }) {
     return (
       <>
         <Button size="small" color="inherit" startIcon={<ChevronLeft fontSize="small" />} onClick={() => closeInstance(widgetId)}
-          sx={{ color: 'text.secondary', borderRadius: '10px', height: 30 }}>
-          全部实例
-        </Button>
+          sx={{ color: 'text.secondary', borderRadius: '10px', height: 30 }}>{tr('全部实例')}</Button>
         {/* 标题栏已显示组件名，实例同名时不重复 */}
         {instance.name !== widget.name && (
           <Typography variant="subtitle2" sx={{ fontWeight: 600, maxWidth: 360 }} noWrap>{instance.name}</Typography>
@@ -58,9 +57,7 @@ export function WidgetToolbarLeft({ widgetId }) {
     )
   }
   return (
-    <Button variant="contained" size="small" startIcon={<Add />} sx={primaryButtonSx} onClick={() => createInstanceInteractive(widget)}>
-      新建实例
-    </Button>
+    <Button variant="contained" size="small" startIcon={<Add />} sx={primaryButtonSx} onClick={() => createInstanceInteractive(widget)}>{tr('新建实例')}</Button>
   )
 }
 
@@ -84,36 +81,36 @@ export function WidgetToolbarRight({ widgetId }) {
 
   const widgetItems = [
     {
-      label: widget.pinned ? '从侧边栏取消固定' : '固定到侧边栏',
+      label: widget.pinned ? tr('从侧边栏取消固定') : tr('固定到侧边栏'),
       icon: widget.pinned ? <PushPinOutlined fontSize="small" /> : <PushPin fontSize="small" />,
       onClick: () => useWidgetStore.getState().setPinned(widget.id, !widget.pinned),
     },
-    { label: '历史版本', icon: <History fontSize="small" />, onClick: () => setVersionsOpen(true) },
-    { label: '导出组件文件', icon: <Download fontSize="small" />, onClick: () => exportWidget(widget) },
+    { label: tr('历史版本'), icon: <History fontSize="small" />, onClick: () => setVersionsOpen(true) },
+    { label: tr('导出组件文件'), icon: <Download fontSize="small" />, onClick: () => exportWidget(widget) },
     { divider: true },
-    { label: '删除组件', icon: <DeleteOutline fontSize="small" />, danger: true, onClick: async () => { if (await deleteWidget(widget)) useStore.getState().setCurrentView('notes') } },
+    { label: tr('删除组件'), icon: <DeleteOutline fontSize="small" />, danger: true, onClick: async () => { if (await deleteWidget(widget)) useStore.getState().setCurrentView('notes') } },
   ]
   const instanceItems = instance ? [
-    { label: '插入到笔记…', icon: <NoteAdd fontSize="small" />, onClick: () => setNotePickerOpen(true) },
-    { label: homeCards.includes(widgetCardId(instance.id)) ? '从首页移除' : '放到首页', icon: <Dashboard fontSize="small" />, onClick: () => toggleHomeInstance(instance.id) },
-    { label: '固定到桌面', icon: <OpenInNew fontSize="small" />, onClick: () => openMiniWindow(instance.id) },
-    { label: '查看数据', icon: <Storage fontSize="small" />, onClick: () => setDataOpen(true) },
-    { label: '重命名', icon: <Edit fontSize="small" />, onClick: () => renameInstance(instance) },
+    { label: tr('插入到笔记…'), icon: <NoteAdd fontSize="small" />, onClick: () => setNotePickerOpen(true) },
+    { label: homeCards.includes(widgetCardId(instance.id)) ? tr('从首页移除') : tr('放到首页'), icon: <Dashboard fontSize="small" />, onClick: () => toggleHomeInstance(instance.id) },
+    { label: tr('固定到桌面'), icon: <OpenInNew fontSize="small" />, onClick: () => openMiniWindow(instance.id) },
+    { label: tr('查看数据'), icon: <Storage fontSize="small" />, onClick: () => setDataOpen(true) },
+    { label: tr('重命名'), icon: <Edit fontSize="small" />, onClick: () => renameInstance(instance) },
     { divider: true },
-    { label: '删除实例', icon: <DeleteOutline fontSize="small" />, danger: true, onClick: async () => { if (await deleteInstance(instance)) closeInstance(widgetId) } },
+    { label: tr('删除实例'), icon: <DeleteOutline fontSize="small" />, danger: true, onClick: async () => { if (await deleteInstance(instance)) closeInstance(widgetId) } },
   ] : []
 
   return (
     <>
       {!instance && (
-        <Tooltip title={introDismissed ? '显示使用说明' : '隐藏使用说明'}>
+        <Tooltip title={introDismissed ? tr('显示使用说明') : tr('隐藏使用说明')}>
           <IconButton size="small" color={introDismissed ? 'default' : 'primary'}
             onClick={() => useWidgetStore.getState().setIntroDismissed(widgetId, !introDismissed)}>
             <HelpOutline fontSize="small" />
           </IconButton>
         </Tooltip>
       )}
-      <Tooltip title="让 AI 修改这个组件">
+      <Tooltip title={tr('让 AI 修改这个组件')}>
         <IconButton size="small" color="primary" onClick={modifyWithAI}><FlotaAIIcon sx={{ fontSize: 22 }} /></IconButton>
       </Tooltip>
       <IconButton size="small" onClick={(event) => setMenu({ el: event.currentTarget })}><MoreHoriz fontSize="small" /></IconButton>

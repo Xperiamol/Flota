@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import {
   Box,
@@ -249,10 +250,10 @@ const FocusModeView = ({
           }
         }
         if (!silent) {
-          setFeedback({ type: 'success', message: `已记录 ${formatSeconds(sessionSeconds)} 专注时长` });
+          setFeedback({ type: 'success', message: tr('已记录 {0} 专注时长', formatSeconds(sessionSeconds)) });
         }
       } catch (error) {
-        const message = error?.message || '保存专注时长失败';
+        const message = error?.message || tr('保存专注时长失败');
         setFeedback({ type: 'error', message });
       } finally {
         setIsSaving(false);
@@ -347,7 +348,7 @@ const FocusModeView = ({
     setShowFocusBackground(false);
     // 暂停即保存：不用非得点「结束」，这段时间已经记上了
     checkpoint().then(() => {
-      setFeedback({ type: 'success', message: `已暂停，本次 ${formatSeconds(durationSeconds)} 已保存` });
+      setFeedback({ type: 'success', message: tr('已暂停，本次 {0} 已保存', formatSeconds(durationSeconds)) });
     });
   }, [isPaused, checkpoint]);
 
@@ -422,9 +423,9 @@ const FocusModeView = ({
         setRippleAnimating(false);
       }
       await onToggleComplete(currentTodo);
-      setFeedback({ type: 'success', message: '太棒了！任务已完成。' });
+      setFeedback({ type: 'success', message: tr('太棒了！任务已完成。') });
     } catch (error) {
-      const message = error?.message || '完成任务失败';
+      const message = error?.message || tr('完成任务失败');
       setFeedback({ type: 'error', message });
     } finally {
       setIsCompleting(false);
@@ -464,7 +465,7 @@ const FocusModeView = ({
 
     const payload = {
       todoId: currentTodo.id,
-      title: currentTodo.content || currentTodo.title || '正在专注',
+      title: currentTodo.content || currentTodo.title || tr('正在专注'),
       startedAt: focusStartRef.current,
       elapsedSeconds,
       syncedAt: Date.now(),
@@ -615,9 +616,7 @@ const FocusModeView = ({
                 color: 'text.secondary',
                 fontFamily: '"OPPOSans R", "OPPOSans", system-ui, -apple-system, sans-serif'
               }}
-            >
-              没有需要专注的任务
-            </Typography>
+            >{tr('没有需要专注的任务')}</Typography>
           )}
 
           {/* 待办详细信息 - 小字 */}
@@ -684,9 +683,7 @@ const FocusModeView = ({
                 fontFamily: '"OPPOSans R", "OPPOSans", system-ui, -apple-system, sans-serif',
                 fontSize: '0.875rem'
               }}
-            >
-              已累计专注
-            </Typography>
+            >{tr('已累计专注')}</Typography>
             <Typography
               variant="h2"
               sx={{
@@ -708,7 +705,7 @@ const FocusModeView = ({
                   fontFamily: '"OPPOSans R", "OPPOSans", system-ui, -apple-system, sans-serif'
                 }}
               >
-                {isPaused ? `${formatSeconds(elapsedSeconds)} 已暂停` : `${formatSeconds(elapsedSeconds)} 本次进行中`}
+                {isPaused ? tr('{0} 已暂停', formatSeconds(elapsedSeconds)) : tr('{0} 本次进行中', formatSeconds(elapsedSeconds))}
               </Typography>
             )}
           </Box>
@@ -863,9 +860,7 @@ const FocusModeView = ({
                     fontFamily: '"OPPOSans R", "OPPOSans", system-ui, -apple-system, sans-serif',
                     textAlign: 'center'
                   }}
-                >
-                  待办任务列表 ({focusCandidates.length})
-                </Typography>
+                >{tr('待办任务列表 ({0})', focusCandidates.length)}</Typography>
               </Box>
               
               <Box sx={{ maxHeight: 'calc(60vh - 60px)', overflowX: 'hidden', overflowY: 'auto' }}>
@@ -878,9 +873,7 @@ const FocusModeView = ({
                             fontFamily: '"OPPOSans R", "OPPOSans", system-ui, -apple-system, sans-serif',
                             textAlign: 'center',
                             fontSize: '0.9rem'
-                          }}>
-                            暂无需要专注的任务
-                          </Typography>
+                          }}>{tr('暂无需要专注的任务')}</Typography>
                         )}
                         secondary={(
                           <Typography component="span" color="text.secondary" sx={{
@@ -888,9 +881,7 @@ const FocusModeView = ({
                             fontFamily: '"OPPOSans R", "OPPOSans", system-ui, -apple-system, sans-serif',
                             textAlign: 'center',
                             fontSize: '0.8rem'
-                          }}>
-                            何妨吟啸且徐行
-                          </Typography>
+                          }}>{tr('何妨吟啸且徐行')}</Typography>
                         )}
                       />
                     </ListItem>

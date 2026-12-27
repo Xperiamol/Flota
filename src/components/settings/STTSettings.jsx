@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState, useEffect, useRef } from 'react';
 import { ButtonBase, Chip, LinearProgress, MenuItem, alpha } from '@mui/material';
 import { CloudOutlined, MemoryRounded, ShieldOutlined, AudioFileOutlined, DownloadRounded, CheckCircleRounded } from '@mui/icons-material';
@@ -47,14 +48,14 @@ const STTSettings = ({ showSnackbar }) => {
   const [modelStatus, setModelStatus] = useState('');
   const [modelError, setModelError] = useState(false);
   const fileInput = useRef(null);
-  useEffect(() => window.electronAPI?.stt?.onModelProgress?.(data => setModelStatus(data.progress ? '正在准备模型 · ' + Math.round(data.progress) + '%' : '正在加载模型…')), []);
+  useEffect(() => window.electronAPI?.stt?.onModelProgress?.(data => setModelStatus(data.progress ? tr('正在准备模型 · ') + Math.round(data.progress) + '%' : tr('正在加载模型…'))), []);
   const prepareOffline = async (importLocal = false) => {
-    setPreparing(true); setModelError(false); setModelStatus('正在准备离线模型…');
+    setPreparing(true); setModelError(false); setModelStatus(tr('正在准备离线模型…'));
     try {
       const result = await window.electronAPI.stt.prepareOffline({ importLocal });
       if (result.cancelled) { setModelStatus(''); return; }
       if (!result.success) throw new Error(result.error);
-      await loadConfig(); setModelStatus('模型已就绪，现在可以断网转写。');
+      await loadConfig(); setModelStatus(tr('模型已就绪，现在可以断网转写。'));
     } catch (e) { setModelError(true); setModelStatus(e.message); }
     finally { setPreparing(false); }
   };
@@ -108,7 +109,7 @@ const STTSettings = ({ showSnackbar }) => {
 
   const handleTestConnection = async () => {
     if (!config.volcAppId || !config.volcToken) {
-      if (showSnackbar) showSnackbar('请填写 App ID 和 Access Token', 'warning');
+      if (showSnackbar) showSnackbar(tr('请填写 App ID 和 Access Token'), 'warning');
       return;
     }
     setTesting(true);
@@ -130,8 +131,8 @@ const STTSettings = ({ showSnackbar }) => {
     if (config.provider === 'offline') { fileInput.current.click(); return; }
     try {
       const result = await window.electronAPI.system.showOpenDialog({
-        title: '选择音频文件进行识别测试',
-        filters: [{ name: '音频文件', extensions: ['wav', 'mp3', 'm4a', 'ogg', 'flac', 'webm'] }],
+        title: tr('选择音频文件进行识别测试'),
+        filters: [{ name: tr('音频文件'), extensions: ['wav', 'mp3', 'm4a', 'ogg', 'flac', 'webm'] }],
         properties: ['openFile']
       });
       if (result?.canceled || !result?.filePaths?.length) return;
@@ -139,12 +140,12 @@ const STTSettings = ({ showSnackbar }) => {
       const transcribeResult = await window.electronAPI.stt.transcribe(result.filePaths[0], {});
       if (transcribeResult?.success) {
         const text = transcribeResult.data?.text;
-        if (showSnackbar) showSnackbar(text ? `识别结果：${text}` : '识别完成，结果为空', 'success');
+        if (showSnackbar) showSnackbar(text ? tr('识别结果：{0}', text) : tr('识别完成，结果为空'), 'success');
       } else {
-        if (showSnackbar) showSnackbar(`识别失败：${transcribeResult?.error || '未知错误'}`, 'error');
+        if (showSnackbar) showSnackbar(tr('识别失败：{0}', transcribeResult?.error || tr('未知错误')), 'error');
       }
     } catch (error) {
-      if (showSnackbar) showSnackbar(`识别出错：${error.message}`, 'error');
+      if (showSnackbar) showSnackbar(tr('识别出错：{0}', error.message), 'error');
     } finally {
       setTestingTranscribe(false);
     }
@@ -163,22 +164,22 @@ const STTSettings = ({ showSnackbar }) => {
             <Box aria-hidden="true" sx={{ display: 'flex', alignItems: 'center', gap: '3px', height: 32, mb: 2, color: 'primary.main' }}>
               {[10, 18, 28, 16, 32, 22, 12, 26, 18, 8, 16, 24, 12].map((height, i) => <Box key={i} sx={{ width: 4, height, borderRadius: 2, bgcolor: 'currentColor', opacity: 0.4 + (i % 3) * 0.25 }} />)}
             </Box>
-            <Typography variant="h5" sx={{ fontSize: { xs: 22, sm: 26 }, fontWeight: 750, letterSpacing: '-0.04em' }}>让声音，成为文字。</Typography>
+            <Typography variant="h5" sx={{ fontSize: { xs: 22, sm: 26 }, fontWeight: 750, letterSpacing: '-0.04em' }}>{tr('让声音，成为文字。')}</Typography>
 
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-            <Typography variant="caption" color="text.secondary">{config.enabled ? '已开启' : '未开启'}</Typography>
-            <Switch checked={config.enabled} onChange={e => handleConfigChange('enabled', e.target.checked)} slotProps={{ input: { 'aria-label': '启用语音转文字' } }} />
+            <Typography variant="caption" color="text.secondary">{config.enabled ? tr('已开启') : tr('未开启')}</Typography>
+            <Switch checked={config.enabled} onChange={e => handleConfigChange('enabled', e.target.checked)} slotProps={{ input: { 'aria-label': tr('启用语音转文字') } }} />
           </Box>
         </Box>
       </Box>
 
       <Box>
-        <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontWeight: 650, mb: 1 }}>识别方式</Typography>
+        <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontWeight: 650, mb: 1 }}>{tr('识别方式')}</Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
           {[
-            { value: 'offline', title: '本机离线', description: '无需密钥 · 音频留在本机', icon: <MemoryRounded /> },
-            { value: 'volcengine', title: '云端识别', description: '火山引擎 · 使用你的服务凭据', icon: <CloudOutlined /> },
+            { value: 'offline', title: tr('本机离线'), description: tr('无需密钥 · 音频留在本机'), icon: <MemoryRounded /> },
+            { value: 'volcengine', title: tr('云端识别'), description: tr('火山引擎 · 使用你的服务凭据'), icon: <CloudOutlined /> },
           ].map(mode => {
             const selected = (config.provider || 'volcengine') === mode.value;
             return <ButtonBase key={mode.value} aria-pressed={selected} onClick={() => handleConfigChange('provider', mode.value)} sx={theme => ({
@@ -199,25 +200,25 @@ const STTSettings = ({ showSnackbar }) => {
 
       {offline && <Box sx={speechCardSx}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap' }}>
-          <Box><Typography sx={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.025em' }}>Whisper</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>轻量离线语音模型</Typography></Box>
-          <Chip size="small" icon={ready ? <CheckCircleRounded /> : <DownloadRounded />} label={preparing ? '正在准备' : ready ? '模型已就绪' : '等待下载'} color={ready ? 'success' : 'default'} sx={{ borderRadius: '8px', fontSize: 11, height: 26 }} />
+          <Box><Typography sx={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.025em' }}>Whisper</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{tr('轻量离线语音模型')}</Typography></Box>
+          <Chip size="small" icon={ready ? <CheckCircleRounded /> : <DownloadRounded />} label={preparing ? tr('正在准备') : ready ? tr('模型已就绪') : tr('等待下载')} color={ready ? 'success' : 'default'} sx={{ borderRadius: '8px', fontSize: 11, height: 26 }} />
         </Box>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, lineHeight: 1.8 }}>支持中文、英文等语言。支持断点续传，主站不可用时尝试镜像。也可导入 Xenova/whisper-tiny 文件夹，校验后离线识别。</Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 1, color: 'text.secondary' }}><ShieldOutlined sx={{ fontSize: 15 }} /><Typography variant="caption">录音不上传，也不会自动切换到云端。</Typography></Box>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, lineHeight: 1.8 }}>{tr('支持中文、英文等语言。支持断点续传，主站不可用时尝试镜像。也可导入 Xenova/whisper-tiny 文件夹，校验后离线识别。')}</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 1, color: 'text.secondary' }}><ShieldOutlined sx={{ fontSize: 15 }} /><Typography variant="caption">{tr('录音不上传，也不会自动切换到云端。')}</Typography></Box>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', my: 2.5, py: 2, borderTop: 1, borderBottom: 1, borderColor: 'divider' }}>
-          <Box><Typography sx={{ fontSize: 13, fontWeight: 650 }}>识别语言</Typography><Typography variant="caption" color="text.secondary">选择录音中使用的语言</Typography></Box>
-          <TextField select size="small" value={config.language || 'auto'} onChange={e => handleConfigChange('language', e.target.value)} sx={{ minWidth: 156 }} slotProps={{ select: { inputProps: { 'aria-label': '识别语言' } } }}>
-            <MenuItem value="auto">自动识别</MenuItem><MenuItem value="chinese">中文</MenuItem><MenuItem value="english">English</MenuItem>
+          <Box><Typography sx={{ fontSize: 13, fontWeight: 650 }}>{tr('识别语言')}</Typography><Typography variant="caption" color="text.secondary">{tr('选择录音中使用的语言')}</Typography></Box>
+          <TextField select size="small" value={config.language || 'auto'} onChange={e => handleConfigChange('language', e.target.value)} sx={{ minWidth: 156 }} slotProps={{ select: { inputProps: { 'aria-label': tr('识别语言') } } }}>
+            <MenuItem value="auto">{tr('自动识别')}</MenuItem><MenuItem value="chinese">{tr('中文')}</MenuItem><MenuItem value="english">English</MenuItem>
           </TextField>
         </Box>
         {preparing && <LinearProgress sx={{ mb: 1.5, borderRadius: 2 }} />}
         {modelStatus && <Alert severity={modelError ? 'error' : preparing ? 'info' : 'success'} sx={{ mb: 2 }} role="status">{modelStatus}</Alert>}
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
-          <Typography variant="caption" color="text.secondary">{!config.enabled ? '开启上方开关后即可转写' : ready ? '一切就绪，选一段录音试试' : '下载完成后即可离线使用'}</Typography>
+          <Typography variant="caption" color="text.secondary">{!config.enabled ? tr('开启上方开关后即可转写') : ready ? tr('一切就绪，选一段录音试试') : tr('下载完成后即可离线使用')}</Typography>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            <Button variant={ready ? 'text' : 'contained'} disableElevation startIcon={preparing ? <CircularProgress size={15} color="inherit" /> : !ready ? <DownloadRounded /> : undefined} onClick={() => prepareOffline()} disabled={preparing}>{preparing ? '准备中…' : ready ? '检查模型' : '下载离线模型'}</Button>
-            <Button onClick={() => prepareOffline(true)} disabled={preparing}>从文件夹导入</Button>
-            {ready && <Button variant="contained" disableElevation startIcon={testingTranscribe ? <CircularProgress size={15} color="inherit" /> : <AudioFileOutlined />} onClick={handleTestTranscribe} disabled={!config.enabled || preparing || testingTranscribe}>{testingTranscribe ? '识别中…' : '选择音频试一试'}</Button>}
+            <Button variant={ready ? 'text' : 'contained'} disableElevation startIcon={preparing ? <CircularProgress size={15} color="inherit" /> : !ready ? <DownloadRounded /> : undefined} onClick={() => prepareOffline()} disabled={preparing}>{preparing ? tr('准备中…') : ready ? tr('检查模型') : tr('下载离线模型')}</Button>
+            <Button onClick={() => prepareOffline(true)} disabled={preparing}>{tr('从文件夹导入')}</Button>
+            {ready && <Button variant="contained" disableElevation startIcon={testingTranscribe ? <CircularProgress size={15} color="inherit" /> : <AudioFileOutlined />} onClick={handleTestTranscribe} disabled={!config.enabled || preparing || testingTranscribe}>{testingTranscribe ? tr('识别中…') : tr('选择音频试一试')}</Button>}
           </Box>
         </Box>
         <input hidden type="file" accept="audio/*" ref={fileInput} onChange={async e => {
@@ -225,7 +226,7 @@ const STTSettings = ({ showSnackbar }) => {
           setTestingTranscribe(true);
           try {
             const result = await window.electronAPI.stt.transcribe(await blobToWav(file));
-            showSnackbar?.(result.success ? result.data.text || '未识别到语音' : result.error, result.success ? 'success' : 'error');
+            showSnackbar?.(result.success ? result.data.text || tr('未识别到语音') : result.error, result.success ? 'success' : 'error');
           } catch (err) { showSnackbar?.(err.message, 'error'); }
           finally { setTestingTranscribe(false); }
         }} />
@@ -233,7 +234,7 @@ const STTSettings = ({ showSnackbar }) => {
 
       {!offline && <>
       <Box sx={speechCardSx}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}><CloudOutlined color="primary" /><Typography variant="subtitle1" sx={{ ...sectionTitleSx, mb: 0 }}>火山引擎配置</Typography></Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}><CloudOutlined color="primary" /><Typography variant="subtitle1" sx={{ ...sectionTitleSx, mb: 0 }}>{tr('火山引擎配置')}</Typography></Box>
 
         <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <TextField
@@ -243,7 +244,7 @@ const STTSettings = ({ showSnackbar }) => {
             value={config.volcAppId}
             onChange={(e) => handleConfigChange('volcAppId', e.target.value)}
             onBlur={handleTextBlur}
-            placeholder="控制台获取的应用 ID"
+            placeholder={tr('控制台获取的应用 ID')}
             helperText={(
               <Link
                 href="#"
@@ -253,9 +254,7 @@ const STTSettings = ({ showSnackbar }) => {
                     window.electronAPI.system.openExternal('https://console.volcengine.com/speech/service/8');
                   }
                 }}
-              >
-                前往火山引擎控制台获取
-              </Link>
+              >{tr('前往火山引擎控制台获取')}</Link>
             )}
           />
         </Box>
@@ -268,7 +267,7 @@ const STTSettings = ({ showSnackbar }) => {
             value={config.volcToken}
             onChange={(e) => handleConfigChange('volcToken', e.target.value)}
             onBlur={handleTextBlur}
-            placeholder="控制台获取的令牌"
+            placeholder={tr('控制台获取的令牌')}
           />
         </Box>
         <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
@@ -280,7 +279,7 @@ const STTSettings = ({ showSnackbar }) => {
             onChange={(e) => handleConfigChange('volcResourceId', e.target.value)}
             onBlur={handleTextBlur}
             placeholder="volcengine_short_sentence"
-            helperText="在控制台开通「一句话识别」服务后获取的 Cluster ID（如 volcengine_short_sentence）"
+            helperText={tr('在控制台开通「一句话识别」服务后获取的 Cluster ID（如 volcengine_short_sentence）')}
           />
         </Box>
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5, pt: 1, flexWrap: 'wrap' }}>
@@ -291,7 +290,7 @@ const STTSettings = ({ showSnackbar }) => {
             disabled={!config.volcAppId || !config.volcToken || testingTranscribe}
             startIcon={testingTranscribe ? <CircularProgress size={16} /> : <TranscribeIcon />}
           >
-            {testingTranscribe ? '识别中...' : '测试识别'}
+            {testingTranscribe ? tr('识别中...') : tr('测试识别')}
           </Button>
           <Button
             variant="outlined"
@@ -307,7 +306,7 @@ const STTSettings = ({ showSnackbar }) => {
 
       <Alert severity="info" icon={<InfoIcon />} sx={{ borderRadius: '16px' }}>
         <Typography variant="body2" gutterBottom>
-          <strong>{t('stt.usageInstructions')}：</strong>
+          <strong>{tr('{0}：', t('stt.usageInstructions'))}</strong>
         </Typography>
         <Typography variant="body2" component="div">
           <Box component="ul" sx={{ m: 0, pl: 3 }}>
@@ -320,7 +319,7 @@ const STTSettings = ({ showSnackbar }) => {
         </Typography>
       </Alert>
       </>}
-      <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'right' }} aria-live="polite">{saving ? '正在保存…' : '更改自动保存'}</Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'right' }} aria-live="polite">{saving ? tr('正在保存…') : tr('更改自动保存')}</Typography>
     </Box>
   );
 };

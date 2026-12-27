@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Button, ButtonBase, InputAdornment, Popover, TextField, Typography } from '@mui/material'
 import { Add, Search } from '../common/AppIcons'
@@ -11,7 +12,7 @@ import { thinScrollbarSx } from '../../styles/commonStyles'
 // 整行可点：点一下就加到首页末尾，面板保持打开，可以连续添加
 function Row({ icon, name, description, onAdd }) {
   return (
-    <ButtonBase onClick={onAdd} aria-label={`添加「${name}」`}
+    <ButtonBase onClick={onAdd} aria-label={tr('添加「{0}」', name)}
       sx={{
         width: '100%', justifyContent: 'flex-start', gap: 1.25, minHeight: 40, px: 1, borderRadius: '10px', textAlign: 'left',
         '&:hover': { bgcolor: 'action.hover' }, '&:hover .home-add-plus': { color: 'primary.main' },
@@ -60,33 +61,31 @@ export default function HomeAddPanel({ anchorEl, onClose }) {
       transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       slotProps={{ paper: { sx: { mt: 1, width: 340, maxHeight: 'min(560px, calc(100vh - 120px))', display: 'flex', flexDirection: 'column', borderRadius: '16px', p: 1.5, gap: 1 } } }}
     >
-      <TextField size="small" autoFocus placeholder="搜索卡片" value={query} onChange={(event) => setQuery(event.target.value)}
+      <TextField size="small" autoFocus placeholder={tr('搜索卡片')} value={query} onChange={(event) => setQuery(event.target.value)}
         slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> } }} />
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 0.25, mx: -0.5, px: 0.5, ...thinScrollbarSx }}>
-        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, px: 1, mt: 0.5 }}>内置卡片</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, px: 1, mt: 0.5 }}>{tr('内置卡片')}</Typography>
         {aiBarHidden && '问 flotaai 输入框'.includes(keyword) && (
-          <Row name="问 FlotaAI 输入框" description="首页顶部的 AI 输入框" onAdd={() => useHomeStore.getState().setAiBarHidden(false)} />
+          <Row name={tr('问 FlotaAI 输入框')} description={tr('首页顶部的 AI 输入框')} onAdd={() => useHomeStore.getState().setAiBarHidden(false)} />
         )}
         {builtins.map((card) => (
           <Row key={card.id} name={card.name} description={card.description} onAdd={() => addCard(card.id)} />
         ))}
         {!builtins.length && !aiBarHidden && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 0.75 }}>{keyword ? '没有匹配的卡片' : '内置卡片都已在首页上'}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 0.75 }}>{keyword ? tr('没有匹配的卡片') : tr('内置卡片都已在首页上')}</Typography>
         )}
-        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, px: 1, mt: 1.25 }}>组件</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, px: 1, mt: 1.25 }}>{tr('组件')}</Typography>
         {widgetRows.map((instance) => (
           <Row key={instance.id} name={instance.label}
             icon={<WidgetGlyph icon={instance.widgetIcon} sx={{ fontSize: 17, color: 'text.secondary' }} />}
             onAdd={() => addCard(widgetCardId(instance.id))} />
         ))}
         {!widgetRows.length && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 0.75 }}>{keyword ? '没有匹配的组件' : '没有可以添加的组件'}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 0.75 }}>{keyword ? tr('没有匹配的组件') : tr('没有可以添加的组件')}</Typography>
         )}
       </Box>
       <Button variant="outlined" startIcon={<FlotaAIIcon sx={{ fontSize: 18 }} />} onClick={() => { onClose(); askAIToCreateWidget() }}
-        sx={{ borderRadius: '12px', borderStyle: 'dashed', flexShrink: 0 }}>
-        用 AI 做一个新组件
-      </Button>
+        sx={{ borderRadius: '12px', borderStyle: 'dashed', flexShrink: 0 }}>{tr('用 AI 做一个新组件')}</Button>
     </Popover>
   )
 }

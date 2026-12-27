@@ -1,3 +1,4 @@
+import { tr, locale } from '../../utils/tr.mjs'
 import { useState } from 'react';
 import {
   Dialog,
@@ -44,9 +45,9 @@ const ConflictResolutionDialog = ({ open, conflict, onResolve, onCancel }) => {
 
   // 格式化时间
   const formatTime = (timestamp) => {
-    if (!timestamp) return '未知';
+    if (!timestamp) return tr('未知');
     const date = new Date(timestamp);
-    return date.toLocaleString('zh-CN', {
+    return date.toLocaleString(locale(), {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -60,15 +61,15 @@ const ConflictResolutionDialog = ({ open, conflict, onResolve, onCancel }) => {
   const getFileTypeLabel = (type) => {
     switch (type) {
       case 'note':
-        return '笔记';
+        return tr('笔记');
       case 'whiteboard':
-        return '画布';
+        return tr('画布');
       case 'todos':
-        return '待办事项';
+        return tr('待办事项');
       case 'settings':
-        return '设置';
+        return tr('设置');
       default:
-        return '文件';
+        return tr('文件');
     }
   };
 
@@ -76,9 +77,7 @@ const ConflictResolutionDialog = ({ open, conflict, onResolve, onCancel }) => {
   const renderContentPreview = (content, label, time) => {
     if (!content) {
       return (
-        <Box sx={{ p: 2, textAlign: 'center', color: 'text.secondary' }}>
-          无内容
-        </Box>
+        <Box sx={{ p: 2, textAlign: 'center', color: 'text.secondary' }}>{tr('无内容')}</Box>
       );
     }
 
@@ -139,18 +138,14 @@ const ConflictResolutionDialog = ({ open, conflict, onResolve, onCancel }) => {
       <DialogTitle>
         <Stack direction="row" spacing={1} alignItems="center">
           <WarningIcon color="warning" />
-          <Typography variant="h6">
-            检测到同步冲突
-          </Typography>
+          <Typography variant="h6">{tr('检测到同步冲突')}</Typography>
         </Stack>
       </DialogTitle>
 
       <DialogContent dividers>
         <Alert severity="warning" sx={{ mb: 2 }}>
           <Typography variant="body2">
-            <strong>{getFileTypeLabel(fileType)}</strong> "{fileName || fileId}"
-            在本机和云端都有修改。两份内容已存入本机历史版本。
-          </Typography>
+            <strong>{getFileTypeLabel(fileType)}</strong> "{fileName || fileId}{tr('" 在本机和云端都有修改。两份内容已存入本机历史版本。')}</Typography>
         </Alert>
 
         <Tabs
@@ -160,17 +155,17 @@ const ConflictResolutionDialog = ({ open, conflict, onResolve, onCancel }) => {
         >
           <Tab
             icon={<LocalIcon />}
-            label="本地版本"
+            label={tr('本地版本')}
             iconPosition="start"
           />
           <Tab
             icon={<CloudIcon />}
-            label="远程版本"
+            label={tr('远程版本')}
             iconPosition="start"
           />
           <Tab
             icon={<CompareIcon />}
-            label="对比"
+            label={tr('对比')}
             iconPosition="start"
           />
         </Tabs>
@@ -178,57 +173,47 @@ const ConflictResolutionDialog = ({ open, conflict, onResolve, onCancel }) => {
         {/* 本地版本 */}
         {selectedTab === 0 && (
           <Box>
-            {renderContentPreview(localVersion, '本地版本', localTime)}
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-              最后修改：{formatTime(localTime)}
-            </Typography>
+            {renderContentPreview(localVersion, tr('本地版本'), localTime)}
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>{tr('最后修改：{0}', formatTime(localTime))}</Typography>
           </Box>
         )}
 
         {/* 远程版本 */}
         {selectedTab === 1 && (
           <Box>
-            {renderContentPreview(remoteVersion, '远程版本', remoteTime)}
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-              最后修改：{formatTime(remoteTime)}
-            </Typography>
+            {renderContentPreview(remoteVersion, tr('远程版本'), remoteTime)}
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>{tr('最后修改：{0}', formatTime(remoteTime))}</Typography>
           </Box>
         )}
 
         {/* 对比视图 */}
         {selectedTab === 2 && (
           <Stack spacing={2}>
-            {renderContentPreview(localVersion, '本地版本', localTime)}
+            {renderContentPreview(localVersion, tr('本地版本'), localTime)}
             <Divider>
               <Chip label="VS" size="small" />
             </Divider>
-            {renderContentPreview(remoteVersion, '远程版本', remoteTime)}
+            {renderContentPreview(remoteVersion, tr('远程版本'), remoteTime)}
           </Stack>
         )}
       </DialogContent>
 
       <DialogActions sx={{ px: 3, py: 2, flexWrap: 'wrap', gap: 1 }}>
-        <Button onClick={onCancel} color="inherit">
-          取消同步
-        </Button>
+        <Button onClick={onCancel} color="inherit">{tr('取消同步')}</Button>
         <Box sx={{ flex: 1 }} />
-        <Button onClick={() => onResolve('both')} variant="outlined">保留两份，云端另存</Button>
+        <Button onClick={() => onResolve('both')} variant="outlined">{tr('保留两份，云端另存')}</Button>
         <Button
           onClick={() => onResolve('local')}
           variant="outlined"
           startIcon={<LocalIcon />}
           color="primary"
-        >
-          使用本地版本
-        </Button>
+        >{tr('使用本地版本')}</Button>
         <Button
           onClick={() => onResolve('remote')}
           variant="contained"
           startIcon={<CloudIcon />}
           color="primary"
-        >
-          使用远程版本
-        </Button>
+        >{tr('使用远程版本')}</Button>
       </DialogActions>
     </Dialog>
   );

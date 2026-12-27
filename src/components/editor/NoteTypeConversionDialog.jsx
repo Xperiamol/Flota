@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React from 'react'
 import {
   Dialog,
@@ -25,7 +26,7 @@ function AiLoadingIndicator({ text }) {
         '@keyframes ntcd-spin': { '100%': { transform: 'rotate(360deg)' } },
       }} />
       <Box sx={{ fontSize: 14, color: 'text.secondary', display: 'flex', alignItems: 'baseline' }}>
-        {text || 'AI 转换中'}
+        {text || tr('AI 转换中')}
         <Box component="span" sx={{
           display: 'inline-flex', ml: '1px',
           '& .ntcd-dot': { opacity: 0, animation: 'ntcd-dot 1.5s infinite' },
@@ -72,8 +73,8 @@ const NoteTypeConversionDialog = ({
     >
       <DialogTitle id="conversion-dialog-title">
         {isMarkdownToWhiteboard 
-          ? '转换为画布笔记' 
-          : '转换为 Markdown 笔记'}
+          ? tr('转换为画布笔记') 
+          : tr('转换为 Markdown 笔记')}
       </DialogTitle>
       
       <DialogContent>
@@ -81,27 +82,25 @@ const NoteTypeConversionDialog = ({
           <AiLoadingIndicator text={loadingText} />
         ) : (
           <>
-            <DialogContentText gutterBottom>
-              将笔记 <strong>"{noteTitle || '未命名笔记'}"</strong> 转换为{isMarkdownToWhiteboard ? '画布' : 'Markdown'}笔记：
-            </DialogContentText>
+            <DialogContentText gutterBottom>{tr('将笔记')}{' '}<strong>"{noteTitle || tr('未命名笔记')}"</strong>{' '}{tr('转换为')}{isMarkdownToWhiteboard ? tr('画布') : 'Markdown'}{tr('笔记：')}</DialogContentText>
             {isMarkdownToWhiteboard ? (
               <Alert severity="info" icon={<InfoIcon />} sx={{ mt: 2, mb: 2 }}>
                 <Box component="ul" sx={{ margin: 0, paddingLeft: 2.5 }}>
-                  <li>Markdown 文本内容将自动转换为画布文本框</li>
-                  <li>标题将使用更大的字体显示（H1-H6）</li>
-                  <li>列表、代码块、引用将被智能识别</li>
-                  <li><strong>图片将自动转换为画布图片元素</strong></li>
-                  <li>原始 Markdown 内容将被画布数据替代</li>
+                  <li>{tr('Markdown 文本内容将自动转换为画布文本框')}</li>
+                  <li>{tr('标题将使用更大的字体显示（H1-H6）')}</li>
+                  <li>{tr('列表、代码块、引用将被智能识别')}</li>
+                  <li><strong>{tr('图片将自动转换为画布图片元素')}</strong></li>
+                  <li>{tr('原始 Markdown 内容将被画布数据替代')}</li>
                 </Box>
               </Alert>
             ) : (
               <Alert severity="info" icon={<InfoIcon />} sx={{ mt: 2, mb: 2 }}>
                 <Box component="ul" sx={{ margin: 0, paddingLeft: 2.5 }}>
-                  <li><strong>画布内容将智能转换为 Markdown</strong></li>
-                  <li>文本框将按位置顺序转换为段落</li>
-                  <li>大字体文本将自动识别为标题</li>
-                  <li><strong>画布图片将保存并转换为 Markdown 图片语法</strong></li>
-                  <li>绘图元素（线条、形状等）将被忽略</li>
+                  <li><strong>{tr('画布内容将智能转换为 Markdown')}</strong></li>
+                  <li>{tr('文本框将按位置顺序转换为段落')}</li>
+                  <li>{tr('大字体文本将自动识别为标题')}</li>
+                  <li><strong>{tr('画布图片将保存并转换为 Markdown 图片语法')}</strong></li>
+                  <li>{tr('绘图元素（线条、形状等）将被忽略')}</li>
                 </Box>
               </Alert>
             )}
@@ -114,8 +113,8 @@ const NoteTypeConversionDialog = ({
             color="text.primary"
           >
             {isMarkdownToWhiteboard 
-              ? '确定要继续转换吗？'
-              : '确定要将画布内容转换为 Markdown 笔记吗？'
+              ? tr('确定要继续转换吗？')
+              : tr('确定要将画布内容转换为 Markdown 笔记吗？')
             }
           </DialogContentText>
         )}
@@ -123,15 +122,11 @@ const NoteTypeConversionDialog = ({
       
       {!loading && (
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={handleCancel} color="inherit">取消</Button>
+          <Button onClick={handleCancel} color="inherit">{tr('取消')}</Button>
           {isMarkdownToWhiteboard && (
-            <Button onClick={handleAIConvert} variant="outlined" startIcon={<FlotaAIIcon sx={{ fontSize: 20 }} />}>
-              AI 转换
-            </Button>
+            <Button onClick={handleAIConvert} variant="outlined" startIcon={<FlotaAIIcon sx={{ fontSize: 20 }} />}>{tr('AI 转换')}</Button>
           )}
-          <Button onClick={handleConfirm} color="primary" variant="contained">
-            确认转换
-          </Button>
+          <Button onClick={handleConfirm} color="primary" variant="contained">{tr('确认转换')}</Button>
         </DialogActions>
       )}
     </Dialog>

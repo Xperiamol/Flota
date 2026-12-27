@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
   Box,
@@ -42,7 +43,7 @@ const IS_MAC =
     ''
   ).toLowerCase().includes('mac')
 
-const CATEGORY_ORDER = ['笔记', '视图', '系统', '插件']
+const CATEGORY_ORDER = [tr('笔记'), tr('视图'), tr('系统'), tr('插件')]
 
 const formatShortcutDisplay = (shortcut) => {
   if (!shortcut) return ''
@@ -79,32 +80,32 @@ const CommandPalette = ({ open, onClose }) => {
   const builtInCommands = useMemo(() => [
     {
       id: 'new-note',
-      title: '新建笔记',
-      description: '创建一个新的 Markdown 笔记',
-      category: '笔记',
+      title: tr('新建笔记'),
+      description: tr('创建一个新的 Markdown 笔记'),
+      category: tr('笔记'),
       icon: <NoteAddIcon />,
       action: async () => {
         // 字段名是 note_type（store 会先填默认的 markdown，传 type 不起作用）
-        reportResult(await createNote({ note_type: 'markdown' }), '新建笔记')
+        reportResult(await createNote({ note_type: 'markdown' }), tr('新建笔记'))
         onClose()
       }
     },
     {
       id: 'new-whiteboard',
-      title: '新建画布笔记',
-      description: '创建一个新的画布笔记',
-      category: '笔记',
+      title: tr('新建画布笔记'),
+      description: tr('创建一个新的画布笔记'),
+      category: tr('笔记'),
       icon: <DashboardIcon />,
       action: async () => {
-        reportResult(await createNote({ note_type: 'whiteboard' }), '新建画布')
+        reportResult(await createNote({ note_type: 'whiteboard' }), tr('新建画布'))
         onClose()
       }
     },
     {
       id: 'new-widget',
-      title: '新建组件',
-      description: '在 AI 小窗里描述需求，生成一个小应用（天气看板、记账导入、定时提醒、读书汇总…）',
-      category: '组件',
+      title: tr('新建组件'),
+      description: tr('在 AI 小窗里描述需求，生成一个小应用（天气看板、记账导入、定时提醒、读书汇总…）'),
+      category: tr('组件'),
       icon: <WidgetsRounded />,
       action: () => {
         onClose()
@@ -113,9 +114,9 @@ const CommandPalette = ({ open, onClose }) => {
     },
     {
       id: 'widget-store',
-      title: '浏览组件',
-      description: '在插件 / 组件中心查看全部组件，或从商店添加',
-      category: '组件',
+      title: tr('浏览组件'),
+      description: tr('在插件 / 组件中心查看全部组件，或从商店添加'),
+      category: tr('组件'),
       icon: <WidgetsRounded />,
       action: () => {
         onClose()
@@ -124,9 +125,9 @@ const CommandPalette = ({ open, onClose }) => {
     },
     {
       id: 'clip-url',
-      title: '剪藏网页链接',
-      description: '粘贴链接，抓取正文保存为笔记',
-      category: '剪藏',
+      title: tr('剪藏网页链接'),
+      description: tr('粘贴链接，抓取正文保存为笔记'),
+      category: tr('剪藏'),
       icon: <BookmarkBorder />,
       action: async () => {
         onClose()
@@ -141,9 +142,9 @@ const CommandPalette = ({ open, onClose }) => {
     },
     {
       id: 'view-notes',
-      title: '查看笔记列表',
-      description: '切换到笔记视图',
-      category: '视图',
+      title: tr('查看笔记列表'),
+      description: tr('切换到笔记视图'),
+      category: tr('视图'),
       icon: <NoteAddIcon />,
       action: () => {
         setCurrentView('notes')
@@ -152,9 +153,9 @@ const CommandPalette = ({ open, onClose }) => {
     },
     {
       id: 'view-todos',
-      title: '查看待办事项',
-      description: '切换到待办事项视图',
-      category: '视图',
+      title: tr('查看待办事项'),
+      description: tr('切换到待办事项视图'),
+      category: tr('视图'),
       icon: <TodoIcon />,
       action: () => {
         setCurrentView('todo')
@@ -163,9 +164,9 @@ const CommandPalette = ({ open, onClose }) => {
     },
     {
       id: 'view-calendar',
-      title: '查看日历',
-      description: '切换到日历视图',
-      category: '视图',
+      title: tr('查看日历'),
+      description: tr('切换到日历视图'),
+      category: tr('视图'),
       icon: <CalendarIcon />,
       action: () => {
         setCurrentView('calendar')
@@ -174,9 +175,9 @@ const CommandPalette = ({ open, onClose }) => {
     },
     {
       id: 'open-external-file',
-      title: '打开文件…',
-      description: '只读打开 Markdown / 纯文本 / Excalidraw 文件，可导入为笔记',
-      category: '文件',
+      title: tr('打开文件…'),
+      description: tr('只读打开 Markdown / 纯文本 / Excalidraw 文件，可导入为笔记'),
+      category: tr('文件'),
       icon: <OpenFileIcon />,
       action: () => {
         onClose()
@@ -185,9 +186,9 @@ const CommandPalette = ({ open, onClose }) => {
     },
     {
       id: 'open-settings',
-      title: '打开设置',
-      description: '打开应用设置',
-      category: '系统',
+      title: tr('打开设置'),
+      description: tr('打开应用设置'),
+      category: tr('系统'),
       icon: <SettingsIcon />,
       action: () => {
         setCurrentView('settings')
@@ -196,9 +197,9 @@ const CommandPalette = ({ open, onClose }) => {
     },
     {
       id: 'open-plugins',
-      title: '插件商店',
-      description: '浏览和安装插件',
-      category: '系统',
+      title: tr('插件商店'),
+      description: tr('浏览和安装插件'),
+      category: tr('系统'),
       icon: <ExtensionIcon />,
       action: () => {
         setCurrentView('plugins')
@@ -215,8 +216,8 @@ const CommandPalette = ({ open, onClose }) => {
     return visibleCommands.map(cmd => ({
       id: `plugin-${cmd.pluginId}-${cmd.commandId}`,
       title: cmd.title || cmd.commandId,
-      description: cmd.description || `来自插件: ${cmd.pluginName || cmd.pluginId}`,
-      category: '插件',
+      description: cmd.description || tr('来自插件: {0}', cmd.pluginName || cmd.pluginId),
+      category: tr('插件'),
       icon: getPluginCommandIcon(cmd) || <ExtensionIcon />,
       plugin: cmd,
       action: async () => {
@@ -250,7 +251,7 @@ const CommandPalette = ({ open, onClose }) => {
 
   const indexedSections = useMemo(() => {
     const grouped = filteredCommands.reduce((acc, cmd) => {
-      const key = cmd.category || '其他'
+      const key = cmd.category || tr('其他')
       if (!acc[key]) acc[key] = []
       acc[key].push(cmd)
       return acc
@@ -376,7 +377,7 @@ const CommandPalette = ({ open, onClose }) => {
     <FloatingGlassSurface
       open={open}
       layer="selectionPanel"
-      ariaLabel="命令面板"
+      ariaLabel={tr('命令面板')}
       position={{ y: PALETTE_TOP_OFFSET }}
       width="min(720px, calc(100vw - 32px))"
       maxWidth="calc(100vw - 32px)"
@@ -398,10 +399,10 @@ const CommandPalette = ({ open, onClose }) => {
         })}
       >
         <SearchIcon sx={{ fontSize: 17, color: 'primary.main' }} />
-        <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 1.2 }}>命令面板</Typography>
+        <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 1.2 }}>{tr('命令面板')}</Typography>
         <Chip
           size="small"
-          label={searchQuery.trim() ? '搜索结果' : '全部命令'}
+          label={searchQuery.trim() ? tr('搜索结果') : tr('全部命令')}
           sx={(theme) => ({
             height: 22,
             fontSize: 11,
@@ -414,7 +415,7 @@ const CommandPalette = ({ open, onClose }) => {
         <Box sx={{ flex: 1 }} />
         <Chip
           size="small"
-          label={`${filteredCommands.length} 个命令`}
+          label={tr('{0} 个命令', filteredCommands.length)}
           sx={(theme) => ({
             height: 22,
             fontSize: 11,
@@ -424,7 +425,7 @@ const CommandPalette = ({ open, onClose }) => {
             borderColor: 'transparent'
           })}
         />
-        <PanelIconButton title="关闭命令面板" onClick={onClose}>
+        <PanelIconButton title={tr('关闭命令面板')} onClick={onClose}>
           <CloseIcon />
         </PanelIconButton>
       </Box>
@@ -447,8 +448,8 @@ const CommandPalette = ({ open, onClose }) => {
             inputRef={inputRef}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜索命令、视图或插件动作..."
-            aria-label="搜索命令"
+            placeholder={tr('搜索命令、视图或插件动作...')}
+            aria-label={tr('搜索命令')}
             sx={{
               flex: 1,
               fontSize: 14,
@@ -481,12 +482,8 @@ const CommandPalette = ({ open, onClose }) => {
         {filteredCommands.length === 0 ? (
           <Box sx={{ py: 8, textAlign: 'center' }}>
             <InfoIcon sx={{ fontSize: 42, color: 'text.disabled', mb: 1.5 }} />
-            <Typography variant="body2" color="text.secondary">
-              没有找到匹配的命令
-            </Typography>
-            <Typography variant="caption" color="text.disabled">
-              试试搜索视图、系统动作或插件名称
-            </Typography>
+            <Typography variant="body2" color="text.secondary">{tr('没有找到匹配的命令')}</Typography>
+            <Typography variant="caption" color="text.disabled">{tr('试试搜索视图、系统动作或插件名称')}</Typography>
           </Box>
         ) : (
           indexedSections.map((section) => (
@@ -598,12 +595,8 @@ const CommandPalette = ({ open, onClose }) => {
           bgcolor: alpha(theme.palette.background.paper, theme.palette.mode === 'dark' ? 0.08 : 0.1)
         })}
       >
-        <Typography variant="caption" color="text.secondary">
-          ↑↓ 导航 · Enter 执行 · Esc 关闭
-        </Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-          支持内置与插件命令
-        </Typography>
+        <Typography variant="caption" color="text.secondary">{tr('↑↓ 导航 · Enter 执行 · Esc 关闭')}</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{tr('支持内置与插件命令')}</Typography>
       </Box>
     </FloatingGlassSurface>
   )

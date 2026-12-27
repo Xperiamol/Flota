@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useRef, useState } from 'react'
 import useFitWindowHeight from '../../hooks/useFitWindowHeight'
 import useDesktopWidgetAppearance, { clickThroughActive, desktopCardSurfaceSx } from '../../hooks/useDesktopWidgetAppearance'
@@ -69,12 +70,12 @@ export default function HomeCardWindow({ cardId, desktopKey, layer: initialLayer
       <Box data-desktop-handle sx={{ position: 'absolute', top: through ? 2 : 4, right: 6, zIndex: 2, display: 'flex', gap: 0.5, WebkitAppRegion: 'no-drag', opacity: showControls ? 1 : 0, pointerEvents: showControls ? 'auto' : 'none', transition: 'opacity 150ms ease' }}>
         <DesktopDragHandle sx={{ bgcolor: 'action.hover' }} />
         <DesktopAppearanceButton appearance={appearance} onPreview={previewAppearance} sx={iconSx} />
-        <Tooltip title={pinned ? '取消置顶（贴在桌面）' : '置顶'}>
+        <Tooltip title={pinned ? tr('取消置顶（贴在桌面）') : tr('置顶')}>
           <IconButton size="small" sx={iconSx} onClick={() => window.electronAPI.widgets.setDesktopLayer(desktopKey, pinned ? 'desktop' : 'top')}>
             {pinned ? <PushPin sx={{ fontSize: 14 }} /> : <PushPinOutlined sx={{ fontSize: 14 }} />}
           </IconButton>
         </Tooltip>
-        <Tooltip title="从桌面移除">
+        <Tooltip title={tr('从桌面移除')}>
           <IconButton size="small" sx={iconSx} onClick={() => window.electronAPI.widgets.unpinFromDesktop(desktopKey)}><Close sx={{ fontSize: 14 }} /></IconButton>
         </Tooltip>
       </Box>

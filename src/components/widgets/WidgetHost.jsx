@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, Button, CircularProgress, Collapse, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
@@ -119,7 +120,7 @@ export default function WidgetHost({
 
   const handleUiCall = useCallback(async (method, params) => {
     if (surface === 'probe') {
-      if (method === 'ui.toast' && params?.type === 'error') onEventRef.current?.({ type: 'error', message: String(params.message || '组件操作失败') })
+      if (method === 'ui.toast' && params?.type === 'error') onEventRef.current?.({ type: 'error', message: String(params.message || tr('组件操作失败')) })
       return method === 'ui.confirm' ? false : true
     }
     switch (method) {
@@ -134,7 +135,7 @@ export default function WidgetHost({
         return true
       }
       case 'ui.confirm':
-        return confirmAction({ title: info?.widget?.name || '组件', message: String(params?.message || '').slice(0, 500) })
+        return confirmAction({ title: info?.widget?.name || tr('组件'), message: String(params?.message || '').slice(0, 500) })
       default:
         return undefined
     }
@@ -142,17 +143,17 @@ export default function WidgetHost({
 
   const handleRpc = useCallback(async ({ id, method, params }) => {
     try {
-      if (typeof method !== 'string') throw Object.assign(new Error('非法调用'), { code: 'INVALID' })
+      if (typeof method !== 'string') throw Object.assign(new Error(tr('非法调用')), { code: 'INVALID' })
       if (method.startsWith('ui.')) {
         const result = await handleUiCall(method, params)
-        if (result === undefined) throw Object.assign(new Error(`未知的组件调用：${method}`), { code: 'UNKNOWN_METHOD' })
+        if (result === undefined) throw Object.assign(new Error(tr('未知的组件调用：{0}', method)), { code: 'UNKNOWN_METHOD' })
         post({ type: 'rpc-result', id, result })
         return
       }
       const response = await window.electronAPI.widgets.rpc(instanceId, method, params, { placement: surface })
       post(response?.success
         ? { type: 'rpc-result', id, result: response.data }
-        : { type: 'rpc-result', id, error: { message: response?.error || '调用失败', code: response?.code } })
+        : { type: 'rpc-result', id, error: { message: response?.error || tr('调用失败'), code: response?.code } })
     } catch (error) {
       post({ type: 'rpc-result', id, error: { message: error.message, code: error.code || 'ERROR' } })
     }
@@ -176,7 +177,7 @@ export default function WidgetHost({
           if (Number.isFinite(message.height)) setContentHeight(message.height)
           break
         case 'error': {
-          const entry = { message: String(message.message || '未知错误').slice(0, 1000), stack: String(message.stack || '').slice(0, 4000), at: Date.now() }
+          const entry = { message: String(message.message || tr('未知错误')).slice(0, 1000), stack: String(message.stack || '').slice(0, 4000), at: Date.now() }
           setErrors((list) => [...list, entry].slice(-MAX_ERRORS))
           onEventRef.current?.({ type: 'error', ...entry })
           break
@@ -223,8 +224,8 @@ export default function WidgetHost({
   if (info?.instance?.isDeleted) {
     return (
       <Box sx={{ p: 3, textAlign: 'center', color: 'text.secondary', ...sx }}>
-        <Typography variant="body2" sx={{ mb: 1 }}>这个实例已删除，30 天内可以恢复。</Typography>
-        <Button size="small" onClick={() => window.electronAPI.widgets.restoreInstance(instanceId)}>恢复实例</Button>
+        <Typography variant="body2" sx={{ mb: 1 }}>{tr('这个实例已删除，30 天内可以恢复。')}</Typography>
+        <Button size="small" onClick={() => window.electronAPI.widgets.restoreInstance(instanceId)}>{tr('恢复实例')}</Button>
       </Box>
     )
   }
@@ -233,8 +234,7 @@ export default function WidgetHost({
     const permissions = info.widget.manifest?.permissions || []
     return (
       <Alert severity="warning" sx={{ m: 1, borderRadius: 2, ...sx }}
-        action={<Button color="inherit" size="small" onClick={() => window.electronAPI.widgets.approve(info.widget.id)}>允许运行</Button>}>
-        「{info.widget.name}」来自外部文件，请确认后再运行。它申请的权限：{permissions.length ? permissions.join('、') : '无'}
+        action={<Button color="inherit" size="small" onClick={() => window.electronAPI.widgets.approve(info.widget.id)}>{tr('允许运行')}</Button>}>{tr('「{0}」来自外部文件，请确认后再运行。它申请的权限：', info.widget.name)}{permissions.length ? permissions.join(tr('、')) : tr('无')}
       </Alert>
     )
   }
@@ -246,12 +246,10 @@ export default function WidgetHost({
     <Alert severity="info" sx={{ mb: 0.75, borderRadius: 2, alignItems: 'center' }}
       action={(
         <Box sx={{ display: 'flex', gap: 0.5 }}>
-          <Button color="inherit" size="small" onClick={() => window.electronAPI.widgets.declineNetwork(info.widget.id)}>不允许</Button>
-          <Button color="inherit" size="small" variant="outlined" onClick={() => window.electronAPI.widgets.approveNetwork(info.widget.id)}>允许</Button>
+          <Button color="inherit" size="small" onClick={() => window.electronAPI.widgets.declineNetwork(info.widget.id)}>{tr('不允许')}</Button>
+          <Button color="inherit" size="small" variant="outlined" onClick={() => window.electronAPI.widgets.approveNetwork(info.widget.id)}>{tr('允许')}</Button>
         </Box>
-      )}>
-      「{info.widget.name}」想访问网络：{network.pending.join('、')}
-      {readsPrivate && '。它也能读取你的笔记或待办，允许后可能把这些内容发送到上述网站'}
+      )}>{tr('「{0}」想访问网络：{1}', info.widget.name, network.pending.join(tr('、')))}{readsPrivate && tr('。它也能读取你的笔记或待办，允许后可能把这些内容发送到上述网站')}
     </Alert>
   )
 
@@ -266,7 +264,7 @@ export default function WidgetHost({
           ref={iframeRef}
           key={src}
           src={src}
-          title="Flota 组件"
+          title={tr('Flota 组件')}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           style={{ display: 'block', width: '100%', height: frameHeight, border: 0, background: 'transparent', colorScheme: mode }}
@@ -280,11 +278,9 @@ export default function WidgetHost({
       {showErrors && errors.length > 0 && (
         <Box sx={{ mt: 0.75, px: 1.25, py: 0.75, borderRadius: 1.5, bgcolor: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography variant="body2" color="error" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              组件出错：{errors[errors.length - 1].message}
-            </Typography>
-            <Button size="small" onClick={() => setErrorsOpen((open) => !open)}>{errorsOpen ? '收起' : `详情（${errors.length}）`}</Button>
-            {onFixRequest && <Button size="small" variant="contained" onClick={() => onFixRequest(errors)}>让 AI 修复</Button>}
+            <Typography variant="body2" color="error" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tr('组件出错：{0}', errors[errors.length - 1].message)}</Typography>
+            <Button size="small" onClick={() => setErrorsOpen((open) => !open)}>{errorsOpen ? tr('收起') : tr('详情（{0}）', errors.length)}</Button>
+            {onFixRequest && <Button size="small" variant="contained" onClick={() => onFixRequest(errors)}>{tr('让 AI 修复')}</Button>}
           </Box>
           <Collapse in={errorsOpen}>
             <Box component="pre" sx={{ m: 0, mt: 0.75, maxHeight: 200, overflow: 'auto', fontSize: 12, whiteSpace: 'pre-wrap', color: 'text.secondary' }}>

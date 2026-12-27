@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { forwardRef } from 'react';
 import { IconButton, Tooltip, Badge, alpha } from '@mui/material';
 import { FilterList as FilterIcon } from '../common/AppIcons';
@@ -6,7 +7,7 @@ const SortFilterButton = forwardRef(function SortFilterButton(
   ref
 ) {
   return (
-    <Tooltip title="排序和筛选">
+    <Tooltip title={tr('排序和筛选')}>
       <Badge
         ref={ref}
         color="primary"
@@ -18,7 +19,7 @@ const SortFilterButton = forwardRef(function SortFilterButton(
         <IconButton
           size="small"
           onClick={onToggle}
-          aria-label="排序和筛选"
+          aria-label={tr('排序和筛选')}
           aria-haspopup="dialog"
           aria-expanded={filtersVisible}
           sx={(theme) => ({

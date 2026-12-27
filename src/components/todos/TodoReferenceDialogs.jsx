@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle, IconButton, Box } from '@mui/material'
 import { Close } from '../common/AppIcons'
@@ -16,6 +17,6 @@ export default function TodoReferenceDialogs() {
   }, [])
   return <Suspense fallback={null}>
     {todo && <TodoEditDialog todo={todo} open onClose={() => setTodo(null)} />}
-    {list && <Dialog open fullWidth maxWidth="sm" onClose={() => setList(null)}><DialogTitle component="div"><Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>待办清单<IconButton aria-label="关闭待办清单" onClick={() => setList(null)}><Close /></IconButton></Box></DialogTitle><DialogContent><TodoListContent reference={list} /></DialogContent></Dialog>}
+    {list && <Dialog open fullWidth maxWidth="sm" onClose={() => setList(null)}><DialogTitle component="div"><Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>{tr('待办清单')}<IconButton aria-label={tr('关闭待办清单')} onClick={() => setList(null)}><Close /></IconButton></Box></DialogTitle><DialogContent><TodoListContent reference={list} /></DialogContent></Dialog>}
   </Suspense>
 }

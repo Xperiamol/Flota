@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import { useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../store/useStore'
@@ -6,13 +7,13 @@ import { usePluginViewByNavId } from '../store/usePluginViews'
 import { SETTINGS_CATEGORY_NAMES } from '../components/settings/settingsCategories'
 
 const VIEW_TITLES = {
-  notes: '笔记',
-  todo: '待办',
-  calendar: '日历',
-  timeline: '时间轴',
-  profile: '首页',
+  notes: tr('笔记'),
+  todo: tr('待办'),
+  calendar: tr('日历'),
+  timeline: tr('时间轴'),
+  profile: tr('首页'),
   ai: 'FlotaAI',
-  vault: '密码箱',
+  vault: tr('密码箱'),
 }
 
 /**
@@ -29,18 +30,18 @@ export function usePageTitle() {
   })))
   const widgetName = useWidgetStore((state) => {
     const widgetId = parseWidgetViewId(currentView)
-    return widgetId ? state.widgets.find((widget) => widget.id === widgetId)?.name || '组件' : null
+    return widgetId ? state.widgets.find((widget) => widget.id === widgetId)?.name || tr('组件') : null
   })
   const pluginView = usePluginViewByNavId(currentView)
 
   if (widgetName) return widgetName
   if (pluginView) return pluginView.title
-  if (currentView === 'notes' && trashOpen) return '回收站'
+  if (currentView === 'notes' && trashOpen) return tr('回收站')
   if (currentView === 'settings') {
     const name = SETTINGS_CATEGORY_NAMES[settingsTab]
-    return name ? `设置 · ${name}` : '设置'
+    return name ? tr('设置 · {0}', name) : tr('设置')
   }
-  if (currentView === 'plugins') return storeType === 'widget' ? '组件' : '插件'
+  if (currentView === 'plugins') return storeType === 'widget' ? tr('组件') : tr('插件')
   return VIEW_TITLES[currentView] || 'Flota'
 }
 

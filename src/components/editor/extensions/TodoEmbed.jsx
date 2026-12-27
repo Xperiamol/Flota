@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 import { referenceLink } from '../../../utils/todoReferences'
@@ -17,12 +18,12 @@ export const createTodoEmbed = (name, host, View) => Node.create({
         try { reference = decodeURIComponent(new URL(link.getAttribute('href')).pathname.slice(1)) } catch { return }
         if (!reference) return
         const embed = document.createElement('div')
-        embed.setAttribute('data-type', name); embed.setAttribute('data-reference', reference); embed.setAttribute('data-title', link.textContent || '待办')
+        embed.setAttribute('data-type', name); embed.setAttribute('data-reference', reference); embed.setAttribute('data-title', link.textContent || tr('待办'))
         paragraph.replaceWith(embed)
       })
     } },
   } } },
-  addAttributes: () => ({ reference: { default: '', parseHTML: el => el.getAttribute('data-reference') }, title: { default: '待办', parseHTML: el => el.getAttribute('data-title') } }),
+  addAttributes: () => ({ reference: { default: '', parseHTML: el => el.getAttribute('data-reference') }, title: { default: tr('待办'), parseHTML: el => el.getAttribute('data-title') } }),
   parseHTML: () => [{ tag: `div[data-type="${name}"][data-reference]` }],
   renderHTML: ({ node }) => ['div', mergeAttributes({ 'data-type': name, 'data-reference': node.attrs.reference, 'data-title': node.attrs.title })],
   addNodeView: () => ReactNodeViewRenderer(View),

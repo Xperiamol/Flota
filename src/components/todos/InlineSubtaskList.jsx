@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, CircularProgress, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
@@ -20,8 +21,8 @@ export const SubtaskExpandButton = React.memo(({
   const completedCount = subtasks.filter((subtask) => Boolean(subtask.is_completed)).length;
   const progress = Math.round((completedCount / subtasks.length) * 100);
   const title = expanded
-    ? `收起子任务（${completedCount}/${subtasks.length}）`
-    : `展开子任务（${completedCount}/${subtasks.length}）`;
+    ? tr('收起子任务（{0}/{1}）', completedCount, subtasks.length)
+    : tr('展开子任务（{0}/{1}）', completedCount, subtasks.length);
 
   return (
     <Tooltip title={title} enterDelay={450}>
@@ -129,7 +130,7 @@ const InlineSubtaskList = ({
     >
       <Box
         role="list"
-        aria-label="子任务"
+        aria-label={tr('子任务')}
         sx={(theme) => ({
           minWidth: 0,
           overflow: 'hidden',
@@ -172,7 +173,7 @@ const InlineSubtaskList = ({
               <IconButton
                 size="small"
                 disabled={busy}
-                aria-label={completed ? `取消完成子任务：${subtask.content}` : `完成子任务：${subtask.content}`}
+                aria-label={completed ? tr('取消完成子任务：{0}', subtask.content) : tr('完成子任务：{0}', subtask.content)}
                 onClick={() => onToggle?.(subtask)}
                 sx={{ width: 26, height: 26, p: 0 }}
               >
@@ -220,7 +221,7 @@ const InlineSubtaskList = ({
           <LinearProgress
             variant="determinate"
             value={progress}
-            aria-label={`子任务进度 ${progress}%`}
+            aria-label={tr('子任务进度 {0}%', progress)}
             sx={{
               flex: 1,
               minWidth: 24,

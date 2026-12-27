@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 /**
  * 笔记里的「关联任务」：一行普通的 Markdown 任务，文字本身是指向待办的链接。
  *
@@ -28,7 +29,7 @@ export const escapeLinkLabel = (text) => String(text || '').replace(/\r?\n/g, ' 
 const unescapeLinkLabel = (text) => String(text || '').replace(/\\([\\[\]])/g, '$1')
 
 /** 关联任务这一行勾后面的部分：[文字](app://todo/引用) */
-export const linkedTaskLabel = (text, reference) => `[${escapeLinkLabel(String(text || '').trim() || '待办')}](app://todo/${encodeURIComponent(String(reference))})`
+export const linkedTaskLabel = (text, reference) => `[${escapeLinkLabel(String(text || '').trim() || tr('待办'))}](app://todo/${encodeURIComponent(String(reference))})`
 
 /** 解析任务行后面的文字：是关联任务时返回 { text, reference } */
 export const parseLinkedLabel = (rest) => {

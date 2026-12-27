@@ -1,11 +1,12 @@
+import { tr } from './tr.mjs'
 /** 本地材质纹理；保留背景设置键，兼容旧版本的几何背景。 */
 export const TEXTURE_STYLES = {
-  leather: { name: '细纹皮革', detail: '温润 · 压纹', light: '#d3bba2', dark: '#392e27', frequency: '.055', seed: 8, relief: true },
-  steel: { name: '拉丝钢', detail: '冷调 · 金属光泽', light: '#cdd3d8', dark: '#353d46', frequency: '.012 .75', seed: 3 },
-  paper: { name: '棉质纸', detail: '柔和 · 纤维颗粒', light: '#f1ece1', dark: '#302e29', frequency: '.7', seed: 2 },
-  linen: { name: '天然亚麻', detail: '细密 · 交织肌理', light: '#ded7c8', dark: '#37352f', frequency: '.45', seed: 5 },
-  frost: { name: '磨砂玻璃', detail: '清透 · 雾面微粒', light: '#dce6ea', dark: '#29353c', frequency: '.9', seed: 11 },
-  carbon: { name: '碳纤维', detail: '深邃 · 精密编织', light: '#727b82', dark: '#21262b', frequency: '.6', seed: 7 },
+  leather: { name: tr('细纹皮革'), detail: tr('温润 · 压纹'), light: '#d3bba2', dark: '#392e27', frequency: '.055', seed: 8, relief: true },
+  steel: { name: tr('拉丝钢'), detail: tr('冷调 · 金属光泽'), light: '#cdd3d8', dark: '#353d46', frequency: '.012 .75', seed: 3 },
+  paper: { name: tr('棉质纸'), detail: tr('柔和 · 纤维颗粒'), light: '#f1ece1', dark: '#302e29', frequency: '.7', seed: 2 },
+  linen: { name: tr('天然亚麻'), detail: tr('细密 · 交织肌理'), light: '#ded7c8', dark: '#37352f', frequency: '.45', seed: 5 },
+  frost: { name: tr('磨砂玻璃'), detail: tr('清透 · 雾面微粒'), light: '#dce6ea', dark: '#29353c', frequency: '.9', seed: 11 },
+  carbon: { name: tr('碳纤维'), detail: tr('深邃 · 精密编织'), light: '#727b82', dark: '#21262b', frequency: '.6', seed: 7 },
 }
 
 const legacyTextures = { dots: 'paper', grid: 'steel', waves: 'leather', cross: 'linen', isometric: 'carbon', orbit: 'frost', contour: 'leather', arcTiles: 'paper' }

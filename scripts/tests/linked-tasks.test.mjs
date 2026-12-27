@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { withTr } from './with-tr.mjs'
 
 // 纯函数模块，直接按源码加载
 const source = await readFile(new URL('../../src/utils/linkedTasks.js', import.meta.url), 'utf8')
 const {
   linkedTaskLabel, parseLinkedLabel, listTaskLines, promoteTasksInMarkdown, countPromotableTasks, todoReferenceFromHref,
-} = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
+} = await import(`data:text/javascript;base64,${Buffer.from(withTr(source)).toString('base64')}`)
 
 test('关联任务的文字可以带方括号，写进去再读回来不变', () => {
   const label = linkedTaskLabel('读 [深度工作] 第三章', 'abc-1')

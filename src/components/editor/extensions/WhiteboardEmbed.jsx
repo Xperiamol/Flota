@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react'
@@ -92,14 +93,14 @@ function EmbedView({ node, editor, getPos, selected }) {
   return <NodeViewWrapper contentEditable={false} className="flota-whiteboard-embed">
     <Box sx={{ my: 1.25, border: '1px solid', borderColor: editing || selected ? 'primary.main' : 'divider', borderRadius: 2, overflow: 'hidden', bgcolor: 'background.paper', transition: 'border-color 160ms ease' }}>
       <Box onContextMenu={openMenu} sx={{ minHeight: 44, display: 'flex', alignItems: 'center', gap: 0.75, px: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
-        {editor.isEditable && <Box data-drag-handle title="拖动调整位置" sx={{ display: 'flex', cursor: 'grab', color: 'text.disabled', '&:active': { cursor: 'grabbing' } }}><DragIndicator fontSize="small" /></Box>}
+        {editor.isEditable && <Box data-drag-handle title={tr('拖动调整位置')} sx={{ display: 'flex', cursor: 'grab', color: 'text.disabled', '&:active': { cursor: 'grabbing' } }}><DragIndicator fontSize="small" /></Box>}
         <Brush sx={{ fontSize: 18 }} color="primary" />
-        <Typography variant="body2" fontWeight={600} noWrap title={note?.title || '关联画布'} sx={{ flex: 1, minWidth: 0 }}>{note?.title || '关联画布'}</Typography>
+        <Typography variant="body2" fontWeight={600} noWrap title={note?.title || tr('关联画布')} sx={{ flex: 1, minWidth: 0 }}>{note?.title || tr('关联画布')}</Typography>
         <Button size="small" disabled={!note || !editor.isEditable} variant={editing ? 'contained' : 'text'}
-          startIcon={editing ? <Check fontSize="small" /> : undefined} sx={{ flexShrink: 0, minWidth: 0, px: 1 }} onClick={() => editing ? finish() : beginEditing()}>{editing ? '完成' : '编辑'}</Button>
-        <Tooltip title={expanded ? '收起画布' : '展开画布'}><span><IconButton size="small" disabled={!note} aria-label={expanded ? '收起画布' : '展开画布'} onClick={() => setExpanded(value => !value)}>{expanded ? <ExpandLess /> : <ExpandMore />}</IconButton></span></Tooltip>
+          startIcon={editing ? <Check fontSize="small" /> : undefined} sx={{ flexShrink: 0, minWidth: 0, px: 1 }} onClick={() => editing ? finish() : beginEditing()}>{editing ? tr('完成') : tr('编辑')}</Button>
+        <Tooltip title={expanded ? tr('收起画布') : tr('展开画布')}><span><IconButton size="small" disabled={!note} aria-label={expanded ? tr('收起画布') : tr('展开画布')} onClick={() => setExpanded(value => !value)}>{expanded ? <ExpandLess /> : <ExpandMore />}</IconButton></span></Tooltip>
       </Box>
-      {!note ? <Alert severity="warning" sx={{ borderRadius: 0 }}>原画布已删除或尚未同步</Alert> :
+      {!note ? <Alert severity="warning" sx={{ borderRadius: 0 }}>{tr('原画布已删除或尚未同步')}</Alert> :
         <Box
           ref={canvasHostRef}
           onContextMenuCapture={editing ? undefined : openMenu}
@@ -111,19 +112,19 @@ function EmbedView({ node, editor, getPos, selected }) {
             if (expanded) setExpanded(false)
             else if (editing) finish()
           }}>
-          {canvasMounted ? <Suspense fallback={<Box sx={{ flex: 1, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 1.5 }}><CircularProgress size={24} /><Typography variant="body2" color="text.secondary">正在打开画布…</Typography></Box>}>
+          {canvasMounted ? <Suspense fallback={<Box sx={{ flex: 1, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 1.5 }}><CircularProgress size={24} /><Typography variant="body2" color="text.secondary">{tr('正在打开画布…')}</Typography></Box>}>
             <WhiteboardEditor noteId={note.id} viewOnly={!editing} />
           </Suspense> : <Box sx={{ flex: 1, bgcolor: 'background.default' }} />}
         </Box>}
     </Box>
     {menu && <Portal><Box data-editor-context-menu onMouseDown={(event) => event.stopPropagation()} onContextMenu={(event) => event.preventDefault()}
       sx={{ position: 'fixed', top: menu.y, left: menu.x, zIndex: 1400, width: MENU_WIDTH, p: 0.55, ...glassSxFor('popover', { radius: 'md', shadow: 'menu' }) }}>
-      {!editing && editor.isEditable && <CanvasMenuAction icon={<Edit />} onClick={() => runMenuAction(beginEditing)}>编辑画布</CanvasMenuAction>}
-      <CanvasMenuAction icon={<OpenInNew />} onClick={() => runMenuAction(() => openNoteLink(referenceUrl))}>打开原画布</CanvasMenuAction>
-      <CanvasMenuAction icon={expanded ? <ExpandLess /> : <ExpandMore />} onClick={() => runMenuAction(() => setExpanded(value => !value))}>{expanded ? '收起' : '展开'}</CanvasMenuAction>
-      <CanvasMenuAction icon={<ContentCopy />} onClick={() => runMenuAction(() => navigator.clipboard?.writeText(referenceUrl))}>复制画布链接</CanvasMenuAction>
+      {!editing && editor.isEditable && <CanvasMenuAction icon={<Edit />} onClick={() => runMenuAction(beginEditing)}>{tr('编辑画布')}</CanvasMenuAction>}
+      <CanvasMenuAction icon={<OpenInNew />} onClick={() => runMenuAction(() => openNoteLink(referenceUrl))}>{tr('打开原画布')}</CanvasMenuAction>
+      <CanvasMenuAction icon={expanded ? <ExpandLess /> : <ExpandMore />} onClick={() => runMenuAction(() => setExpanded(value => !value))}>{expanded ? tr('收起') : tr('展开')}</CanvasMenuAction>
+      <CanvasMenuAction icon={<ContentCopy />} onClick={() => runMenuAction(() => navigator.clipboard?.writeText(referenceUrl))}>{tr('复制画布链接')}</CanvasMenuAction>
       {editor.isEditable && <Box sx={{ my: 0.5, borderTop: '1px solid', borderColor: 'divider' }} />}
-      {editor.isEditable && <CanvasMenuAction danger icon={<DeleteOutline />} onClick={() => runMenuAction(removeReference)}>删除引用</CanvasMenuAction>}
+      {editor.isEditable && <CanvasMenuAction danger icon={<DeleteOutline />} onClick={() => runMenuAction(removeReference)}>{tr('删除引用')}</CanvasMenuAction>}
     </Box></Portal>}
   </NodeViewWrapper>
 }
@@ -139,7 +140,7 @@ export const WhiteboardEmbed = Node.create({
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'whiteboard-embed' })],
   addNodeView: () => ReactNodeViewRenderer(EmbedView),
   addStorage() { return { markdown: {
-    serialize(state, node) { state.write(`[关联画布](app://whiteboard/${encodeURIComponent(node.attrs.reference)})`); state.closeBlock(node) },
+    serialize(state, node) { state.write(tr('[关联画布](app://whiteboard/{0})', encodeURIComponent(node.attrs.reference))); state.closeBlock(node) },
     parse: {
       updateDOM(element) {
         element.querySelectorAll('a[href^="app://whiteboard/"]').forEach(link => {

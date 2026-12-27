@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { Box, ButtonBase, Typography } from '@mui/material';
 
 /**
@@ -23,14 +24,12 @@ const BaseFilter = ({
         {hasSelection && onClearAll && (
           <ButtonBase
             onClick={onClearAll}
-            aria-label={`清除「${title}」的筛选`}
+            aria-label={tr('清除「{0}」的筛选', title)}
             sx={{
               px: 0.625, height: 20, borderRadius: '6px', fontSize: 11.5, color: 'text.secondary',
               '&:hover': { color: 'primary.main', bgcolor: 'action.hover' },
             }}
-          >
-            清除
-          </ButtonBase>
+          >{tr('清除')}</ButtonBase>
         )}
       </Box>
       <Box>{children}</Box>

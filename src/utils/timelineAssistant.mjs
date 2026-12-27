@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import { isLockedContent } from '../../electron/utils/notePrivacy.mjs'
 import { extractFollowUps, isGuideNote } from './followUps.mjs'
 import { isTodoCompletedOnDate, parseCompletions, toDateKey } from './todoDisplayUtils.js'
@@ -11,14 +12,14 @@ export const WEEK_KEY = 'flota.timeline.week'
 
 const DEFAULT_PREFS = { reply: 'off', followUps: 'normal', due: 'normal', weekly: 'normal' }
 export const PACE_OPTIONS = [
-  { value: 'normal', label: '正常' }, { value: 'less', label: '少一点' }, { value: 'off', label: '关闭' },
+  { value: 'normal', label: tr('正常') }, { value: 'less', label: tr('少一点') }, { value: 'off', label: tr('关闭') },
 ]
 // 设置菜单里只显示当前所选那一档的说明
 export const PACE_NOTES = {
-  reply: { normal: '值得回的才回', less: '每天最多 2 次', off: '已关闭' },
-  followUps: { normal: '每天最多 3 张', less: '每天最多 1 张，只列写了日期的事', off: '已关闭' },
-  due: { normal: '有到期或逾期时，每天一次', less: '逾期、定了钟点或紧急时，至少隔 2 天', off: '已关闭' },
-  weekly: { normal: '每周一次', less: '每 4 周一次', off: '已关闭' },
+  reply: { normal: tr('值得回的才回'), less: tr('每天最多 2 次'), off: tr('已关闭') },
+  followUps: { normal: tr('每天最多 3 张'), less: tr('每天最多 1 张，只列写了日期的事'), off: tr('已关闭') },
+  due: { normal: tr('有到期或逾期时，每天一次'), less: tr('逾期、定了钟点或紧急时，至少隔 2 天'), off: tr('已关闭') },
+  weekly: { normal: tr('每周一次'), less: tr('每 4 周一次'), off: tr('已关闭') },
 }
 // 这两类放着不理算一次忽略；小结和回复看一眼就够了
 const IGNORABLE = new Set(['due', 'followUps'])

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useState } from 'react'
 import { Box } from '@mui/material'
 import PanelIconButton from '../common/PanelIconButton'
@@ -33,7 +34,7 @@ export default function HomeWidgetCard({ instanceId, editing }) {
           icon={(props) => <WidgetGlyph icon={info.widget.manifest?.icon} {...props} />}
           title={<Box component="span" className="home-widget-title" sx={{ transition: 'color 150ms ease' }}>{instanceLabel(info.widget.name, info.instance.name)}</Box>}
           action={!editing && (
-            <PanelIconButton title="更多" size="sm" onClick={(event) => { event.stopPropagation(); setMenu({ el: event.currentTarget }) }}>
+            <PanelIconButton title={tr('更多')} size="sm" onClick={(event) => { event.stopPropagation(); setMenu({ el: event.currentTarget }) }}>
               <MoreHoriz />
             </PanelIconButton>
           )}
@@ -44,9 +45,9 @@ export default function HomeWidgetCard({ instanceId, editing }) {
         <WidgetHost instanceId={instanceId} size="compact" surface="dashboard" minHeight={48} maxHeight={320} />
       </Box>
       <AppContextMenu anchor={menu} onClose={() => setMenu(null)} items={[
-        { label: '固定到桌面', icon: <OpenInNew fontSize="small" />, onClick: () => pinToDesktop(instanceId, { size: 'compact' }) },
+        { label: tr('固定到桌面'), icon: <OpenInNew fontSize="small" />, onClick: () => pinToDesktop(instanceId, { size: 'compact' }) },
         { divider: true },
-        { label: '从首页移除', icon: <DeleteOutline fontSize="small" />, danger: true, onClick: () => useHomeStore.getState().removeCard(widgetCardId(instanceId)) },
+        { label: tr('从首页移除'), icon: <DeleteOutline fontSize="small" />, danger: true, onClick: () => useHomeStore.getState().removeCard(widgetCardId(instanceId)) },
       ]} />
     </Box>
   )

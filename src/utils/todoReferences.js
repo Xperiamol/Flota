@@ -1,7 +1,8 @@
+import { tr } from './tr.mjs'
 import { linkedTaskLabel } from './linkedTasks.js'
 // Stable references travel with Markdown and resolve through sync_id on each device.
 export const referenceUrl = (kind, id) => `app://${kind}/${encodeURIComponent(String(id))}`
-export const referenceLink = (kind, item) => `[${String(item.title || item.content || '未命名').replace(/[\\[\]\r\n]/g, ' ')}](${referenceUrl(kind, item.sync_id || item.id)})`
+export const referenceLink = (kind, item) => `[${String(item.title || item.content || tr('未命名')).replace(/[\\[\]\r\n]/g, ' ')}](${referenceUrl(kind, item.sync_id || item.id)})`
 export function referencesIn(markdown, kind) {
   const result = new Set()
   // 绝大多数正文（包括几 MB 的画布 JSON）根本没有应用内链接，不必跑下面两个正则
@@ -46,11 +47,11 @@ export function tasksForScope(todos, reference, notes = []) {
 // 插入引用：单条待办是一行关联任务（- [ ] [文字](app://todo/…)），待办清单是一块动态列表
 export function todoEmbedSelection(item) {
   if (item.kind === 'list') {
-    const title = item.content || '待办清单'
+    const title = item.content || tr('待办清单')
     return { type: 'todoListEmbed', attrs: { reference: item.reference, title }, markdown: referenceLink('todo-list', { sync_id: item.reference, content: title }) }
   }
   const reference = String(item.sync_id || item.id)
-  const title = item.content || '待办'
+  const title = item.content || tr('待办')
   const checked = Boolean(item.is_completed)
   return {
     type: 'taskList',

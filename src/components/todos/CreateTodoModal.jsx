@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useRef, useState } from 'react';
 import {
   Dialog,
@@ -10,7 +11,7 @@ import { notifyError } from '../../utils/notify';
 import TodoFormFields from './TodoFormFields';
 import { todoSchema, extractValidationErrors } from '../../validators/todoValidation';
 import { getTodoTagSuggestions } from '../../api/todoAPI';
-import zhCN from '../../locales/zh-CN';
+import { getMessages } from '../../utils/i18n'
 
 const CreateTodoModal = ({ open, onExited, todo, onChange, onSubmit, onCancel }) => {
   // 提交成功后父组件会立刻清空草稿，淡出的这一小段继续显示关掉前的内容
@@ -20,7 +21,7 @@ const CreateTodoModal = ({ open, onExited, todo, onChange, onSubmit, onCancel })
   const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
-  const { todo: { dialog: todoDialog } } = zhCN;
+  const { todo: { dialog: todoDialog } } = getMessages();
 
   const handleFieldChange = (nextValue, meta) => {
     onChange(nextValue);
@@ -49,7 +50,7 @@ const CreateTodoModal = ({ open, onExited, todo, onChange, onSubmit, onCancel })
       if (error.name === 'ValidationError') {
         setErrors(extractValidationErrors(error));
       } else {
-        notifyError(error.message || '创建待办失败');
+        notifyError(error.message || tr('创建待办失败'));
       }
     } finally { submitting.current = false; setSaving(false); }
   };

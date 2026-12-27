@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { useState } from 'react'
 import { Node, InputRule, mergeAttributes } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react'
@@ -14,9 +15,9 @@ const unwrapFormula = (value) => {
   return text
 }
 const templates = [
-  ['分数', '\\frac{a}{b}'], ['上下标', 'x_{i}^{2}'], ['根号', '\\sqrt{x}'],
-  ['求和', '\\sum_{i=1}^{n} i'], ['积分', '\\int_{a}^{b} f(x)\\,dx'],
-  ['矩阵', '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}'],
+  [tr('分数'), '\\frac{a}{b}'], [tr('上下标'), 'x_{i}^{2}'], [tr('根号'), '\\sqrt{x}'],
+  [tr('求和'), '\\sum_{i=1}^{n} i'], [tr('积分'), '\\int_{a}^{b} f(x)\\,dx'],
+  [tr('矩阵'), '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}'],
 ]
 
 const MathView = ({ node, updateAttributes, selected, editor }) => {
@@ -36,23 +37,23 @@ const MathView = ({ node, updateAttributes, selected, editor }) => {
   }
   return (
     <NodeViewWrapper as={display ? 'div' : 'span'} className={`${display ? 'math-block' : 'math-inline'} math-node${selected ? ' math-selected' : ''}`}>
-      <span contentEditable={false} role="button" tabIndex={0} aria-label="编辑公式"
-        title="点击编辑公式" onClick={edit}
+      <span contentEditable={false} role="button" tabIndex={0} aria-label={tr('编辑公式')}
+        title={tr('点击编辑公式')} onClick={edit}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); edit() } }}
         dangerouslySetInnerHTML={{ __html: renderMath(node.attrs.latex, display) }} />
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>编辑{display ? '独立' : '行内'}公式</DialogTitle>
+        <DialogTitle>{tr('编辑')}{display ? tr('独立') : tr('行内')}{tr('公式')}</DialogTitle>
         <DialogContent>
-          <TextField autoFocus fullWidth multiline minRows={display ? 4 : 2} label="LaTeX 公式"
+          <TextField autoFocus fullWidth multiline minRows={display ? 4 : 2} label={tr('LaTeX 公式')}
             value={draft} onChange={event => setDraft(event.target.value)} sx={{ mt: 1 }}
-            helperText="支持直接粘贴 $…$、$$…$$ 或 LaTeX。Ctrl / ⌘ + Enter 保存。"
+            helperText={tr('支持直接粘贴 $…$、$$…$$ 或 LaTeX。Ctrl / ⌘ + Enter 保存。')}
             onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); save() } }} />
           <Box sx={{ mt: 1.5, display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
             {templates.map(([label, latex]) => <Chip key={label} label={label} size="small" onClick={() => setDraft(current => `${unwrapFormula(current)}${current.trim() ? ' ' : ''}${latex}`)} />)}
           </Box>
           <Box sx={{ mt: 2, p: 2, overflowX: 'auto' }} dangerouslySetInnerHTML={{ __html: renderMath(unwrapFormula(draft), display) }} />
         </DialogContent>
-        <DialogActions><Button onClick={() => setOpen(false)}>取消</Button><Button onClick={save} disabled={!draft.trim()}>保存</Button></DialogActions>
+        <DialogActions><Button onClick={() => setOpen(false)}>{tr('取消')}</Button><Button onClick={save} disabled={!draft.trim()}>{tr('保存')}</Button></DialogActions>
       </Dialog>
     </NodeViewWrapper>
   )

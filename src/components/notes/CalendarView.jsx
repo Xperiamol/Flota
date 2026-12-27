@@ -1,3 +1,4 @@
+import { tr, locale } from '../../utils/tr.mjs'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation, getCurrentLanguage } from '../../utils/i18n';
 import {
@@ -123,7 +124,7 @@ const WhiteboardPreview = ({ note, theme }) => {
   if (isLoading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-        <Typography variant="body2" color="text.secondary">加载中...</Typography>
+        <Typography variant="body2" color="text.secondary">{tr('加载中...')}</Typography>
       </Box>
     );
   }
@@ -157,21 +158,21 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
   // 格子里的短格式：数字 + 单位（45 分 / 1.5 小时），数字大、单位小
   const formatFocusShort = (seconds) => {
     const minutes = Math.round((Number(seconds) || 0) / 60);
-    if (minutes < 60) return { value: String(minutes), unit: '分' };
+    if (minutes < 60) return { value: String(minutes), unit: tr('分') };
     const hours = Math.round((minutes / 60) * 10) / 10;
-    return { value: Number.isInteger(hours) ? String(hours) : hours.toFixed(1), unit: '小时' };
+    return { value: Number.isInteger(hours) ? String(hours) : hours.toFixed(1), unit: tr('小时') };
   };
 
   const formatFocusTime = (seconds) => {
-    if (!seconds || seconds <= 0) return '0分钟';
+    if (!seconds || seconds <= 0) return tr('0分钟');
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
     if (hours > 0 && minutes > 0) {
-      return `${hours}小时${minutes}分钟`;
+      return tr('{0}小时{1}分钟', hours, minutes);
     } else if (hours > 0) {
-      return `${hours}小时`;
+      return tr('{0}小时', hours);
     } else {
-      return `${minutes}分钟`;
+      return tr('{0}分钟', minutes);
     }
   };
 
@@ -220,9 +221,9 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
       onTodoUpdated();
     }
     if (targetDate) {
-      showSuccess?.(`已移到 ${targetDate.getMonth() + 1} 月 ${targetDate.getDate()} 日`);
+      showSuccess?.(tr('已移到 {0} 月 {1} 日', targetDate.getMonth() + 1, targetDate.getDate()));
     }
-  }, (error) => showError(error, '移动待办失败'));
+  }, (error) => showError(error, tr('移动待办失败')));
 
   // 获取当月的所有Todo
   const loadTodos = async () => {
@@ -240,7 +241,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
       setTodos(normalizedTodos);
     } catch (error) {
       console.error('获取Todo失败:', error);
-      showError(error, '加载待办事项失败');
+      showError(error, tr('加载待办事项失败'));
     }
   };
 
@@ -269,7 +270,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
         }
       } catch (error) {
         console.error('更新待办事项失败:', error);
-        showError(error, '更新待办事项失败');
+        showError(error, tr('更新待办事项失败'));
       }
       return;
     }
@@ -308,7 +309,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
         });
       } catch (error) {
         console.error('更新待办事项失败:', error);
-        showError(error, '更新待办事项失败');
+        showError(error, tr('更新待办事项失败'));
       }
     } else {
       // 第一次点击，标记为待完成
@@ -475,7 +476,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
   useEffect(() => {
     if (viewMode === 'notes' && visibleStart) loadNoteActivity(visibleStart, visibleEnd, { force: true });
   }, [viewMode, visibleStart, visibleEnd, loadNoteActivity]);
-  const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
+  const weekDays = [tr('日'), tr('一'), tr('二'), tr('三'), tr('四'), tr('五'), tr('六')];
 
   return (
     <Box
@@ -786,7 +787,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                             })}
                             {(more > 0 || editedCount > 0) && (
                               <Tooltip placement="top" disableInteractive
-                                title={[more > 0 && `还写了 ${more} 篇`, editedCount > 0 && `这天还改过 ${editedCount} 篇`].filter(Boolean).join('，')}>
+                                title={[more > 0 && tr('还写了 {0} 篇', more), editedCount > 0 && tr('这天还改过 {0} 篇', editedCount)].filter(Boolean).join(tr('，'))}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 0.25, flexShrink: 0, fontSize: '0.66rem', color: 'text.secondary', lineHeight: 1.3 }}>
                                   {more > 0 && <span>+{more}</span>}
                                   {editedCount > 0 && (
@@ -821,8 +822,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                               mt: 0.25, fontSize: '0.66rem', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
                               color: itemsToDisplay.todosCompleted === itemsToDisplay.todosTotal ? 'success.main' : 'text.secondary',
                             }}>
-                              {itemsToDisplay.todosCompleted === itemsToDisplay.todosTotal ? '✓ ' : ''}完成 {itemsToDisplay.todosCompleted}/{itemsToDisplay.todosTotal}
-                            </Typography>
+                              {itemsToDisplay.todosCompleted === itemsToDisplay.todosTotal ? '✓ ' : ''}{tr('完成 {0}/{1}', itemsToDisplay.todosCompleted, itemsToDisplay.todosTotal)}</Typography>
                           )}
                         </Box>
                       )}
@@ -862,14 +862,14 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
       >
         <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Typography variant="h6">
-            {selectedDayData?.date?.toLocaleDateString('zh-CN', {
+            {selectedDayData?.date?.toLocaleDateString(locale(), {
               year: 'numeric',
               month: 'long',
               day: 'numeric',
               weekday: 'long'
             })}
           </Typography>
-          <IconButton onClick={() => setDayDetailsOpen(false)} size="small" aria-label="关闭">
+          <IconButton onClick={() => setDayDetailsOpen(false)} size="small" aria-label={tr('关闭')}>
             <CloseIcon />
           </IconButton>
         </DialogTitle>
@@ -878,9 +878,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               {/* 专注时长统计 */}
               <Box>
-                <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  专注时长
-                </Typography>
+                <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>{tr('专注时长')}</Typography>
                 <Paper sx={{ p: 2, backgroundColor: theme.palette.mode === 'dark' ? 'rgba(168, 85, 247, 0.1)' : 'rgba(168, 85, 247, 0.05)' }}>
                   <Typography variant="h4" sx={{
                     color: theme.palette.secondary.main,
@@ -894,9 +892,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
               {/* 待办事项 */}
               {selectedDayData.todos && selectedDayData.todos.length > 0 && (
                 <Box>
-                  <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    待办事项 ({selectedDayData.todosCompleted}/{selectedDayData.todosTotal})
-                  </Typography>
+                  <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>{tr('待办事项 ({0}/{1})', selectedDayData.todosCompleted, selectedDayData.todosTotal)}</Typography>
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {selectedDayData.todos.map(todo => (
                       <Paper
@@ -943,9 +939,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
               {/* 笔记 */}
               {selectedDayData.notes && selectedDayData.notes.length > 0 && (
                 <Box>
-                  <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    笔记 ({selectedDayData.notes.length})
-                  </Typography>
+                  <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>{tr('笔记 ({0})', selectedDayData.notes.length)}</Typography>
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {selectedDayData.notes.map(note => (
                       <Paper
@@ -972,12 +966,12 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                         </Box>
                         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                           {note.type === 'markdown' ? 'Markdown' :
-                            note.type === 'wysiwyg' ? '富文本' :
-                              note.type === 'whiteboard' ? '画布' : '笔记'}
+                            note.type === 'wysiwyg' ? tr('富文本') :
+                              note.type === 'whiteboard' ? tr('画布') : tr('笔记')}
                           {' · '}
-                          {(parseNoteDate(note.created_at) || new Date(NaN)).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}
+                          {(parseNoteDate(note.created_at) || new Date(NaN)).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
                           {note.updated_at && note.updated_at !== note.created_at && (
-                            <> (更新于 {(parseNoteDate(note.updated_at) || new Date(NaN)).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })})</>
+                            <>{' '}{tr('(更新于 {0})', (parseNoteDate(note.updated_at) || new Date(NaN)).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }))}</>
                           )}
                         </Typography>
                       </Paper>
@@ -991,16 +985,14 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                 (!selectedDayData.todos || selectedDayData.todos.length === 0) &&
                 selectedDayData.focusTimeSeconds === 0 && (
                   <Box sx={{ textAlign: 'center', py: 4 }}>
-                    <Typography color="text.secondary">
-                      这一天暂无记录
-                    </Typography>
+                    <Typography color="text.secondary">{tr('这一天暂无记录')}</Typography>
                   </Box>
                 )}
             </Box>
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDayDetailsOpen(false)}>关闭</Button>
+          <Button onClick={() => setDayDetailsOpen(false)}>{tr('关闭')}</Button>
         </DialogActions>
       </Dialog>
 
@@ -1043,7 +1035,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
               {previewNote ? getNoteDisplayTitle(previewNote) : ''}
             </Typography>
             <Chip
-              label={previewNote?.note_type === 'whiteboard' ? '画布笔记' : 'Markdown'}
+              label={previewNote?.note_type === 'whiteboard' ? tr('画布笔记') : 'Markdown'}
               size="small"
               sx={{
                 backgroundColor: previewNote?.note_type === 'whiteboard'
@@ -1057,7 +1049,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
             />
           </Box>
           <Box sx={{ display: 'flex', gap: 1 }}>
-            <Tooltip title="在编辑器中打开">
+            <Tooltip title={tr('在编辑器中打开')}>
               <Button
                 variant="contained"
                 size="small"
@@ -1070,14 +1062,12 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
                 sx={{
                   textTransform: 'none'
                 }}
-              >
-                在编辑器中打开
-              </Button>
+              >{tr('在编辑器中打开')}</Button>
             </Tooltip>
             <IconButton
               onClick={() => setPreviewNote(null)}
               size="small"
-              aria-label="关闭"
+              aria-label={tr('关闭')}
               sx={{
                 '&:hover': {
                   backgroundColor: theme.palette.action.hover
@@ -1090,11 +1080,9 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
         </DialogTitle>
         <DialogContent sx={{ pt: 3 }}>
           <Box sx={{ mb: 2 }}>
-            <Typography variant="caption" color="text.secondary">
-              创建时间: {previewNote?.created_at ? (parseNoteDate(previewNote.created_at) || new Date(NaN)).toLocaleString('zh-CN') : '未知'}
+            <Typography variant="caption" color="text.secondary">{tr('创建时间:')}{' '}{previewNote?.created_at ? (parseNoteDate(previewNote.created_at) || new Date(NaN)).toLocaleString(locale()) : tr('未知')}
             </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ ml: 2 }}>
-              更新时间: {previewNote?.updated_at ? (parseNoteDate(previewNote.updated_at) || new Date(NaN)).toLocaleString('zh-CN') : '未知'}
+            <Typography variant="caption" color="text.secondary" sx={{ ml: 2 }}>{tr('更新时间:')}{' '}{previewNote?.updated_at ? (parseNoteDate(previewNote.updated_at) || new Date(NaN)).toLocaleString(locale()) : tr('未知')}
             </Typography>
           </Box>
           {previewNote?.tags && typeof previewNote.tags === 'string' && previewNote.tags.trim() && (
@@ -1142,7 +1130,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
               }}
             >
               <MarkdownPreview
-                content={previewNote?.content || '(空笔记)'}
+                content={previewNote?.content || tr('(空笔记)')}
                 sx={{
                   backgroundColor: 'transparent',
                   p: 0
@@ -1152,9 +1140,7 @@ const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, o
           )}
         </DialogContent>
         <DialogActions sx={{ borderTop: `1px solid ${theme.palette.divider}`, pt: 2 }}>
-          <Button onClick={() => setPreviewNote(null)} sx={{ textTransform: 'none' }}>
-            关闭
-          </Button>
+          <Button onClick={() => setPreviewNote(null)} sx={{ textTransform: 'none' }}>{tr('关闭')}</Button>
         </DialogActions>
       </Dialog>
     </Box >

@@ -3,6 +3,7 @@
  * 文字恰好是一个待办链接（`[文字](app://todo/…)`）的是关联任务，<li> 上带 data-todo-ref，
  * 预览里会按待办的实时状态显示勾选。
  */
+import { tr } from '../../utils/tr.mjs'
 import { todoReferenceFromHref } from '../../utils/linkedTasks.js'
 
 const MARKER = /^\[([ xX])\][ \u00a0]/
@@ -34,7 +35,7 @@ export default function taskListPlugin(md) {
       }
 
       const box = new state.Token('html_inline', '', 0)
-      box.content = `<span class="task-list-checkbox"><input type="checkbox"${checked ? ' checked' : ''} aria-label="${checked ? '已完成' : '未完成'}"></span>`
+      box.content = `<span class="task-list-checkbox"><input type="checkbox"${checked ? ' checked' : ''} aria-label="${checked ? tr('已完成') : tr('未完成')}"></span>`
       inline.children.unshift(box)
 
       // 所在列表标记一下，去掉圆点

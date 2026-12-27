@@ -1,10 +1,11 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect } from 'react';
 import {
   Box,
   Typography
 } from '@mui/material';
 import { format, isToday } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
+import { dateLocale } from '../../utils/dateLocale'
 import TodoList from './TodoList';
 import { fetchTodos } from '../../api/todoAPI';
 import { isTodoCompletedOnDate, isTodoInDateInstance } from '../../utils/todoDisplayUtils';
@@ -66,8 +67,8 @@ const MyDayPanel = ({
   }, [selectedDate, refreshToken, showCompleted]);
 
   const targetDate = selectedDate || new Date();
-  const formattedDate = format(targetDate, 'M月d日', { locale: zhCN });
-  const dayName = isToday(targetDate) ? '今天' : format(targetDate, 'EEEE', { locale: zhCN });
+  const formattedDate = format(targetDate, tr('M月d日'), { locale: dateLocale });
+  const dayName = isToday(targetDate) ? tr('今天') : format(targetDate, 'EEEE', { locale: dateLocale });
 
   return (
     <Box sx={(theme) => ({ ...compactGlassPanelSx(theme), p: 0 })}>
@@ -76,9 +77,7 @@ const MyDayPanel = ({
         <Typography sx={{ fontSize: 15, fontWeight: 750, lineHeight: 1.3 }}>{formattedDate}</Typography>
         <Typography sx={{ flex: 1, fontSize: 13, color: 'text.secondary' }}>{dayName}</Typography>
         {stats.total > 0 && (
-          <Typography sx={{ fontSize: 12, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
-            已完成 {stats.completed}/{stats.total}
-          </Typography>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{tr('已完成 {0}/{1}', stats.completed, stats.total)}</Typography>
         )}
       </Box>
 

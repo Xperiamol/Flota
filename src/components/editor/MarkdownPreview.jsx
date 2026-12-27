@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useTheme } from '@mui/material/styles'
 import { createRoot } from 'react-dom/client'
 import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
@@ -307,7 +308,7 @@ const MarkdownPreview = ({
         setRenderedHTML(safeHtml)
       } catch (error) {
         console.error('Markdown 渲染失败:', error)
-        setRenderedHTML('<div class="markdown-render-error">渲染失败</div>')
+        setRenderedHTML(tr('<div class="markdown-render-error">渲染失败</div>'))
       }
       state.cost = performance.now() - started
     }
@@ -394,27 +395,18 @@ const MarkdownPreview = ({
         if (host.getAttribute('data-embed-rendered') === version) return
         host.setAttribute('data-embed-rendered', version)
         if (!note) {
-          host.innerHTML = `<div class="markdown-wiki-link-embed-placeholder markdown-wiki-link-not-found">
-            <span class="markdown-wiki-link-embed-icon">📄</span>
-            <span class="markdown-wiki-link-embed-title">${escapeHtml(target)}${section ? ` &gt; ${escapeHtml(section)}` : ''}（未找到）</span>
-          </div>`
+          host.innerHTML = tr('<div class="markdown-wiki-link-embed-placeholder markdown-wiki-link-not-found">\n            <span class="markdown-wiki-link-embed-icon">📄</span>\n            <span class="markdown-wiki-link-embed-title">{0}{1}（未找到）</span>\n          </div>', escapeHtml(target), section ? ` &gt; ${escapeHtml(section)}` : '')
           return
         }
         if (note.note_type === 'whiteboard') {
-          host.innerHTML = `<div class="markdown-wiki-link-embed-placeholder">
-            <span class="markdown-wiki-link-embed-icon">🗒</span>
-            <span class="markdown-wiki-link-embed-title">${escapeHtml(target)}（白板，暂不支持嵌入）</span>
-          </div>`
+          host.innerHTML = tr('<div class="markdown-wiki-link-embed-placeholder">\n            <span class="markdown-wiki-link-embed-icon">🗒</span>\n            <span class="markdown-wiki-link-embed-title">{0}（白板，暂不支持嵌入）</span>\n          </div>', escapeHtml(target))
           return
         }
         let mdSrc = String(note.content || '')
         if (section) {
           const sliced = sliceSection(mdSrc, section)
           if (!sliced) {
-            host.innerHTML = `<div class="markdown-wiki-link-embed-placeholder markdown-wiki-link-not-found">
-              <span class="markdown-wiki-link-embed-icon">📄</span>
-              <span class="markdown-wiki-link-embed-title">${escapeHtml(target)} &gt; ${escapeHtml(section)}（章节未找到）</span>
-            </div>`
+            host.innerHTML = tr('<div class="markdown-wiki-link-embed-placeholder markdown-wiki-link-not-found">\n              <span class="markdown-wiki-link-embed-icon">📄</span>\n              <span class="markdown-wiki-link-embed-title">{0} &gt; {1}（章节未找到）</span>\n            </div>', escapeHtml(target), escapeHtml(section))
             return
           }
           mdSrc = sliced
@@ -479,7 +471,7 @@ const MarkdownPreview = ({
         const absHref = link.href || ''
         if (/^app:\/\/(?:note|whiteboard|todo|todo-list)\//i.test(rawHref)) {
           e.preventDefault()
-          openNoteLink(rawHref).then(found => { if (!found) notifyError('引用内容已删除或尚未同步') }).catch(error => notifyError(error.message))
+          openNoteLink(rawHref).then(found => { if (!found) notifyError(tr('引用内容已删除或尚未同步')) }).catch(error => notifyError(error.message))
           return
         }
         // 优先按原始 href 识别应用内附件（attachments/ / audio/ / images/）
@@ -488,7 +480,7 @@ const MarkdownPreview = ({
           e.preventDefault()
           window.electronAPI?.attachments?.open?.(cleaned).then((r) => {
             if (r && r.success === false) {
-              notifyError(`打开失败：${r.error || '未知原因'}`)
+              notifyError(tr('打开失败：{0}', r.error || tr('未知原因')))
             }
           }).catch(() => {})
           return
@@ -496,8 +488,8 @@ const MarkdownPreview = ({
         if (absHref.startsWith('file://')) {
           e.preventDefault()
           window.electronAPI?.system?.openPath?.(getLocalPathFromFileUrl(absHref)).then(result => {
-            if (result?.success === false) notifyError(`打开失败：${result.error || '未知原因'}`)
-          }).catch(error => notifyError(`打开失败：${error.message || error}`))
+            if (result?.success === false) notifyError(tr('打开失败：{0}', result.error || tr('未知原因')))
+          }).catch(error => notifyError(tr('打开失败：{0}', error.message || error)))
           return
         }
         if (absHref.startsWith('app://')) {
@@ -578,11 +570,11 @@ const MarkdownPreview = ({
       const isInAttachments = /^(?:attachments|app:\/\/attachments)\//.test(originalSrc)
       if (isInAttachments && !AUDIO_EXTS.has(ext) && !IMAGE_EXTS.has(ext)) {
         const filename = (img.getAttribute('alt') || '').trim()
-          || (originalSrc.split('/').pop() || '附件').replace(/^[a-f0-9]{40}\.?/, '')
-        const extLabel = (ext.replace('.', '').toUpperCase() || '文件').slice(0, 4)
+          || (originalSrc.split('/').pop() || tr('附件')).replace(/^[a-f0-9]{40}\.?/, '')
+        const extLabel = (ext.replace('.', '').toUpperCase() || tr('文件')).slice(0, 4)
         const card = document.createElement('span')
         card.style.cssText = 'display:inline-flex;align-items:center;gap:8px;margin:6px 0;padding:8px 12px;border-radius:10px;background:var(--md-audio-bg,rgba(0,0,0,.04));cursor:pointer;max-width:100%;overflow:hidden;'
-        card.title = `打开 ${filename}`
+        card.title = tr('打开 {0}', filename)
         const icon = document.createElement('span')
         icon.style.cssText = 'flex-shrink:0;width:32px;height:32px;border-radius:6px;background:var(--flota-primary,#1976d2);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;letter-spacing:.5px;'
         icon.textContent = extLabel
@@ -596,10 +588,10 @@ const MarkdownPreview = ({
           try {
             const result = await window.electronAPI?.attachments?.open?.(originalSrc)
             if (result && result.success === false) {
-              notifyError(`打开附件失败：${result.error || '未知原因'}`)
+              notifyError(tr('打开附件失败：{0}', result.error || tr('未知原因')))
             }
           } catch (err) {
-            notifyError(`打开附件失败：${err?.message || err}`)
+            notifyError(tr('打开附件失败：{0}', err?.message || err))
           }
         }
         replaceImage(img, card)
@@ -630,7 +622,7 @@ const MarkdownPreview = ({
       img.setAttribute('data-preview-done', '')
       try {
         const resolvedSrc = await resolver.resolve(originalSrc)
-        if (!resolvedSrc) throw new Error('图片解析失败')
+        if (!resolvedSrc) throw new Error(tr('图片解析失败'))
         img.src = resolvedSrc
       } catch (error) {
         console.error('[MarkdownPreview] 加载图片失败:', originalSrc, error)
@@ -638,7 +630,7 @@ const MarkdownPreview = ({
         img.removeAttribute('data-preview-done')
         img.style.border = '1px solid #f44336'
         img.style.padding = '4px'
-        img.alt = `❌ 图片加载失败`
+        img.alt = tr('❌ 图片加载失败')
         // 隐藏破损的图片，只显示错误消息
         img.style.display = 'inline-block'
         img.style.width = 'auto'
@@ -663,7 +655,7 @@ const MarkdownPreview = ({
                 'image/png': fetch(target.src).then(r => r.blob())
               })
             ])
-            showSuccess('图片已复制到剪贴板')
+            showSuccess(tr('图片已复制到剪贴板'))
             return
           }
 
@@ -675,7 +667,7 @@ const MarkdownPreview = ({
               [blob.type]: blob
             })
           ])
-          showSuccess('图片已复制到剪贴板')
+          showSuccess(tr('图片已复制到剪贴板'))
         } catch (error) {
           console.error('复制图片失败:', error)
           // 尝试使用旧的方法（创建临时 canvas）
@@ -695,10 +687,10 @@ const MarkdownPreview = ({
             ctx.drawImage(img, 0, 0)
             const blob = await canvasToPngBlob(canvas)
             await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-            showSuccess('图片已复制到剪贴板')
+            showSuccess(tr('图片已复制到剪贴板'))
           } catch (fallbackError) {
             console.error('备用复制方法也失败:', fallbackError)
-            showError(fallbackError, '复制图片失败')
+            showError(fallbackError, tr('复制图片失败'))
           }
         }
       }
@@ -739,12 +731,12 @@ const MarkdownPreview = ({
       const todo = findTodoByReference(referencedTodos, item.getAttribute('data-todo-ref'))
       if (!todo) { input.checked = !input.checked; return }
       try {
-        if (input.checked && (await fetchSubtasks(todo.sync_id)).some((child) => !child.is_completed)) throw new Error('这条待办还有没完成的子任务，先在待办里处理')
+        if (input.checked && (await fetchSubtasks(todo.sync_id)).some((child) => !child.is_completed)) throw new Error(tr('这条待办还有没完成的子任务，先在待办里处理'))
         await toggleTodoComplete(todo.id)
         await refreshTodoReferences()
       } catch (error) {
         input.checked = !input.checked
-        notifyError(error?.message || '操作失败')
+        notifyError(error?.message || tr('操作失败'))
       }
     }
     root.addEventListener('change', onChange)
@@ -793,9 +785,7 @@ const MarkdownPreview = ({
           ...sx
         }}
       >
-        <Typography variant="body2">
-          开始输入内容以查看Markdown预览
-        </Typography>
+        <Typography variant="body2">{tr('开始输入内容以查看Markdown预览')}</Typography>
       </Box>
     )
   }

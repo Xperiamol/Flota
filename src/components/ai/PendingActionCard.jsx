@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { subscribeGenerationTasks, getGenerationTaskPhase, cancelGenerationTask } from '../../utils/aiCore/generationTask'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Box, Button, Checkbox, CircularProgress, Typography, alpha, useTheme } from '@mui/material'
@@ -37,22 +38,22 @@ import { useActionSteps } from '../../utils/aiCore/actionProgress'
 // 视觉上刻意保持安静：中性底色、细描边、一个主按钮，不用渐变 / 光晕 / 彩色底。
 
 export const ACTION_LABELS = {
-  update_settings: '修改设置',
-  create_note: '新建笔记',
-  edit_note: '编辑笔记',
-  edit_notes: '批量编辑笔记',
-  create_whiteboard: '新建画布',
-  update_whiteboard: '修改画布',
-  create_todo: '新建待办',
-  create_todos: '新建待办',
-  add_memory: '记住',
-  update_memory: '更新记忆',
-  write_long_document: '写长文档',
-  save_document: '保存长文',
-  create_widget: '生成组件',
-  update_widget: '修改组件',
-  create_widget_instance: '新建组件实例',
-  add_widget_records: '写入组件数据'
+  update_settings: tr('修改设置'),
+  create_note: tr('新建笔记'),
+  edit_note: tr('编辑笔记'),
+  edit_notes: tr('批量编辑笔记'),
+  create_whiteboard: tr('新建画布'),
+  update_whiteboard: tr('修改画布'),
+  create_todo: tr('新建待办'),
+  create_todos: tr('新建待办'),
+  add_memory: tr('记住'),
+  update_memory: tr('更新记忆'),
+  write_long_document: tr('写长文档'),
+  save_document: tr('保存长文'),
+  create_widget: tr('生成组件'),
+  update_widget: tr('修改组件'),
+  create_widget_instance: tr('新建组件实例'),
+  add_widget_records: tr('写入组件数据')
 }
 
 const ACTION_ICONS = {
@@ -96,8 +97,8 @@ const formatTodoDue = (s) => {
 const formatRepeat = (todo) => {
   if (!todo.repeat_type || todo.repeat_type === 'none') return ''
   const interval = Number(todo.repeat_interval) > 1 ? Number(todo.repeat_interval) : 1
-  const prefix = interval > 1 ? `每${interval}` : '每'
-  const unit = { daily: '天', weekly: '周', monthly: '月', yearly: '年' }[todo.repeat_type]
+  const prefix = interval > 1 ? tr('每{0}', interval) : tr('每')
+  const unit = { daily: tr('天'), weekly: tr('周'), monthly: tr('月'), yearly: tr('年') }[todo.repeat_type]
   return unit ? `${prefix}${unit}` : ''
 }
 
@@ -155,7 +156,7 @@ const CardHeader = ({ action, compact, right, label }) => {
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, px: compact ? 1.1 : 1.25, pt: compact ? 0.85 : 1, minHeight: 20 }}>
       <Icon sx={{ fontSize: 15, color: 'text.secondary', flexShrink: 0 }} />
       <Typography sx={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, color: 'text.secondary' }} noWrap>
-        {label || ACTION_LABELS[action.name] || '操作'}
+        {label || ACTION_LABELS[action.name] || tr('操作')}
       </Typography>
       {right}
     </Box>
@@ -185,7 +186,7 @@ const Note = ({ children, color = 'text.secondary', sx }) => (
   </Typography>
 )
 
-const ErrorBadge = ({ children = '没有成功' }) => (
+const ErrorBadge = ({ children = tr('没有成功') }) => (
   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.35, color: 'error.main', flexShrink: 0 }}>
     <ErrorIcon sx={{ fontSize: 14 }} />
     <Typography sx={{ fontSize: 11.5, fontWeight: 600 }}>{children}</Typography>
@@ -198,10 +199,10 @@ const useOpenResult = (action) => {
   const setSelectedNoteId = useStore((state) => state.setSelectedNoteId)
   const setCurrentView = useStore((state) => state.setCurrentView)
   if (action.resultNoteId != null) {
-    return { label: '查看', open: () => { setSelectedNoteId?.(action.resultNoteId); setCurrentView?.('notes') } }
+    return { label: tr('查看'), open: () => { setSelectedNoteId?.(action.resultNoteId); setCurrentView?.('notes') } }
   }
   if (TODO_ACTIONS.has(action.name)) {
-    return { label: '去待办', open: () => setCurrentView?.('todo') }
+    return { label: tr('去待办'), open: () => setCurrentView?.('todo') }
   }
   return null
 }
@@ -236,23 +237,23 @@ const DoneRow = ({ action }) => {
     setBusy(true)
     try {
       const outcome = await window.electronAPI.ai.undoAction(action.resultData.actionId ?? action.actionId)
-      if (!outcome?.success) throw new Error(outcome?.error || '撤销失败')
+      if (!outcome?.success) throw new Error(outcome?.error || tr('撤销失败'))
       setUndone(true)
     } catch (error) {
-      notifyError(error.message || '撤销失败')
+      notifyError(error.message || tr('撤销失败'))
     } finally {
       setBusy(false)
     }
   }
 
-  if (undone) return <InactiveRowText text={`已撤销 · ${text}`} />
+  if (undone) return <InactiveRowText text={tr('已撤销 · {0}', text)} />
   return (
     <Box sx={rowSx}>
       <DoneIcon sx={{ fontSize: 15, color: 'success.main', flexShrink: 0 }} />
       <Typography noWrap title={text} sx={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'text.primary' }}>
         {text}
       </Typography>
-      {canUndo && <GhostButton compact disabled={busy} onClick={undo}>撤销</GhostButton>}
+      {canUndo && <GhostButton compact disabled={busy} onClick={undo}>{tr('撤销')}</GhostButton>}
       {result ? (
         <Button size="small" color="primary" onClick={result.open} endIcon={<ChevronIcon sx={{ fontSize: '16px !important', ml: -0.5 }} />}
           sx={{ ...btnSx(true), height: 24, px: 0.75 }}>
@@ -266,15 +267,13 @@ const DoneRow = ({ action }) => {
 const InactiveRow = ({ action, status, onRestore }) => (
   <Box sx={(theme) => ({ ...rowSx(theme), borderStyle: 'dashed', color: 'text.disabled' })}>
     <Typography sx={{ fontSize: 12, fontWeight: 600, flexShrink: 0 }}>
-      {status === 'dismissed' ? '已忽略' : '已被新方案替代'}
+      {status === 'dismissed' ? tr('已忽略') : tr('已被新方案替代')}
     </Typography>
     <Typography noWrap title={getDetail(action)} sx={{ flex: 1, minWidth: 0, fontSize: 12 }}>
       {getDetail(action)}
     </Typography>
     {status === 'dismissed' && onRestore ? (
-      <Button size="small" color="primary" onClick={() => onRestore(action)} sx={{ ...btnSx(true), height: 24, px: 0.75 }}>
-        恢复
-      </Button>
+      <Button size="small" color="primary" onClick={() => onRestore(action)} sx={{ ...btnSx(true), height: 24, px: 0.75 }}>{tr('恢复')}</Button>
     ) : <Box sx={{ width: 4 }} />}
   </Box>
 )
@@ -299,7 +298,7 @@ const NoteEditPreview = ({ preview, compact }) => {
   return (
     <Box sx={{ mt: 0.75, display: 'flex', flexDirection: 'column', gap: 0.75, maxHeight: compact ? 240 : 340, overflowY: 'auto' }}>
       {preview.mode === 'rewrite' && (
-        <Note sx={{ mt: 0 }}>整篇改写，约 {preview.changedLines} 行有变化，下面是改动的部分</Note>
+        <Note sx={{ mt: 0 }}>{tr('整篇改写，约 {0} 行有变化，下面是改动的部分', preview.changedLines)}</Note>
       )}
       {preview.changes.map((change, index) => (
         <Box key={index} sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, py: 0.5, borderRadius: '8px', bgcolor: alpha(theme.palette.text.primary, dark ? 0.04 : 0.025) }}>
@@ -320,7 +319,7 @@ const NoteEditPreview = ({ preview, compact }) => {
         </Box>
       ))}
       {preview.total > preview.changes.length && (
-        <Note sx={{ mt: 0 }}>还有 {preview.total - preview.changes.length} 处修改</Note>
+        <Note sx={{ mt: 0 }}>{tr('还有 {0} 处修改', preview.total - preview.changes.length)}</Note>
       )}
     </Box>
   )
@@ -358,7 +357,7 @@ const useElapsed = () => {
 
 const StopButton = ({ actionId, phase, compact }) => phase ? (
   <GhostButton compact={compact} disabled={phase !== 'generating'} onClick={() => cancelGenerationTask(actionId)}>
-    {phase === 'committing' ? '正在保存' : phase === 'cancelling' ? '正在停止' : '停止'}
+    {phase === 'committing' ? tr('正在保存') : phase === 'cancelling' ? tr('正在停止') : tr('停止')}
   </GhostButton>
 ) : null
 
@@ -377,19 +376,19 @@ const RunningActionCard = ({ action, compact }) => {
   const current = [...steps].reverse().find((step) => step.status === 'running' && step.stepType !== 'root')
   const words = current?.meta?.words
   const progress = total > 0 ? Math.min(100, Math.round((doneSections / total) * 100)) : null
-  const currentLabel = current ? `${current.title}${words ? ` · ${words.toLocaleString()} 字` : ''}` : null
+  const currentLabel = current ? `${current.title}${words ? tr(' · {0} 字', words.toLocaleString()) : ''}` : null
 
   return (
     <Box aria-live="polite" sx={surfaceSx(theme, compact)}>
       <CardHeader action={action} compact={compact} right={
         <Typography sx={{ fontSize: 11.5, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-          {total > 0 ? `${doneSections}/${total} 章 · ` : ''}{formatElapsed(elapsed)}
+          {total > 0 ? tr('{0}/{1} 章 · ', doneSections, total) : ''}{formatElapsed(elapsed)}
         </Typography>
       } />
       <CardBody compact={compact} sx={{ pb: phase ? 0 : (compact ? 1 : 1.1) }}>
         <Summary compact={compact}>{getDetail(action)}</Summary>
         <ProgressBar value={progress} />
-        <Note>{currentLabel || '正在处理，可以继续聊别的'}</Note>
+        <Note>{currentLabel || tr('正在处理，可以继续聊别的')}</Note>
       </CardBody>
       {phase && (
         <CardFooter compact={compact}>
@@ -415,7 +414,7 @@ const SimpleActionCard = ({ action, executing, onExecute, onDismiss, onRestore, 
   return (
     <Box sx={surfaceSx(theme, compact, failed ? 'error' : null)}>
       <CardHeader action={action} compact={compact} right={
-        failed ? <ErrorBadge /> : cancelled ? <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>已停止</Typography> : null
+        failed ? <ErrorBadge /> : cancelled ? <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>{tr('已停止')}</Typography> : null
       } />
       <CardBody compact={compact}>
         <Summary compact={compact}>{getDetail(action)}</Summary>
@@ -423,7 +422,7 @@ const SimpleActionCard = ({ action, executing, onExecute, onDismiss, onRestore, 
         {cancelled && action.error && action.error !== '已停止' && <Note>{action.error}</Note>}
         {!retryable && action.name === 'edit_note' && <NoteEditPreview preview={action.preview} compact={compact} />}
         {!retryable && action.name === 'update_widget' && (
-          <Note>会作用于这个组件的所有实例，数据保留，完成后可以撤销。</Note>
+          <Note>{tr('会作用于这个组件的所有实例，数据保留，完成后可以撤销。')}</Note>
         )}
         {!retryable && action.name === 'save_document' && Array.isArray(action.args?.headings) && action.args.headings.length > 0 && (
           <Box component="ul" sx={{ m: 0, mt: 0.4, pl: 2.25, color: 'text.secondary' }}>
@@ -434,7 +433,7 @@ const SimpleActionCard = ({ action, executing, onExecute, onDismiss, onRestore, 
           </Box>
         )}
         {!retryable && action.name === 'create_widget' && (
-          <Note>{action.args?.code ? '已在沙箱里预跑通过，确认后固定到侧边栏。' : '生成后会先预览检查，有问题自动修复，完成后固定到侧边栏。'}</Note>
+          <Note>{action.args?.code ? tr('已在沙箱里预跑通过，确认后固定到侧边栏。') : tr('生成后会先预览检查，有问题自动修复，完成后固定到侧边栏。')}</Note>
         )}
         {!retryable && action.name === 'create_todo' && Array.isArray(action.args?.subtasks) && action.args.subtasks.length > 0 && (
           <Box component="ul" sx={{ m: 0, mt: 0.4, pl: 2.25, color: 'text.secondary' }}>
@@ -451,16 +450,16 @@ const SimpleActionCard = ({ action, executing, onExecute, onDismiss, onRestore, 
               {action.memoryReview.summary}
             </Note>
             {action.memoryReview.candidates?.slice(0, 2).map((candidate) => (
-              <Note key={candidate.id || candidate.content} sx={{ mt: 0.25 }}>相似记忆：{candidate.content}</Note>
+              <Note key={candidate.id || candidate.content} sx={{ mt: 0.25 }}>{tr('相似记忆：{0}', candidate.content)}</Note>
             ))}
           </Box>
         )}
       </CardBody>
       <CardFooter compact={compact}>
-        {!retryable && onDismiss && <GhostButton compact={compact} onClick={() => onDismiss(action)}>忽略</GhostButton>}
-        {onRevise && <GhostButton compact={compact} onClick={() => onRevise(action)}>修改</GhostButton>}
+        {!retryable && onDismiss && <GhostButton compact={compact} onClick={() => onDismiss(action)}>{tr('忽略')}</GhostButton>}
+        {onRevise && <GhostButton compact={compact} onClick={() => onRevise(action)}>{tr('修改')}</GhostButton>}
         {cancelled && action.resultNoteId != null && <OpenPartialResult action={action} compact={compact} />}
-        <PrimaryButton compact={compact} onClick={() => onExecute?.(action)}>{retryable ? '重试' : '确认'}</PrimaryButton>
+        <PrimaryButton compact={compact} onClick={() => onExecute?.(action)}>{retryable ? tr('重试') : tr('确认')}</PrimaryButton>
       </CardFooter>
     </Box>
   )
@@ -546,15 +545,15 @@ const BatchActionCard = ({
       </Box>
       <CardFooter compact={compact} left={!running && items.length > 1 && (
         <Button size="small" color="inherit" onClick={toggleAll} sx={{ ...ghostBtnSx(compact), px: 0.75, fontWeight: 500 }}>
-          {allSelected ? '全不选' : '全选'}
+          {allSelected ? tr('全不选') : tr('全选')}
           <Box component="span" sx={{ ml: 0.5, color: 'text.disabled', fontVariantNumeric: 'tabular-nums' }}>{selectedCount}/{items.length}</Box>
         </Button>
       )}>
-        {!running && !failed && onDismiss && <GhostButton compact={compact} onClick={() => onDismiss(action)}>忽略</GhostButton>}
-        {!running && onRevise && <GhostButton compact={compact} onClick={() => onRevise(action)}>修改</GhostButton>}
+        {!running && !failed && onDismiss && <GhostButton compact={compact} onClick={() => onDismiss(action)}>{tr('忽略')}</GhostButton>}
+        {!running && onRevise && <GhostButton compact={compact} onClick={() => onRevise(action)}>{tr('修改')}</GhostButton>}
         <PrimaryButton compact={compact} onClick={submit} disabled={running || selectedCount === 0}
           startIcon={running ? <CircularProgress size={11} thickness={5} color="inherit" /> : null}>
-          {running ? '正在执行' : failed ? `重试 ${selectedCount} 条` : submitLabel(selectedCount)}
+          {running ? tr('正在执行') : failed ? tr('重试 {0} 条', selectedCount) : submitLabel(selectedCount)}
         </PrimaryButton>
       </CardFooter>
     </Box>
@@ -594,9 +593,9 @@ const renderTodoItem = (t, compact) => {
         <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5, flexWrap: 'wrap' }}>
           {t.due_date && <Tag>{formatTodoDue(t.due_date)}</Tag>}
           {repeat && <Tag>{repeat}</Tag>}
-          {t.is_important && <Tag color="error.main">重要</Tag>}
-          {t.is_urgent && <Tag color="warning.main">紧急</Tag>}
-          {t.parent_id != null && <Tag>父待办 #{t.parent_id}</Tag>}
+          {t.is_important && <Tag color="error.main">{tr('重要')}</Tag>}
+          {t.is_urgent && <Tag color="warning.main">{tr('紧急')}</Tag>}
+          {t.parent_id != null && <Tag>{tr('父待办 #{0}', t.parent_id)}</Tag>}
         </Box>
       )}
     </>
@@ -607,9 +606,7 @@ const renderNoteEditItem = (e, compact) => (
   <>
     <Typography sx={{ fontSize: 11, color: 'text.disabled', fontVariantNumeric: 'tabular-nums' }}>#{e.id}</Typography>
     {e.title !== undefined && (
-      <Typography sx={{ fontSize: compact ? 12.5 : 13, fontWeight: 500, lineHeight: 1.45, wordBreak: 'break-word' }}>
-        标题改为「{e.title || '（空）'}」
-      </Typography>
+      <Typography sx={{ fontSize: compact ? 12.5 : 13, fontWeight: 500, lineHeight: 1.45, wordBreak: 'break-word' }}>{tr('标题改为「')}{e.title || tr('（空）')}{tr('」')}</Typography>
     )}
     {e.tags !== undefined && (
       <Box sx={{ display: 'flex', gap: 0.5, mt: 0.4, flexWrap: 'wrap' }}>
@@ -625,10 +622,10 @@ const renderNoteEditItem = (e, compact) => (
 const WIDGET_ACTIONS = new Set(['create_widget', 'update_widget'])
 
 const WIDGET_STEPS = [
-  { stage: 'writing', label: '编写组件' },
-  { stage: 'testing', label: '预览检查' },
-  { stage: 'fixing', label: '自动修复' },
-  { stage: 'saving', label: '保存' },
+  { stage: 'writing', label: tr('编写组件') },
+  { stage: 'testing', label: tr('预览检查') },
+  { stage: 'fixing', label: tr('自动修复') },
+  { stage: 'saving', label: tr('保存') },
 ]
 
 const WidgetProgressSteps = ({ progress }) => {
@@ -640,8 +637,8 @@ const WidgetProgressSteps = ({ progress }) => {
         const skipped = step.stage === 'fixing' && currentIndex > index && !progress?.round
         const done = currentIndex > index && !skipped
         let label = step.label
-        if (step.stage === 'writing' && active && progress?.chars) label = `编写组件 · ${progress.chars} 字`
-        if (step.stage === 'fixing' && progress?.round) label = `自动修复 · 第 ${progress.round} 轮${active && progress?.chars ? ` · ${progress.chars} 字` : ''}`
+        if (step.stage === 'writing' && active && progress?.chars) label = tr('编写组件 · {0} 字', progress.chars)
+        if (step.stage === 'fixing' && progress?.round) label = tr('自动修复 · 第 {0} 轮{1}', progress.round, active && progress?.chars ? tr(' · {0} 字', progress.chars) : '')
         return (
           <Box key={step.stage} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: active ? 'text.primary' : 'text.secondary', opacity: skipped || (!active && !done) ? 0.5 : 1 }}>
             <Box sx={{ width: 14, height: 14, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
@@ -651,7 +648,7 @@ const WidgetProgressSteps = ({ progress }) => {
                   ? <DoneIcon sx={{ fontSize: 14, color: 'success.main' }} />
                   : <Box sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: 'currentColor', opacity: 0.6 }} />}
             </Box>
-            <Typography sx={{ fontSize: 12, fontWeight: active ? 600 : 400 }}>{skipped ? `${label}（不需要）` : label}</Typography>
+            <Typography sx={{ fontSize: 12, fontWeight: active ? 600 : 400 }}>{skipped ? tr('{0}（不需要）', label) : label}</Typography>
           </Box>
         )
       })}
@@ -676,7 +673,7 @@ const WidgetActionCard = (props) => {
   if (status === 'running') {
     return (
       <Box aria-live="polite" sx={surfaceSx(theme, compact)}>
-        <CardHeader action={action} compact={compact} label={isUpdate ? '正在修改组件' : '正在生成组件'} />
+        <CardHeader action={action} compact={compact} label={isUpdate ? tr('正在修改组件') : tr('正在生成组件')} />
         <CardBody compact={compact} sx={{ pb: phase ? 0 : (compact ? 1 : 1.1) }}>
           <Summary compact={compact}>{getDetail(action)}</Summary>
           <WidgetProgressSteps progress={progress} />
@@ -696,15 +693,15 @@ const WidgetActionCard = (props) => {
       ? await window.electronAPI.widgets.rollback(data.widgetId, data.previousVersion)
       : await window.electronAPI.widgets.delete(data.widgetId)
     setBusy(false)
-    if (!result?.success) return notifyError(result?.error || '撤销失败')
+    if (!result?.success) return notifyError(result?.error || tr('撤销失败'))
     setUndone(true)
-    notifySuccess(isUpdate ? '已恢复到修改前的版本' : '已撤销，组件移到了“最近删除”')
+    notifySuccess(isUpdate ? tr('已恢复到修改前的版本') : tr('已撤销，组件移到了“最近删除”'))
   }
 
   const insertIntoNote = async () => {
     try {
       const instance = await window.electronAPI.widgets.getInstance(data.instanceId)
-      if (!instance?.success) throw new Error(instance?.error || '实例不存在')
+      if (!instance?.success) throw new Error(instance?.error || tr('实例不存在'))
       await insertInstanceIntoNote(selectedNote, data.widgetName, instance.data.instance)
     } catch (error) {
       notifyError(error.message)
@@ -714,7 +711,7 @@ const WidgetActionCard = (props) => {
   const canInsert = !isUpdate && selectedNote && (selectedNote.note_type || 'markdown') === 'markdown'
 
   if (undone) {
-    return <InactiveRowText text={`已撤销 · ${action.resultMessage || getDetail(action)}`} />
+    return <InactiveRowText text={tr('已撤销 · {0}', action.resultMessage || getDetail(action))} />
   }
 
   return (
@@ -722,13 +719,13 @@ const WidgetActionCard = (props) => {
       <CardHeader action={action} compact={compact} right={
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.35, color: 'success.main', flexShrink: 0 }}>
           <DoneIcon sx={{ fontSize: 14 }} />
-          <Typography sx={{ fontSize: 11.5, fontWeight: 600 }}>完成</Typography>
+          <Typography sx={{ fontSize: 11.5, fontWeight: 600 }}>{tr('完成')}</Typography>
         </Box>
       } />
       <CardBody compact={compact}>
         <Summary compact={compact}>{action.resultMessage || getDetail(action)}</Summary>
         {data.remainingProblems?.length > 0 && (
-          <Note color="error.main">还有问题：{data.remainingProblems[0]}</Note>
+          <Note color="error.main">{tr('还有问题：{0}', data.remainingProblems[0])}</Note>
         )}
         {data.instanceId && (
           <Box sx={{ mt: 0.75, borderRadius: '8px', border: '1px solid', borderColor: 'divider', overflow: 'hidden', bgcolor: 'background.paper' }}>
@@ -737,16 +734,14 @@ const WidgetActionCard = (props) => {
         )}
       </CardBody>
       <CardFooter compact={compact} left={
-        <GhostButton compact={compact} disabled={busy} onClick={undo}>撤销</GhostButton>
+        <GhostButton compact={compact} disabled={busy} onClick={undo}>{tr('撤销')}</GhostButton>
       }>
         {data.remainingProblems?.length > 0 && (
           <GhostButton compact={compact}
-            onClick={() => askAI(`组件「${data.widgetName}」（组件 ID：${data.widgetId}，实例 ID：${data.instanceId}）还有问题，请继续修复：${data.remainingProblems.join('；')}`, { autoSend: true })}>
-            继续修复
-          </GhostButton>
+            onClick={() => askAI(tr('组件「{0}」（组件 ID：{1}，实例 ID：{2}）还有问题，请继续修复：{3}', data.widgetName, data.widgetId, data.instanceId, data.remainingProblems.join(tr('；'))), { autoSend: true })}>{tr('继续修复')}</GhostButton>
         )}
-        {canInsert && <GhostButton compact={compact} onClick={insertIntoNote}>插入当前笔记</GhostButton>}
-        {data.instanceId && <PrimaryButton compact={compact} onClick={() => openWidgetInstance(data.instanceId)}>打开</PrimaryButton>}
+        {canInsert && <GhostButton compact={compact} onClick={insertIntoNote}>{tr('插入当前笔记')}</GhostButton>}
+        {data.instanceId && <PrimaryButton compact={compact} onClick={() => openWidgetInstance(data.instanceId)}>{tr('打开')}</PrimaryButton>}
       </CardFooter>
     </Box>
   )
@@ -778,9 +773,9 @@ const PendingActionCard = (props) => {
         {...props}
         itemsKey="todos"
         makeKey={(t, i) => `${i}-${t.content || ''}`}
-        title={(n) => `新建 ${n} 条待办`}
+        title={(n) => tr('新建 {0} 条待办', n)}
         intro={action.args?.intro || ''}
-        submitLabel={(n) => `添加 ${n} 条`}
+        submitLabel={(n) => tr('添加 {0} 条', n)}
         renderItem={renderTodoItem}
       />
     )
@@ -791,8 +786,8 @@ const PendingActionCard = (props) => {
         {...props}
         itemsKey="edits"
         makeKey={(e, i) => `${i}-${e.id}`}
-        title={(n) => `整理 ${n} 篇笔记`}
-        submitLabel={(n) => `应用 ${n} 处`}
+        title={(n) => tr('整理 {0} 篇笔记', n)}
+        submitLabel={(n) => tr('应用 {0} 处', n)}
         renderItem={renderNoteEditItem}
       />
     )

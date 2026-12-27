@@ -1,7 +1,8 @@
+import { tr } from '../../utils/tr.mjs'
 import { useMemo } from 'react'
 import { Box, ButtonBase, Chip, Typography } from '@mui/material'
 import { format, isToday } from 'date-fns'
-import { zhCN } from 'date-fns/locale/zh-CN'
+import { dateLocale } from '../../utils/dateLocale'
 import { EditNoteOutlined, NotesRounded } from '../common/AppIcons'
 import { FlotaWhiteboardIcon as WhiteboardIcon } from '../common/FlotaIcons'
 import { useStore } from '../../store/useStore'
@@ -42,8 +43,8 @@ export default function CalendarNotesPanel({ selectedDate }) {
           </Box>
           <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary', mt: 0.125 }}>
             {kind === 'edited' && created
-              ? `写于 ${created.getMonth() + 1}月${created.getDate()}日`
-              : note.note_type === 'whiteboard' ? '画布' : stripMarkdownToPreviewText(note.content || '').slice(0, 60) || '空白笔记'}
+              ? tr('写于 {0}月{1}日', created.getMonth() + 1, created.getDate())
+              : note.note_type === 'whiteboard' ? tr('画布') : stripMarkdownToPreviewText(note.content || '').slice(0, 60) || tr('空白笔记')}
           </Typography>
         </Box>
       </ButtonBase>
@@ -62,12 +63,12 @@ export default function CalendarNotesPanel({ selectedDate }) {
       {/* 头部：与待办视图的「我的一天」同一种样式 */}
       <Box sx={{ px: 1.25, pt: 1, pb: 0.875, borderBottom: 1, borderColor: 'divider' }}>
         <Typography sx={{ fontSize: 15, fontWeight: 750, lineHeight: 1.3, mb: 0.75 }}>
-          {format(targetDate, 'MM月dd日', { locale: zhCN })}{isToday(targetDate) ? ' - 今天' : ''}
+          {format(targetDate, tr('MM月dd日'), { locale: dateLocale })}{isToday(targetDate) ? tr(' - 今天') : ''}
         </Typography>
         <Box sx={{ display: 'flex', gap: 0.625, flexWrap: 'wrap' }}>
-          <Chip icon={<NotesRounded />} label={`写了 ${day.created.length}`} size="small" color="primary" variant="outlined"
+          <Chip icon={<NotesRounded />} label={tr('写了 {0}', day.created.length)} size="small" color="primary" variant="outlined"
             sx={{ height: 24, borderRadius: '8px', fontSize: '0.72rem', '& .MuiChip-icon': { fontSize: 15 } }} />
-          <Chip icon={<EditNoteOutlined />} label={`改过 ${day.edited.length}`} size="small" variant="outlined"
+          <Chip icon={<EditNoteOutlined />} label={tr('改过 {0}', day.edited.length)} size="small" variant="outlined"
             sx={{ height: 24, borderRadius: '8px', fontSize: '0.72rem', '& .MuiChip-icon': { fontSize: 15 } }} />
         </Box>
       </Box>
@@ -76,13 +77,13 @@ export default function CalendarNotesPanel({ selectedDate }) {
         {empty && (
           <Box sx={{ py: 8, textAlign: 'center', color: 'text.secondary' }}>
             <NotesRounded sx={{ fontSize: 40, opacity: 0.3 }} />
-            <Typography sx={{ fontSize: 14, mt: 1 }}>这天没有写笔记</Typography>
-            <Typography sx={{ fontSize: 12.5, mt: 0.5, color: 'text.disabled' }}>把日历里的笔记拖到这一天，可以修改它的创建日期</Typography>
+            <Typography sx={{ fontSize: 14, mt: 1 }}>{tr('这天没有写笔记')}</Typography>
+            <Typography sx={{ fontSize: 12.5, mt: 0.5, color: 'text.disabled' }}>{tr('把日历里的笔记拖到这一天，可以修改它的创建日期')}</Typography>
           </Box>
         )}
-        {day.created.length > 0 && sectionLabel('这天写的', day.created.length)}
+        {day.created.length > 0 && sectionLabel(tr('这天写的'), day.created.length)}
         {day.created.map((note) => renderRow(note, 'created'))}
-        {day.edited.length > 0 && sectionLabel('这天改过的', day.edited.length)}
+        {day.edited.length > 0 && sectionLabel(tr('这天改过的'), day.edited.length)}
         {day.edited.map((note) => renderRow(note, 'edited'))}
       </Box>
     </Box>

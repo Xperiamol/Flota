@@ -1,11 +1,12 @@
+import { tr } from '../utils/tr.mjs'
 import { useEffect, useState } from 'react'
 
 const EXCALIDRAW_LABEL_OVERRIDES = {
   'zh-CN': {
-    'Toggle grid': '显示网格',
-    'Canvas & Shape properties': '画布与图形属性',
-    'Wrap selection in frame': '放入画框',
-    'Find on canvas': '在画布中查找',
+    'Toggle grid': tr('显示网格'),
+    'Canvas & Shape properties': tr('画布与图形属性'),
+    'Wrap selection in frame': tr('放入画框'),
+    'Find on canvas': tr('在画布中查找'),
   },
   'en-US': {
     '显示网格': 'Toggle grid',

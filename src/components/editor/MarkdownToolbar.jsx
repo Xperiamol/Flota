@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React from 'react'
 import NoteReferencePicker from './NoteReferencePicker'
 import TodoReferencePicker from '../todos/TodoReferencePicker'
@@ -58,40 +59,40 @@ import { requestLinkEditor } from './LinkEditorDialog'
 
 // 所有可用工具栏项的定义（id → 渲染配置）
 const ALL_TOOLBAR_ITEMS = {
-  heading:    { group: 'paragraph', label: '标题', type: 'heading' },
-  bold:       { group: 'inline', label: '粗体', icon: BoldIcon, inline: ['**', '**', '粗体文本'] },
-  italic:     { group: 'inline', label: '斜体', icon: ItalicIcon, inline: ['*', '*', '斜体文本'] },
-  strike:     { group: 'inline', label: '删除线', icon: StrikethroughIcon, inline: ['~~', '~~', '删除线文本'] },
-  inlineCode: { group: 'inline', label: '行内代码', icon: CodeIcon, inline: ['`', '`', '代码'] },
-  highlight:  { group: 'inline', label: '高亮', icon: HighlightIcon, inline: ['==', '==', '高亮文本'] },
-  bulletList: { group: 'list', label: '无序列表', icon: BulletListIcon, block: '- ' },
-  orderedList:{ group: 'list', label: '有序列表', icon: NumberListIcon, block: '1. ' },
-  taskList:   { group: 'list', label: '任务列表', icon: TaskListIcon, block: '- [ ] ' },
-  quote:      { group: 'list', label: '引用', icon: QuoteIcon, block: '> ' },
-  blockSelect:{ group: 'list', label: '块多选', icon: BlockSelectIcon, type: 'blockSelect' },
-  link:       { group: 'insert', label: '链接', icon: LinkIcon, inline: ['[', '](url)', '链接文本'] },
-  inlineMath: { group: 'insert', label: '行内公式 $…$', icon: MathIcon, inline: ['$', '$', 'E = mc^2'] },
-  blockMath:  { group: 'insert', label: '独立公式 $$…$$', icon: BlockMathIcon, inline: ['\n$$\n', '\n$$\n', '\\frac{a}{b}'] },
-  table:      { group: 'insert', label: '表格', icon: TableIcon, insert: '| 列1 | 列2 | 列3 |\n|-----|-----|-----|\n| 内容1 | 内容2 | 内容3 |\n' },
-  codeBlock:  { group: 'insert', label: '代码块', type: 'codeBlock' },
-  divider:    { group: 'insert', label: '分割线', icon: DividerIcon, insert: '\n---\n' },
-  image:      { group: 'insert', label: '图片', type: 'image' },
-  audio:      { group: 'insert', label: '录音', type: 'audio' },
-  embedWhiteboard: { group: 'insert', label: '嵌入画布', icon: WhiteboardIcon, type: 'embedWhiteboard' },
-  embedTodo: { group: 'insert', label: '引用待办', icon: EmbedTodoIcon, type: 'embedTodo' },
-  embedWidget: { group: 'insert', label: '插入组件', icon: WidgetIcon, type: 'embedWidget' },
-  wikiLink:   { group: 'ext', label: '双链 [[…]]', icon: WikiLinkIcon, type: 'wikiLink' },
-  colorText:  { group: 'ext', label: '彩色文本', icon: ColorIcon, type: 'colorMenu' },
-  callout:    { group: 'ext', label: '提示框', icon: CalloutIcon, type: 'calloutMenu' },
-  clearFormat: { group: 'ext', label: '清除格式', icon: ClearFormatIcon, type: 'clearFormat' },
+  heading:    { group: 'paragraph', label: tr('标题'), type: 'heading' },
+  bold:       { group: 'inline', label: tr('粗体'), icon: BoldIcon, inline: ['**', '**', tr('粗体文本')] },
+  italic:     { group: 'inline', label: tr('斜体'), icon: ItalicIcon, inline: ['*', '*', tr('斜体文本')] },
+  strike:     { group: 'inline', label: tr('删除线'), icon: StrikethroughIcon, inline: ['~~', '~~', tr('删除线文本')] },
+  inlineCode: { group: 'inline', label: tr('行内代码'), icon: CodeIcon, inline: ['`', '`', tr('代码')] },
+  highlight:  { group: 'inline', label: tr('高亮'), icon: HighlightIcon, inline: ['==', '==', tr('高亮文本')] },
+  bulletList: { group: 'list', label: tr('无序列表'), icon: BulletListIcon, block: '- ' },
+  orderedList:{ group: 'list', label: tr('有序列表'), icon: NumberListIcon, block: '1. ' },
+  taskList:   { group: 'list', label: tr('任务列表'), icon: TaskListIcon, block: '- [ ] ' },
+  quote:      { group: 'list', label: tr('引用'), icon: QuoteIcon, block: '> ' },
+  blockSelect:{ group: 'list', label: tr('块多选'), icon: BlockSelectIcon, type: 'blockSelect' },
+  link:       { group: 'insert', label: tr('链接'), icon: LinkIcon, inline: ['[', '](url)', tr('链接文本')] },
+  inlineMath: { group: 'insert', label: tr('行内公式 $…$'), icon: MathIcon, inline: ['$', '$', 'E = mc^2'] },
+  blockMath:  { group: 'insert', label: tr('独立公式 $$…$$'), icon: BlockMathIcon, inline: ['\n$$\n', '\n$$\n', '\\frac{a}{b}'] },
+  table:      { group: 'insert', label: tr('表格'), icon: TableIcon, insert: tr('| 列1 | 列2 | 列3 |\n|-----|-----|-----|\n| 内容1 | 内容2 | 内容3 |\n') },
+  codeBlock:  { group: 'insert', label: tr('代码块'), type: 'codeBlock' },
+  divider:    { group: 'insert', label: tr('分割线'), icon: DividerIcon, insert: '\n---\n' },
+  image:      { group: 'insert', label: tr('图片'), type: 'image' },
+  audio:      { group: 'insert', label: tr('录音'), type: 'audio' },
+  embedWhiteboard: { group: 'insert', label: tr('嵌入画布'), icon: WhiteboardIcon, type: 'embedWhiteboard' },
+  embedTodo: { group: 'insert', label: tr('引用待办'), icon: EmbedTodoIcon, type: 'embedTodo' },
+  embedWidget: { group: 'insert', label: tr('插入组件'), icon: WidgetIcon, type: 'embedWidget' },
+  wikiLink:   { group: 'ext', label: tr('双链 [[…]]'), icon: WikiLinkIcon, type: 'wikiLink' },
+  colorText:  { group: 'ext', label: tr('彩色文本'), icon: ColorIcon, type: 'colorMenu' },
+  callout:    { group: 'ext', label: tr('提示框'), icon: CalloutIcon, type: 'calloutMenu' },
+  clearFormat: { group: 'ext', label: tr('清除格式'), icon: ClearFormatIcon, type: 'clearFormat' },
   // AI 浮动面板动作
-  aiRewrite:   { group: 'ai', label: 'AI 改写', icon: RewriteIcon, aiAction: { prompt: '请改写以下文本，保持原意但使其更流畅自然：\n\n' } },
-  aiSummarize: { group: 'ai', label: 'AI 摘要', icon: SummarizeIcon, aiAction: { prompt: '请用简洁的语言总结以下文本的要点：\n\n' } },
-  aiTranslate: { group: 'ai', label: 'AI 翻译', icon: TranslateIcon, aiAction: { prompt: '请将以下文本翻译为英文（如果原文是英文则翻译为中文）：\n\n' } },
-  aiContinue:  { group: 'ai', label: 'AI 续写', icon: ContinueIcon, aiAction: { prompt: '请根据上下文自然地续写以下文本：\n\n' } },
-  aiMeetingTodos: { group: 'ai', label: '提取会议待办', icon: MeetingTodoIcon, aiAction: { prompt: '请从以下会议记录中提取所有待办事项，按责任人分类列出，格式为 Markdown 任务列表（- [ ] 事项 @责任人 截止日期）：\n\n' } },
-  aiFollowupEmail: { group: 'ai', label: '会议跟进邮件', icon: FollowupEmailIcon, aiAction: { prompt: '请根据以下会议记录生成一封专业的会议跟进邮件，包含会议要点、决议事项、待办跟进和下次会议安排：\n\n' } },
-  aiChat:      { group: 'ai', label: '自由提问', icon: ChatIcon, aiAction: { isChat: true } },
+  aiRewrite:   { group: 'ai', label: tr('AI 改写'), icon: RewriteIcon, aiAction: { prompt: tr('请改写以下文本，保持原意但使其更流畅自然：\n\n') } },
+  aiSummarize: { group: 'ai', label: tr('AI 摘要'), icon: SummarizeIcon, aiAction: { prompt: tr('请用简洁的语言总结以下文本的要点：\n\n') } },
+  aiTranslate: { group: 'ai', label: tr('AI 翻译'), icon: TranslateIcon, aiAction: { prompt: tr('请将以下文本翻译为英文（如果原文是英文则翻译为中文）：\n\n') } },
+  aiContinue:  { group: 'ai', label: tr('AI 续写'), icon: ContinueIcon, aiAction: { prompt: tr('请根据上下文自然地续写以下文本：\n\n') } },
+  aiMeetingTodos: { group: 'ai', label: tr('提取会议待办'), icon: MeetingTodoIcon, aiAction: { prompt: tr('请从以下会议记录中提取所有待办事项，按责任人分类列出，格式为 Markdown 任务列表（- [ ] 事项 @责任人 截止日期）：\n\n') } },
+  aiFollowupEmail: { group: 'ai', label: tr('会议跟进邮件'), icon: FollowupEmailIcon, aiAction: { prompt: tr('请根据以下会议记录生成一封专业的会议跟进邮件，包含会议要点、决议事项、待办跟进和下次会议安排：\n\n') } },
+  aiChat:      { group: 'ai', label: tr('自由提问'), icon: ChatIcon, aiAction: { isChat: true } },
 }
 
 const DEFAULT_TOOLBAR_ORDER = [
@@ -153,13 +154,13 @@ function runWYSIWYG(editor, before, after, placeholder, getSelected) {
   // callout — 插入 blockquote 并在首行写入 [!type] 标记
   if (before.startsWith('> [!')) {
     const type = before.match(/\[!([\w]+)\]/)?.[1] || 'note'
-    const content = sel || placeholder || '内容'
+    const content = sel || placeholder || tr('内容')
     // 用 setBlockquote 而非 toggle，确保始终创建引用块
     return c.setBlockquote().insertContent(`[!${type}] ${content}`).run()
   }
   // container (legacy)
   if (before.startsWith(':::')) {
-    return c.setBlockquote().insertContent(sel || placeholder || '内容').run()
+    return c.setBlockquote().insertContent(sel || placeholder || tr('内容')).run()
   }
   // color
   if (before.startsWith('@') && before.endsWith('{') && after === '}') {
@@ -167,7 +168,7 @@ function runWYSIWYG(editor, before, after, placeholder, getSelected) {
   }
   // wiki link
   if (before === '[[' && after === ']]') {
-    return c.insertContent('[[' + (sel || placeholder || '笔记标题') + ']]').run()
+    return c.insertContent('[[' + (sel || placeholder || tr('笔记标题')) + ']]').run()
   }
   // image/audio
   if (/^!\[.*\]\(.*\)/.test(before)) {
@@ -177,7 +178,7 @@ function runWYSIWYG(editor, before, after, placeholder, getSelected) {
   // clear format
   if (before === '__clearFormat__') return c.unsetAllMarks().clearNodes().run()
   // fallback：插入字面字符（含 markdown 修饰符），用 insertContentAt 让 tiptap-markdown 按 markdown 解析
-  return c.insertContentAt(editor.state.selection.from, before + (placeholder || '文本') + after).run()
+  return c.insertContentAt(editor.state.selection.from, before + (placeholder || tr('文本')) + after).run()
 }
 
 function execWYSIWYGCommand(editor, def) {
@@ -193,9 +194,9 @@ function execWYSIWYGCommand(editor, def) {
   switch (def.type) {
     case 'heading': return runWYSIWYG(editor, '## ', '', '', getSelected)
     case 'codeBlock': return runWYSIWYG(editor, '```', '', '', getSelected)
-    case 'wikiLink': return runWYSIWYG(editor, '[[', ']]', '笔记标题', getSelected)
+    case 'wikiLink': return runWYSIWYG(editor, '[[', ']]', tr('笔记标题'), getSelected)
     case 'colorMenu': return editor.chain().focus().setTextColor('#ef4444').run()
-    case 'calloutMenu': return runWYSIWYG(editor, '> [!note] ', '\n> ', '内容', getSelected)
+    case 'calloutMenu': return runWYSIWYG(editor, '> [!note] ', '\n> ', tr('内容'), getSelected)
   }
 }
 
@@ -220,7 +221,7 @@ const MarkdownToolbar = ({
   const insertWidget = ({ widget, instance }) => {
     const title = `${widget.name} · ${instance.name}`.replace(/[[\]]/g, '')
     if (editorMode === 'wysiwyg' && editor) {
-      if (!editor.chain().focus().insertContent([{ type: 'widgetEmbed', attrs: { reference: instance.id, title } }, { type: 'paragraph' }]).run()) throw new Error('当前位置无法插入组件，请回到正文重试')
+      if (!editor.chain().focus().insertContent([{ type: 'widgetEmbed', attrs: { reference: instance.id, title } }, { type: 'paragraph' }]).run()) throw new Error(tr('当前位置无法插入组件，请回到正文重试'))
     }
     else onInsert(`\n\n[${title}](app://widget/${encodeURIComponent(instance.id)})\n\n`, '', '')
   }
@@ -344,17 +345,17 @@ const MarkdownToolbar = ({
 
   const calloutTypes = STANDARD_CALLOUT_TYPES
   const colors = [
-    { name: 'red', label: '红色', color: '#ef4444' }, { name: 'orange', label: '橙色', color: '#f97316' },
-    { name: 'yellow', label: '黄色', color: '#eab308' }, { name: 'green', label: '绿色', color: '#22c55e' },
-    { name: 'blue', label: '蓝色', color: '#3b82f6' }, { name: 'purple', label: '紫色', color: '#a855f7' },
-    { name: 'pink', label: '粉色', color: '#ec4899' }
+    { name: 'red', label: tr('红色'), color: '#ef4444' }, { name: 'orange', label: tr('橙色'), color: '#f97316' },
+    { name: 'yellow', label: tr('黄色'), color: '#eab308' }, { name: 'green', label: tr('绿色'), color: '#22c55e' },
+    { name: 'blue', label: tr('蓝色'), color: '#3b82f6' }, { name: 'purple', label: tr('紫色'), color: '#a855f7' },
+    { name: 'pink', label: tr('粉色'), color: '#ec4899' }
   ]
 
   const handleCalloutSelect = (item) => {
-    insertText(`> [!${item.type}] `, '\n> ', '内容')
+    insertText(`> [!${item.type}] `, '\n> ', tr('内容'))
     setCalloutAnchor(null)
   }
-  const handleColorSelect = (colorName) => { insertText(`@${colorName}{`, '}', '文本'); setColorAnchor(null) }
+  const handleColorSelect = (colorName) => { insertText(`@${colorName}{`, '}', tr('文本')); setColorAnchor(null) }
   const toggleAnchor = (setAnchor) => (event) => {
     const anchor = event.currentTarget
     setAnchor((current) => (current ? null : anchor))
@@ -408,25 +409,25 @@ const MarkdownToolbar = ({
       return (
         <React.Fragment key={id}>
           <Box sx={{ display: 'inline-flex', alignItems: 'center' }}>
-            <Tooltip title="任务列表" placement="bottom">
-              <span><IconButton size="small" aria-label="任务列表" disabled={disabled} onClick={() => applyBlock(def.block)} sx={{ ...btnSx, ...activeSx, width: 28, borderTopRightRadius: 0, borderBottomRightRadius: 0 }}><TaskListIcon /></IconButton></span>
+            <Tooltip title={tr('任务列表')} placement="bottom">
+              <span><IconButton size="small" aria-label={tr('任务列表')} disabled={disabled} onClick={() => applyBlock(def.block)} sx={{ ...btnSx, ...activeSx, width: 28, borderTopRightRadius: 0, borderBottomRightRadius: 0 }}><TaskListIcon /></IconButton></span>
             </Tooltip>
-            <Tooltip title="更多任务选项" placement="bottom">
-              <span><IconButton size="small" aria-label="更多任务选项" aria-haspopup="menu" disabled={disabled} onClick={toggleAnchor(setTaskAnchor)} sx={{ ...btnSx, width: 16, ml: '-2px', borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}><DropdownIcon sx={{ fontSize: '14px !important' }} /></IconButton></span>
+            <Tooltip title={tr('更多任务选项')} placement="bottom">
+              <span><IconButton size="small" aria-label={tr('更多任务选项')} aria-haspopup="menu" disabled={disabled} onClick={toggleAnchor(setTaskAnchor)} sx={{ ...btnSx, width: 16, ml: '-2px', borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}><DropdownIcon sx={{ fontSize: '14px !important' }} /></IconButton></span>
             </Tooltip>
           </Box>
           <Menu anchorEl={taskAnchor} open={Boolean(taskAnchor)} onClose={() => setTaskAnchor(null)}>
             <MenuItem onClick={() => { setTaskAnchor(null); applyBlock(def.block) }}>
               <ListItemIcon><TaskListIcon fontSize="small" /></ListItemIcon>
-              <ListItemText primary="任务列表" secondary="勾选框，需要时再加入待办" />
+              <ListItemText primary={tr('任务列表')} secondary={tr('勾选框，需要时再加入待办')} />
             </MenuItem>
             <MenuItem onClick={() => { setTaskAnchor(null); requestTodo('single') }}>
               <ListItemIcon><EmbedTodoIcon fontSize="small" /></ListItemIcon>
-              <ListItemText primary="引用待办…" secondary="插入已有的或新建一条，两边同步" />
+              <ListItemText primary={tr('引用待办…')} secondary={tr('插入已有的或新建一条，两边同步')} />
             </MenuItem>
             <MenuItem onClick={() => { setTaskAnchor(null); requestTodo('list') }}>
               <ListItemIcon><MeetingTodoIcon fontSize="small" /></ListItemIcon>
-              <ListItemText primary="待办清单…" secondary="按这篇笔记或标签动态列出" />
+              <ListItemText primary={tr('待办清单…')} secondary={tr('按这篇笔记或标签动态列出')} />
             </MenuItem>
           </Menu>
         </React.Fragment>
@@ -458,7 +459,7 @@ const MarkdownToolbar = ({
       case 'heading':
         return (
           <React.Fragment key={id}>
-            <Tooltip title={activeHeadingLevel ? `当前：标题 ${activeHeadingLevel}` : '标题'} placement="bottom">
+            <Tooltip title={activeHeadingLevel ? tr('当前：标题 {0}', activeHeadingLevel) : tr('标题')} placement="bottom">
               <IconButton size="small" disabled={disabled} onClick={toggleAnchor(setHeadingAnchor)}
                 sx={{ ...menuBtnSx, ...(activeHeadingLevel ? activeSx : {}) }}>
                 <Box component="span" sx={{ fontSize: 13, fontWeight: 700, lineHeight: 1, fontFamily: 'inherit' }}>
@@ -469,10 +470,10 @@ const MarkdownToolbar = ({
             </Tooltip>
             <Menu anchorEl={headingAnchor} open={Boolean(headingAnchor)} onClose={() => setHeadingAnchor(null)}
               slotProps={{ paper: { sx: { borderRadius: '10px', minWidth: 120 } } }}>
-              {[{ level: 1, label: '标题 1', sx: { fontSize: '1.1rem', fontWeight: 700 } },
-                { level: 2, label: '标题 2', sx: { fontSize: '1rem', fontWeight: 600 } },
-                { level: 3, label: '标题 3', sx: { fontSize: '0.9rem', fontWeight: 600 } },
-                { level: 0, label: '正文', sx: { fontSize: '0.85rem', fontWeight: 400 } }
+              {[{ level: 1, label: tr('标题 1'), sx: { fontSize: '1.1rem', fontWeight: 700 } },
+                { level: 2, label: tr('标题 2'), sx: { fontSize: '1rem', fontWeight: 600 } },
+                { level: 3, label: tr('标题 3'), sx: { fontSize: '0.9rem', fontWeight: 600 } },
+                { level: 0, label: tr('正文'), sx: { fontSize: '0.85rem', fontWeight: 400 } }
               ].map(h => (
                 <MenuItem key={h.level} onClick={() => { applyBlock(h.level === 0 ? '' : '#'.repeat(h.level) + ' '); setHeadingAnchor(null) }}>
                   <ListItemText slotProps={{ primary: { sx: h.sx } }}>{h.label}</ListItemText>
@@ -484,8 +485,8 @@ const MarkdownToolbar = ({
       case 'codeBlock': {
         const cbActive = editorMode === 'wysiwyg' && editor?.isActive('codeBlock')
         return (
-          <Tooltip key={id} title="代码块" placement="bottom">
-            <span><IconButton size="small" disabled={disabled} onClick={() => insertText('```\n', '\n```', '代码块')}
+          <Tooltip key={id} title={tr('代码块')} placement="bottom">
+            <span><IconButton size="small" disabled={disabled} onClick={() => insertText('```\n', '\n```', tr('代码块'))}
               sx={{ ...btnSx, ...(cbActive ? activeSx : {}) }}>
               <CodeBlockIcon />
             </IconButton></span>
@@ -495,7 +496,7 @@ const MarkdownToolbar = ({
       case 'blockSelect':
         if (editorMode !== 'wysiwyg') return null
         return (
-          <Tooltip key={id} title={blockSelectActive ? '退出块多选' : '块多选'} placement="bottom">
+          <Tooltip key={id} title={blockSelectActive ? tr('退出块多选') : tr('块多选')} placement="bottom">
             <span><IconButton size="small" disabled={disabled || !editor} onClick={onToggleBlockSelect} sx={{ ...btnSx, ...(blockSelectActive ? activeSx : {}) }}>
               <BlockSelectIcon />
             </IconButton></span>
@@ -509,11 +510,11 @@ const MarkdownToolbar = ({
           onAudioInsert={(audioPath) => {
             if (editorMode === 'wysiwyg' && editor) {
               editor.chain().focus()
-                .setImage({ src: audioPath, alt: '录音' })
+                .setImage({ src: audioPath, alt: tr('录音') })
                 .createParagraphNear()
                 .run()
             } else {
-              onInsert(`![录音](${audioPath})\n`, '', '')
+              onInsert(tr('![录音]({0})\n', audioPath), '', '')
             }
           }}
           onTranscription={(text) => {
@@ -526,30 +527,30 @@ const MarkdownToolbar = ({
           sx={btnSx}
         />
       case 'embedTodo':
-        return <Tooltip key={id} title="引用待办" placement="bottom"><span><IconButton size="small" aria-label="引用待办" disabled={disabled} onClick={() => requestTodo('single')} sx={btnSx}><EmbedTodoIcon /></IconButton></span></Tooltip>
+        return <Tooltip key={id} title={tr('引用待办')} placement="bottom"><span><IconButton size="small" aria-label={tr('引用待办')} disabled={disabled} onClick={() => requestTodo('single')} sx={btnSx}><EmbedTodoIcon /></IconButton></span></Tooltip>
       case 'embedWidget':
         return (
-          <Tooltip key={id} title="插入组件" placement="bottom">
-            <span><IconButton size="small" aria-label="插入组件" disabled={disabled} onClick={() => setWidgetPickerOpen(true)} sx={btnSx}><WidgetIcon /></IconButton></span>
+          <Tooltip key={id} title={tr('插入组件')} placement="bottom">
+            <span><IconButton size="small" aria-label={tr('插入组件')} disabled={disabled} onClick={() => setWidgetPickerOpen(true)} sx={btnSx}><WidgetIcon /></IconButton></span>
           </Tooltip>
         )
       case 'embedWhiteboard':
         return (
-          <Tooltip key={id} title="嵌入画布" placement="bottom">
-            <span><IconButton size="small" aria-label="嵌入画布" disabled={disabled} onClick={() => setEmbedPickerOpen(true)} sx={btnSx}><WhiteboardIcon /></IconButton></span>
+          <Tooltip key={id} title={tr('嵌入画布')} placement="bottom">
+            <span><IconButton size="small" aria-label={tr('嵌入画布')} disabled={disabled} onClick={() => setEmbedPickerOpen(true)} sx={btnSx}><WhiteboardIcon /></IconButton></span>
           </Tooltip>
         )
       case 'wikiLink':
         return (
-          <Tooltip key={id} title="双链 [[笔记标题]]" placement="bottom">
-            <span><IconButton size="small" aria-label="双链" disabled={disabled} onClick={() => insertText('[[', ']]', '笔记标题')} sx={btnSx}>
+          <Tooltip key={id} title={tr('双链 [[笔记标题]]')} placement="bottom">
+            <span><IconButton size="small" aria-label={tr('双链')} disabled={disabled} onClick={() => insertText('[[', ']]', tr('笔记标题'))} sx={btnSx}>
               <WikiLinkIcon />
             </IconButton></span>
           </Tooltip>
         )
       case 'colorMenu':
         return (
-          <Tooltip key={id} title="彩色文本" placement="bottom">
+          <Tooltip key={id} title={tr('彩色文本')} placement="bottom">
             <span><IconButton size="small" disabled={disabled} onClick={toggleAnchor(setColorAnchor)} sx={menuBtnSx}>
               <ColorIcon /><DropdownIcon sx={{ fontSize: '14px !important', ml: -0.3 }} />
             </IconButton></span>
@@ -557,7 +558,7 @@ const MarkdownToolbar = ({
         )
       case 'calloutMenu':
         return (
-          <Tooltip key={id} title="提示框" placement="bottom">
+          <Tooltip key={id} title={tr('提示框')} placement="bottom">
             <span><IconButton size="small" disabled={disabled} onClick={toggleAnchor(setCalloutAnchor)} sx={menuBtnSx}>
               <CalloutIcon /><DropdownIcon sx={{ fontSize: '14px !important', ml: -0.3 }} />
             </IconButton></span>
@@ -565,7 +566,7 @@ const MarkdownToolbar = ({
         )
       case 'clearFormat':
         return (
-          <Tooltip key={id} title="清除格式" placement="bottom">
+          <Tooltip key={id} title={tr('清除格式')} placement="bottom">
             <span><IconButton size="small" disabled={disabled} onClick={() => {
               if (editorMode === 'wysiwyg' && editor) {
                 editor.chain().focus().unsetAllMarks().clearNodes().run()
@@ -621,9 +622,9 @@ const MarkdownToolbar = ({
       <NoteReferencePicker open={embedPickerOpen} whiteboards onClose={() => setEmbedPickerOpen(false)} onSelect={note => {
         const reference = String(note.sync_id || note.id)
         if (editorMode === 'wysiwyg' && editor) {
-          if (!editor.chain().focus().insertContent([{ type: 'whiteboardEmbed', attrs: { reference } }, { type: 'paragraph' }]).run()) throw new Error('当前位置无法插入画布，请回到正文重试')
+          if (!editor.chain().focus().insertContent([{ type: 'whiteboardEmbed', attrs: { reference } }, { type: 'paragraph' }]).run()) throw new Error(tr('当前位置无法插入画布，请回到正文重试'))
         }
-        else onInsert(`\n\n[关联画布](app://whiteboard/${encodeURIComponent(reference)})\n\n`, '', '')
+        else onInsert(tr('\n\n[关联画布](app://whiteboard/{0})\n\n', encodeURIComponent(reference)), '', '')
       }} />
       {todoPickerOpen && <TodoReferencePicker open initialKind={todoPickerKind} onClose={() => setTodoPickerOpen(false)} sourceNote={sourceNote} onSelect={todo => onInsert(`\n\n${todoEmbedSelection(todo).markdown}\n\n`, '', '')} />}
       <InstancePicker open={widgetPickerOpen} onSelectTodo={() => requestTodo('list')} onClose={() => setWidgetPickerOpen(false)} onSelect={insertWidget} />
@@ -639,7 +640,7 @@ const MarkdownToolbar = ({
           transition: 'max-width 160ms ease, margin-right 160ms ease, opacity 140ms ease, transform 160ms ease'
         }}
       >
-        <Tooltip title="更多" placement="bottom">
+        <Tooltip title={tr('更多')} placement="bottom">
           <IconButton
             size="small"
             onClick={(e) => setOverflowAnchor(e.currentTarget)}
@@ -660,9 +661,9 @@ const MarkdownToolbar = ({
             borderRadius: '10px', p: '2.5px',
           }}>
             {[
-              { value: 'edit', icon: <EditIcon sx={{ fontSize: 16 }} />, tip: '编辑模式' },
-              { value: 'preview', icon: <PreviewIcon sx={{ fontSize: 16 }} />, tip: '预览模式' },
-              { value: 'split', icon: <SplitViewIcon sx={{ fontSize: 16 }} />, tip: '分屏模式' },
+              { value: 'edit', icon: <EditIcon sx={{ fontSize: 16 }} />, tip: tr('编辑模式') },
+              { value: 'preview', icon: <PreviewIcon sx={{ fontSize: 16 }} />, tip: tr('预览模式') },
+              { value: 'split', icon: <SplitViewIcon sx={{ fontSize: 16 }} />, tip: tr('分屏模式') },
             ].map(m => {
               const isActive = viewMode === m.value
               return (

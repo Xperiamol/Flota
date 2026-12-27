@@ -1,14 +1,15 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState } from 'react'
 import { Box, ButtonBase, Chip, Collapse, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import { Memory as MemoryIcon } from '../common/AppIcons'
 
-const OP_LABELS = { add: '记住', update: '更新', delete: '忘记' }
+const OP_LABELS = { add: tr('记住'), update: tr('更新'), delete: tr('忘记') }
 
 const summarize = (changes) => {
   const first = changes[0]?.content || ''
   const head = first.length > 24 ? `${first.slice(0, 24)}…` : first
-  return changes.length > 1 ? `${head} 等 ${changes.length} 条` : head
+  return changes.length > 1 ? tr('{0} 等 {1} 条', head, changes.length) : head
 }
 
 /**
@@ -27,7 +28,7 @@ export default function MemoryUpdateNotice({ updates, onUndo, variant = 'chip' }
     try { await onUndo?.() } finally { setUndoing(false) }
   }
 
-  const label = reverted ? '已撤销记忆更新' : `记忆已更新：${summarize(changes)}`
+  const label = reverted ? tr('已撤销记忆更新') : tr('记忆已更新：{0}', summarize(changes))
   const pillSx = (theme) => ({
     height: 22, px: 1, flexShrink: 0, whiteSpace: 'nowrap', borderRadius: '7px', fontSize: 12, fontWeight: 600,
     color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.1),
@@ -47,7 +48,7 @@ export default function MemoryUpdateNotice({ updates, onUndo, variant = 'chip' }
               sx={{ height: 22, fontSize: '0.7rem', opacity: 0.75, minWidth: 0, flexShrink: 1, maxWidth: '100%' }}
             />
             {!reverted && (
-              <Chip size="small" label={undoing ? '撤销中…' : '撤销'} variant="outlined" onClick={undoing ? undefined : handleUndo} sx={{ height: 22, fontSize: '0.7rem', flexShrink: 0, whiteSpace: 'nowrap' }} />
+              <Chip size="small" label={undoing ? tr('撤销中…') : tr('撤销')} variant="outlined" onClick={undoing ? undefined : handleUndo} sx={{ height: 22, fontSize: '0.7rem', flexShrink: 0, whiteSpace: 'nowrap' }} />
             )}
           </>
         ) : (
@@ -61,7 +62,7 @@ export default function MemoryUpdateNotice({ updates, onUndo, variant = 'chip' }
             </ButtonBase>
             {!reverted && (
               <ButtonBase onClick={undoing ? undefined : handleUndo} sx={pillSx}>
-                {undoing ? '撤销中…' : '撤销'}
+                {undoing ? tr('撤销中…') : tr('撤销')}
               </ButtonBase>
             )}
           </>
@@ -71,8 +72,7 @@ export default function MemoryUpdateNotice({ updates, onUndo, variant = 'chip' }
         <Box sx={{ mt: 0.5, pl: 1 }}>
           {changes.map((change) => (
             <Typography key={`${change.op}-${change.id}`} variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.6 }}>
-              {OP_LABELS[change.op] || change.op}：{change.content}
-              {change.op === 'update' && change.previousContent ? `（原：${change.previousContent}）` : ''}
+              {OP_LABELS[change.op] || change.op}{tr('：{0}', change.content)}{change.op === 'update' && change.previousContent ? tr('（原：{0}）', change.previousContent) : ''}
             </Typography>
           ))}
         </Box>

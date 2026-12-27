@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from '../../utils/i18n';
 import { useError } from '../common/ErrorProvider';
@@ -62,7 +63,7 @@ const ProxySettings = ({ showSnackbar }) => {
       }
     } catch (error) {
       console.error('加载代理配置失败:', error);
-      showError(error, '加载代理配置失败');
+      showError(error, tr('加载代理配置失败'));
     }
   };
 

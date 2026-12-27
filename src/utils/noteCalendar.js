@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import { create } from 'zustand'
 import { parseNoteDate } from './noteDateUtils'
 import { fetchNoteActivityRange } from '../api/noteAPI'
@@ -92,7 +93,7 @@ export const moveNoteToDay = async (note, targetDate) => {
   const now = new Date()
   if (next > now) {
     if (dayKey(next) !== dayKey(now)) {
-      notifyError('不能把笔记移到未来的日子')
+      notifyError(tr('不能把笔记移到未来的日子'))
       return false
     }
     next.setTime(now.getTime())
@@ -100,11 +101,11 @@ export const moveNoteToDay = async (note, targetDate) => {
   if (dayKey(next) === dayKey(original)) return false
   const result = await setCreatedAt(note, next)
   if (!result?.success) {
-    notifyError(result?.error || '修改创建日期失败')
+    notifyError(result?.error || tr('修改创建日期失败'))
     return false
   }
-  notifyWithAction(`已把「${note.title || '未命名笔记'}」移到 ${next.getMonth() + 1} 月 ${next.getDate()} 日`, {
-    label: '撤销',
+  notifyWithAction(tr('已把「{0}」移到 {1} 月 {2} 日', note.title || tr('未命名笔记'), next.getMonth() + 1, next.getDate()), {
+    label: tr('撤销'),
     onClick: () => { setCreatedAt(note, original) },
   })
   return true

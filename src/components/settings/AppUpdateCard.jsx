@@ -1,14 +1,15 @@
+import { tr } from '../../utils/tr.mjs'
 import { Box, Button, CircularProgress, Switch, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import { Autorenew as AutorenewRounded, CheckRounded, Download as DownloadRounded, ErrorOutline, RocketLaunchRounded } from '../common/AppIcons'
 
 const statusOf = (info, managedByStore) => {
-  if (managedByStore) return { key: 'store', text: '由 Microsoft Store 自动更新', color: 'success', Icon: CheckRounded }
-  if (info.checking) return { key: 'checking', text: '正在检查更新…', color: 'primary' }
-  if (info.hasUpdate) return { key: 'update', text: `新版本 ${info.latestVersion} 已发布`, color: 'primary', Icon: RocketLaunchRounded }
+  if (managedByStore) return { key: 'store', text: tr('由 Microsoft Store 自动更新'), color: 'success', Icon: CheckRounded }
+  if (info.checking) return { key: 'checking', text: tr('正在检查更新…'), color: 'primary' }
+  if (info.hasUpdate) return { key: 'update', text: tr('新版本 {0} 已发布', info.latestVersion), color: 'primary', Icon: RocketLaunchRounded }
   if (info.error) return { key: 'error', text: info.error, color: 'warning', Icon: ErrorOutline }
-  if (info.checked) return { key: 'latest', text: '已是最新版本', color: 'success', Icon: CheckRounded }
-  return { key: 'idle', text: '还没有检查过更新', color: null, Icon: AutorenewRounded }
+  if (info.checked) return { key: 'latest', text: tr('已是最新版本'), color: 'success', Icon: CheckRounded }
+  return { key: 'idle', text: tr('还没有检查过更新'), color: null, Icon: AutorenewRounded }
 }
 
 /**
@@ -50,28 +51,24 @@ export default function AppUpdateCard({ version, info, autoCheck, onAutoCheckCha
         </Box>
         {status.key === 'store' ? (
           <Button variant="outlined" size="small" sx={{ flexShrink: 0 }}
-            onClick={() => window.electronAPI?.system?.openSystemPage?.('store-updates')}>
-            打开商店
-          </Button>
+            onClick={() => window.electronAPI?.system?.openSystemPage?.('store-updates')}>{tr('打开商店')}</Button>
         ) : status.key === 'update' ? (
           <Button variant="contained" size="small" disableElevation startIcon={<DownloadRounded />}
-            onClick={openDownload} sx={{ flexShrink: 0 }}>
-            前往下载
-          </Button>
+            onClick={openDownload} sx={{ flexShrink: 0 }}>{tr('前往下载')}</Button>
         ) : (
           <Button variant="outlined" size="small" disabled={status.key === 'checking'}
             onClick={onCheck} sx={{ flexShrink: 0 }}>
-            {status.key === 'error' ? '重试' : '检查更新'}
+            {status.key === 'error' ? tr('重试') : tr('检查更新')}
           </Button>
         )}
       </Box>
       {!managedByStore && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 1.25, borderTop: 1, borderColor: 'divider' }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>启动时自动检查更新</Typography>
+            <Typography sx={{ fontSize: 13.5, fontWeight: 500 }}>{tr('启动时自动检查更新')}</Typography>
           </Box>
           <Switch checked={autoCheck} onChange={(event) => onAutoCheckChange(event.target.checked)}
-            inputProps={{ 'aria-label': '启动时自动检查更新' }} />
+            inputProps={{ 'aria-label': tr('启动时自动检查更新') }} />
         </Box>
       )}
     </Box>

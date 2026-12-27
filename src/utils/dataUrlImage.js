@@ -1,6 +1,7 @@
 // 处理 HTML 粘贴中 <img src="data:image/...;base64,..."> 的工具：
 // 把 base64 形式的图片预先保存为本地文件，避免超长 data URL 被写入 markdown 文本
 // 后续在二次解析 / 序列化链路上被截断（出现 ERR_INVALID_URL）。
+import { tr } from './tr.mjs'
 import { imageAPI } from '../api/imageAPI'
 
 const DATA_URL_RE = /^data:([^;,]+)(?:;([^,]*))?,(.*)$/
@@ -69,14 +70,14 @@ export const replaceDataImagesInHtml = async (html) => {
       let parsed
       if (src.startsWith('blob:')) {
         const response = await fetch(src)
-        if (!response.ok) throw new Error('临时图片无法读取')
+        if (!response.ok) throw new Error(tr('临时图片无法读取'))
         const blob = await response.blob()
-        if (!blob.type.startsWith('image/')) throw new Error('临时资源不是图片')
+        if (!blob.type.startsWith('image/')) throw new Error(tr('临时资源不是图片'))
         parsed = { buffer: new Uint8Array(await blob.arrayBuffer()), mime: blob.type }
       } else parsed = dataUrlToBuffer(src)
-      if (!parsed) throw new Error('图片数据无法解析')
+      if (!parsed) throw new Error(tr('图片数据无法解析'))
       const imagePath = await imageAPI.saveFromBuffer(parsed.buffer, buildFileName(parsed.mime))
-      if (!imagePath) throw new Error('图片未保存到本地')
+      if (!imagePath) throw new Error(tr('图片未保存到本地'))
       img.setAttribute('src', imagePath)
     } catch (error) {
       console.warn('[dataUrlImage] 保存粘贴的内联图片失败:', error)

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Typography, Chip,
   TextField, IconButton, ListItemIcon, ListItemText, Checkbox,
@@ -19,7 +20,7 @@ import {
   isTodoCompleted,
   parseCompletions
 } from '../../utils/todoDisplayUtils';
-import zhCN from '../../locales/zh-CN';
+import { getMessages } from '../../utils/i18n'
 import { todoSchema, extractValidationErrors } from '../../validators/todoValidation';
 import { isImeComposing } from '../../utils/imeUtils'
 import { deleteTodosWithUndo } from '../../utils/undoableDelete'
@@ -127,7 +128,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
 
   const {
     todo: { dialog }
-  } = zhCN;
+  } = getMessages();
 
   const loadSubtasks = useCallback(async () => {
     if (!todo?.sync_id) return;
@@ -279,7 +280,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
       onClose?.();
     } catch (error) {
       console.error('删除待办失败:', error);
-      notifyError(`删除待办失败：${error.message || '未知原因'}`);
+      notifyError(tr('删除待办失败：{0}', error.message || tr('未知原因')));
     } finally {
       setActionBusy(false);
     }
@@ -314,7 +315,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
       if (error.name === 'ValidationError') {
         setErrors(extractValidationErrors(error));
       } else {
-        notifyError(error.message || '更新待办失败');
+        notifyError(error.message || tr('更新待办失败'));
       }
       return false;
     } finally {
@@ -367,9 +368,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: subtasks.length > 0 ? 1 : 0.75 }}>
             <ChecklistIcon sx={{ fontSize: 18, color: subtasks.length > 0 ? 'primary.main' : 'text.secondary' }} />
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>
-              子任务
-            </Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>{tr('子任务')}</Typography>
             {subtasks.length > 0 && (
               <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.75 }}>
                 <Typography variant="caption" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
@@ -400,9 +399,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
                   }
                 }}
               />
-              <Typography variant="caption" sx={{ display: 'block', mb: 0.5, color: 'text.disabled', fontSize: '0.68rem' }}>
-                点击复选框，或双击子任务文字快速切换状态
-              </Typography>
+              <Typography variant="caption" sx={{ display: 'block', mb: 0.5, color: 'text.disabled', fontSize: '0.68rem' }}>{tr('点击复选框，或双击子任务文字快速切换状态')}</Typography>
               <Box sx={{ maxHeight: 180, overflowY: 'auto', pr: 0.25 }}>
                 {subtasks.map(sub => (
                   <Box
@@ -452,7 +449,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
                     </Typography>
                       <IconButton
                         size="small"
-                        aria-label={`删除子任务：${sub.content}`}
+                        aria-label={tr('删除子任务：{0}', sub.content)}
                         onClick={() => handleDeleteSubtask(sub)}
                         sx={{ width: 28, height: 28, opacity: 0.45, '&:hover': { opacity: 1, color: 'error.main' } }}
                       >
@@ -466,14 +463,14 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
           <Box sx={{ display: 'flex', gap: 1, mt: subtasks.length > 0 ? 0.75 : 0 }}>
             <TextField
               size="small" fullWidth variant="outlined"
-              placeholder="添加子任务..."
+              placeholder={tr('添加子任务...')}
               value={newSubtask}
               onChange={e => setNewSubtask(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); handleAddSubtask(); } }}
               sx={{ minWidth: 0 }}
             />
             <IconButton size="small" onClick={handleAddSubtask} disabled={!newSubtask.trim()}
-              aria-label="添加子任务"
+              aria-label={tr('添加子任务')}
               sx={{ bgcolor: 'action.selected', borderRadius: '10px', width: 36, height: 36, alignSelf: 'center', flexShrink: 0 }}>
               <AddIcon fontSize="small" />
             </IconButton>
@@ -495,9 +492,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
                 <HistoryIcon sx={{ fontSize: 16, color: 'success.main', opacity: 0.7 }} />
-                <Typography variant="caption" sx={{ color: 'success.main', fontWeight: 500 }}>
-                  完成记录 ({completions.length}次)
-                </Typography>
+                <Typography variant="caption" sx={{ color: 'success.main', fontWeight: 500 }}>{tr('完成记录 ({0}次)', completions.length)}</Typography>
               </Box>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                 {recent.map(d => (
@@ -505,9 +500,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
                     sx={{ fontSize: '0.7rem', height: 22, bgcolor: 'success.main', color: '#fff', opacity: 0.82 }} />
                 ))}
                 {completions.length > 10 && (
-                  <Typography variant="caption" sx={{ color: 'text.secondary', alignSelf: 'center', ml: 0.5 }}>
-                    … 还有 {completions.length - 10} 条更早的记录
-                  </Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', alignSelf: 'center', ml: 0.5 }}>{tr('… 还有 {0} 条更早的记录', completions.length - 10)}</Typography>
                 )}
               </Box>
             </Box>
@@ -535,9 +528,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
               minWidth: 108,
               '&:hover': { borderColor: 'text.secondary', bgcolor: 'action.hover' }
             }}
-          >
-            操作
-          </Button>
+          >{tr('操作')}</Button>
           <Menu
             anchorEl={actionAnchorEl}
             open={Boolean(actionAnchorEl)}
@@ -565,10 +556,10 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
                 {completedForOperation ? <UndoIcon fontSize="small" /> : <CompleteIcon fontSize="small" />}
               </ListItemIcon>
               <ListItemText
-                primary={completedForOperation ? '取消完成' : '完成'}
+                primary={completedForOperation ? tr('取消完成') : tr('完成')}
                 secondary={futureCompletionUnavailable
-                  ? '下一周期尚未到达'
-                  : (!completedForOperation && hasIncompleteSubtasks ? '请先完成全部子任务' : undefined)}
+                  ? tr('下一周期尚未到达')
+                  : (!completedForOperation && hasIncompleteSubtasks ? tr('请先完成全部子任务') : undefined)}
                 slotProps={{
                   primary: { sx: { fontWeight: 600 } },
                   secondary: { sx: { fontSize: '0.72rem' } }
@@ -587,7 +578,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
               <ListItemIcon sx={{ color: 'inherit' }}>
                 <DeleteIcon fontSize="small" />
               </ListItemIcon>
-              <ListItemText primary="删除" slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
+              <ListItemText primary={tr('删除')} slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
             </MenuItem>
           </Menu>
         </Box>

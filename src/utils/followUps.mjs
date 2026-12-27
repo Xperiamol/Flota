@@ -1,5 +1,6 @@
 // 「待跟进」：从最近的笔记里找出写了要做、但还没建成待办的事。纯本地，不联网、不改动笔记。
 // 手机端同一套规则在 data/util/FollowUps.kt。
+import { tr } from './tr.mjs'
 import { isLockedNote } from '../../electron/utils/notePrivacy.mjs'
 import { dateKey, dayDiff, dayLabel, detectTaskHint, hasAbsoluteDate, unglueDateTime } from './taskHint.mjs'
 
@@ -175,7 +176,7 @@ export function extractFollowUps(notes, { todos = [], handled = new Set(), now =
 
 /** 转成待办时写进去的内容：原句 + 指回来源笔记的链接 */
 export function followUpToTodo(item) {
-  const title = (item.noteTitle && item.noteTitle !== '无标题' ? item.noteTitle : '来源笔记').replace(/[\\[\]\r\n]/g, ' ')
+  const title = (item.noteTitle && item.noteTitle !== '无标题' ? item.noteTitle : tr('来源笔记')).replace(/[\\[\]\r\n]/g, ' ')
   return {
     content: item.text,
     description: `[${title}](app://note/${encodeURIComponent(item.noteRef)})`,

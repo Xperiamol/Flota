@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState } from 'react';
 import { Box, Button } from '@mui/material';
 import { ArrowBack as ArrowBackIcon } from '../common/AppIcons';
@@ -30,9 +31,7 @@ const CloudSyncSettings = () => {
             size="small"
             startIcon={<ArrowBackIcon />}
             sx={{ textTransform: 'none' }}
-          >
-            返回同步总览
-          </Button>
+          >{tr('返回同步总览')}</Button>
         </Box>
       )}
 

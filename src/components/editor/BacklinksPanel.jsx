@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useMemo } from 'react'
 import { Box, Typography, ButtonBase, Stack } from '@mui/material'
 import { Link as LinkIcon } from '../common/AppIcons'
@@ -53,7 +54,7 @@ const BacklinksPanel = ({ noteTitle, currentNoteId, embedded = false }) => {
       if (!note) return
       list.push({
         id: note.id,
-        title: note.title || '(无标题)',
+        title: note.title || tr('(无标题)'),
         snippet: findContextSnippet(note.content, noteTitle),
       })
     })
@@ -77,9 +78,7 @@ const BacklinksPanel = ({ noteTitle, currentNoteId, embedded = false }) => {
     >
       <Stack direction="row" alignItems="center" spacing={0.6} sx={{ px: embedded ? 0.4 : 0, mb: 0.6 }}>
         <LinkIcon sx={{ fontSize: embedded ? 14 : 16, color: embedded ? 'text.disabled' : 'text.secondary' }} />
-        <Typography variant="caption" sx={{ color: embedded ? 'text.disabled' : 'text.secondary', fontWeight: embedded ? 800 : 600, letterSpacing: embedded ? '0.04em' : 0 }}>
-          反向链接 · {backlinks.length}
-        </Typography>
+        <Typography variant="caption" sx={{ color: embedded ? 'text.disabled' : 'text.secondary', fontWeight: embedded ? 800 : 600, letterSpacing: embedded ? '0.04em' : 0 }}>{tr('反向链接 · {0}', backlinks.length)}</Typography>
       </Stack>
       <Stack spacing={0.5}>
         {backlinks.map((bl) => (

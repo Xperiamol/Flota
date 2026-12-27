@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import { stripMarkdownToPreviewText } from './markdownTextUtils'
 import { isContentOmitted } from './noteContent'
 import { canvasPreviewText } from './whiteboardSummary'
@@ -21,7 +22,7 @@ export const getCleanPreview = (note) => {
 export const hasRealNoteTitle = (note) => Boolean(note.title && note.title !== '无标题' && note.title !== 'Untitled')
 
 /** 预览文字（最多 100 字）；skipChars 跳过开头（标题借用了正文开头时）。空正文返回 emptyText */
-export const getNotePreviewText = (note, skipChars = 0, emptyText = '空笔记') => {
+export const getNotePreviewText = (note, skipChars = 0, emptyText = tr('空笔记')) => {
   if (!note.content && !isContentOmitted(note)) return emptyText
   const cached = getCleanPreview(note)
   // 画布笔记的预览是画布里的文字，不按标题跳过开头
@@ -45,9 +46,9 @@ const borrowTitle = (text) => {
 }
 
 /** 列表里显示的标题：有标题用标题，否则借用正文开头 */
-export const getNoteDisplayTitle = (note, untitledText = '未命名笔记') => {
+export const getNoteDisplayTitle = (note, untitledText = tr('未命名笔记')) => {
   if (hasRealNoteTitle(note)) return note.title
-  if (note.note_type === 'whiteboard' && (note.content || isContentOmitted(note))) return '画布笔记'
+  if (note.note_type === 'whiteboard' && (note.content || isContentOmitted(note))) return tr('画布笔记')
   if (note.content) {
     const preview = getNotePreviewText(note, 0)
     if (preview) return borrowTitle(preview).title

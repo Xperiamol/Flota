@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import React, { useState, useEffect } from 'react';
 import {
   Box,
@@ -145,13 +146,11 @@ const ObsidianImportExport = () => {
       {/* 导入部分 */}
       <Paper elevation={0} sx={(theme) => ({ p: 2, mb: 2, bgcolor: theme.custom?.surface?.inset })}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-          <Typography variant="subtitle1" fontWeight="medium">
-            从 Obsidian 导入
-          </Typography>
+          <Typography variant="subtitle1" fontWeight="medium">{tr('从 Obsidian 导入')}</Typography>
           <IconButton 
             size="small" 
             onClick={() => setShowImportConfig(!showImportConfig)}
-            aria-label="展开导入配置"
+            aria-label={tr('展开导入配置')}
           >
             {showImportConfig ? <ExpandLessIcon /> : <ExpandMoreIcon />}
           </IconButton>
@@ -168,7 +167,7 @@ const ObsidianImportExport = () => {
                     size="small"
                   />
                 }
-                label={<Typography variant="body2">转换 WikiLinks 为标准 Markdown 链接</Typography>}
+                label={<Typography variant="body2">{tr('转换 WikiLinks 为标准 Markdown 链接')}</Typography>}
               />
               <FormControlLabel
                 control={
@@ -178,7 +177,7 @@ const ObsidianImportExport = () => {
                     size="small"
                   />
                 }
-                label={<Typography variant="body2">保留 Front-matter 元数据</Typography>}
+                label={<Typography variant="body2">{tr('保留 Front-matter 元数据')}</Typography>}
               />
             </Box>
           )}
@@ -191,21 +190,17 @@ const ObsidianImportExport = () => {
           disabled={importing}
           fullWidth
         >
-          {importing ? '导入中...' : '选择 Vault 文件夹导入'}
+          {importing ? tr('导入中...') : tr('选择 Vault 文件夹导入')}
         </Button>
 
         {importProgress && (
           <Box sx={{ mt: 2 }}>
             {importProgress.phase === 'started' && (
-              <Typography variant="body2" color="text.secondary">
-                开始导入，共 {importProgress.totalFiles} 个文件...
-              </Typography>
+              <Typography variant="body2" color="text.secondary">{tr('开始导入，共 {0} 个文件...', importProgress.totalFiles)}</Typography>
             )}
             {importProgress.phase === 'processing' && (
               <Box>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                  处理中：{importProgress.current} / {importProgress.total}
-                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{tr('处理中：{0} / {1}', importProgress.current, importProgress.total)}</Typography>
                 <LinearProgress 
                   variant="determinate" 
                   value={(importProgress.current / importProgress.total) * 100} 
@@ -213,12 +208,8 @@ const ObsidianImportExport = () => {
               </Box>
             )}
             {importProgress.phase === 'completed' && (
-              <Alert severity="success" sx={{ mt: 1 }}>
-                导入完成！成功：{importProgress.successCount} 个，失败：{importProgress.errorCount} 个
-                {importProgress.warnings && importProgress.warnings.length > 0 && (
-                  <Typography variant="caption" display="block">
-                    警告：{importProgress.warnings.length} 个
-                  </Typography>
+              <Alert severity="success" sx={{ mt: 1 }}>{tr('导入完成！成功：{0} 个，失败：{1} 个', importProgress.successCount, importProgress.errorCount)}{importProgress.warnings && importProgress.warnings.length > 0 && (
+                  <Typography variant="caption" display="block">{tr('警告：{0} 个', importProgress.warnings.length)}</Typography>
                 )}
               </Alert>
             )}
@@ -226,22 +217,18 @@ const ObsidianImportExport = () => {
         )}
 
         {importResult && !importResult.success && (
-          <Alert severity="error" sx={{ mt: 2 }}>
-            导入失败：{importResult.error}
-          </Alert>
+          <Alert severity="error" sx={{ mt: 2 }}>{tr('导入失败：{0}', importResult.error)}</Alert>
         )}
       </Paper>
 
       {/* 导出部分 */}
       <Paper elevation={0} sx={(theme) => ({ p: 2, bgcolor: theme.custom?.surface?.inset })}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-          <Typography variant="subtitle1" fontWeight="medium">
-            导出到 Obsidian
-          </Typography>
+          <Typography variant="subtitle1" fontWeight="medium">{tr('导出到 Obsidian')}</Typography>
           <IconButton 
             size="small" 
             onClick={() => setShowExportConfig(!showExportConfig)}
-            aria-label="展开导出配置"
+            aria-label={tr('展开导出配置')}
           >
             {showExportConfig ? <ExpandLessIcon /> : <ExpandMoreIcon />}
           </IconButton>
@@ -258,7 +245,7 @@ const ObsidianImportExport = () => {
                     size="small"
                   />
                 }
-                label={<Typography variant="body2">使用 Front-matter 元数据</Typography>}
+                label={<Typography variant="body2">{tr('使用 Front-matter 元数据')}</Typography>}
               />
               <FormControlLabel
                 control={
@@ -268,7 +255,7 @@ const ObsidianImportExport = () => {
                     size="small"
                   />
                 }
-                label={<Typography variant="body2">使用 WikiLinks 格式</Typography>}
+                label={<Typography variant="body2">{tr('使用 WikiLinks 格式')}</Typography>}
               />
               <FormControlLabel
                 control={
@@ -278,7 +265,7 @@ const ObsidianImportExport = () => {
                     size="small"
                   />
                 }
-                label={<Typography variant="body2">按分类创建文件夹</Typography>}
+                label={<Typography variant="body2">{tr('按分类创建文件夹')}</Typography>}
               />
               <FormControlLabel
                 control={
@@ -288,7 +275,7 @@ const ObsidianImportExport = () => {
                     size="small"
                   />
                 }
-                label={<Typography variant="body2">导出图片附件</Typography>}
+                label={<Typography variant="body2">{tr('导出图片附件')}</Typography>}
               />
               <FormControlLabel
                 control={
@@ -298,11 +285,11 @@ const ObsidianImportExport = () => {
                     size="small"
                   />
                 }
-                label={<Typography variant="body2">导出画布笔记（导出为 .excalidraw 文件）</Typography>}
+                label={<Typography variant="body2">{tr('导出画布笔记（导出为 .excalidraw 文件）')}</Typography>}
               />
               <Box sx={{ mt: 1 }}>
                 <TextField
-                  label="附件文件夹名称"
+                  label={tr('附件文件夹名称')}
                   value={exporterConfig.attachmentFolder}
                   onChange={(e) => handleConfigChange('exporter', 'attachmentFolder', e.target.value)}
                   size="small"
@@ -320,23 +307,19 @@ const ObsidianImportExport = () => {
           disabled={exporting}
           fullWidth
         >
-          {exporting ? '导出中...' : '选择文件夹导出'}
+          {exporting ? tr('导出中...') : tr('选择文件夹导出')}
         </Button>
 
         <FormControlLabel control={<Checkbox checked={gitSnapshot} onChange={e => setGitSnapshot(e.target.checked)} />}
-          label="在新子目录创建本地 Git 快照（单次提交，不上传）" />
+          label={tr('在新子目录创建本地 Git 快照（单次提交，不上传）')} />
         {exportProgress && (
           <Box sx={{ mt: 2 }}>
             {exportProgress.phase === 'started' && (
-              <Typography variant="body2" color="text.secondary">
-                开始导出，共 {exportProgress.totalNotes} 个笔记...
-              </Typography>
+              <Typography variant="body2" color="text.secondary">{tr('开始导出，共 {0} 个笔记...', exportProgress.totalNotes)}</Typography>
             )}
             {exportProgress.phase === 'processing' && (
               <Box>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                  处理中：{exportProgress.current} / {exportProgress.total}
-                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{tr('处理中：{0} / {1}', exportProgress.current, exportProgress.total)}</Typography>
                 <LinearProgress 
                   variant="determinate" 
                   value={(exportProgress.current / exportProgress.total) * 100} 
@@ -344,17 +327,13 @@ const ObsidianImportExport = () => {
               </Box>
             )}
             {exportProgress.phase === 'completed' && (
-              <Alert severity="success" sx={{ mt: 1 }}>
-                导出完成！成功：{exportProgress.successCount} 个，失败：{exportProgress.errorCount} 个
-              </Alert>
+              <Alert severity="success" sx={{ mt: 1 }}>{tr('导出完成！成功：{0} 个，失败：{1} 个', exportProgress.successCount, exportProgress.errorCount)}</Alert>
             )}
           </Box>
         )}
 
         {exportResult && !exportResult.success && (
-          <Alert severity="error" sx={{ mt: 2 }}>
-            导出失败：{exportResult.error}
-          </Alert>
+          <Alert severity="error" sx={{ mt: 2 }}>{tr('导出失败：{0}', exportResult.error)}</Alert>
         )}
       </Paper>
     </Box>

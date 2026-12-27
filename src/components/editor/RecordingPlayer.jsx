@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useTheme } from '@mui/material/styles'
 import { glassSx } from '../../styles/materials'
 import { createTodo } from '../../api/todoAPI'
@@ -20,7 +21,7 @@ export default function RecordingPlayer({ src, originalSrc, selected, editor, ge
   const [expanded, expand] = useState(false)
   const [busy, setBusy] = useState(false)
   const [menu, setMenu] = useState(false)
-  const [tab, choose] = useState('全文')
+  const [tab, choose] = useState(tr('全文'))
   const [saved, mark] = useState({})
   const groups = useMemo(() => {
     const cues = doc?.segments || []
@@ -33,10 +34,10 @@ export default function RecordingPlayer({ src, originalSrc, selected, editor, ge
   async function addTask(cue) {
     mark(prev => ({...prev,[cue.startMs]:true}))
     try {
-      await createTodo({content:cue.text,description:'原声 ' + clock(cue.startMs/1000) + '\n\n![录音](' + path + ')'})
+      await createTodo({content:cue.text,description:tr('原声 ') + clock(cue.startMs/1000) + tr('\n\n![录音](') + path + ')'})
     } catch {
       mark(prev => ({...prev,[cue.startMs]:false}))
-      report('添加待办失败')
+      report(tr('添加待办失败'))
     }
   }
   const [error, report] = useState('')
@@ -69,7 +70,7 @@ export default function RecordingPlayer({ src, originalSrc, selected, editor, ge
     playing = a
     if (start != null) { a.currentTime = start; setTime(start) }
     report('')
-    a.play().catch(e => { if (e.name !== 'AbortError') report('无法播放，请检查音频是否已同步') })
+    a.play().catch(e => { if (e.name !== 'AbortError') report(tr('无法播放，请检查音频是否已同步')) })
   }
   async function transcribe() {
     setBusy(true)
@@ -80,12 +81,12 @@ export default function RecordingPlayer({ src, originalSrc, selected, editor, ge
       const result = await api.stt.transcribe(arg)
       if (!result?.success || !result.data?.text?.trim()) throw Error()
       const detail = await api.audio.saveTranscript(path, result.data)
-      choose('全文')
+      choose(tr('全文'))
       mark({})
       setDoc(detail)
       window.dispatchEvent(new CustomEvent('flota-transcript', { detail }))
       expand(true)
-    } catch { report('转写失败，请检查语音转文字设置和本地音频') }
+    } catch { report(tr('转写失败，请检查语音转文字设置和本地音频')) }
     finally { setBusy(false) }
   }
   const insert = () => editor.chain().focus().insertContentAt(getPos() + nodeSize,
@@ -102,29 +103,29 @@ export default function RecordingPlayer({ src, originalSrc, selected, editor, ge
           a.currentTime = 1e10
         }
       }}/>
-    <button className="fl-play" aria-label={active ? '暂停' : '播放'} onClick={() => active ? audio.current.pause() : play()}>
+    <button className="fl-play" aria-label={active ? tr('暂停') : tr('播放')} onClick={() => active ? audio.current.pause() : play()}>
       {active ? <PauseRounded/> : <PlayArrowRounded/>}
     </button>
     <div className="fl-track">
-      <input aria-label="播放进度" type="range" min="0" max={length} step="0.01" value={time}
+      <input aria-label={tr('播放进度')} type="range" min="0" max={length} step="0.01" value={time}
         style={{'--progress': (length ? time / length * 100 : 0) + '%'}}
         onChange={e => { audio.current.currentTime = Number(e.target.value); setTime(Number(e.target.value)) }}/>
       <span>{clock(time)}</span><span>{length ? clock(length) : '–:––'}</span>
     </div>
     <div className="fl-more" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false) }}
       onKeyDown={e => { if (e.key === 'Escape') setMenu(false) }}>
-      <button aria-label="更多操作" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizRounded/></button>
+      <button aria-label={tr('更多操作')} aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizRounded/></button>
       {menu && <div className="fl-options" style={glassSx(material, 'popover', {radius:'md'})} onClick={() => setMenu(false)}>
-        <button onClick={() => active ? audio.current.pause() : play()}>{active ? '暂停' : '播放'}</button>
-        {local && showAudioTranscription && <button disabled={busy} onClick={transcribe}>{doc ? '重新转写' : '转为文字'}</button>}
-        {doc && <button onClick={() => navigator.clipboard.writeText(doc.text)}>复制转写文字</button>}
-        {onContextMenu && <button onClick={e => { setMenu(false); onContextMenu(e) }}>文件操作</button>}
+        <button onClick={() => active ? audio.current.pause() : play()}>{active ? tr('暂停') : tr('播放')}</button>
+        {local && showAudioTranscription && <button disabled={busy} onClick={transcribe}>{doc ? tr('重新转写') : tr('转为文字')}</button>}
+        {doc && <button onClick={() => navigator.clipboard.writeText(doc.text)}>{tr('复制转写文字')}</button>}
+        {onContextMenu && <button onClick={e => { setMenu(false); onContextMenu(e) }}>{tr('文件操作')}</button>}
       </div>}
     </div>
     {local && showAudioTranscription && <button className="fl-transcribe" disabled={busy} onClick={() => doc ? expand(!expanded) : transcribe()}>
-      <NotesRounded fontSize="small"/>{busy ? '转写中…' : doc ? expanded ? '收起转写' : '查看转写' : '转为文字'}
+      <NotesRounded fontSize="small"/>{busy ? tr('转写中…') : doc ? expanded ? tr('收起转写') : tr('查看转写') : tr('转为文字')}
     </button>}
-    <button aria-label="播放速度" style={{gridColumn:3}} onClick={() => {
+    <button aria-label={tr('播放速度')} style={{gridColumn:3}} onClick={() => {
       const rates = [1,1.25,1.5,2,0.75]
       audio.current.playbackRate = rates[(rates.indexOf(speed)+1)%rates.length]
       setSpeed(audio.current.playbackRate)
@@ -139,10 +140,10 @@ export default function RecordingPlayer({ src, originalSrc, selected, editor, ge
         <button onClick={() => play(s.startMs/1000)}
         aria-current={time*1000 >= s.startMs && time*1000 < s.endMs}>
         <span>{clock(s.startMs/1000)}</span>{s.text}</button>
-        {tab === '待办' && <button aria-label="添加待办" disabled={saved[s.startMs]} onClick={() => addTask(s)}>{saved[s.startMs] ? '✓' : '＋'}</button>}
+        {tab === '待办' && <button aria-label={tr('添加待办')} disabled={saved[s.startMs]} onClick={() => addTask(s)}>{saved[s.startMs] ? '✓' : '＋'}</button>}
       </div>) : doc.text}
-      <button onClick={() => navigator.clipboard.writeText(doc.text)}>复制</button>
-      {editor && <button onClick={insert}>插入正文</button>}
+      <button onClick={() => navigator.clipboard.writeText(doc.text)}>{tr('复制')}</button>
+      {editor && <button onClick={insert}>{tr('插入正文')}</button>}
     </div>}
   </div>
 }

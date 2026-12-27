@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Box,
@@ -45,7 +46,7 @@ import SegmentedControl from './SegmentedControl'
 
 const ExternalWhiteboardView = lazy(() => import('./ExternalWhiteboardView'))
 
-const FORMAT_LABELS = { markdown: 'Markdown', text: '纯文本', whiteboard: 'Excalidraw 白板' }
+const FORMAT_LABELS = { markdown: 'Markdown', text: tr('纯文本'), whiteboard: tr('Excalidraw 白板') }
 const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent)
 const MOD = isMac ? '⌘' : 'Ctrl+'
 
@@ -65,11 +66,11 @@ const sceneSignature = (elements = [], appState = {}) => {
 }
 
 const captureBoard = board => {
-  if (!board) throw new Error('白板尚未加载完成')
+  if (!board) throw new Error(tr('白板尚未加载完成'))
   const elements = board.getSceneElements()
   const usedFiles = new Set(elements.map(el => el.fileId).filter(Boolean))
   const allFiles = board.getFiles() || {}
-  if ([...usedFiles].some(id => !allFiles[id]?.dataURL)) throw new Error('白板图片尚未加载完成，请稍后保存')
+  if ([...usedFiles].some(id => !allFiles[id]?.dataURL)) throw new Error(tr('白板图片尚未加载完成，请稍后保存'))
   return {
     elements,
     appState: { viewBackgroundColor: board.getAppState().viewBackgroundColor },
@@ -129,7 +130,7 @@ export default function ExternalFileWindow({ filePath }) {
     setLoadError('')
     try {
       const result = await api()?.read?.(filePath)
-      if (!result?.success) throw new Error(result?.error || '无法读取文件')
+      if (!result?.success) throw new Error(result?.error || tr('无法读取文件'))
       const data = result.data
       const recovered = data.draft?.format === data.format ? data.draft : null
       setFile(recovered?.scene ? { ...data, whiteboard: recovered.scene } : data)
@@ -144,13 +145,13 @@ export default function ExternalFileWindow({ filePath }) {
       revisionRef.current = recovered?.baseRevision || data.revision
       draftTokenRef.current = recovered?.token || null
       dirtyRef.current = Boolean(recovered)
-      if (data.draftError) showError?.(new Error(data.draftError), '恢复草稿已损坏')
+      if (data.draftError) showError?.(new Error(data.draftError), tr('恢复草稿已损坏'))
       if (recovered) {
         if (data.writable) setMode('edit')
-        showSuccess?.('已恢复上次未保存的修改，原文件未被覆盖')
+        showSuccess?.(tr('已恢复上次未保存的修改，原文件未被覆盖'))
       }
     } catch (error) {
-      setLoadError(error.message || '无法读取文件')
+      setLoadError(error.message || tr('无法读取文件'))
     } finally {
       setLoading(false)
     }
@@ -202,10 +203,10 @@ export default function ExternalFileWindow({ filePath }) {
       draftTokenRef.current = token
       draftWriteRef.current = draftWriteRef.current.catch(() => {}).then(async () => {
         const result = await api().stageDraft(filePath, payload)
-        if (!result?.success) throw new Error(result?.error || '恢复草稿暂存失败')
+        if (!result?.success) throw new Error(result?.error || tr('恢复草稿暂存失败'))
       })
-      draftWriteRef.current.catch(error => showError?.(error, '恢复草稿暂存失败，请手动保存'))
-    } catch (error) { showError?.(error, '恢复草稿暂存失败，请手动保存') }
+      draftWriteRef.current.catch(error => showError?.(error, tr('恢复草稿暂存失败，请手动保存')))
+    } catch (error) { showError?.(error, tr('恢复草稿暂存失败，请手动保存')) }
   }
   const scheduleCheckpoint = useCallback(() => {
     if (!draftTimerRef.current) draftTimerRef.current = setTimeout(() => checkpointRef.current?.(), 750)
@@ -217,7 +218,7 @@ export default function ExternalFileWindow({ filePath }) {
     await draftWriteRef.current.catch(() => {})
     if (token && api()?.clearDraft) {
       const result = await api().clearDraft(filePath, token)
-      if (!result?.success) throw new Error(result?.error || '恢复草稿清理失败')
+      if (!result?.success) throw new Error(result?.error || tr('恢复草稿清理失败'))
       if (draftTokenRef.current === token) draftTokenRef.current = null
     }
   }, [filePath])
@@ -241,7 +242,7 @@ export default function ExternalFileWindow({ filePath }) {
           } else {
             result = await api()?.write?.(filePath, text, options)
           }
-          if (!result?.success) throw new Error(result?.error || '保存失败')
+          if (!result?.success) throw new Error(result?.error || tr('保存失败'))
           if (result.data.conflict) {
             setConflict(result.data)
             return false
@@ -261,11 +262,11 @@ export default function ExternalFileWindow({ filePath }) {
             setSavedText(text)
           }
           if (!dirtyRef.current) await clearCheckpoint()
-          if (result.data.convertedFrom) showSuccess?.(`已保存，编码从 ${result.data.convertedFrom} 转为 UTF-8`)
+          if (result.data.convertedFrom) showSuccess?.(tr('已保存，编码从 {0} 转为 UTF-8', result.data.convertedFrom))
         } while (dirtyRef.current)
         return true
       } catch (error) {
-        showError?.(error, '保存失败')
+        showError?.(error, tr('保存失败'))
         return false
       }
     })()
@@ -280,10 +281,10 @@ export default function ExternalFileWindow({ filePath }) {
   // 外部文件保留手动保存语义。退出必须等待在途保存，未保存时显示原有确认框。
   useEffect(() => registerEditorSaver(async ({ reason } = {}) => {
     const pending = savePromiseRef.current
-    if (pending && !await pending) throw new Error('外部文件保存失败，窗口已保留')
+    if (pending && !await pending) throw new Error(tr('外部文件保存失败，窗口已保留'))
     if (reason !== 'sync' && dirtyRef.current && !allowCloseRef.current) {
       setConfirmClose(true)
-      throw new Error('外部文件有未保存修改，请先保存或选择不保存')
+      throw new Error(tr('外部文件有未保存修改，请先保存或选择不保存'))
     }
   }), [])
 
@@ -294,13 +295,13 @@ export default function ExternalFileWindow({ filePath }) {
       await clearCheckpoint()
       allowCloseRef.current = true
       await closeWindow()
-    } catch (error) { allowCloseRef.current = false; showError?.(error, '关闭失败，窗口已保留') }
+    } catch (error) { allowCloseRef.current = false; showError?.(error, tr('关闭失败，窗口已保留')) }
   }, [closeWindow, clearCheckpoint, showError])
 
   const copyText = useCallback(async (text) => {
     const result = await api()?.copyText?.(text)
     if (result?.success) return true
-    showError?.(new Error(result?.error || '复制失败'), '复制失败')
+    showError?.(new Error(result?.error || tr('复制失败')), tr('复制失败'))
     return false
   }, [showError])
 
@@ -347,10 +348,10 @@ export default function ExternalFileWindow({ filePath }) {
       payload.created_at = file.frontMatterCreated || (file.createdAt > 0 ? new Date(file.createdAt).toISOString() : undefined)
       payload.updated_at = file.modifiedAt > 0 ? new Date(file.modifiedAt).toISOString() : undefined
       const result = await window.electronAPI?.notes?.create?.(payload)
-      if (!result?.success) throw new Error(result?.error || '导入失败')
+      if (!result?.success) throw new Error(result?.error || tr('导入失败'))
       await api()?.showNote?.(result.data.id)
     } catch (error) {
-      showError?.(error, '导入失败')
+      showError?.(error, tr('导入失败'))
     } finally {
       setImporting(false)
     }
@@ -401,7 +402,7 @@ export default function ExternalFileWindow({ filePath }) {
   const pasteIntoEditor = async () => {
     const result = await api()?.readClipboard?.()
     if (!result?.success) {
-      showError?.(new Error(result?.error || '无法读取剪贴板'), '粘贴失败')
+      showError?.(new Error(result?.error || tr('无法读取剪贴板')), tr('粘贴失败'))
       return
     }
     textareaRef.current?.focus()
@@ -424,33 +425,33 @@ export default function ExternalFileWindow({ filePath }) {
     if (!menu || !file) return []
     const hasSelection = Boolean(menu.selection)
     const fileItems = [
-      { key: 'copy-all', label: '复制全文', icon: <ContentCopy fontSize="small" />, onClick: copyAll },
-      { key: 'copy-path', label: '复制文件路径', icon: <Link fontSize="small" />, onClick: () => copyText(filePath) },
+      { key: 'copy-all', label: tr('复制全文'), icon: <ContentCopy fontSize="small" />, onClick: copyAll },
+      { key: 'copy-path', label: tr('复制文件路径'), icon: <Link fontSize="small" />, onClick: () => copyText(filePath) },
       { key: 'd-file', divider: true },
-      { key: 'reveal', label: isMac ? '在访达中显示' : '在文件夹中显示', icon: <FolderOpenRounded fontSize="small" />, onClick: reveal },
-      { key: 'import', label: '导入为笔记', icon: <NoteAdd fontSize="small" />, onClick: importAsNote },
+      { key: 'reveal', label: isMac ? tr('在访达中显示') : tr('在文件夹中显示'), icon: <FolderOpenRounded fontSize="small" />, onClick: reveal },
+      { key: 'import', label: tr('导入为笔记'), icon: <NoteAdd fontSize="small" />, onClick: importAsNote },
     ]
     if (mode === 'edit') {
       return [
-        { key: 'undo', label: '撤销', icon: <UndoRounded fontSize="small" />, onClick: () => editCommand('undo') },
-        { key: 'redo', label: '重做', icon: <RedoRounded fontSize="small" />, onClick: () => editCommand('redo') },
+        { key: 'undo', label: tr('撤销'), icon: <UndoRounded fontSize="small" />, onClick: () => editCommand('undo') },
+        { key: 'redo', label: tr('重做'), icon: <RedoRounded fontSize="small" />, onClick: () => editCommand('redo') },
         { key: 'd1', divider: true },
-        { key: 'cut', label: '剪切', icon: <ContentCutRounded fontSize="small" />, disabled: !hasSelection, onClick: () => editCommand('cut') },
-        { key: 'copy', label: '复制', icon: <ContentCopy fontSize="small" />, disabled: !hasSelection, onClick: () => copyText(menu.selection) },
-        { key: 'paste', label: '粘贴', icon: <ContentPaste fontSize="small" />, onClick: pasteIntoEditor },
-        { key: 'select-all', label: '全选', icon: <SelectAll fontSize="small" />, onClick: () => editCommand('selectAll') },
+        { key: 'cut', label: tr('剪切'), icon: <ContentCutRounded fontSize="small" />, disabled: !hasSelection, onClick: () => editCommand('cut') },
+        { key: 'copy', label: tr('复制'), icon: <ContentCopy fontSize="small" />, disabled: !hasSelection, onClick: () => copyText(menu.selection) },
+        { key: 'paste', label: tr('粘贴'), icon: <ContentPaste fontSize="small" />, onClick: pasteIntoEditor },
+        { key: 'select-all', label: tr('全选'), icon: <SelectAll fontSize="small" />, onClick: () => editCommand('selectAll') },
         { key: 'd2', divider: true },
-        { key: 'save', label: `保存（${MOD}S）`, icon: <SaveRounded fontSize="small" />, disabled: !dirty, onClick: () => save() },
-        { key: 'preview', label: '切换到预览', icon: <Visibility fontSize="small" />, onClick: () => switchMode('preview') },
+        { key: 'save', label: tr('保存（{0}S）', MOD), icon: <SaveRounded fontSize="small" />, disabled: !dirty, onClick: () => save() },
+        { key: 'preview', label: tr('切换到预览'), icon: <Visibility fontSize="small" />, onClick: () => switchMode('preview') },
         { key: 'd3', divider: true },
         ...fileItems,
       ]
     }
     return [
-      { key: 'copy', label: '复制', icon: <ContentCopy fontSize="small" />, disabled: !hasSelection, onClick: () => copyText(menu.selection) },
+      { key: 'copy', label: tr('复制'), icon: <ContentCopy fontSize="small" />, disabled: !hasSelection, onClick: () => copyText(menu.selection) },
       {
         key: 'select-all',
-        label: '全选',
+        label: tr('全选'),
         icon: <SelectAll fontSize="small" />,
         onClick: () => {
           const target = document.getElementById('external-file-content')
@@ -463,19 +464,19 @@ export default function ExternalFileWindow({ filePath }) {
         }
       },
       { key: 'd1', divider: true },
-      { key: 'edit', label: `编辑（${MOD}E）`, icon: <Edit fontSize="small" />, disabled: !file.writable, onClick: () => switchMode('edit') },
-      { key: 'reload', label: '重新载入', icon: <Refresh fontSize="small" />, onClick: load },
+      { key: 'edit', label: tr('编辑（{0}E）', MOD), icon: <Edit fontSize="small" />, disabled: !file.writable, onClick: () => switchMode('edit') },
+      { key: 'reload', label: tr('重新载入'), icon: <Refresh fontSize="small" />, onClick: load },
       { key: 'd2', divider: true },
       ...fileItems,
     ]
   }, [copyAll, copyText, dirty, file, filePath, importAsNote, load, menu, mode, reveal, save, switchMode])
 
   const moreItems = [
-    { key: 'copy-path', label: '复制文件路径', icon: <Link fontSize="small" />, onClick: () => copyText(filePath) },
-    { key: 'reveal', label: isMac ? '在访达中显示' : '在文件夹中显示', icon: <FolderOpenRounded fontSize="small" />, onClick: reveal },
-    { key: 'reload', label: '重新载入', icon: <Refresh fontSize="small" />, disabled: dirty, onClick: load },
+    { key: 'copy-path', label: tr('复制文件路径'), icon: <Link fontSize="small" />, onClick: () => copyText(filePath) },
+    { key: 'reveal', label: isMac ? tr('在访达中显示') : tr('在文件夹中显示'), icon: <FolderOpenRounded fontSize="small" />, onClick: reveal },
+    { key: 'reload', label: tr('重新载入'), icon: <Refresh fontSize="small" />, disabled: dirty, onClick: load },
     { key: 'd1', divider: true },
-    { key: 'import', label: '导入为笔记', icon: <NoteAdd fontSize="small" />, disabled: !file || importing, onClick: importAsNote },
+    { key: 'import', label: tr('导入为笔记'), icon: <NoteAdd fontSize="small" />, disabled: !file || importing, onClick: importAsNote },
   ]
 
   const iconButtonSx = { width: 30, height: 30, borderRadius: '9px', color: 'text.secondary' }
@@ -487,7 +488,7 @@ export default function ExternalFileWindow({ filePath }) {
           <Stack spacing={1.25} alignItems="center">
             <CircularProgress size={26} />
             {/\.(docx?|wps|wpt|xlsx?|et|pptx?|dps|pdf|epub|odt|odp|ods|rtf|mht|mhtml)$/i.test(filePath) && (
-              <Typography variant="body2" color="text.secondary">正在解析文档…</Typography>
+              <Typography variant="body2" color="text.secondary">{tr('正在解析文档…')}</Typography>
             )}
           </Stack>
         </Box>
@@ -497,9 +498,9 @@ export default function ExternalFileWindow({ filePath }) {
       return (
         <Box sx={{ flex: 1, display: 'grid', placeItems: 'center', p: 4 }}>
           <Stack spacing={1.5} alignItems="center">
-            <Typography sx={{ fontWeight: 600 }}>无法打开这个文件</Typography>
+            <Typography sx={{ fontWeight: 600 }}>{tr('无法打开这个文件')}</Typography>
             <Typography variant="body2" color="text.secondary">{loadError}</Typography>
-            <Button size="small" variant="outlined" onClick={load} sx={{ borderRadius: '9px' }}>重试</Button>
+            <Button size="small" variant="outlined" onClick={load} sx={{ borderRadius: '9px' }}>{tr('重试')}</Button>
           </Stack>
         </Box>
       )
@@ -586,11 +587,11 @@ export default function ExternalFileWindow({ filePath }) {
   const isDocument = file?.format === 'document'
   const statusParts = file ? [
     isDocument ? file.sourceLabel : (FORMAT_LABELS[file.format] || file.format),
-    !isBoard ? `${countChars(draft).toLocaleString()} 字` : null,
+    !isBoard ? tr('{0} 字', countChars(draft).toLocaleString()) : null,
     formatSize(file.size),
     file.encoding && !String(file.encoding).startsWith('UTF-8') ? file.encoding : null,
-    file.missingImages > 0 && mode === 'preview' ? `${file.missingImages} 张图片未找到` : null,
-    file.skippedImages > 0 ? `${file.skippedImages} 张图片过大未显示` : null,
+    file.missingImages > 0 && mode === 'preview' ? tr('{0} 张图片未找到', file.missingImages) : null,
+    file.skippedImages > 0 ? tr('{0} 张图片过大未显示', file.skippedImages) : null,
   ].filter(Boolean) : []
 
   return (
@@ -616,12 +617,12 @@ export default function ExternalFileWindow({ filePath }) {
             {fileName}
           </Typography>
           {dirty && (
-            <Tooltip title="有未保存的修改">
+            <Tooltip title={tr('有未保存的修改')}>
               <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: 'text.secondary', flexShrink: 0, WebkitAppRegion: 'no-drag' }} />
             </Tooltip>
           )}
           {file && !file.writable && (
-            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', flexShrink: 0 }}>{isDocument ? '仅预览' : '只读'}</Typography>
+            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', flexShrink: 0 }}>{isDocument ? tr('仅预览') : tr('只读')}</Typography>
           )}
         </Box>
 
@@ -636,12 +637,12 @@ export default function ExternalFileWindow({ filePath }) {
               startIcon={saving ? <CircularProgress size={13} color="inherit" /> : <SaveRounded sx={{ fontSize: '16px !important' }} />}
               sx={{ height: 30, px: 1.25, borderRadius: '9px', fontSize: 12.5, fontWeight: 600, textTransform: 'none', mr: 0.5 }}
             >
-              {dirty ? '保存' : '已保存'}
+              {dirty ? tr('保存') : tr('已保存')}
             </Button>
           )}
 
           {!isBoard && (
-            <Tooltip title={copied ? '已复制' : '复制全文'}>
+            <Tooltip title={copied ? tr('已复制') : tr('复制全文')}>
               <span>
                 <IconButton size="small" disabled={!file} onClick={copyAll} sx={iconButtonSx}>
                   {copied ? <Check sx={{ fontSize: 17, color: 'success.main' }} /> : <ContentCopy sx={{ fontSize: 16 }} />}
@@ -650,21 +651,21 @@ export default function ExternalFileWindow({ filePath }) {
             </Tooltip>
           )}
 
-          <Tooltip title={file && !file.writable ? (isDocument ? `${file.sourceLabel}只能预览，导入为笔记后可以编辑` : '文件是只读的，无法编辑') : ''}>
+          <Tooltip title={file && !file.writable ? (isDocument ? tr('{0}只能预览，导入为笔记后可以编辑', file.sourceLabel) : tr('文件是只读的，无法编辑')) : ''}>
             <span>
               <SegmentedControl
-                ariaLabel="查看方式"
+                ariaLabel={tr('查看方式')}
                 value={mode}
                 onChange={switchMode}
                 options={[
-                  { value: 'preview', label: '预览', icon: Visibility, disabled: !file },
-                  { value: 'edit', label: '编辑', icon: Edit, disabled: !file || !file.writable },
+                  { value: 'preview', label: tr('预览'), icon: Visibility, disabled: !file },
+                  { value: 'edit', label: tr('编辑'), icon: Edit, disabled: !file || !file.writable },
                 ]}
               />
             </span>
           </Tooltip>
 
-          <Tooltip title="更多">
+          <Tooltip title={tr('更多')}>
             <IconButton size="small" onClick={(event) => setMenu({ el: event.currentTarget, more: true })} sx={iconButtonSx}>
               <MoreHoriz sx={{ fontSize: 18 }} />
             </IconButton>
@@ -673,9 +674,9 @@ export default function ExternalFileWindow({ filePath }) {
           {!isMac && (
             <Box sx={{ display: 'flex', alignSelf: 'stretch', ml: 0.5 }}>
               {[
-                { label: '最小化', Icon: HorizontalRule, onClick: () => window.electronAPI?.window?.minimize?.() },
-                { label: '最大化', Icon: WebAsset, onClick: () => window.electronAPI?.window?.maximize?.() },
-                { label: '关闭', Icon: Close, onClick: closeWindow, danger: true },
+                { label: tr('最小化'), Icon: HorizontalRule, onClick: () => window.electronAPI?.window?.minimize?.() },
+                { label: tr('最大化'), Icon: WebAsset, onClick: () => window.electronAPI?.window?.maximize?.() },
+                { label: tr('关闭'), Icon: Close, onClick: closeWindow, danger: true },
               ].map(({ label, Icon, onClick, danger }) => (
                 <Box
                   key={label}
@@ -738,29 +739,27 @@ export default function ExternalFileWindow({ filePath }) {
 
       {/* 文件在外部被修改过 */}
       <Dialog open={Boolean(conflict)} onClose={() => setConflict(null)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>文件已在外部被修改</DialogTitle>
+        <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>{tr('文件已在外部被修改')}</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary">
-            打开之后，「{fileName}」被其他程序改过了。覆盖会丢掉那些改动；重新载入会丢掉你在这里的修改。
-          </Typography>
+          <Typography variant="body2" color="text.secondary">{tr('打开之后，「{0}」被其他程序改过了。覆盖会丢掉那些改动；重新载入会丢掉你在这里的修改。', fileName)}</Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setConflict(null)} color="inherit">取消</Button>
-          <Button onClick={() => { setConflict(null); load() }} color="inherit">重新载入</Button>
-          <Button variant="contained" disableElevation onClick={() => { setConflict(null); save({ force: true }) }}>覆盖</Button>
+          <Button onClick={() => setConflict(null)} color="inherit">{tr('取消')}</Button>
+          <Button onClick={() => { setConflict(null); load() }} color="inherit">{tr('重新载入')}</Button>
+          <Button variant="contained" disableElevation onClick={() => { setConflict(null); save({ force: true }) }}>{tr('覆盖')}</Button>
         </DialogActions>
       </Dialog>
 
       {/* 关闭时有未保存的修改 */}
       <Dialog open={confirmClose} onClose={() => setConfirmClose(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>保存对「{fileName}」的修改吗？</DialogTitle>
+        <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>{tr('保存对「{0}」的修改吗？', fileName)}</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary">不保存的话，修改会丢失。</Typography>
+          <Typography variant="body2" color="text.secondary">{tr('不保存的话，修改会丢失。')}</Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button disabled={saving} onClick={closeWithoutGuard} color="inherit">不保存</Button>
+          <Button disabled={saving} onClick={closeWithoutGuard} color="inherit">{tr('不保存')}</Button>
           <Box sx={{ flex: 1 }} />
-          <Button onClick={() => setConfirmClose(false)} color="inherit">取消</Button>
+          <Button onClick={() => setConfirmClose(false)} color="inherit">{tr('取消')}</Button>
           <Button
             variant="contained"
             disableElevation
@@ -769,9 +768,7 @@ export default function ExternalFileWindow({ filePath }) {
               setConfirmClose(false)
               if (await save()) closeWithoutGuard()
             }}
-          >
-            保存
-          </Button>
+          >{tr('保存')}</Button>
         </DialogActions>
       </Dialog>
     </Box>

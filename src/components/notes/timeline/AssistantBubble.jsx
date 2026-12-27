@@ -1,3 +1,4 @@
+import { tr } from '../../../utils/tr.mjs'
 import { useEffect, useRef, useState } from 'react'
 import { Box, Button, ButtonBase, Stack, Typography, alpha } from '@mui/material'
 import { keyframes } from '@mui/system'
@@ -71,7 +72,7 @@ export default function AssistantBubble({ items, glassCard, clock, actions }) {
 }
 
 function Hint({ item, clock, actions }) {
-  const heading = item.kind === 'due' ? '今天要处理的' : item.kind === 'week' ? '上周小结' : null
+  const heading = item.kind === 'due' ? tr('今天要处理的') : item.kind === 'week' ? tr('上周小结') : null
   const canDismiss = item.kind === 'reply' || item.kind === 'week' || item.kind === 'due'
   const [menu, setMenu] = useState(null)
   const press = useRef(null)
@@ -172,11 +173,11 @@ function Hint({ item, clock, actions }) {
               <Typography sx={labelSx}>{clock}</Typography>
             </Stack>
           )}
-          {item.kind === 'followup' && <Typography sx={{ ...labelSx, lineHeight: '22px' }}>{item.entries.length} 件事可以记成待办</Typography>}
+          {item.kind === 'followup' && <Typography sx={{ ...labelSx, lineHeight: '22px' }}>{tr('{0} 件事可以记成待办', item.entries.length)}</Typography>}
           {item.kind === 'reply' && <Typography sx={{ ...textSx, whiteSpace: 'pre-wrap' }}>{item.text}</Typography>}
 
           {item.kind === 'pending' && (
-            <Stack role="status" aria-label="Flota 正在输入" direction="row" spacing={0.5} sx={{ py: 0.75 }}>
+            <Stack role="status" aria-label={tr('Flota 正在输入')} direction="row" spacing={0.5} sx={{ py: 0.75 }}>
               {[0, 1, 2].map((index) => (
                 <Box key={index} sx={{
                   width: 4, height: 4, borderRadius: '50%', bgcolor: 'text.secondary',
@@ -188,16 +189,16 @@ function Hint({ item, clock, actions }) {
 
           {item.kind === 'invite' && (
             <>
-              <Typography sx={textSx}>要我在你记下东西后回一句吗？会用你配置的 AI，只发送刚记的那一条。</Typography>
+              <Typography sx={textSx}>{tr('要我在你记下东西后回一句吗？会用你配置的 AI，只发送刚记的那一条。')}</Typography>
               <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
-                <Button sx={actionSx} onClick={actions.enableReply}>开启</Button>
-                <Button sx={quietActionSx} color="inherit" onClick={actions.declineReply}>不用了</Button>
+                <Button sx={actionSx} onClick={actions.enableReply}>{tr('开启')}</Button>
+                <Button sx={quietActionSx} color="inherit" onClick={actions.declineReply}>{tr('不用了')}</Button>
               </Stack>
             </>
           )}
         </Box>
         {canDismiss && (
-          <PanelIconButton sx={dismissSx} title="关闭消息" size="sm" onClick={() => actions.dismiss(item)}><Close /></PanelIconButton>
+          <PanelIconButton sx={dismissSx} title={tr('关闭消息')} size="sm" onClick={() => actions.dismiss(item)}><Close /></PanelIconButton>
         )}
       </Box>
       {item.kind === 'followup' && item.entries.map((entry) => {
@@ -215,42 +216,42 @@ function Hint({ item, clock, actions }) {
               </Box>
               <Typography sx={textSx}>{entry.text}{entry.label && <Box component="span" sx={{ ...labelSx, ml: 0.75 }}>{entry.label}</Box>}</Typography>
             </ButtonBase>
-            <PanelIconButton sx={dismissSx} title="忽略这件事" size="sm" disabled={checked} onClick={() => actions.ignore(entry, item)}><Close /></PanelIconButton>
+            <PanelIconButton sx={dismissSx} title={tr('忽略这件事')} size="sm" disabled={checked} onClick={() => actions.ignore(entry, item)}><Close /></PanelIconButton>
           </Box>
         )
       })}
       {item.kind === 'due' && item.entries.map((todo) => (
         <Box key={todo.id} sx={{ ...gridSx, mt: 0.75 }}>
-          <PanelIconButton title="完成" size="sm" onClick={() => { setCheering(true); actions.complete(todo.id, item) }}>
+          <PanelIconButton title={tr('完成')} size="sm" onClick={() => { setCheering(true); actions.complete(todo.id, item) }}>
             <RadioButtonUnchecked />
           </PanelIconButton>
           <Box>
-            <Typography sx={textSx}>{todo.content || todo.title || '未命名待办'}</Typography>
+            <Typography sx={textSx}>{todo.content || todo.title || tr('未命名待办')}</Typography>
             <Typography sx={{ ...labelSx, color: dueTone(todo) }}>{shortDueLabel(todo)}</Typography>
           </Box>
           {(!todo.repeat_type || todo.repeat_type === 'none') && (
-            <Button sx={quietActionSx} onClick={() => actions.postpone(todo, item)}>推到明天</Button>
+            <Button sx={quietActionSx} onClick={() => actions.postpone(todo, item)}>{tr('推到明天')}</Button>
           )}
         </Box>
       ))}
       {item.kind === 'week' && (
         <Box sx={{ ml: '30px', mt: 0.5 }}>
-          <Typography sx={textSx}>{[item.written > 0 && `记了 ${item.written} 条笔记`, item.done > 0 && `办完 ${item.done} 件待办`].filter(Boolean).join('，')}</Typography>
+          <Typography sx={textSx}>{[item.written > 0 && tr('记了 {0} 条笔记', item.written), item.done > 0 && tr('办完 {0} 件待办', item.done)].filter(Boolean).join(tr('，'))}</Typography>
           {item.titles.map((title, index) => <Typography key={index} sx={labelSx} noWrap>✓ {title}</Typography>)}
         </Box>
       )}
-      {item.more > 0 && <Typography sx={{ ...labelSx, ml: '30px' }}>还有 {item.more} 件</Typography>}
+      {item.more > 0 && <Typography sx={{ ...labelSx, ml: '30px' }}>{tr('还有 {0} 件', item.more)}</Typography>}
       {actions.notice(item) && (
         <Stack direction="row" spacing={1} alignItems="center" sx={{ ml: '30px', mt: 0.5 }}>
-          <Typography sx={labelSx}>这类提示已调少</Typography>
-          <Button sx={actionSx} onClick={setPace('normal', '已恢复正常')}>恢复</Button>
+          <Typography sx={labelSx}>{tr('这类提示已调少')}</Typography>
+          <Button sx={actionSx} onClick={setPace('normal', tr('已恢复正常'))}>{tr('恢复')}</Button>
         </Stack>
       )}
       <AppContextMenu anchor={menu} onClose={() => setMenu(null)} items={[
-        less ? { label: '恢复正常', onClick: setPace('normal', '已恢复正常') }
-          : { label: '少来一点', onClick: setPace('less', '已调少') },
-        { label: '关闭这类提示', onClick: setPace('off', '已关闭这类提示') },
-        { label: '今天先收起', onClick: setPace('today', '今天已收起'), hidden: item.kind !== 'due' && item.kind !== 'followup' },
+        less ? { label: tr('恢复正常'), onClick: setPace('normal', tr('已恢复正常')) }
+          : { label: tr('少来一点'), onClick: setPace('less', tr('已调少')) },
+        { label: tr('关闭这类提示'), onClick: setPace('off', tr('已关闭这类提示')) },
+        { label: tr('今天先收起'), onClick: setPace('today', tr('今天已收起')), hidden: item.kind !== 'due' && item.kind !== 'followup' },
       ]} />
       {shine && <Box aria-hidden onAnimationEnd={() => setShine(false)} sx={{
         pointerEvents: 'none', position: 'absolute', inset: '8px 0 0 30px', zIndex: -1,

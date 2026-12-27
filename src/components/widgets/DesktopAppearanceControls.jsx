@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { useEffect, useRef, useState } from 'react'
 import { Box, IconButton, Popover, Slider, Switch, Tooltip, Typography } from '@mui/material'
 import { DragIndicator, Tune } from '../common/AppIcons'
@@ -22,40 +23,40 @@ export function DesktopAppearanceFields({ appearance, onPreview, dense = false }
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: dense ? 0.5 : 1 }}>
       <Box sx={row}>
-        <Typography sx={{ ...label, width: 64, flexShrink: 0 }}>不透明度</Typography>
+        <Typography sx={{ ...label, width: 64, flexShrink: 0 }}>{tr('不透明度')}</Typography>
         <Slider size="small" min={0.15} max={1} step={0.01} value={local.opacity}
           onChange={(_e, value) => preview({ opacity: value })}
           onChangeCommitted={(_e, value) => save({ opacity: value })}
-          aria-label="桌面卡片不透明度" />
+          aria-label={tr('桌面卡片不透明度')} />
         <Typography sx={{ ...label, width: 36, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{percent(local.opacity)}</Typography>
       </Box>
       <Box sx={row}>
-        <Typography sx={{ ...label, width: 64, flexShrink: 0 }}>大小</Typography>
+        <Typography sx={{ ...label, width: 64, flexShrink: 0 }}>{tr('大小')}</Typography>
         <Slider size="small" min={0.7} max={1.25} step={0.05} value={local.scale}
           onChange={(_e, value) => preview({ scale: value })}
           onChangeCommitted={(_e, value) => save({ scale: value })}
-          aria-label="桌面卡片大小" />
+          aria-label={tr('桌面卡片大小')} />
         <Typography sx={{ ...label, width: 36, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{percent(local.scale)}</Typography>
       </Box>
       <Box sx={{ ...row, justifyContent: 'space-between' }}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={label}>玻璃效果</Typography>
-          {!local.blurSupported && <Typography sx={{ fontSize: 11, color: 'text.disabled' }}>需要 macOS 或 Windows 11</Typography>}
+          <Typography sx={label}>{tr('玻璃效果')}</Typography>
+          {!local.blurSupported && <Typography sx={{ fontSize: 11, color: 'text.disabled' }}>{tr('需要 macOS 或 Windows 11')}</Typography>}
         </Box>
         <Switch size="small" checked={Boolean(local.blur)} disabled={!local.blurSupported}
           onChange={(event) => { preview({ blur: event.target.checked }); save({ blur: event.target.checked }) }}
-          inputProps={{ 'aria-label': '桌面卡片玻璃效果' }} />
+          inputProps={{ 'aria-label': tr('桌面卡片玻璃效果') }} />
       </Box>
       <Box sx={{ ...row, justifyContent: 'space-between' }}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={label}>点击穿透</Typography>
+          <Typography sx={label}>{tr('点击穿透')}</Typography>
           <Typography sx={{ fontSize: 11, color: 'text.disabled' }}>
-            {local.blur ? '关闭玻璃效果后可用' : '鼠标点击会穿过卡片，顶部仍可拖动和设置'}
+            {local.blur ? tr('关闭玻璃效果后可用') : tr('鼠标点击会穿过卡片，顶部仍可拖动和设置')}
           </Typography>
         </Box>
         <Switch size="small" checked={Boolean(local.clickThrough) && !local.blur} disabled={Boolean(local.blur)}
           onChange={(event) => { preview({ clickThrough: event.target.checked }); save({ clickThrough: event.target.checked }) }}
-          inputProps={{ 'aria-label': '桌面卡片点击穿透' }} />
+          inputProps={{ 'aria-label': tr('桌面卡片点击穿透') }} />
       </Box>
     </Box>
   )
@@ -66,7 +67,7 @@ export default function DesktopAppearanceButton({ appearance, onPreview, iconSiz
   const [anchor, setAnchor] = useState(null)
   return (
     <>
-      <Tooltip title="外观">
+      <Tooltip title={tr('外观')}>
         <IconButton size="small" sx={sx} onClick={(event) => setAnchor(event.currentTarget)}>
           <Tune sx={{ fontSize: iconSize }} />
         </IconButton>
@@ -134,10 +135,10 @@ export function DesktopDragHandle({ iconSize = 14, sx }) {
   }
 
   return (
-    <Tooltip title={dragging ? '' : '按住拖动'}>
+    <Tooltip title={dragging ? '' : tr('按住拖动')}>
       <Box
         role="button"
-        aria-label="拖动卡片"
+        aria-label={tr('拖动卡片')}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={end}

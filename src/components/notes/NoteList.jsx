@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch'
 import { TransitionGroup } from 'react-transition-group'
 import { withFullContent } from '../../utils/noteContent'
@@ -35,7 +36,7 @@ import {
 import { FlotaPinIcon as PinIcon, FlotaNoteIcon as NoteIcon, FlotaTodoIcon as TodoIcon } from '../common/FlotaIcons'
 import { useStore } from '../../store/useStore'
 import { useShallow } from 'zustand/react/shallow'
-import { zhCN as dateFnsZhCN } from 'date-fns/locale/zh-CN'
+import { dateLocale } from '../../utils/dateLocale'
 import { createTodo } from '../../api/todoAPI'
 import { useSearchManager } from '../../hooks/useSearchManager'
 import { useMultiSelectManager } from '../../hooks/useMultiSelectManager'
@@ -44,11 +45,11 @@ import FilterContainer from '../filters/FilterContainer'
 import FilterPopover from '../filters/FilterPopover'
 import SortFilterButton from '../filters/SortFilterButton'
 import ChoiceFilter from '../filters/ChoiceFilter'
-import zhCN from '../../locales/zh-CN'
+import { getMessages } from '../../utils/i18n'
 
 const {
   filters: { placeholder }
-} = zhCN;
+} = getMessages();
 import { useDragAnimation } from '../../hooks/useDragAnimation'
 import { useError } from '../common/ErrorProvider'
 import logger from '../../utils/logger'
@@ -68,9 +69,9 @@ import { referenceLink } from '../../utils/todoReferences'
 const NOTE_SCROLLBAR_WIDTH = '6px'
 
 const NOTE_SORT_OPTIONS = [
-  { value: DEFAULT_NOTE_SORT, label: '更新时间' },
-  { value: 'createdAt', label: '创建时间' },
-  { value: 'title', label: '标题' },
+  { value: DEFAULT_NOTE_SORT, label: tr('更新时间') },
+  { value: 'createdAt', label: tr('创建时间') },
+  { value: 'title', label: tr('标题') },
 ]
 
 const RENDER_BATCH = 150
@@ -141,7 +142,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
       await window.electronAPI.createNoteWindow(note.id, endPosition ? { x: endPosition.x, y: endPosition.y } : {})
     } catch (error) {
       console.error('创建笔记独立窗口失败:', error)
-      showError(error, '打开独立窗口失败')
+      showError(error, tr('打开独立窗口失败'))
     }
   }, {
     onDragStart: () => {
@@ -369,7 +370,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
 
   const handleTogglePin = useCallback(async () => {
     if (selectedNote) {
-      reportResult(await togglePinNote(selectedNote.id), selectedNote.is_pinned ? '取消置顶' : '置顶')
+      reportResult(await togglePinNote(selectedNote.id), selectedNote.is_pinned ? tr('取消置顶') : tr('置顶'))
       handleMenuClose()
     }
   }, [selectedNote, togglePinNote, handleMenuClose])
@@ -378,7 +379,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     if (selectedNote) {
       const { id, title } = selectedNote
       handleMenuClose()
-      if (reportResult(await deleteNote(id, { nextNoteId: selectionAfterRemoval(filteredNotes, selectedNoteId, [id]) }), '删除笔记')) {
+      if (reportResult(await deleteNote(id, { nextNoteId: selectionAfterRemoval(filteredNotes, selectedNoteId, [id]) }), tr('删除笔记'))) {
         offerNoteUndo([id], title)
       }
     }
@@ -414,7 +415,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
 
   const handleRestore = useCallback(async () => {
     if (selectedNote) {
-      reportResult(await restoreNote(selectedNote.id), '恢复笔记')
+      reportResult(await restoreNote(selectedNote.id), tr('恢复笔记'))
       handleMenuClose()
     }
   }, [selectedNote, restoreNote, handleMenuClose])
@@ -440,15 +441,15 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
       const syncResult = await syncAPI.manualSync()
       if (syncResult?.success === false) {
         const errorMessage = syncResult?.offline
-          ? '当前离线，删除已加入同步队列。为避免条目被云端回灌，暂不执行永久删除。'
-          : (syncResult?.error || '同步失败')
-        showError(new Error(errorMessage), '永久删除前同步失败')
+          ? tr('当前离线，删除已加入同步队列。为避免条目被云端回灌，暂不执行永久删除。')
+          : (syncResult?.error || tr('同步失败'))
+        showError(new Error(errorMessage), tr('永久删除前同步失败'))
         return false
       }
 
       return true
     } catch (error) {
-      showError(error, '永久删除前同步失败')
+      showError(error, tr('永久删除前同步失败'))
       return false
     }
   }, [showError])
@@ -471,7 +472,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
         }
 
         const { permanentDeleteNote } = useStore.getState()
-        reportResult(await permanentDeleteNote(selectedNote.id), '永久删除')
+        reportResult(await permanentDeleteNote(selectedNote.id), tr('永久删除'))
         setPermanentDeleteConfirm(false)
         handleMenuClose()
       }
@@ -487,7 +488,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
       handleMenuClose()
     } catch (error) {
       console.error('打开独立窗口失败:', error)
-      showError(error, '打开独立窗口失败')
+      showError(error, tr('打开独立窗口失败'))
     }
   }, [selectedNote, handleMenuClose, showError])
 
@@ -498,15 +499,15 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     try {
       const title = String(selectedNote.title || '').trim()
       const firstLine = String(selectedNote.content || '').split('\n').map((line) => line.replace(/^#+\s*/, '').trim()).find(Boolean)
-      const content = (title && title !== '无标题' ? title : firstLine || '未命名待办').slice(0, 200)
+      const content = (title && title !== '无标题' ? title : firstLine || tr('未命名待办')).slice(0, 200)
       const todo = await createTodo({ content, description: referenceLink('note', selectedNote) })
-      notifyWithAction(`已新建待办「${content.slice(0, 16)}」，关联到这篇笔记`, {
-        label: '查看',
+      notifyWithAction(tr('已新建待办「{0}」，关联到这篇笔记', content.slice(0, 16)), {
+        label: tr('查看'),
         onClick: () => window.dispatchEvent(new CustomEvent('flota:open-todo', { detail: todo })),
       })
     } catch (error) {
       console.error('新建关联待办失败:', error)
-      showError(error, '新建关联待办失败')
+      showError(error, tr('新建关联待办失败'))
     }
   }, [selectedNote, handleMenuClose, showError])
 
@@ -526,11 +527,11 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
       const now = new Date()
       const hm = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
       if (date.toDateString() === now.toDateString()) return hm
-      if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日 ${hm}`
+      if (date.getFullYear() === now.getFullYear()) return tr('{0}月{1}日 {2}', date.getMonth() + 1, date.getDate(), hm)
       return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`
     }
     return formatRelativeNoteTime(value, {
-      locale: dateFnsZhCN,
+      locale: dateLocale,
       unknownText: t('notes.unknownTime')
     })
   }
@@ -607,7 +608,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     <Box data-note-file-drop="true" sx={(theme) => ({
       position: 'relative',
       '&[data-file-drag-over="true"]::after': {
-        content: '"松开文件，打开为新笔记"',
+        content: tr('"松开文件，打开为新笔记"'),
         position: 'absolute', inset: 6, zIndex: 20, pointerEvents: 'none',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         border: '2px dashed', borderColor: theme.palette.primary.main,
@@ -651,7 +652,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
                 <>
                   {localSearchQuery && (
                     <InputAdornment position="end">
-                      <IconButton size="small" onClick={handleClearSearch} aria-label="清除搜索">
+                      <IconButton size="small" onClick={handleClearSearch} aria-label={tr('清除搜索')}>
                         <ClearIcon />
                       </IconButton>
                     </InputAdornment>
@@ -677,10 +678,10 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
           onSortChange={setNoteListSort}
           defaultSort={DEFAULT_NOTE_SORT}
           sortDisabled={isSearching}
-          sortHint={isSearching && !showDeleted ? '搜索时按相关度排序' : null}
+          sortHint={isSearching && !showDeleted ? tr('搜索时按相关度排序') : null}
           totalSelected={totalSelectedFilters}
           onClearAll={clearAllFilters}
-          resultText={totalSelectedFilters > 0 ? `找到 ${filteredNotes.length} 篇` : `共 ${filteredNotes.length} 篇`}
+          resultText={totalSelectedFilters > 0 ? tr('找到 {0} 篇', filteredNotes.length) : tr('共 {0} 篇', filteredNotes.length)}
         >
           <FilterContainer
             showTagFilter={true}
@@ -690,42 +691,42 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
             extraGroups={[
               <ChoiceFilter
                 key="time"
-                title="修改时间"
+                title={tr('修改时间')}
                 options={[
-                  { key: 'today', label: '今天' },
-                  { key: '7d', label: '7 天内' },
-                  { key: '30d', label: '30 天内' }
+                  { key: 'today', label: tr('今天') },
+                  { key: '7d', label: tr('7 天内') },
+                  { key: '30d', label: tr('30 天内') }
                 ]}
                 selectedKeys={selectedTimeFilters}
                 onChange={setSelectedTimeFilters}
               />,
               <ChoiceFilter
                 key="type"
-                title="类型"
+                title={tr('类型')}
                 options={[
-                  { key: 'markdown', label: '笔记' },
-                  { key: 'whiteboard', label: '画布' },
-                  { key: 'clip', label: '网页剪藏' }
+                  { key: 'markdown', label: tr('笔记') },
+                  { key: 'whiteboard', label: tr('画布') },
+                  { key: 'clip', label: tr('网页剪藏') }
                 ]}
                 selectedKeys={selectedTypeFilters}
                 onChange={setSelectedTypeFilters}
               />,
               <ChoiceFilter
                 key="pin"
-                title="置顶"
+                title={tr('置顶')}
                 options={[
-                  { key: 'pinned', label: '已置顶' },
-                  { key: 'unpinned', label: '未置顶' }
+                  { key: 'pinned', label: tr('已置顶') },
+                  { key: 'unpinned', label: tr('未置顶') }
                 ]}
                 selectedKeys={selectedPinFilters}
                 onChange={setSelectedPinFilters}
               />,
               <ChoiceFilter
                 key="image"
-                title="图片"
+                title={tr('图片')}
                 options={[
-                  { key: 'has', label: '有图片' },
-                  { key: 'none', label: '没有图片' }
+                  { key: 'has', label: tr('有图片') },
+                  { key: 'none', label: tr('没有图片') }
                 ]}
                 selectedKeys={selectedImageFilters}
                 onChange={setSelectedImageFilters}
@@ -914,7 +915,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
                 <ListItemIcon>
                   <ShareIcon fontSize="small" />
                 </ListItemIcon>
-                <ListItemText>{isLockedContent(selectedNote?.content) ? '解锁后才能分享' : '分享'}</ListItemText>
+                <ListItemText>{isLockedContent(selectedNote?.content) ? tr('解锁后才能分享') : tr('分享')}</ListItemText>
               </MenuItem>,
               <MenuItem key="duplicate" onClick={handleDuplicateNote}>
                 <ListItemIcon>
@@ -940,7 +941,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
           await window.__saveBeforeClose?.()
           const result = await fetchNoteById(share.id)
           const note = result?.data || result
-          if (!note?.id) throw new Error('读取笔记失败，请重试')
+          if (!note?.id) throw new Error(tr('读取笔记失败，请重试'))
           return { ...note, tags: Array.isArray(note.tags) ? note.tags.join(',') : note.tags }
         }}
       />

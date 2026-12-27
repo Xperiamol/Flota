@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import { fetchNoteById } from '../api/noteAPI'
 import { normalizeTags } from './tagUtils'
 
@@ -9,6 +10,6 @@ export const isContentOmitted = (note) => note?.content == null && Boolean(note?
 export const withFullContent = async (note) => {
   if (!isContentOmitted(note)) return note
   const full = await fetchNoteById(note.id)
-  if (typeof full?.content !== 'string') throw new Error('画布内容没有读取成功，请重试')
+  if (typeof full?.content !== 'string') throw new Error(tr('画布内容没有读取成功，请重试'))
   return { ...note, ...full, tags: normalizeTags(full.tags) }
 }

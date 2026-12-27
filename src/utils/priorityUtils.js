@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import React from 'react';
 import {
   Warning as WarningIcon,
@@ -17,28 +18,28 @@ import {
 export const PRIORITY_CONFIG = {
   urgent: {
     key: 'urgent',
-    label: '重要且紧急',
+    label: tr('重要且紧急'),
     color: '#f44336',
     icon: WarningIcon,
     order: 4
   },
   important: {
     key: 'important',
-    label: '重要不紧急',
+    label: tr('重要不紧急'),
     color: '#ff9800',
     icon: FlagIcon,
     order: 3
   },
   normal: {
     key: 'normal',
-    label: '紧急不重要',
+    label: tr('紧急不重要'),
     color: '#2196f3',
     icon: FlashOnIcon,
     order: 2
   },
   low: {
     key: 'low',
-    label: '不紧急不重要',
+    label: tr('不紧急不重要'),
     color: '#9e9e9e',
     icon: CircleIcon,
     order: 1
@@ -104,7 +105,7 @@ export const getPriorityIcon = (priority, sx = {}) => {
  * @returns {string} 优先级文本
  */
 export const getPriorityText = (priority) => {
-  return PRIORITY_CONFIG[priority]?.label || '普通';
+  return PRIORITY_CONFIG[priority]?.label || tr('普通');
 };
 
 /**

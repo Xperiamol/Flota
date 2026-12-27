@@ -1,3 +1,4 @@
+import { tr } from '../utils/tr.mjs'
 import { selectionAfterRemoval } from '../utils/noteSelection'
 import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
@@ -261,7 +262,7 @@ const useStore = create(
                     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
                     const newConv = {
                         id,
-                        title: options.title || '新对话',
+                        title: options.title || tr('新对话'),
                         messages: [],
                         createdAt: Date.now(),
                         updatedAt: Date.now(),
@@ -1078,7 +1079,7 @@ const useStore = create(
                     try {
                         const result = await window.electronAPI.system.checkForUpdates()
                         if (!result?.success || !result?.data?.latestVersion) {
-                            throw new Error(result?.error || '未获取到最新版本号')
+                            throw new Error(result?.error || tr('未获取到最新版本号'))
                         }
                         set({
                             appVersion: String(result.data.currentVersion || get().appVersion || ''),
@@ -1096,8 +1097,8 @@ const useStore = create(
                     } catch (error) {
                         const message = String(error?.message || '')
                         const friendlyMessage = message.includes("No handler registered for 'system:check-for-updates'")
-                            ? '更新检查模块已更新，请重启应用后再试'
-                            : (error?.message || '检查更新失败')
+                            ? tr('更新检查模块已更新，请重启应用后再试')
+                            : (error?.message || tr('检查更新失败'))
                         set({
                             appUpdateInfo: {
                                 checking: false,
@@ -1249,7 +1250,7 @@ const useStore = create(
                 batchSetTags: async (noteIds, tags, replaceMode = false) => {
                     try {
                         if (noteIds.length === 0) {
-                            return { success: false, error: '无效的参数' }
+                            return { success: false, error: tr('无效的参数') }
                         }
 
                         const result = await batchSetNoteTags({
@@ -1264,7 +1265,7 @@ const useStore = create(
                             return { success: true, data: result.data }
                         }
 
-                        return { success: false, error: result?.error || '批量设置标签失败' }
+                        return { success: false, error: result?.error || tr('批量设置标签失败') }
                     } catch (error) {
                         console.error('Failed to batch set tags:', error)
                         return { success: false, error: error.message }

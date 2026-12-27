@@ -2,6 +2,7 @@
  * 保存队列管理器
  * 防止并发保存冲突，确保保存操作按顺序执行
  */
+import { tr } from './tr.mjs'
 import logger from './logger';
 import { registerEditorSaver } from './editorSaveRegistry';
 
@@ -67,7 +68,7 @@ class SaveQueue {
         logger.log(`[SaveQueue] 开始保存: ${task.id}`);
         
         const result = await task.saveFunc();
-        if (result === false || result?.success === false || result?.cancelled) throw new Error(result?.error || '保存未完成');
+        if (result === false || result?.success === false || result?.cancelled) throw new Error(result?.error || tr('保存未完成'));
         this.failures.delete(task.id);
         
         logger.log(`[SaveQueue] 保存成功: ${task.id}`);
@@ -86,7 +87,7 @@ class SaveQueue {
     while (this.pending.size) {
       await Promise.allSettled([...this.pending]);
     }
-    if (this.failures.size) throw new Error('仍有笔记保存失败，请返回该笔记重试保存后再同步或退出');
+    if (this.failures.size) throw new Error(tr('仍有笔记保存失败，请返回该笔记重试保存后再同步或退出'));
   }
 
 

@@ -1,3 +1,4 @@
+import { tr } from '../tr.mjs'
 import { applyAISettings } from './appSettings'
 import { createGenerationTask } from './generationTask'
 // 统一的待确认动作执行器（问题2）。
@@ -49,7 +50,7 @@ const buildFallback = (action) => ({
 const executeWhiteboardAction = async (action, overrides, deps, task) => {
   const claim = await window.electronAPI?.ai?.consumePendingAction?.(action.actionId, buildFallback(action))
   if (!claim?.success) {
-    throw new Error(claim?.error || '待确认操作不存在或已过期')
+    throw new Error(claim?.error || tr('待确认操作不存在或已过期'))
   }
   task?.throwIfCancelled()
   const claimedArgs = { ...(claim.action?.args || action.args || {}), ...(overrides || {}) }
@@ -84,7 +85,7 @@ const executeWhiteboardAction = async (action, overrides, deps, task) => {
 const executeWidgetAction = async (action, task) => {
   const claim = await window.electronAPI?.ai?.consumePendingAction?.(action.actionId, buildFallback(action))
   if (!claim?.success) {
-    throw new Error(claim?.error || '待确认操作不存在或已过期')
+    throw new Error(claim?.error || tr('待确认操作不存在或已过期'))
   }
   const args = claim.action?.args || action.args || {}
   const report = (progress) => useWidgetActionProgress.getState().report(action.actionId, progress)
@@ -94,7 +95,7 @@ const executeWidgetAction = async (action, task) => {
   let instanceCount = 0
   if (isUpdate) {
     const list = await window.electronAPI.widgets.instances(args.id)
-    if (!list?.success) throw new Error(list?.error || '组件不存在')
+    if (!list?.success) throw new Error(list?.error || tr('组件不存在'))
     instanceCount = list.data.length
     if (!previewInstanceId || !list.data.some((item) => item.id === previewInstanceId)) previewInstanceId = list.data[0]?.id || null
   }
@@ -103,7 +104,7 @@ const executeWidgetAction = async (action, task) => {
   if (typeof args.code === 'string' && args.code) {
     report({ stage: 'saving', round: 0 })
     const ensured = await window.electronAPI.widgets.ensureDraft({ draftId: args.draft_id, code: args.code, widgetId: isUpdate ? args.id : null, instanceId: previewInstanceId })
-    if (!ensured?.success) throw new Error(ensured?.error || '组件草稿无法创建')
+    if (!ensured?.success) throw new Error(ensured?.error || tr('组件草稿无法创建'))
     const draftId = ensured.data.draftId
     if (!ensured.data.reused) {
       report({ stage: 'testing', round: 0 })
@@ -111,27 +112,27 @@ const executeWidgetAction = async (action, task) => {
       task?.throwIfCancelled()
       if (problems.length) {
         await window.electronAPI.widgets.discardDraft(draftId).catch(() => {})
-        throw new Error(`预览检查未通过，原组件未修改：${problems.map((item) => item.message).slice(0, 3).join('；')}`)
+        throw new Error(tr('预览检查未通过，原组件未修改：{0}', problems.map((item) => item.message).slice(0, 3).join(tr('；'))))
       }
     }
     task?.beginCommit()
     const saved = await window.electronAPI.widgets.saveDraft(draftId, {
       instanceName: args.instance_name,
-      versionNote: isUpdate ? `AI 修改：${String(args.summary || '').slice(0, 40)}` : 'AI 生成',
+      versionNote: isUpdate ? tr('AI 修改：{0}', String(args.summary || '').slice(0, 40)) : tr('AI 生成'),
     })
-    if (!saved?.success) throw new Error(saved?.error || '保存失败')
+    if (!saved?.success) throw new Error(saved?.error || tr('保存失败'))
     useWidgetActionProgress.getState().clear(action.actionId)
-    const widgetName = saved.data.widget?.name || args.widget_name || '组件'
+    const widgetName = saved.data.widget?.name || args.widget_name || tr('组件')
     return {
       success: true,
-      message: isUpdate ? `已修改组件「${widgetName}」${instanceCount > 1 ? `，${instanceCount} 个实例都已生效` : ''}` : `已生成组件「${widgetName}」，已固定到侧边栏`,
+      message: isUpdate ? tr('已修改组件「{0}」{1}', widgetName, instanceCount > 1 ? tr('，{0} 个实例都已生效', instanceCount) : '') : tr('已生成组件「{0}」，已固定到侧边栏', widgetName),
       action: claim.action || action,
       resultData: { mode: isUpdate ? 'update' : 'create', widgetId: saved.data.widget?.id, widgetName, instanceId: isUpdate ? previewInstanceId : saved.data.instance?.id, instanceCount, version: saved.data.version, previousVersion: saved.data.previousVersion, fixedRounds: 0, remainingProblems: [] },
     }
   }
 
   // 旧版只有需求描述（instruction）的确认卡由已移除的生成器处理，现在给出明确说明
-  throw new Error('这张卡片来自旧版组件生成，已不再支持，请在对话里让 AI 重新写一次')
+  throw new Error(tr('这张卡片来自旧版组件生成，已不再支持，请在对话里让 AI 重新写一次'))
 }
 
 /**
@@ -145,7 +146,7 @@ const executeWidgetAction = async (action, task) => {
 export const runPendingAction = async ({ action, overrides = null, deps = {} }) => {
   // validate pending
   if (!action?.actionId) {
-    return { success: false, error: '待确认操作无效', finalAction: action, message: '', reloadNotes: false, reloadTodos: false }
+    return { success: false, error: tr('待确认操作无效'), finalAction: action, message: '', reloadNotes: false, reloadTodos: false }
   }
 
   // 长文写作等耗时动作：执行期间接收主进程推来的步骤进度，卡片上实时显示
@@ -158,7 +159,7 @@ export const runPendingAction = async ({ action, overrides = null, deps = {} }) 
       try {
         await window.__flushEditorSaves?.()
       } catch (error) {
-        return { success: false, error: `当前笔记有未保存的修改且保存失败，已暂停 AI 修改：${error.message}`, finalAction: action, message: '', reloadNotes: false, reloadTodos: false }
+        return { success: false, error: tr('当前笔记有未保存的修改且保存失败，已暂停 AI 修改：{0}', error.message), finalAction: action, message: '', reloadNotes: false, reloadTodos: false }
       }
     }
     // 每张执行中的卡片都可以停止：画布、组件在渲染层执行，其余（长文写作等）在主进程执行，停止时通知主进程中止
@@ -171,7 +172,7 @@ export const runPendingAction = async ({ action, overrides = null, deps = {} }) 
         : await window.electronAPI?.ai?.executePendingAction?.(action.actionId, overrides, buildFallback(action))
     if (runsInMain && task.signal.aborted) {
       // 主进程已中止；长文写作停止时会把已写完的章节保存下来，结果里带着说明
-      return { success: false, cancelled: true, message: result?.error || '已停止', error: result?.error || '已停止', finalAction: action, resultNoteId: result?.result?.note_id ?? null, reloadNotes: Boolean(result?.result?.note_id), reloadTodos: false }
+      return { success: false, cancelled: true, message: result?.error || tr('已停止'), error: result?.error || tr('已停止'), finalAction: action, resultNoteId: result?.result?.note_id ?? null, reloadNotes: Boolean(result?.result?.note_id), reloadTodos: false }
     }
     if (result?.success && action.name === 'update_settings') {
       await applyAISettings(result.result.settingsChanges)
@@ -183,13 +184,13 @@ export const runPendingAction = async ({ action, overrides = null, deps = {} }) 
     const finalAction = result?.action || action
     const success = Boolean(result?.success)
     const message = success
-      ? (result?.message || result?.result?.message || '操作已完成')
-      : `操作失败：${result?.error || '未知错误'}`
+      ? (result?.message || result?.result?.message || tr('操作已完成'))
+      : tr('操作失败：{0}', result?.error || tr('未知错误'))
 
     return {
       success,
       message,
-      error: success ? undefined : (result?.error || '未知错误'),
+      error: success ? undefined : (result?.error || tr('未知错误')),
       finalAction,
       resultNoteId: success ? pickResultNoteId(finalAction.name, result) : null,
       resultData: success
@@ -202,8 +203,8 @@ export const runPendingAction = async ({ action, overrides = null, deps = {} }) 
     return {
       success: false,
       cancelled: task?.signal.aborted || error?.name === 'AbortError',
-      message: task?.signal.aborted ? '已停止生成' : `操作失败：${error?.message || '未知错误'}`,
-      error: error?.message || '未知错误',
+      message: task?.signal.aborted ? tr('已停止生成') : tr('操作失败：{0}', error?.message || tr('未知错误')),
+      error: error?.message || tr('未知错误'),
       finalAction: action,
       resultData: null,
       reloadNotes: false,

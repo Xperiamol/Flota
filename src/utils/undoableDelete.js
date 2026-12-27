@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 import { batchDeleteTodos, deleteTodo, restoreTodos } from '../api/todoAPI'
 import { useStore } from '../store/useStore'
 import { notifyError, notifyWithAction, reportResult } from './notify'
@@ -10,7 +11,7 @@ const shorten = (text) => {
 }
 
 const deletedMessage = (ids, label, unit) => (
-  ids.length === 1 && shorten(label) ? `已删除「${shorten(label)}」` : `已删除 ${ids.length} ${unit}`
+  ids.length === 1 && shorten(label) ? tr('已删除「{0}」', shorten(label)) : tr('已删除 {0} {1}', ids.length, unit)
 )
 
 export async function deleteTodosWithUndo(ids, label, message) {
@@ -18,13 +19,13 @@ export async function deleteTodosWithUndo(ids, label, message) {
   if (targets.length === 0) return
   if (targets.length === 1) await deleteTodo(targets[0])
   else await batchDeleteTodos(targets)
-  notifyWithAction(message || deletedMessage(targets, label, '项待办'), {
-    label: '撤销',
+  notifyWithAction(message || deletedMessage(targets, label, tr('项待办')), {
+    label: tr('撤销'),
     onClick: async () => {
       try {
         await restoreTodos(targets)
       } catch (error) {
-        notifyError(`撤销失败：${error.message || '未知原因'}`)
+        notifyError(tr('撤销失败：{0}', error.message || tr('未知原因')))
       }
     },
   })
@@ -33,13 +34,13 @@ export async function deleteTodosWithUndo(ids, label, message) {
 /** 笔记已经删掉（进了回收站）后调用，给一个撤销入口 */
 export function offerNoteUndo(ids, label) {
   const targets = [...ids]
-  notifyWithAction(deletedMessage(targets, label, '篇笔记'), {
-    label: '撤销',
+  notifyWithAction(deletedMessage(targets, label, tr('篇笔记')), {
+    label: tr('撤销'),
     onClick: async () => {
       const store = useStore.getState()
       reportResult(
         targets.length === 1 ? await store.restoreNote(targets[0]) : await store.batchRestoreNotes(targets),
-        '撤销删除',
+        tr('撤销删除'),
       )
     },
   })

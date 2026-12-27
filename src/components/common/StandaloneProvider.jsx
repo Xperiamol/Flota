@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import { notifyAINoteIdsUpdated } from '../../utils/aiCore/noteRefresh'
 import React, { createContext, useContext, useEffect } from 'react'
 import { useStandaloneStore } from '../../store/useStandaloneStore'
@@ -95,9 +96,7 @@ export const StandaloneProvider = ({ children, windowType, windowData }) => {
             height: '100vh',
             fontSize: '16px',
             color: '#666'
-          }}>
-            加载中...
-          </div>
+          }}>{tr('加载中...')}</div>
         </DragAnimationProvider>
       </StandaloneContext.Provider>
     )

@@ -1,3 +1,4 @@
+import { tr } from '../../utils/tr.mjs'
 import InlinePropertyButton from '../common/InlinePropertyButton';
 import { useState, useEffect } from 'react';
 import {
@@ -75,38 +76,38 @@ const RepeatSettings = ({ value = {}, onChange, compact = false }) => {
   };
 
   const getRepeatDisplayText = () => {
-    if (repeatType === 'none') return '不重复';
+    if (repeatType === 'none') return tr('不重复');
     
-    const intervalText = repeatInterval > 1 ? `每${repeatInterval}` : '每';
+    const intervalText = repeatInterval > 1 ? tr('每{0}', repeatInterval) : tr('每');
     
     switch (repeatType) {
       case 'daily':
-        return `${intervalText}天`;
+        return tr('{0}天', intervalText);
       case 'weekly':
         if (repeatDays) {
-          const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+          const dayNames = ['', tr('周一'), tr('周二'), tr('周三'), tr('周四'), tr('周五'), tr('周六'), tr('周日')];
           const days = repeatDays.split(',').map(d => parseInt(d));
-          const dayTexts = days.map(d => dayNames[d]).join('、');
-          return `${intervalText}周的${dayTexts}`;
+          const dayTexts = days.map(d => dayNames[d]).join(tr('、'));
+          return tr('{0}周的{1}', intervalText, dayTexts);
         }
-        return `${intervalText}周`;
+        return tr('{0}周', intervalText);
       case 'monthly':
-        return `${intervalText}月`;
+        return tr('{0}月', intervalText);
       case 'yearly':
-        return `${intervalText}年`;
+        return tr('{0}年', intervalText);
       default:
-        return '自定义';
+        return tr('自定义');
     }
   };
 
   const dayNames = [
-    { number: 1, name: '周一', short: '一' },
-    { number: 2, name: '周二', short: '二' },
-    { number: 3, name: '周三', short: '三' },
-    { number: 4, name: '周四', short: '四' },
-    { number: 5, name: '周五', short: '五' },
-    { number: 6, name: '周六', short: '六' },
-    { number: 7, name: '周日', short: '日' }
+    { number: 1, name: tr('周一'), short: tr('一') },
+    { number: 2, name: tr('周二'), short: tr('二') },
+    { number: 3, name: tr('周三'), short: tr('三') },
+    { number: 4, name: tr('周四'), short: tr('四') },
+    { number: 5, name: tr('周五'), short: tr('五') },
+    { number: 6, name: tr('周六'), short: tr('六') },
+    { number: 7, name: tr('周日'), short: tr('日') }
   ];
 
   const selectedDays = repeatDays ? repeatDays.split(',').map(d => parseInt(d)) : [];
@@ -126,10 +127,10 @@ const RepeatSettings = ({ value = {}, onChange, compact = false }) => {
 
   return (
     <Box sx={{ flex: 1, minWidth: 0, mb: compact ? 0 : 3 }}>
-      {!compact && <Typography variant="body2" sx={{ mb: 1, color: theme.palette.text.secondary }}>重复设置</Typography>}
+      {!compact && <Typography variant="body2" sx={{ mb: 1, color: theme.palette.text.secondary }}>{tr('重复设置')}</Typography>}
       <PropertyButton
         onClick={handleClick}
-        aria-label="重复规则"
+        aria-label={tr('重复规则')}
         title={getRepeatDisplayText()}
         variant="outlined"
         startIcon={<RepeatIcon />}
@@ -184,16 +185,14 @@ const RepeatSettings = ({ value = {}, onChange, compact = false }) => {
         <Box sx={{ p: 3 }}>
           {/* 重复类型选择 */}
           <Box sx={{ mb: 3 }}>
-            <Typography variant="subtitle2" sx={{ mb: 2, color: theme.palette.text.primary }}>
-              重复类型
-            </Typography>
+            <Typography variant="subtitle2" sx={{ mb: 2, color: theme.palette.text.primary }}>{tr('重复类型')}</Typography>
             <Grid container spacing={1}>
               {[
-                { value: 'none', label: '不重复' },
-                { value: 'daily', label: '每天' },
-                { value: 'weekly', label: '每周' },
-                { value: 'monthly', label: '每月' },
-                { value: 'yearly', label: '每年' }
+                { value: 'none', label: tr('不重复') },
+                { value: 'daily', label: tr('每天') },
+                { value: 'weekly', label: tr('每周') },
+                { value: 'monthly', label: tr('每月') },
+                { value: 'yearly', label: tr('每年') }
               ].map(option => (
                 <Grid item xs={6} key={option.value}>
                   <Button
@@ -217,13 +216,9 @@ const RepeatSettings = ({ value = {}, onChange, compact = false }) => {
           {/* 重复间隔 */}
           {repeatType !== 'none' && (
             <Box sx={{ mb: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 2, color: theme.palette.text.primary }}>
-                重复间隔
-              </Typography>
+              <Typography variant="subtitle2" sx={{ mb: 2, color: theme.palette.text.primary }}>{tr('重复间隔')}</Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
-                  每
-                </Typography>
+                <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>{tr('每')}</Typography>
                 <TextField
                   type="number"
                   size="small"
@@ -231,13 +226,13 @@ const RepeatSettings = ({ value = {}, onChange, compact = false }) => {
                   onChange={(e) => handleIntervalChange(parseInt(e.target.value) || 1)}
                   slotProps={{ htmlInput: { min: 1, max: 365, inputMode: 'numeric' } }}
                   sx={{ width: 96 }}
-                  aria-label="重复间隔"
+                  aria-label={tr('重复间隔')}
                 />
                 <Typography variant="body2" sx={{ color: theme.palette.text.secondary }}>
-                  {repeatType === 'daily' && '天'}
-                  {repeatType === 'weekly' && '周'}
-                  {repeatType === 'monthly' && '月'}
-                  {repeatType === 'yearly' && '年'}
+                  {repeatType === 'daily' && tr('天')}
+                  {repeatType === 'weekly' && tr('周')}
+                  {repeatType === 'monthly' && tr('月')}
+                  {repeatType === 'yearly' && tr('年')}
                 </Typography>
               </Box>
             </Box>
@@ -246,9 +241,7 @@ const RepeatSettings = ({ value = {}, onChange, compact = false }) => {
           {/* 周重复的天数选择 */}
           {repeatType === 'weekly' && (
             <Box sx={{ mb: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 2, color: theme.palette.text.primary }}>
-                重复日期
-              </Typography>
+              <Typography variant="subtitle2" sx={{ mb: 2, color: theme.palette.text.primary }}>{tr('重复日期')}</Typography>
               <Box sx={{ display: 'flex', gap: 0.5 }}>
                 {dayNames.map(day => (
                   <IconButton
@@ -274,9 +267,7 @@ const RepeatSettings = ({ value = {}, onChange, compact = false }) => {
                 ))}
               </Box>
               {selectedDays.length === 0 && (
-                <Typography variant="caption" sx={{ color: theme.palette.text.secondary, mt: 1 }}>
-                  请选择至少一天
-                </Typography>
+                <Typography variant="caption" sx={{ color: theme.palette.text.secondary, mt: 1 }}>{tr('请选择至少一天')}</Typography>
               )}
             </Box>
           )}
@@ -291,9 +282,7 @@ const RepeatSettings = ({ value = {}, onChange, compact = false }) => {
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <CalendarIcon sx={{ fontSize: 16, color: theme.palette.primary.main }} />
-                <Typography variant="caption" sx={{ color: theme.palette.text.secondary }}>
-                  任务完成后将自动创建下次重复任务
-                </Typography>
+                <Typography variant="caption" sx={{ color: theme.palette.text.secondary }}>{tr('任务完成后将自动创建下次重复任务')}</Typography>
               </Box>
             </Box>
           )}

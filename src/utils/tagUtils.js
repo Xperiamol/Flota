@@ -1,3 +1,4 @@
+import { tr } from './tr.mjs'
 /**
  * 标签工具类
  * 遵循DRY原则，提供统一的标签处理函数
@@ -50,20 +51,20 @@ export const normalizeTags = (tags) => {
  */
 export const validateTagName = (tagName) => {
   if (!tagName || typeof tagName !== 'string') {
-    return { valid: false, error: '标签名称不能为空' };
+    return { valid: false, error: tr('标签名称不能为空') };
   }
   
   const trimmed = tagName.trim();
   if (!trimmed) {
-    return { valid: false, error: '标签名称不能为空' };
+    return { valid: false, error: tr('标签名称不能为空') };
   }
   
   if (trimmed.length > 50) {
-    return { valid: false, error: '标签名称不能超过50个字符' };
+    return { valid: false, error: tr('标签名称不能超过50个字符') };
   }
   
   if (trimmed.includes(',')) {
-    return { valid: false, error: '标签名称不能包含逗号' };
+    return { valid: false, error: tr('标签名称不能包含逗号') };
   }
   
   return { valid: true, tagName: trimmed };
@@ -84,7 +85,7 @@ export const validateTags = (tags) => {
     if (validation.valid) {
       validTags.push(validation.tagName);
     } else {
-      errors.push(`标签 "${tag}": ${validation.error}`);
+      errors.push(tr('标签 "{0}": {1}', tag, validation.error));
     }
   }
   
