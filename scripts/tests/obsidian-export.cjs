@@ -66,6 +66,6 @@ console.log = () => {}
   const canvas = JSON.parse(attachment('画布.excalidraw'))
   assert.equal(canvas.files.f1.dataURL, `data:image/png;base64,${Buffer.from('shape-bytes').toString('base64')}`)
 
-  print('obsidian export passed')
+  print('RESULT obsidian export ok')
   process.exit(0)
 })().catch((error) => { console.error(error); process.exit(1) })
