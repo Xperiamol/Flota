@@ -1,10 +1,6 @@
-import { tr } from '../../utils/tr.mjs'
 import { useEffect, useRef } from 'react';
-import { Box, ButtonBase, useTheme } from '@mui/material';
-import HideIcon from '@mui/icons-material/VisibilityOffOutlined';
+import { Box, useTheme } from '@mui/material';
 import { useStore } from '../../store/useStore';
-import { keepUserChoice } from '../../utils/holiday.mjs';
-import { notifyInfo } from '../../utils/notify';
 
 const FALL = 56; // 雪只在输入框上沿这么高的范围里飘，不往正文里铺
 
@@ -177,32 +173,9 @@ function Trim() {
     return () => { cancelAnimationFrame(frame); resize.disconnect(); media.removeEventListener('change', restart); };
   }, [dark]);
 
-  const dismiss = async () => {
-    try {
-      await window.electronAPI?.settings?.set('christmasMode', false);
-    } catch (error) {
-      console.error('关闭圣诞模式失败:', error);
-    }
-    keepUserChoice();
-    useStore.getState().setChristmasMode(false);
-    notifyInfo(tr('圣诞装饰已收起，可以在设置里重新打开'));
-  };
-
   return (
     <Box data-winter-trim sx={{ position: 'absolute', inset: -1, pointerEvents: 'none', '@media print': { display: 'none' } }}>
       <Box component="canvas" ref={canvasRef} aria-hidden="true" sx={{ position: 'absolute', left: 0, top: -FALL }} />
-      <ButtonBase aria-label={tr('收起圣诞装饰')} title={tr('收起圣诞装饰')} onClick={dismiss}
-        sx={{
-          position: 'absolute', top: -23, right: 4, width: 20, height: 20, borderRadius: '50%', pointerEvents: 'auto',
-          bgcolor: 'background.paper', border: 1, borderColor: 'divider', color: 'text.secondary',
-          '&:hover': { color: 'text.primary' },
-          // 平时不露出来：输入框自己常有一个 ×，两个叠在一起分不清点哪个。
-          // 悬停或键盘聚焦到输入框时才出现；延迟隐藏，鼠标才来得及移上来。
-          opacity: 0, transition: 'opacity 150ms ease 600ms',
-          '*:hover > [data-winter-trim] > &, *:focus-within > [data-winter-trim] > &': { opacity: 1, transitionDelay: '0ms' },
-        }}>
-        <HideIcon sx={{ fontSize: 12 }} />
-      </ButtonBase>
     </Box>
   );
 }

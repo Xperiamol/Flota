@@ -189,14 +189,12 @@ window.runEditorTests = async () => {
     document.querySelector('button[aria-label="恢复新建笔记默认值"]').click()
     await waitFor(() => field().textContent.includes('N'))
   })
-  await test('圣诞装饰只挂在输入框上，× 能收起', async () => {
+  await test('圣诞装饰只挂在输入框上，不带按钮', async () => {
     await window.showFeature('christmas')
     const trim = await waitFor(() => document.querySelector('[data-winter-trim]'))
     assert(trim.parentElement.hasAttribute('data-composer'), 'trim left the composer')
     assert(getComputedStyle(trim).pointerEvents === 'none', 'trim intercepts typing')
-    document.querySelector('button[aria-label="收起圣诞装饰"]').click()
-    await waitFor(() => !document.querySelector('[data-winter-trim]'))
-    assert(useStore.getState().christmasMode === false, 'dismiss did not turn the setting off')
+    assert(!trim.querySelector('button'), 'trim should have no controls')
   })
   await test('材质纹理 CSS 有效，实际背景与预览同步使用主题色和强度', async () => {
     await window.showFeature('patterns')

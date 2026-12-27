@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Box, Button, ButtonBase, Stack, Typography, alpha } from '@mui/material'
 import { keyframes } from '@mui/system'
 import { Add, Check, Close, RadioButtonUnchecked } from '../../common/AppIcons'
+import { FlotaNoteIcon } from '../../common/FlotaIcons'
 import AppContextMenu from '../../common/AppContextMenu'
 import FlotaFace from '../../common/FlotaFace'
 import PanelIconButton from '../../common/PanelIconButton'
 import { assistantMood } from '../../../utils/timelineAssistant.mjs'
+import { INSIGHT_LABELS } from '../../../utils/proactiveAI.mjs'
 import { useStore } from '../../../store/useStore'
 import { shortDueLabel, toDateKey } from '../../../utils/todoDisplayUtils'
 import TimeZoneUtils from '../../../utils/timeZoneUtils'
@@ -78,9 +80,19 @@ export default function AssistantBubble({ items, clock, actions }) {
   )
 }
 
+const AddMark = ({ checked }) => (
+  <Box sx={{ ...iconSx, color: checked ? 'success.main' : 'primary.main' }}>
+    <Box sx={{ width: 18, height: 18, border: '1px dashed currentColor', borderRadius: '50%', display: 'grid', placeItems: 'center' }}>
+      {checked ? <Check sx={{ fontSize: 13 }} /> : <Add sx={{ fontSize: 13 }} />}
+    </Box>
+  </Box>
+)
+
 function Hint({ item, clock, actions }) {
-  const heading = item.kind === 'due' ? tr('今天要处理的') : item.kind === 'week' ? tr('上周小结') : null
-  const canDismiss = item.kind === 'reply' || item.kind === 'week' || item.kind === 'due'
+  const heading = item.kind === 'due' ? tr('今天要处理的') : item.kind === 'week' ? tr('上周小结')
+    : item.kind === 'evening' ? tr('今晚聊两句') : item.kind === 'finding' ? tr('最近的一个发现') : INSIGHT_LABELS[item.insight] || null
+  const speaks = item.kind === 'reply' || item.kind === 'evening' || item.kind === 'finding'
+  const canDismiss = speaks || item.kind === 'week' || item.kind === 'due'
   const lead = item.kind === 'followup' ? 22 : 28
   const [menu, setMenu] = useState(null)
   const press = useRef(null)
@@ -154,6 +166,18 @@ function Hint({ item, clock, actions }) {
     })
   }
 
+  async function take(suggestion) {
+    setAdding((current) => new Set(current).add(suggestion.text))
+    // 先让加号变成勾，再收走
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await actions.takeSuggestion(suggestion, item)
+    setAdding((current) => {
+      const next = new Set(current)
+      next.delete(suggestion.text)
+      return next
+    })
+  }
+
   const less = actions.pace(item) === 'less'
   const setPace = (pace, message) => () => actions.changePace(item, pace, message)
   return (
@@ -178,11 +202,11 @@ function Hint({ item, clock, actions }) {
               component={item.kind === 'week' ? ButtonBase : 'div'}
               onClick={item.kind === 'week' ? () => actions.feedback(item, true) : undefined}>
               <Typography sx={{ ...textSx, fontWeight: 650 }}>{heading}</Typography>
-              <Typography sx={labelSx}>{clock}</Typography>
+              {item.kind !== 'reply' && <Typography sx={labelSx}>{clock}</Typography>}
             </Stack>
           )}
           {item.kind === 'followup' && <Typography sx={{ ...labelSx, lineHeight: '22px' }}>{tr('{0} 件事可以记成待办', item.entries.length)}</Typography>}
-          {item.kind === 'reply' && <Typography sx={{ ...textSx, whiteSpace: 'pre-wrap' }}>{item.text}</Typography>}
+          {speaks && <Typography sx={{ ...textSx, whiteSpace: 'pre-wrap' }}>{item.text}</Typography>}
 
           {item.kind === 'pending' && (
             <Stack role="status" aria-label={tr('Flota 正在输入')} direction="row" spacing={0.5} sx={{ py: 0.75 }}>
@@ -197,7 +221,7 @@ function Hint({ item, clock, actions }) {
 
           {item.kind === 'invite' && (
             <>
-              <Typography sx={textSx}>{tr('要我在你记下东西后回一句吗？会用你配置的 AI，只发送刚记的那一条。')}</Typography>
+              <Typography sx={textSx}>{tr('要我在你记下东西后说说看法吗？会用你配置的 AI，只发送刚记的那一条。')}</Typography>
               <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
                 <Button sx={actionSx} onClick={actions.enableReply}>{tr('开启')}</Button>
                 <Button sx={quietActionSx} color="inherit" onClick={actions.declineReply}>{tr('不用了')}</Button>
@@ -209,6 +233,28 @@ function Hint({ item, clock, actions }) {
           <PanelIconButton sx={dismissSx} title={tr('关闭消息')} size="sm" onClick={() => actions.dismiss(item)}><Close /></PanelIconButton>
         )}
       </Box>
+      {speaks && item.refs.map((ref) => {
+        const label = actions.refLabel(ref)
+        return label && (
+          <ButtonBase key={ref} data-assistant-ref="" onClick={() => actions.openRef(ref, item)} sx={{ ...gridSx, width: '100%', textAlign: 'left', borderRadius: 1, mt: 0.75 }}>
+            <Box sx={{ ...iconSx, color: 'text.secondary' }}><FlotaNoteIcon sx={{ fontSize: 16 }} /></Box>
+            <Typography noWrap sx={{ ...labelSx, lineHeight: '22px' }}>{label}</Typography>
+          </ButtonBase>
+        )
+      })}
+      {speaks && item.suggestions.map((suggestion) => {
+        const checked = adding.has(suggestion.text)
+        return (
+          <ButtonBase key={suggestion.text} data-assistant-suggestion="" disabled={checked} onClick={() => take(suggestion)}
+            sx={{ ...gridSx, width: '100%', textAlign: 'left', borderRadius: 1, mt: 0.75 }}>
+            <AddMark checked={checked} />
+            <Typography sx={textSx}>{suggestion.text}{suggestion.due && <Box component="span" sx={{ ...labelSx, ml: 0.75 }}>{shortDueLabel({ due_date: suggestion.due })}</Box>}</Typography>
+          </ButtonBase>
+        )
+      })}
+      {speaks && (
+        <Button sx={{ ...actionSx, ml: 'calc(var(--lead) + 8px)', mt: 0.5 }} onClick={() => actions.discuss(item)}>{tr('接着聊')}</Button>
+      )}
       {item.kind === 'followup' && item.entries.map((entry) => {
         const checked = adding.has(entry.key)
         return (
@@ -217,11 +263,7 @@ function Hint({ item, clock, actions }) {
               gridColumn: '1 / 3', display: 'grid', gridTemplateColumns: 'var(--lead) minmax(0, 1fr)',
               gap: '8px', alignItems: 'start', textAlign: 'left', borderRadius: 1,
             }}>
-              <Box sx={{ ...iconSx, color: checked ? 'success.main' : 'primary.main' }}>
-                <Box sx={{ width: 18, height: 18, border: '1px dashed currentColor', borderRadius: '50%', display: 'grid', placeItems: 'center' }}>
-                  {checked ? <Check sx={{ fontSize: 13 }} /> : <Add sx={{ fontSize: 13 }} />}
-                </Box>
-              </Box>
+              <AddMark checked={checked} />
               <Typography sx={textSx}>{entry.text}{entry.label && <Box component="span" sx={{ ...labelSx, ml: 0.75 }}>{entry.label}</Box>}</Typography>
             </ButtonBase>
             <PanelIconButton sx={dismissSx} title={tr('忽略这件事')} size="sm" disabled={checked} onClick={() => actions.ignore(entry, item)}><Close /></PanelIconButton>

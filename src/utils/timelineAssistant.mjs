@@ -4,19 +4,24 @@ import { extractFollowUps, isGuideNote } from './followUps.mjs'
 import { isTodoCompletedOnDate, parseCompletions, toDateKey } from './todoDisplayUtils.js'
 import { parseNoteDate } from './noteDateUtils.js'
 import TimeZoneUtils from './timeZoneUtils.js'
+import { EVENING_HOUR, noteRefOf } from './proactiveAI.mjs'
 
 export const PREFS_KEY = 'flota.timeline.assistant'
 export const REPLIES_KEY = 'flota.timeline.replies'
 export const DIGEST_KEY = 'flota.timeline.digest'
 export const WEEK_KEY = 'flota.timeline.week'
+export const REVIEWS_KEY = 'flota.timeline.reviews'
 
-const DEFAULT_PREFS = { reply: 'off', followUps: 'normal', due: 'normal', weekly: 'normal' }
+// 会把记录发给 AI 的几类默认关闭，用户自己打开
+const DEFAULT_PREFS = { reply: 'off', evening: 'off', finding: 'off', followUps: 'normal', due: 'normal', weekly: 'normal' }
 export const PACE_OPTIONS = [
   { value: 'normal', label: tr('正常') }, { value: 'less', label: tr('少一点') }, { value: 'off', label: tr('关闭') },
 ]
 // 设置菜单里只显示当前所选那一档的说明
 export const PACE_NOTES = {
-  reply: { normal: tr('值得回的才回'), less: tr('每天最多 2 次'), off: tr('已关闭') },
+  reply: { normal: tr('说说判断、解答疑问、拆出第一步'), less: tr('每天最多 2 次，只说冲突、矛盾和疑问'), off: tr('已关闭') },
+  evening: { normal: tr('晚上 8 点起聊聊今天。会发送当天的记录'), less: tr('至少隔三天一次。会发送当天的记录'), off: tr('已关闭') },
+  finding: { normal: tr('每周一次。会发送最近两周的记录'), less: tr('每 4 周一次。会发送最近两周的记录'), off: tr('已关闭') },
   followUps: { normal: tr('每天最多 3 张'), less: tr('每天最多 1 张，只列写了日期的事'), off: tr('已关闭') },
   due: { normal: tr('有到期或逾期时，每天一次'), less: tr('逾期、定了钟点或紧急时，至少隔 2 天'), off: tr('已关闭') },
   weekly: { normal: tr('每周一次'), less: tr('每 4 周一次'), off: tr('已关闭') },
@@ -24,7 +29,7 @@ export const PACE_NOTES = {
 // 这两类放着不理算一次忽略；小结和回复看一眼就够了
 const IGNORABLE = new Set(['due', 'followUps'])
 const STATE_KEY = 'flota.timeline.assistant-state'
-const FAMILY = { due: 'due', week: 'weekly', followup: 'followUps', reply: 'reply', pending: 'reply', invite: 'reply' }
+const FAMILY = { due: 'due', week: 'weekly', followup: 'followUps', reply: 'reply', pending: 'reply', invite: 'reply', evening: 'evening', finding: 'finding' }
 export const hintFamily = (item) => FAMILY[item.kind]
 
 
@@ -49,7 +54,7 @@ export function readPrefs(storage) {
     const pace = typeof value === 'boolean' ? (value ? 'normal' : 'off') : value
     return [key, PACE_OPTIONS.some((option) => option.value === pace) ? pace : fallback]
   }))
-  return { ...prefs, replyAsked: stored.replyAsked === true }
+  return { ...prefs, replyAsked: stored.replyAsked === true, useHistory: stored.useHistory === true }
 }
 
 export function writePrefs(storage, patch) {
@@ -118,11 +123,44 @@ export function readReplies(storage) {
   return readObject(storage, REPLIES_KEY)
 }
 
-export function saveReply(storage, sourceKey, text, at) {
+export function saveReply(storage, sourceKey, insight, at) {
   const replies = readReplies(storage)
   delete replies[sourceKey]
-  if (text) replies[sourceKey] = { text, at }
+  if (insight) replies[sourceKey] = { ...insight, at }
   return writeObject(storage, REPLIES_KEY, Object.fromEntries(Object.entries(replies).slice(-500)))
+}
+
+/** 晚间回顾和每周发现：{ [id]: { family, period, at, ...insight } } */
+export const readReviews = (storage) => readObject(storage, REVIEWS_KEY)
+
+export function saveReview(storage, id, review) {
+  const reviews = readReviews(storage)
+  delete reviews[id]
+  if (review) reviews[id] = review
+  return writeObject(storage, REVIEWS_KEY, Object.fromEntries(Object.entries(reviews).slice(-30)))
+}
+
+export const reviewPeriod = (family, now) => toDateKey(family === 'evening' ? now : mondayOf(now))
+
+/** 今天的晚间回顾、这一周的发现该不该去问 AI；问过一次（不管有没有话说）这一期就不再问 */
+export function reviewDue(family, pace, now, lastPeriod) {
+  if (pace === 'off' || now.getHours() < (family === 'evening' ? EVENING_HOUR : 7)) return false
+  const wait = family === 'evening' ? (pace === 'less' ? 3 : 1) : pace === 'less' ? 28 : 7
+  return !lastPeriod || daysBetween(lastPeriod, reviewPeriod(family, now)) >= wait
+}
+
+/** AI 读过的任何一条笔记后来上了锁，它说的话里可能带着那条的内容，一并删掉。有改动才写回，返回是否有改动 */
+export function forgetLocked(storage, notes) {
+  const locked = new Set(notes.filter((note) => isLockedContent(note.content)).map(noteRefOf))
+  if (!locked.size) return false
+  let changed = false
+  for (const [key, entries] of [[REPLIES_KEY, readReplies(storage)], [REVIEWS_KEY, readReviews(storage)]]) {
+    const kept = Object.entries(entries).filter(([id, entry]) => !locked.has(id.replace(/^note:/, '')) && !(entry?.seen || []).some((ref) => locked.has(ref)))
+    if (kept.length === Object.keys(entries).length) continue
+    writeObject(storage, key, Object.fromEntries(kept))
+    changed = true
+  }
+  return changed
 }
 
 export function digestAt(storage, now) {
@@ -197,7 +235,11 @@ export function assistantMood(item, now = new Date()) {
     case 'pending': return 'thinking'
     case 'followup': return 'curious'
     case 'invite': return 'wink'
+    case 'evening': return 'happy'
+    case 'finding': return 'curious'
     case 'reply': {
+      const byKind = { clash: 'worried', link: 'curious', plan: 'attentive' }[item.insight]
+      if (byKind) return byKind
       const text = item.text || ''
       if (TROUBLE.test(text)) return 'worried'
       if (GOOD_NEWS.test(text)) return 'cheer'
@@ -213,7 +255,9 @@ const assistantItem = (kind, key, time, fields = {}) => ({
   id: `assistant:${kind}:${key}`, type: 'assistant', kind, time, ...fields,
 })
 
-export function buildAssistantItems({ items, notes, todos, handled, replies, prefs, now, digestTime, weekTime, aiReady, hintState = {} }) {
+const insightFields = ({ text, kind, refs, todos }) => ({ text, insight: kind || null, refs: refs || [], suggestions: todos || [] })
+
+export function buildAssistantItems({ items, notes, todos, handled, replies, reviews = {}, prefs, now, digestTime, weekTime, aiReady, hintState = {} }) {
   const date = new Date(now)
   const result = []
   const today = toDateKey(date)
@@ -271,8 +315,11 @@ export function buildAssistantItems({ items, notes, todos, handled, replies, pre
   for (const [sourceKey, reply] of Object.entries(visible('reply') ? replies : {})) {
     const source = sources.get(sourceKey)
     if (source && typeof reply?.text === 'string' && reply.text && !isLockedContent(source.raw?.content)) {
-      result.push(assistantItem('reply', sourceKey, source.time + 2, { sourceKey, text: reply.text, at: reply.at }))
+      result.push(assistantItem('reply', sourceKey, source.time + 2, { sourceKey, ...insightFields(reply), at: reply.at }))
     }
+  }
+  for (const [id, review] of Object.entries(reviews)) {
+    if (visible(review?.family) && review.text) result.push(assistantItem(review.family, id, review.at, { key: id, ...insightFields(review), at: review.at }))
   }
 
   if (aiReady && prefs.reply === 'off' && !prefs.replyAsked && items.length) {
@@ -282,21 +329,6 @@ export function buildAssistantItems({ items, notes, todos, handled, replies, pre
   }
 
   return result.sort((a, b) => a.time - b.time)
-}
-
-export function buildReplyMessages(text, pace) {
-  return [
-    { role: 'system', content: '你是 Flota。用户刚随手记下一条内容。只有确实有帮助时回一句话（不超过 60 字）：指出时间冲突或容易忘的事、问一个关键问题、或给一个下一步。不要复述、不要夸奖、不要客套。没什么可说就只回复：无' + (pace === 'less' ? '没有时间冲突或明显遗漏就回复：无' : '') },
-    { role: 'user', content: [...text].slice(0, 2000).join('') },
-  ]
-}
-
-export function parseReply(raw) {
-  if (typeof raw !== 'string') return null
-  const text = raw.replace(/^[\s"'“”‘’「」『』]+|[\s"'“”‘’「」『』]+$/gu, '')
-  if (!text || text === '无' || text === '无。') return null
-  const chars = [...text]
-  return chars.length > 120 ? chars.slice(0, 120).join('') + '…' : text
 }
 
 export function shouldRequestReply(text) {

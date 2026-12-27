@@ -10,6 +10,8 @@ import {
   Menu,
   MenuItem,
   ListItemText,
+  ListSubheader,
+  Switch,
 } from '@mui/material'
 import {
   Add as AddIcon,
@@ -34,7 +36,7 @@ import { getPluginCommandIcon } from '../../utils/pluginCommandUtils.jsx'
 import SegmentedControl from '../common/SegmentedControl'
 import PanelIconButton from '../common/PanelIconButton'
 import TitleBar, { windowToolSx } from './TitleBar'
-import { effectivePace, PACE_NOTES, PACE_OPTIONS, readHintState, readPrefs, setHintPace } from '../../utils/timelineAssistant.mjs'
+import { effectivePace, PACE_NOTES, PACE_OPTIONS, readHintState, readPrefs, setHintPace, writePrefs } from '../../utils/timelineAssistant.mjs'
 import { t } from '../../utils/i18n'
 
 // 工具栏左侧的文字按钮（新建、随手记、回收站的全部恢复 / 清空）统一尺寸
@@ -49,7 +51,11 @@ const ASSISTANT_OPTIONS = [
   ['due', tr('今天要处理的')],
   ['followUps', tr('笔记里的事')],
   ['weekly', tr('上周小结')],
-  ['reply', tr('记下后回一句（用 AI）')],
+]
+const PROACTIVE_OPTIONS = [
+  ['reply', tr('记下后给看法')],
+  ['evening', tr('晚间回顾')],
+  ['finding', tr('每周发现')],
 ]
 
 const TOOLBAR_PILL_SX = {
@@ -612,14 +618,26 @@ const Toolbar = ({
             <Tune />
           </PanelIconButton>
           <Menu anchorEl={assistantMenu} open={Boolean(assistantMenu)} onClose={() => setAssistantMenu(null)}>
-            {ASSISTANT_OPTIONS.map(([key, label]) => (
+            {[[tr('主动式 AI · 用你配置的 AI'), PROACTIVE_OPTIONS], [tr('时间轴提醒 · 只在本机整理'), ASSISTANT_OPTIONS]].flatMap(([title, options], section) => [
+              <ListSubheader key={title} disableSticky sx={{ px: 1.5, lineHeight: '28px', fontSize: 12, bgcolor: 'transparent', mt: section ? 0.5 : 0 }}>{title}</ListSubheader>,
+              ...options.flatMap(([key, label]) => [
               <Box key={key} sx={{ px: 1.5, py: 0.75, display: 'flex', alignItems: 'center', gap: 2 }}>
                 <ListItemText secondary={PACE_NOTES[key][effectivePace(assistantPrefs, readHintState(localStorage), key)]}>{label}</ListItemText>
                 <SegmentedControl size="small" aria-label={label} options={PACE_OPTIONS}
                   value={effectivePace(assistantPrefs, readHintState(localStorage), key)}
                   onChange={(pace) => changeAssistantPref(key, pace)} />
-              </Box>
-            ))}
+              </Box>,
+              key === 'reply' && (
+                <Box key="history" sx={{ px: 1.5, py: 0.75, display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <ListItemText sx={{ maxWidth: 300 }} secondary={tr('把最多 4 条相关旧笔记的片段和近期待办一起发送，才看得出前后矛盾和时间冲突')}>{tr('结合以前的记录')}</ListItemText>
+                  <Switch size="small" sx={{ ml: 'auto' }} checked={assistantPrefs.useHistory} slotProps={{ input: { 'aria-label': tr('结合以前的记录') } }}
+                    onChange={(event) => {
+                      setAssistantPrefs(writePrefs(localStorage, { useHistory: event.target.checked }))
+                      window.dispatchEvent(new CustomEvent('timeline:assistant-prefs'))
+                    }} />
+                </Box>
+              ),
+            ])])}
           </Menu>
         </>
       )}

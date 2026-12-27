@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  DIGEST_KEY, PREFS_KEY, REPLIES_KEY, buildAssistantItems, buildReplyMessages,
+  DIGEST_KEY, PREFS_KEY, REPLIES_KEY, buildAssistantItems, forgetLocked, readReviews, reviewDue, saveReview,
   canRequestReply, canShowDigest, canShowWeek, effectivePace, hintFeedback, recordHint,
   readHintState, setHintPace, undoHintPace, writeHintState,
-  assistantMood, digestAt, parseReply, partitionAssistantItems, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
+  assistantMood, digestAt, partitionAssistantItems, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
 } from '../../src/utils/timelineAssistant.mjs'
 
 const now = new Date(2026, 11, 24, 10)
@@ -94,16 +94,11 @@ test('honors handled keys, the latest three sources per day, and preferences', (
   assert.deepEqual(build({ aiReady: true }), [])
 })
 
-test('parses replies and accepts only enough text outside media links', () => {
-  for (const value of [null, '  ', '“”', '"无"', ' 「无。」 ']) assert.equal(parseReply(value), null)
-  assert.equal(parseReply(' “ 先加进日历 ” '), '先加进日历')
-  assert.equal(parseReply('测'.repeat(120)), '测'.repeat(120))
-  assert.equal(parseReply('测'.repeat(121)), '测'.repeat(120) + '…')
+test('asks only about enough text outside media links', () => {
   for (const value of [undefined, 'FLOTA-LOCK-1:明天交周报', '一 二 三。', '三个字 ![插图](photo.png) [试听](audio/a.m4a)', '[录音链接](https://host/audio.mp3?x=1)']) {
     assert.equal(shouldRequestReply(value), false)
   }
   assert.equal(shouldRequestReply('这有四字 ![录音](audio/foo)'), true)
-  assert.equal(buildReplyMessages('𠮷'.repeat(2001))[1].content, '𠮷'.repeat(2000))
 })
 
 test('stores preferences, caps replies, and keeps one digest timestamp per local day', () => {
@@ -111,14 +106,14 @@ test('stores preferences, caps replies, and keeps one digest timestamp per local
   storage.setItem(PREFS_KEY, '{bad')
   storage.setItem(REPLIES_KEY, '[]')
   storage.setItem(DIGEST_KEY, 'null')
-  assert.deepEqual(readPrefs(storage), { reply: 'off', followUps: 'normal', due: 'normal', weekly: 'normal', replyAsked: false })
+  assert.deepEqual(readPrefs(storage), { reply: 'off', evening: 'off', finding: 'off', followUps: 'normal', due: 'normal', weekly: 'normal', replyAsked: false, useHistory: false })
   writePrefs(storage, { reply: true })
   writePrefs(storage, { due: false })
-  assert.deepEqual(readPrefs(storage), { reply: 'normal', followUps: 'normal', due: 'off', weekly: 'normal', replyAsked: false })
+  assert.deepEqual(readPrefs(storage), { reply: 'normal', evening: 'off', finding: 'off', followUps: 'normal', due: 'off', weekly: 'normal', replyAsked: false, useHistory: false })
   assert.deepEqual(readReplies(storage), {})
   assert.equal(sourceKeyOf({ type: 'todo', raw: { sync_id: 't1' }, rawId: 1 }), 'todo:t1')
   assert.equal(sourceKeyOf({ type: 'note', rawId: 1 }), 'note:1')
-  for (let id = 0; id <= 500; id += 1) saveReply(storage, `note:${id}`, '提醒', id)
+  for (let id = 0; id <= 500; id += 1) saveReply(storage, `note:${id}`, { text: '提醒' }, id)
   assert.equal(Object.keys(readReplies(storage)).length, 500)
   assert.equal(readReplies(storage)['note:0'], undefined)
   saveReply(storage, 'note:500', null)
@@ -168,7 +163,6 @@ test('less pace enforces digest cooldown, four-week summaries and reply quiet ho
   assert.ok(canRequestReply('less', new Date(2026, 11, 24, 7), 1))
   assert.ok(!canRequestReply('less', now, 2))
   assert.ok(canRequestReply('normal', now, 2))
-  assert.match(buildReplyMessages('内容', 'less')[0].content, /没有时间冲突或明显遗漏就回复：无/)
 })
 
 test('less pace lists only dated follow-ups, at most one source per day', () => {
@@ -248,4 +242,36 @@ test('表情跟着内容变', () => {
   assert.equal(due('2026-12-21', '2026-12-22', '2026-12-23'), 'worried')
   assert.equal(assistantMood({ kind: 'week', done: 5 }, now), 'proud')
   assert.equal(assistantMood({ kind: 'week', done: 1 }, now), 'happy')
+})
+
+test('evening review and weekly finding keep their rhythm', () => {
+  const at = (day, hour) => new Date(2026, 11, day, hour, 30)
+  assert.equal(reviewDue('evening', 'off', at(23, 21)), false)
+  assert.equal(reviewDue('evening', 'normal', at(23, 19)), false)
+  assert.equal(reviewDue('evening', 'normal', at(23, 20)), true)
+  assert.equal(reviewDue('evening', 'normal', at(23, 21), '2026-12-23'), false)
+  assert.equal(reviewDue('evening', 'less', at(25, 21), '2026-12-23'), false)
+  assert.equal(reviewDue('evening', 'less', at(26, 21), '2026-12-23'), true)
+  assert.equal(reviewDue('finding', 'normal', at(27, 9), '2026-12-21'), false)
+  assert.equal(reviewDue('finding', 'normal', at(28, 9), '2026-12-21'), true)
+})
+
+test('AI messages carry their notes and to-dos, and vanish once any note they read is locked', () => {
+  const storage = memoryStorage()
+  const insight = { text: '改主意了', kind: 'link', refs: ['n2'], todos: [{ text: '问大家', due: null }], seen: ['n1', 'n2'] }
+  saveReply(storage, 'note:n1', insight, 5)
+  saveReview(storage, 'evening:2026-12-24', { ...insight, family: 'evening', at: digestTime })
+  const notes = [note(1, '一'), note(2, '二')]
+  const build = (prefs) => buildAssistantItems({
+    items: notes.map((raw) => ({ type: 'note', raw, rawId: raw.id, time: Date.parse(raw.created_at) })), notes, todos: [], handled: new Set(),
+    replies: readReplies(storage), reviews: readReviews(storage), prefs: { ...readPrefs(storage), replyAsked: true, ...prefs }, now, digestTime, weekTime: digestTime,
+  })
+  assert.equal(build({}).length, 0)
+  const [reply, evening] = build({ reply: 'normal', evening: 'normal' })
+  assert.deepEqual([reply.kind, reply.insight, reply.refs, reply.suggestions[0].text], ['reply', 'link', ['n2'], '问大家'])
+  assert.equal(evening.key, 'evening:2026-12-24')
+  assert.equal(assistantMood(reply), 'curious')
+  assert.equal(forgetLocked(storage, notes), false)
+  assert.equal(forgetLocked(storage, [notes[0], { ...notes[1], content: 'FLOTA-LOCK-1:x' }]), true)
+  assert.deepEqual([readReplies(storage), readReviews(storage)], [{}, {}])
 })
