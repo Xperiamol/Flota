@@ -25,11 +25,15 @@ const THINKING_ROTATE_MS = 3500
 const EMPTY_DRAFT = { streamContent: '', toolCalls: [], steps: [], activeTool: null }
 const EMPTY_MESSAGES = []
 
-// 工具图标至少显示一段时间，避免一闪而过
-const useStickyActiveTool = (activeTool) => {
+// 工具图标至少显示一段时间，避免一闪而过；一旦正文开始流出或本轮结束立即清除
+const useStickyActiveTool = (activeTool, clearImmediately = false) => {
   const [shown, setShown] = useState(activeTool)
   const shownAtRef = useRef(0)
   useEffect(() => {
+    if (clearImmediately) {
+      setShown(null)
+      return undefined
+    }
     if (activeTool) {
       shownAtRef.current = Date.now()
       setShown(activeTool)
@@ -38,8 +42,8 @@ const useStickyActiveTool = (activeTool) => {
     const remaining = Math.max(0, ACTIVE_TOOL_MIN_DURATION - (Date.now() - shownAtRef.current))
     const timer = window.setTimeout(() => setShown(null), remaining)
     return () => window.clearTimeout(timer)
-  }, [activeTool])
-  return shown
+  }, [activeTool, clearImmediately])
+  return clearImmediately ? null : shown
 }
 
 /**
@@ -71,15 +75,20 @@ export default function useAIChatSession({
 }) {
   const conversation = useStore((state) => state.aiConversations.find((item) => item.id === conversationId) || null)
   const streams = useStore((state) => state.aiStreams)
-  const messages = conversation?.messages || EMPTY_MESSAGES
+  const savedMessages = conversation?.messages || EMPTY_MESSAGES
   const stream = conversationId ? streams[conversationId] : null
   // 组装上下文期间主进程还不知道这一轮：本地先标记为生成中，界面立即显示「思考中」
   const [preparing, setPreparing] = useState(() => new Set())
   const preparingCancelledRef = useRef(new Set())
   const loading = Boolean(stream) || preparing.has(conversationId)
+  // 同一段时间里主进程也还没存下这句话：先把它显示出来，存好的消息一到（条数变了）就让位
+  const [outgoing, setOutgoing] = useState(null)
+  const messages = outgoing && outgoing.id === conversationId && preparing.has(conversationId) && savedMessages.length === outgoing.savedCount
+    ? outgoing.messages
+    : savedMessages
   const draft = stream?.draft || EMPTY_DRAFT
-  const activeTool = useStickyActiveTool(draft.activeTool)
-  const [thinkingPhrase, setThinkingPhrase] = useState(tr('Thinking… 思考中'))
+  const activeTool = useStickyActiveTool(draft.activeTool, Boolean(draft.streamContent) || !loading)
+  const [thinkingPhrase, setThinkingPhrase] = useState(() => pickThinkingPhrase())
 
   const messagesRef = useRef(messages)
   messagesRef.current = messages
@@ -211,6 +220,8 @@ export default function useAIChatSession({
 
     const id = ensureConversation()
     conversationIdRef.current = id
+    const saved = useStore.getState().aiConversations.find((item) => item.id === id)?.messages || EMPTY_MESSAGES
+    setOutgoing({ id, savedCount: saved.length, messages: [...saved, { role: 'user', content: messageContent }] })
     callbacksRef.current.onSendAccepted?.()
     const meta = { title: defaultTitle, ...noteScope }
     await dispatch(id, trimmed, (options) => window.electronAPI.ai.session.send({ conversationId: id, meta, content: messageContent, text: trimmed, options }))
@@ -235,8 +246,10 @@ export default function useAIChatSession({
   /** 重新生成最后一条回复：主进程去掉最后一轮，用同一条用户消息（含图片）再问一次 */
   const retryLast = useCallback(() => {
     if (loading || !conversationId) return
-    const lastUser = [...messagesRef.current].reverse().find((message) => message.role === 'user')
-    if (!lastUser) return
+    const lastUserIndex = messagesRef.current.map((message) => message.role).lastIndexOf('user')
+    if (lastUserIndex < 0) return
+    const lastUser = messagesRef.current[lastUserIndex]
+    setOutgoing({ id: conversationId, savedCount: messagesRef.current.length, messages: messagesRef.current.slice(0, lastUserIndex + 1) })
     dispatch(conversationId, messageText(lastUser.content), (options) => window.electronAPI.ai.session.retry({ conversationId, options }))
   }, [conversationId, dispatch, loading])
 
@@ -250,6 +263,7 @@ export default function useAIChatSession({
     executingActionIds,
     awaitingConfirm,
     loading,
+    draft,
     backgroundStreamingId,
     streamContent: draft.streamContent,
     toolCalls: draft.toolCalls,

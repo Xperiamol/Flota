@@ -4,7 +4,7 @@ import PendingActionCard from '../../src/components/ai/PendingActionCard'
 import { useDebouncedSave } from '../../src/hooks/useDebouncedSave'
 import { flushEditorSaves } from '../../src/utils/editorSaveRegistry'
 import { createGenerationTask, getGenerationTaskPhase } from '../../src/utils/aiCore/generationTask'
-import { TypewriterText } from '../../src/components/ai/thinking'
+import { ThinkingText } from '../../src/components/ai/thinking'
 import { renderComposer } from '../../src/utils/diagrams/composer'
 import { applyScenePatch } from '../../src/utils/diagrams/editScene'
 import { generationGallery } from './generation-gallery'
@@ -340,24 +340,12 @@ window.runEditorTests = async () => {
       assert([...document.querySelectorAll('#action-acceptance button')].some(b => b.textContent === '重试'), 'retry missing')
     } finally { task.dispose(); root.render(wrap(<div />)) }
   })
-  await test('AI体验：逐字输入、停顿、回删与短语切换', async () => {
-    const show = text => root.render(wrap(<React.StrictMode><div id="typing-test"><TypewriterText text={text} /></div></React.StrictMode>))
-    show('ABC')
-    await waitFor(() => document.querySelector('#typing-test'), 'typing mounted')
-    const content = () => document.querySelector('#typing-test').textContent
-    const frames = []
-    const observer = new MutationObserver(() => frames.push(content()))
-    observer.observe(document.querySelector('#typing-test'), { childList: true, characterData: true, subtree: true })
-    await waitFor(() => content() === 'A', 'first character')
-    show('新👩‍💻')
-    await waitFor(() => content() === 'ABC', 'old phrase completes without jumping')
-    await sleep(400)
-    equal(content(), 'ABC')
-    await waitFor(() => frames.includes('AB'), 'erasing')
-    await waitFor(() => frames.includes(''), 'erased')
-    await waitFor(() => content() === '新👩‍💻', 'new phrase and grapheme')
-    await waitFor(() => frames.lastIndexOf('新') > frames.indexOf('新👩‍💻'), 'erase entire emoji')
-    observer.disconnect()
+  await test('AI体验：思考短语淡出淡入切换', async () => {
+    const show = text => root.render(wrap(<React.StrictMode><div id="typing-test"><ThinkingText text={text} /></div></React.StrictMode>))
+    show('想一想')
+    await waitFor(() => document.querySelector('#typing-test')?.textContent === '想一想', 'initial phrase')
+    show('理一理头绪')
+    await waitFor(() => document.querySelector('#typing-test')?.textContent === '理一理头绪', 'switched phrase')
     root.render(wrap(<div />))
   })
   await test('AI体验：深色卡片在明暗画布真实导出', async () => {
