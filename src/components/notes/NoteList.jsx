@@ -47,7 +47,7 @@ import { useMultiSelectManager } from '../../hooks/useMultiSelectManager'
 import { useFiltersVisibility } from '../../hooks/useFiltersVisibility'
 import FilterContainer from '../filters/FilterContainer'
 import FilterPopover from '../filters/FilterPopover'
-import FilterToggleButton from '../filters/FilterToggleButton'
+import SortFilterButton from '../filters/SortFilterButton'
 import ChoiceFilter from '../filters/ChoiceFilter'
 import zhCN from '../../locales/zh-CN'
 
@@ -58,6 +58,7 @@ import MultiSelectToolbar from '../layout/MultiSelectToolbar'
 import { useDragAnimation } from '../../hooks/useDragAnimation'
 import { useError } from '../common/ErrorProvider'
 import logger from '../../utils/logger'
+import { DEFAULT_NOTE_SORT, sortNotes } from '../../utils/noteSort.mjs'
 import { formatRelativeNoteTime, parseNoteDate } from '../../utils/noteDateUtils'
 import { usePrefsStore } from '../../store/usePrefsStore'
 import { getNoteDisplayTitle as getNoteDisplayTitleText, getNoteRowPreview } from '../../utils/notePreviewCache'
@@ -68,6 +69,12 @@ import { referenceLink } from '../../utils/todoReferences'
 
 // 滚动条占的宽度从行的右边距里扣掉，行的右边才和搜索框对齐
 const NOTE_SCROLLBAR_WIDTH = '6px'
+
+const NOTE_SORT_OPTIONS = [
+  { value: DEFAULT_NOTE_SORT, label: '更新时间' },
+  { value: 'createdAt', label: '创建时间' },
+  { value: 'title', label: '标题' },
+]
 
 const RENDER_BATCH = 150
 
@@ -162,6 +169,25 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
     }
   })
 
+  const stableLoadFunction = useCallback((condition) => {
+    setSearchQuery('')
+    loadNotes(condition)
+  }, [setSearchQuery, loadNotes])
+
+  // 使用搜索管理hook解决无限循环问题
+  const { localSearchQuery, setLocalSearchQuery: setDebouncedQuery } = useSearchManager({
+    searchFunction: searchNotes,
+    loadFunction: stableLoadFunction,
+    searchCondition: showDeleted ? { deleted: true } : {},
+    debounceDelay: 180,
+    // 切到笔记页时 App 已经加载过笔记，这里不再重复加载；回收站模式仍在挂载时加载
+    loadOnMount: showDeleted
+  })
+
+  const noteListSort = usePrefsStore((state) => state.noteListSort)
+  const setNoteListSort = (value) => usePrefsStore.getState().setPref('noteListSort', value)
+  const isSearching = Boolean(localSearchQuery.trim())
+
   // 过滤笔记 - 使用 useMemo 避免每次渲染都重新计算
   const filteredNotes = useMemo(() => {
     const now = Date.now();
@@ -178,7 +204,7 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
       return /!\[[^\]]*]\([^)]+\)/.test(text);
     };
 
-    return notes.filter(note => {
+    const matches = notes.filter(note => {
       const matchesDeletedStatus = showDeleted ? note.is_deleted : !note.is_deleted;
       if (!matchesDeletedStatus) return false;
 
@@ -235,7 +261,8 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
 
       return true;
     })
-  }, [notes, showDeleted, selectedTagFilters, selectedPinFilters, selectedImageFilters, selectedTimeFilters, selectedTypeFilters])
+    return sortNotes(matches, isSearching || showDeleted ? DEFAULT_NOTE_SORT : noteListSort)
+  }, [notes, isSearching, noteListSort, showDeleted, selectedTagFilters, selectedPinFilters, selectedImageFilters, selectedTimeFilters, selectedTypeFilters])
 
   // 笔记很多时分批渲染：先画 RENDER_BATCH 条，滚到底再多画一批
   const [renderLimit, setRenderLimit] = useState(RENDER_BATCH)
@@ -314,21 +341,6 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
 
     handleTransition()
   }, [showDeleted, loadNotes])
-
-  const stableLoadFunction = useCallback((condition) => {
-    setSearchQuery('')
-    loadNotes(condition)
-  }, [setSearchQuery, loadNotes])
-
-  // 使用搜索管理hook解决无限循环问题
-  const { localSearchQuery, setLocalSearchQuery: setDebouncedQuery } = useSearchManager({
-    searchFunction: searchNotes,
-    loadFunction: stableLoadFunction,
-    searchCondition: showDeleted ? { deleted: true } : {},
-    debounceDelay: 180,
-    // 切到笔记页时 App 已经加载过笔记，这里不再重复加载；回收站模式仍在挂载时加载
-    loadOnMount: showDeleted
-  })
 
   const setLocalSearchQuery = useCallback((query) => {
     setSearchQuery(query)
@@ -699,11 +711,11 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
                       </IconButton>
                     </InputAdornment>
                   )}
-                <FilterToggleButton
+                <SortFilterButton
                   ref={filterAnchorRef}
                   filtersVisible={filtersVisible}
                   onToggle={toggleFiltersVisibility}
-                  selectedCount={totalSelectedFilters}
+                  active={totalSelectedFilters > 0 || (!showDeleted && noteListSort !== DEFAULT_NOTE_SORT)}
                 />
                 </>
               )
@@ -715,7 +727,12 @@ const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefCh
           open={filtersVisible}
           anchorRef={filterAnchorRef}
           onClose={() => { if (filtersVisible) toggleFiltersVisibility() }}
-          title="筛选笔记"
+          sortOptions={showDeleted ? undefined : NOTE_SORT_OPTIONS}
+          sortValue={noteListSort}
+          onSortChange={setNoteListSort}
+          defaultSort={DEFAULT_NOTE_SORT}
+          sortDisabled={isSearching}
+          sortHint={isSearching && !showDeleted ? '搜索时按相关度排序' : null}
           totalSelected={totalSelectedFilters}
           onClearAll={clearAllFilters}
           resultText={totalSelectedFilters > 0 ? `找到 ${filteredNotes.length} 篇` : `共 ${filteredNotes.length} 篇`}

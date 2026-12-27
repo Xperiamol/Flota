@@ -31,10 +31,7 @@ import {
   MoreVert as MoreVertIcon,
   Search as SearchIcon,
   Clear as ClearIcon,
-  Schedule as ScheduleIcon,
-  Flag as FlagIcon,
-  Sort as SortIcon,
-  AccessTime as AccessTimeIcon
+  Schedule as ScheduleIcon
 } from '../common/AppIcons';
 import { FlotaNoteIcon as NoteIcon } from '../common/FlotaIcons';
 import { format, isToday, isPast, parseISO } from 'date-fns';
@@ -47,9 +44,8 @@ import { searchTodosAPI } from '../../api/searchAPI';
 import { createNote } from '../../api/noteAPI';
 import FilterContainer from '../filters/FilterContainer';
 import FilterPopover from '../filters/FilterPopover';
-import FilterToggleButton from '../filters/FilterToggleButton';
+import SortFilterButton from '../filters/SortFilterButton';
 import ChoiceFilter from '../filters/ChoiceFilter';
-import DropdownMenu from '../common/DropdownMenu';
 import InlineSubtaskList, { SubtaskExpandButton } from './InlineSubtaskList';
 import { rowActionRevealSx } from '../../styles/commonStyles';
 import zhCN from '../../locales/zh-CN';
@@ -778,6 +774,13 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
     </Box>
   );
 
+  const totalSelectedFilters = selectedTags.length + selectedPriorities.length + selectedStatusFilters.length + selectedDueFilters.length;
+  const sortOptions = onSortByChange ? [
+    { value: 'priority', label: t('todos.sortByPriority') },
+    { value: 'dueDate', label: t('todos.sortByDueDate') },
+    { value: 'createdAt', label: t('todos.sortByCreated') },
+  ] : undefined;
+
   return (
     <Box sx={{
       height: '100%',
@@ -824,31 +827,11 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
                       </IconButton>
                     </InputAdornment>
                   )}
-                {/* 排序按钮 */}
-                <DropdownMenu
-                  icon={<SortIcon />}
-                  tooltip={t('common.sort')}
-                  options={[
-                    { value: 'priority', label: t('todos.sortByPriority'), icon: FlagIcon },
-                    { value: 'dueDate', label: t('todos.sortByDueDate'), icon: ScheduleIcon },
-                    { value: 'createdAt', label: t('todos.sortByCreated'), icon: AccessTimeIcon }
-                  ]}
-                  selectedValue={sortBy}
-                  onSelect={onSortByChange}
-                  size="small"
-                  sx={{
-                    ml: 0.25,
-                    mr: 0.25,
-                    fontSize: '0.8rem',
-                    minWidth: 'auto',
-                    width: 'auto'
-                  }}
-                />
-                <FilterToggleButton
+                <SortFilterButton
                   ref={filterAnchorRef}
                   filtersVisible={filtersVisible}
                   onToggle={toggleFiltersVisibility}
-                  selectedCount={selectedTags.length + selectedPriorities.length}
+                  active={totalSelectedFilters > 0 || Boolean(sortOptions && sortBy !== 'priority')}
                 />
                 {/* 后台刷新时在搜索框内显示小型指示器，避免遮挡列表 */}
                 {isRefreshing && (
@@ -864,10 +847,13 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
           open={filtersVisible}
           anchorRef={filterAnchorRef}
           onClose={() => { if (filtersVisible) toggleFiltersVisibility(); }}
-          title="筛选待办"
-          totalSelected={selectedTags.length + selectedPriorities.length + selectedStatusFilters.length + selectedDueFilters.length}
+          sortOptions={sortOptions}
+          sortValue={sortBy}
+          onSortChange={onSortByChange}
+          defaultSort="priority"
+          totalSelected={totalSelectedFilters}
           onClearAll={() => { setSelectedTags([]); setSelectedPriorities([]); setSelectedStatusFilters([]); setSelectedDueFilters([]); }}
-          resultText={`${(selectedTags.length + selectedPriorities.length + selectedStatusFilters.length + selectedDueFilters.length) > 0 ? '找到' : '共'} ${todos.length} 项`}
+          resultText={`${totalSelectedFilters > 0 ? '找到' : '共'} ${todos.length} 项`}
         >
           <FilterContainer
             showTagFilter={true}

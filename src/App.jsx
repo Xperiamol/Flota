@@ -161,7 +161,8 @@ function App() {
   // 关闭时先让弹窗淡出，退场结束再卸载
   const [createTodoMounted, setCreateTodoMounted] = useState(false)
   if (showTodoCreateForm && !createTodoMounted) setCreateTodoMounted(true)
-  const [todoSortBy, setTodoSortBy] = useState(() => usePrefsStore.getState().todoSortBy || 'priority')
+  const todoSortBy = usePrefsStore((state) => state.todoSortBy) || 'priority'
+  const setTodoSortBy = (value) => usePrefsStore.getState().setPref('todoSortBy', value)
   const [initialTodoData, setInitialTodoData] = useState(null) // 用于预设初始todo数据
 
   // 初始todo状态定义

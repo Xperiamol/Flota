@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Box, Button, Typography } from '@mui/material';
+import { alpha, Box, Button, Divider, Typography } from '@mui/material';
 import { Close as CloseIcon } from '../common/AppIcons';
 import FloatingGlassSurface from '../common/FloatingGlassSurface';
+import SegmentedControl from '../common/SegmentedControl';
 import PanelIconButton from '../common/PanelIconButton';
 import useDraggableFloatingPanel from '../../hooks/useDraggableFloatingPanel';
 
@@ -54,7 +55,12 @@ const FilterPopover = ({
   open,
   anchorRef,
   onClose,
-  title = '筛选',
+  sortOptions,
+  sortValue,
+  onSortChange,
+  defaultSort,
+  sortDisabled = false,
+  sortHint,
   totalSelected = 0,
   onClearAll,
   resultText,
@@ -106,21 +112,37 @@ const FilterPopover = ({
 
   const current = layout || computeLayout(anchorRef);
   const position = dragPosition || current;
-  const showFooter = Boolean(resultText) || (totalSelected > 0 && onClearAll);
+  const sortChanged = Boolean(sortOptions?.length && sortValue !== defaultSort);
+  const hasSort = Boolean(sortOptions?.length);
+  const canClear = Boolean((totalSelected > 0 && onClearAll) || sortChanged);
+  const showFooter = Boolean(resultText) || canClear;
+  const clearAll = () => {
+    onClearAll?.();
+    if (sortChanged) onSortChange?.(defaultSort);
+  };
 
   return (
     <FloatingGlassSurface
       ref={panelRef}
       open={open}
       layer="selectionPanel"
-      ariaLabel={title}
+      ariaLabel="排序和筛选"
+      onClickAway={(event) => {
+        if (!anchorRef.current?.contains(event.target)) onClose?.();
+      }}
+      clickAwayDisabled={dragging}
       position={position}
       width={current.width}
       maxHeight={maxHeight}
       density="compact"
       portalContainer={portalContainer}
       material="frosted"
-      sx={{ display: 'flex', flexDirection: 'column', borderRadius: '14px' }}
+      sx={(theme) => ({
+        display: 'flex',
+        flexDirection: 'column',
+        borderRadius: '14px',
+        backgroundColor: alpha(theme.palette.background.paper, 0.96),
+      })}
     >
       <Box
         onMouseDown={handleDragStart}
@@ -130,7 +152,7 @@ const FilterPopover = ({
           cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none',
         }}
       >
-        <Typography sx={{ flex: 1, fontSize: 14, fontWeight: 650 }}>{title}</Typography>
+        <Typography sx={{ flex: 1, fontSize: 14, fontWeight: 650 }}>排序和筛选</Typography>
         <PanelIconButton title="关闭" onClick={onClose}>
           <CloseIcon />
         </PanelIconButton>
@@ -146,6 +168,23 @@ const FilterPopover = ({
           pb: showFooter ? 1.25 : 1.75,
         }}
       >
+        {hasSort && (
+          <>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 650 }}>排序</Typography>
+              <SegmentedControl
+                fullWidth
+                size="small"
+                ariaLabel="排序"
+                options={sortDisabled ? sortOptions.map((option) => ({ ...option, disabled: true })) : sortOptions}
+                value={sortValue}
+                onChange={onSortChange}
+              />
+              {sortHint && <Typography variant="caption" color="text.secondary">{sortHint}</Typography>}
+            </Box>
+            <Divider sx={{ my: 1.25 }} />
+          </>
+        )}
         {children}
       </Box>
 
@@ -157,8 +196,8 @@ const FilterPopover = ({
           <Typography sx={{ flex: 1, fontSize: 12, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
             {resultText}
           </Typography>
-          {totalSelected > 0 && onClearAll && (
-            <Button size="small" onClick={onClearAll} sx={{ minWidth: 0, height: 28, px: 1.25, fontSize: 12.5 }}>
+          {canClear && (
+            <Button size="small" onClick={clearAll} sx={{ minWidth: 0, height: 28, px: 1.25, fontSize: 12.5 }}>
               全部清除
             </Button>
           )}

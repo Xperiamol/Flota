@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { DEFAULT_NOTE_SORT } from '../utils/noteSort.mjs'
 
 /**
  * 界面偏好（只影响本机显示，不需要主进程知道）：设置 → 编辑器 / 笔记与文件 / 待办。
@@ -19,6 +20,7 @@ export const usePrefsStore = create(
       editorWidth: 'full', // full | readable
       editorShowWordCount: true,
       editorShowReadingTime: true,
+      noteListSort: DEFAULT_NOTE_SORT,
       noteListPreview: true, // 笔记列表显示正文预览
       noteListTime: 'relative', // relative（3 分钟前）| absolute（9月28日 14:05）
       todoDefaultView: 'quadrant', // quadrant | focus
