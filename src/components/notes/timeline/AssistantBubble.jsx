@@ -88,13 +88,25 @@ function Hint({ item, clock, actions }) {
   currentItem.current = item
   const id = item.id
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return
+    const node = hintRef.current
+    let intersecting = false
+    // 窗口隐藏或在后台预渲染时不算露出过，等真的看得见再记
+    const report = () => {
+      if (!intersecting || document.visibilityState !== 'visible' || !node.checkVisibility({ visibilityProperty: true })) return
       shown(currentItem.current)
-      observer.disconnect()
+      stop()
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      intersecting = entry.isIntersecting
+      report()
     }, { threshold: 0.1 })
-    observer.observe(hintRef.current)
-    return () => observer.disconnect()
+    const stop = () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', report)
+    }
+    document.addEventListener('visibilitychange', report)
+    observer.observe(node)
+    return stop
   }, [shown, id])
 
   const [adding, setAdding] = useState(new Set())

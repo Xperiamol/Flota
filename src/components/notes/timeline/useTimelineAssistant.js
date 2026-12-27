@@ -7,8 +7,8 @@ import { toDateKey } from '../../../utils/todoDisplayUtils'
 import TimeZoneUtils from '../../../utils/timeZoneUtils'
 import {
   PREFS_KEY, REPLIES_KEY, buildAssistantItems, buildReplyMessages, digestAt,
-  parseReply, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
-  canRequestReply, effectivePace, hintFamily, hintFeedback, readHintState, recordHint, setHintPace, writeHintState,
+  parseReply, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt,
+  canRequestReply, effectivePace, hintFamily, hintFeedback, readHintState, recordHint, setHintPace, undoHintPace, writeHintState,
 } from '../../../utils/timelineAssistant.mjs'
 
 const HANDLED_KEY = 'flota.followups.handled'
@@ -115,9 +115,8 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     const family = hintFamily(item)
     const state = readHintState(localStorage)
     const current = state[family] || {}
-    const next = recordHint(current, item.id, readPrefs(localStorage)[family])
+    const next = recordHint(current, family, item.id, readPrefs(localStorage)[family], toDateKey(new Date()))
     if (current === next) return
-    if (item.kind === 'due') next.lastDay = item.id.split(':').at(-1)
     if (item.kind === 'week') next.lastWeek = item.key.split(':').at(-1)
     writeHintState(localStorage, { ...state, [family]: next })
     window.dispatchEvent(new Event(PREFS_EVENT))
@@ -143,8 +142,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     }
     window.dispatchEvent(new Event(PREFS_EVENT))
     if (message) notifyWithAction(message, { label: '撤销', onClick: () => {
-      writePrefs(localStorage, { [family]: previous[family], ...(family === 'reply' ? { replyAsked: previous.replyAsked } : {}) })
-      writeHintState(localStorage, { ...readHintState(localStorage), [family]: previousState })
+      undoHintPace(localStorage, family, previous, previousState)
       window.dispatchEvent(new Event(PREFS_EVENT))
     } })
   }

@@ -13,6 +13,15 @@ const DEFAULT_PREFS = { reply: 'off', followUps: 'normal', due: 'normal', weekly
 export const PACE_OPTIONS = [
   { value: 'normal', label: '正常' }, { value: 'less', label: '少一点' }, { value: 'off', label: '关闭' },
 ]
+// 设置菜单里只显示当前所选那一档的说明
+export const PACE_NOTES = {
+  reply: { normal: '值得回的才回', less: '每天最多 2 次', off: '不再回复' },
+  followUps: { normal: '每天最多 3 张', less: '每天最多 1 张，只列写了日期的事', off: '不再提示' },
+  due: { normal: '有到期或逾期时，每天一次', less: '逾期、定了钟点或紧急时，至少隔 2 天', off: '不再提示' },
+  weekly: { normal: '每周一次', less: '每 4 周一次', off: '不再提示' },
+}
+// 这两类放着不理算一次忽略；小结和回复看一眼就够了
+const IGNORABLE = new Set(['due', 'followUps'])
 const STATE_KEY = 'flota.timeline.assistant-state'
 const FAMILY = { due: 'due', week: 'weekly', followup: 'followUps', reply: 'reply', pending: 'reply', invite: 'reply' }
 export const hintFamily = (item) => FAMILY[item.kind]
@@ -70,18 +79,19 @@ export function canRequestReply(pace, now, count) {
 export function hintFeedback(state, id, adopted, pace) {
   const acted = { ...state.acted, [id]: true }
   const recent = Object.fromEntries(Object.entries(acted).slice(-200))
-  if (adopted) return { ...state, acted: recent, ignored: 0 }
+  if (adopted) return { ...state, acted: recent, ignored: 0, lastId: null }
   if (state.acted?.[id]) return state
   const ignored = (state.ignored || 0) + 1
   return { ...state, acted: recent, ignored,
     autoLess: state.autoLess || (!state.manual && pace === 'normal' && ignored >= 3) }
 }
 
-export function recordHint(state, id, pace) {
+export function recordHint(state, family, id, pace, day) {
   if (state.lastId === id || state.seen?.includes(id)) return state
-  const next = state.lastId && !state.acted?.[state.lastId]
-    ? hintFeedback(state, state.lastId, false, pace) : state
-  return { ...next, lastId: id, seen: [...(state.seen || []), id].slice(-200),
+  // 每类每天最多记一次：同一天里接连露出的卡，前一张不算被忽略
+  const missed = IGNORABLE.has(family) && state.lastDay !== day && state.lastId && !state.acted?.[state.lastId]
+  const next = missed ? hintFeedback(state, state.lastId, false, pace) : state
+  return { ...next, lastId: id, lastDay: day, seen: [...(state.seen || []), id].slice(-200),
     notice: next.autoLess && !state.autoLess ? id : next.autoLess && !next.notice ? id : next.notice }
 }
 
@@ -93,6 +103,14 @@ export function setHintPace(storage, family, pace) {
   const next = { ...state[family], manual: true, autoLess: false, notice: null, ignored: 0 }
   writeHintState(storage, { ...state, [family]: next })
   return writePrefs(storage, { [family]: pace, ...(family === 'reply' ? { replyAsked: true } : {}) })
+}
+
+/** 撤销只还原用户刚改的档位，期间新露出的卡片记录要留着 */
+export function undoHintPace(storage, family, previousPrefs, previousState = {}) {
+  const state = readHintState(storage)
+  const { manual, autoLess, hiddenDay } = previousState
+  writeHintState(storage, { ...state, [family]: { ...state[family], manual, autoLess, hiddenDay } })
+  writePrefs(storage, { [family]: previousPrefs[family], ...(family === 'reply' ? { replyAsked: previousPrefs.replyAsked } : {}) })
 }
 
 export function readReplies(storage) {

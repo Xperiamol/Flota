@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   DIGEST_KEY, PREFS_KEY, REPLIES_KEY, buildAssistantItems, buildReplyMessages,
   canRequestReply, canShowDigest, canShowWeek, effectivePace, hintFeedback, recordHint,
+  readHintState, setHintPace, undoHintPace, writeHintState,
   digestAt, parseReply, partitionAssistantItems, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
 } from '../../src/utils/timelineAssistant.mjs'
 
@@ -171,19 +172,56 @@ test('less pace lists only dated follow-ups, at most one source per day', () => 
 })
 
 test('three consecutive ignores reduce normal pace once and manual settings stay fixed', () => {
-  let state = recordHint({}, 'first', 'normal')
-  state = recordHint(state, 'second', 'normal')
+  const show = (state, id, day) => recordHint(state, 'due', id, 'normal', `2026-12-${day}`)
+  let state = show({}, 'first', 20)
+  state = show(state, 'second', 21)
   state = hintFeedback(state, 'second', true, 'normal')
   assert.equal(state.ignored, 0)
-  state = recordHint(state, 'third', 'normal')
+  state = show(state, 'third', 22)
   state = hintFeedback(state, 'third', false, 'normal')
   assert.equal(hintFeedback(state, 'third', false, 'normal'), state)
-  state = recordHint(state, 'fourth', 'normal')
-  state = recordHint(state, 'fifth', 'normal')
+  state = show(state, 'fourth', 23)
+  state = show(state, 'fifth', 24)
   assert.equal(state.ignored, 2)
-  state = recordHint(state, 'sixth', 'normal')
+  state = show(state, 'sixth', 25)
   assert.equal(state.notice, 'sixth')
   assert.equal(effectivePace({ due: 'normal' }, { due: state }, 'due'), 'less')
   assert.ok(!hintFeedback({ ignored: 2, manual: true }, 'third', false, 'normal').autoLess)
   assert.ok(!hintFeedback({ ignored: 2 }, 'third', false, 'less').autoLess)
+})
+
+test('only due and follow-up cards count as ignored by being left alone', () => {
+  for (const [family, expected] of [['due', 1], ['followUps', 1], ['weekly', 0], ['reply', 0]]) {
+    const first = recordHint({}, family, 'a', 'normal', '2026-12-20')
+    const next = recordHint(first, family, 'b', 'normal', '2026-12-21')
+    assert.equal(next.ignored || 0, expected, family)
+    assert.equal(hintFeedback(next, 'b', false, 'normal').ignored, expected + 1, family)
+  }
+})
+
+test('several cards on one day count at most one ignore, and adopting clears the pending card', () => {
+  let state = {}
+  for (const id of ['a', 'b', 'c', 'd']) state = recordHint(state, 'followUps', id, 'normal', '2026-12-20')
+  assert.equal(state.ignored || 0, 0)
+  assert.equal(state.lastDay, '2026-12-20')
+  for (const id of ['e', 'f']) state = recordHint(state, 'followUps', id, 'normal', '2026-12-21')
+  assert.equal(state.ignored, 1)
+  state = hintFeedback(state, 'a', true, 'normal')
+  state = recordHint(state, 'followUps', 'g', 'normal', '2026-12-22')
+  assert.equal(state.ignored, 0)
+})
+
+test('undo restores only the pace choice and keeps what was recorded meanwhile', () => {
+  const storage = memoryStorage()
+  writeHintState(storage, { due: { lastId: 'a', ignored: 2, autoLess: true, hiddenDay: '2026-12-01' } })
+  const prefs = readPrefs(storage)
+  const before = readHintState(storage).due
+  setHintPace(storage, 'due', 'off')
+  writeHintState(storage, { due: recordHint(readHintState(storage).due, 'due', 'b', 'off', '2026-12-02'), weekly: { lastId: 'w' } })
+  undoHintPace(storage, 'due', prefs, before)
+  const { due, weekly } = readHintState(storage)
+  assert.equal(readPrefs(storage).due, 'normal')
+  assert.deepEqual([due.autoLess, due.manual, due.hiddenDay], [true, undefined, '2026-12-01'])
+  assert.deepEqual([due.lastId, due.lastDay, due.seen], ['b', '2026-12-02', ['b']])
+  assert.equal(weekly.lastId, 'w')
 })

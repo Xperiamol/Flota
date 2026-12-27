@@ -33,7 +33,7 @@ import { getPluginCommandIcon } from '../../utils/pluginCommandUtils.jsx'
 import SegmentedControl from '../common/SegmentedControl'
 import PanelIconButton from '../common/PanelIconButton'
 import TitleBar, { windowToolSx } from './TitleBar'
-import { effectivePace, PACE_OPTIONS, readHintState, readPrefs, setHintPace } from '../../utils/timelineAssistant.mjs'
+import { effectivePace, PACE_NOTES, PACE_OPTIONS, readHintState, readPrefs, setHintPace } from '../../utils/timelineAssistant.mjs'
 import { t } from '../../utils/i18n'
 
 // 工具栏左侧的文字按钮（新建、随手记、回收站的全部恢复 / 清空）统一尺寸
@@ -619,7 +619,7 @@ const Toolbar = ({
           <Menu anchorEl={assistantMenu} open={Boolean(assistantMenu)} onClose={() => setAssistantMenu(null)}>
             {ASSISTANT_OPTIONS.map(([key, label]) => (
               <Box key={key} sx={{ px: 1.5, py: 0.75, display: 'flex', alignItems: 'center', gap: 2 }}>
-                <ListItemText>{label}</ListItemText>
+                <ListItemText secondary={PACE_NOTES[key][effectivePace(assistantPrefs, readHintState(localStorage), key)]}>{label}</ListItemText>
                 <SegmentedControl size="small" aria-label={label} options={PACE_OPTIONS}
                   value={effectivePace(assistantPrefs, readHintState(localStorage), key)}
                   onChange={(pace) => changeAssistantPref(key, pace)} />
