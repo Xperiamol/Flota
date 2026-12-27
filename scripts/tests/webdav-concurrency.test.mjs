@@ -61,6 +61,7 @@ test('真实 HTTP 条件写入：两个读取者只能一个提交，首次创�
     // 恢复校验之后另一设备写入，则仍由 ETag 拒绝覆盖。
     const engineContext = { module: { exports: {} }, console, Buffer, process, setTimeout,
       require: name => name === '../nativeCore' ? require('../../electron/services/nativeCore') :
+        name.endsWith('mainTr') ? require('../../electron/utils/mainTr') :
         name.startsWith('.') ? {} : require(name) }
     vm.runInNewContext(fs.readFileSync('electron/services/sync/SyncEngine.js', 'utf8'), engineContext)
     const engine = Object.assign(Object.create(engineContext.module.exports.prototype), {

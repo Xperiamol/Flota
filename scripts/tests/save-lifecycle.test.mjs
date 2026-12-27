@@ -26,6 +26,7 @@ test('离线队列失败保留、成功仅清本轮，重启后仍保留同步�
         if (name === 'electron') return { app: { getPath: () => dir } }
         if (name === './NetworkService') return { getInstance: () => ({ isOnline: true }) }
         if (name === '../utils/atomicFile') return require('../../electron/utils/atomicFile')
+        if (name.endsWith('mainTr')) return require('../../electron/utils/mainTr')
         return require(name)
       },
     }
