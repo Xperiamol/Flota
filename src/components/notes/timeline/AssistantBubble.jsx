@@ -5,7 +5,7 @@ import { Add, Check, Close, RadioButtonUnchecked } from '../../common/AppIcons'
 import AppContextMenu from '../../common/AppContextMenu'
 import FlotaFace from '../../common/FlotaFace'
 import PanelIconButton from '../../common/PanelIconButton'
-import useStore from '../../../store/useStore'
+import { useStore } from '../../../store/useStore'
 import { shortDueLabel } from '../../../utils/todoDisplayUtils'
 
 export const timelineCardWidth = 'min(660px, 74%)'
