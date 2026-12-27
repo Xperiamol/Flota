@@ -65,6 +65,11 @@ console.log = () => {}
   assert.equal('hit' in (await notes.searchNotes('确定')).data[0], false)
   assert.deepEqual(await same(), [])
 
+  // 同一时刻批量建的笔记，后建的排前面
+  db.prepare("UPDATE notes SET updated_at = '2026-01-01 00:00:00'").run()
+  const tied = (await notes.getNotes({ limit: 50 })).data.notes.filter((note) => !note.is_pinned).map(({ id }) => id)
+  assert.deepEqual(tied, [...tied].sort((x, y) => y - x))
+
   // 换了数据库连接（恢复备份）：修订号相同也不能当成没变
   const file = require('node:path').join(process.env.HOME, 'restored.sqlite')
   await db.backup(file)

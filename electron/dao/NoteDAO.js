@@ -580,7 +580,7 @@ class NoteDAO {
     }
     return {
       where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
-      order: `ORDER BY ${pinnedFirst ? 'is_pinned DESC, ' : ''}${sortBy} ${sortOrder}`,
+      order: `ORDER BY ${pinnedFirst ? 'is_pinned DESC, ' : ''}${sortBy} ${sortOrder}, id ${sortOrder}`,
       params
     };
   }
