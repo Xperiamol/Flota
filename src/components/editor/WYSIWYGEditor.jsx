@@ -143,6 +143,19 @@ const postprocessMarkdown = (md) => {
   return finalizeMarkdownForStorage(normalizeHtmlTablesInMarkdown(out))
 }
 
+// 按文档节点缓存：停笔后取一次、自动保存时再取一次，长笔记序列化要几十毫秒，同一份文档不重算。
+// ProseMirror 文档不可变，内容一变节点对象就换了。
+const markdownByDoc = new WeakMap()
+const getEditorMarkdown = (editor) => {
+  const doc = editor?.state?.doc
+  let markdown = doc && markdownByDoc.get(doc)
+  if (markdown === undefined) {
+    markdown = postprocessMarkdown(editor?.storage?.markdown?.getMarkdown?.() ?? '')
+    if (doc) markdownByDoc.set(doc, markdown)
+  }
+  return markdown
+}
+
 // 复制出去的纯文本里去掉在别处也用不着的转义：单个 ~ 构不成删除线，
 // 后面不跟 ( 或 [ 的 [文字] 构不成链接。\$ 保留：`$5 和 $10` 在 Flota / Obsidian 里会被当成公式。
 const simplifyClipboardEscapes = (markdown) => transformOutsideMath(markdown, text => text
@@ -1630,7 +1643,6 @@ const insertPlainText = (editor, text) => {
   editor.view.focus()
 }
 
-const getEditorMarkdown = (editor) => postprocessMarkdown(editor?.storage?.markdown?.getMarkdown?.() ?? '')
 
 const isAtUndoBaseline = (editor, baseline) => getEditorMarkdown(editor) === (baseline ?? '')
 
@@ -2534,7 +2546,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
     pendingMarkdownHandlerRef.current = null
     if (!pendingEditor || pendingEditor.isDestroyed) return null
 
-    const markdown = postprocessMarkdown(pendingEditor.storage.markdown.getMarkdown())
+    const markdown = getEditorMarkdown(pendingEditor)
     // 兜底：序列化器把函数源码拼进正文（"function () { [native code] }"）时绝不保存，
     // 否则一次按键就把整篇笔记写坏，再经云同步带到所有设备
     if (isCorruptSerialization(pendingEditor.state.doc.textContent, markdown)) {
@@ -3183,7 +3195,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
         pendingMarkdownEditorRef.current = null
         pendingMarkdownHandlerRef.current = null
       }
-      const markdown = postprocessMarkdown(editor?.storage?.markdown?.getMarkdown?.() ?? '')
+      const markdown = getEditorMarkdown(editor)
       // 与 emitPendingMarkdown 同一道兜底：序列化坏了就交回上一次正常的内容，不让调用方存进去
       if (isCorruptSerialization(editor?.state?.doc?.textContent, markdown)) {
         console.error('[WYSIWYGEditor] 序列化结果含函数源码，已拒绝保存', markdown.slice(0, 500))
