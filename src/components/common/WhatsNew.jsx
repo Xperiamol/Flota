@@ -4,19 +4,22 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '
 import { usePrefsStore } from '../../store/usePrefsStore'
 
 // 随版本一起改，详细说明在 CHANGELOG.md。
-const VERSION = '4.10.0'
+const VERSION = '4.10.1'
 const SEEN_KEY = 'flota.whatsNewSeen'
 const SECTIONS = [
   [tr('新功能'), [
-    tr('记下一条，Flota 会给看法、解答疑问或建议第一步。'),
-    tr('可以结合以前的记录，指出前后矛盾和时间冲突。'),
-    tr('晚间回顾聊聊当天，每周发现找出反复提到的事。'),
-    tr('建议的步骤点一下变成待办，也可以接着聊。'),
-    tr('以上默认关闭，在时间轴的「Flota 的消息」菜单里打开。'),
+    tr('AI 页可以搜索对话，也能重新生成回复。'),
+    tr('四象限里可以直接新建待办。'),
   ]],
   [tr('优化'), [
-    tr('「Flota 的消息」菜单分成两组，看得出哪些会用到 AI。'),
-    tr('节日装饰统一在设置里开关。'),
+    tr('AI 页的「新建」移到顶部，和笔记、待办一致。'),
+    tr('AI 回复重新排版，文字逐字出现。'),
+    tr('四象限对齐，日期写法统一。'),
+  ]],
+  [tr('问题修复'), [
+    tr('导出到 Obsidian 缺少笔记、图片和录音，请重新导出一次。'),
+    tr('AI 回复里的代码显示为空白。'),
+    tr('早上 8 点前到期的待办提前显示为逾期。'),
   ]],
 ]
 
