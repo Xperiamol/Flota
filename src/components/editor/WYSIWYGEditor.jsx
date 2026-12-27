@@ -23,6 +23,7 @@ import { TableHeader } from '@tiptap/extension-table'
 import { TableCell } from '@tiptap/extension-table'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { Markdown } from 'tiptap-markdown'
+import { serializeByBlock } from './blockSerializer'
 import { defaultMarkdownSerializer } from 'prosemirror-markdown'
 import { common, createLowlight } from 'lowlight'
 import { WikiLinkMark } from './extensions/WikiLinkMark'
@@ -142,6 +143,14 @@ const postprocessMarkdown = (md) => {
     .replace(/(!?)\\\[\\\[([^\]\n]+?)\\\]\\\]/g, (_m, bang, inner) => `${bang}[[${inner}]]`))
   return finalizeMarkdownForStorage(normalizeHtmlTablesInMarkdown(out))
 }
+
+const BlockCachedMarkdown = Markdown.extend({
+  onBeforeCreate() {
+    this.parent?.()
+    const { editor } = this
+    editor.storage.markdown.getMarkdown = () => serializeByBlock(editor.storage.markdown.serializer, editor.state.doc)
+  },
+})
 
 // 按文档节点缓存：停笔后取一次、自动保存时再取一次，长笔记序列化要几十毫秒，同一份文档不重算。
 // ProseMirror 文档不可变，内容一变节点对象就换了。
@@ -2725,7 +2734,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       // 空段落保护：tiptap-markdown 会丢弃空 paragraph，存储前再剥离该不可见字符。
       EmptyParagraphPreserver,
       // 核心：Markdown ↔ TipTap 双向序列化
-      Markdown.configure({
+      BlockCachedMarkdown.configure({
         html: true,
         tightLists: true,
         tightListClass: 'tight',

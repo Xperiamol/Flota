@@ -667,6 +667,50 @@ $$
     }
     return blocks.join('\n\n')
   }
+  // 按块缓存的结果必须和库自己整篇转换的一模一样
+  const sameAsWhole = label => {
+    const { serializer, getMarkdown } = editor.storage.markdown
+    const whole = serializer.serialize(editor.state.doc)
+    const cached = getMarkdown()
+    assert(cached === whole, `${label} cached serialization differs\nwhole:  ${JSON.stringify(whole)}\ncached: ${JSON.stringify(cached)}`)
+  }
+  await test('按块缓存的保存结果与整篇转换逐字节一致（增删、移动、拆并各种块）', async () => {
+    const rand = seeded(20261227)
+    const pick = list => list[Math.floor(rand() * list.length)]
+    const kinds = [
+      () => randomParagraph(rand), () => `# ${randomParagraph(rand)}`, () => '价格 $5 和 $10', () => '![$图$](images/a$b.png)',
+      () => '- 一\n- 二\n  - 三', () => '1. 甲\n2. 乙', () => '3. 丙\n4. 丁', () => '- [ ] 待办\n- [x] 完成',
+      () => '> 引用\n>\n> - 里面', () => '> [!note] 提示\n> 正文', () => '```js\nconst a = `$1`\n\n```', () => '$$\nx^2\n$$',
+      () => '| 甲 | 乙 |\n| --- | --- |\n| 1 | $2 |', () => '---', () => '第一行\n第二行', () => '<div>原样</div>', () => '![[附件.pdf]]',
+    ]
+    let compared = 0
+    for (let round = 0; round < 12; round++) {
+      await mountNote(Array.from({ length: 14 }, () => pick(kinds)()).join('\n\n'))
+      sameAsWhole(`round ${round}`)
+      for (let step = 0; step < 60; step++) {
+        const { doc, schema } = editor.state
+        const tr = editor.state.tr
+        const index = Math.floor(rand() * doc.childCount)
+        let pos = 0
+        for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize
+        const node = doc.child(index)
+        const roll = rand()
+        try {
+          if (roll < 0.2) tr.delete(pos, pos + node.nodeSize)
+          else if (roll < 0.4) tr.insert(pos, doc.child(Math.floor(rand() * doc.childCount)))
+          else if (roll < 0.5) tr.insert(pos, schema.nodes.paragraph.create())
+          else if (roll < 0.7) { tr.delete(pos, pos + node.nodeSize); tr.insert(Math.floor(rand() * 2) ? 0 : tr.doc.content.size, node) }
+          else if (roll < 0.8) tr.split(pos + 1 + Math.floor(rand() * Math.max(1, node.content.size)))
+          else if (roll < 0.85) tr.join(pos)
+          else tr.insertText(pick([' ', '字', '$', '- ', '*', '1. ']), pos + 1 + Math.floor(rand() * Math.max(1, node.content.size)))
+          editor.view.dispatch(tr)
+        } catch { continue } // 这个位置不能这样改
+        compared += 1
+        sameAsWhole(`round ${round} step ${step}`)
+      }
+    }
+    assert(compared > 400, `only ${compared} edits compared`)
+  })
   await test('随机格式组合（双链/颜色/高亮/粗斜体/链接/公式）保存重开稳定且不出乱码', async () => {
     const rand = seeded(20261004)
     for (let i = 0; i < 160; i++) {
@@ -674,6 +718,7 @@ $$
       await mountNote(source)
       // 直接看序列化器的原始输出：保存兜底会拦下乱码，测试不能被它掩盖
       const raw = editor.storage.markdown.getMarkdown()
+      sameAsWhole(`#${i}`)
       assert(!GARBAGE.test(raw), `#${i} serializer garbage\nsource: ${source}\nraw: ${raw}`)
       const first = ref.current.getMarkdown()
       assert(!GARBAGE.test(first), `#${i} garbage after first save\nsource: ${source}\nstored: ${first}`)
@@ -724,6 +769,7 @@ $$
       }
       await sleep(170) // 等 120ms 的合并保存发出
       const raw = editor.storage.markdown.getMarkdown()
+      sameAsWhole(`#${i}`)
       assert(!GARBAGE.test(raw), `#${i} serializer garbage\nsource: ${source}\nraw: ${raw}`)
       const stored = ref.current.getMarkdown()
       const bad = [...emitted, stored].find(value => GARBAGE.test(value))
