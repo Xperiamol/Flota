@@ -267,7 +267,7 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
       position: 'relative', zIndex: 1000,
     }}>
       <Box sx={{
-        position: 'absolute', left: isMac ? '74px' : '6px', top: '2px',
+        position: 'absolute', left: isMac ? MAC_TOOLS_INSET : '6px', top: '2px',
         display: 'flex', alignItems: 'center', gap: '2px', WebkitAppRegion: 'no-drag',
       }}>
         {windowTools}
@@ -313,6 +313,9 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
     </Box>
   );
 };
+
+// 给系统红绿灯让位：灯组右缘约 70px，再留出和按钮之间的呼吸感
+const MAC_TOOLS_INSET = '82px';
 
 const COMPACT_BUTTON_SX = {
   minWidth: 28,
@@ -375,13 +378,13 @@ function MainTitleBar({ isMac, windowControls, windowTools, left, center, right,
       } : {}),
     })}>
       <Box ref={leftRef} sx={{
-        display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0,
-        pl: isMac ? '74px' : '6px',
+        display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0,
+        pl: isMac ? MAC_TOOLS_INSET : '6px',
       }}>
         {windowTools}
         {left && (
           <>
-            <Box sx={{ width: '1px', height: 18, bgcolor: 'divider', mx: '8px', flexShrink: 0 }} />
+            <Box sx={{ width: '1px', height: 18, bgcolor: 'divider', mx: '10px', flexShrink: 0 }} />
             <Box data-titlebar-actions sx={{
               display: 'flex', alignItems: 'center', gap: 1, minWidth: 0,
               overflowX: 'auto', scrollbarWidth: 'none', py: '3px',
