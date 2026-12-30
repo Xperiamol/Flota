@@ -1,4 +1,5 @@
 // 首页内置卡片的数据与渲染：首页和桌面上的卡片共用，保证两处显示一致。
+import { parseNoteDate } from '../../utils/noteDateUtils'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../../store/useStore'
 import { fetchTodoStats } from '../../api/todoAPI'
@@ -101,11 +102,11 @@ export function useHomeCardData({ refreshKey = 0 } = {}) {
       notes.forEach((note) => {
         if (note.is_deleted) return
         if (note.created_at) {
-          const key = formatLocalDateKey(new Date(note.created_at))
+          const key = formatLocalDateKey(parseNoteDate(note.created_at))
           counts[key] = (counts[key] || 0) + 1
         }
         if (note.updated_at && note.updated_at !== note.created_at) {
-          const key = formatLocalDateKey(new Date(note.updated_at))
+          const key = formatLocalDateKey(parseNoteDate(note.updated_at))
           counts[key] = (counts[key] || 0) + 1
         }
       })

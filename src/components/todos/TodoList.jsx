@@ -624,6 +624,7 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
       const noteData = {
         title: selectedTodo.content, // 使用待办内容作为笔记标题
         content: noteContent,
+        tags: selectedTodo.tags || '',
         note_type: 'markdown'
       };
 

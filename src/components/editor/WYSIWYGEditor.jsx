@@ -3407,6 +3407,12 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
             // 表格自带选区样式，避免 contenteditable 默认选区与之冲突
             tableLayout: 'fixed',
           },
+          // 列多时等分会把英文单词从中间截断：按内容分配列宽，放不下就横向滚动。
+          // 手动拖过列宽的（col 上有 width）仍按拖出来的宽度
+          '& table:has(col:nth-of-type(5)):not(:has(col[style^="width"]))': {
+            tableLayout: 'auto',
+            '& th, & td': { overflowWrap: 'break-word', wordBreak: 'normal', minWidth: '5em' },
+          },
           '& th, & td': {
             border: '1px solid',
             borderColor: 'divider',

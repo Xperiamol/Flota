@@ -2,12 +2,13 @@
 // 关联来自三处：[[双链]]、插入的笔记 / 画布链接、相同的标签——不写双链的笔记也能连起来。
 // 视图由插件 surface "main:view" 注入主区域，通过 globalThis.__flotaHost__ 取宿主的 React / MUI / store 单例。
 import { extractAppReferences, extractWikiTargets, parseNoteTags, truncateLabel, selectVisibleLabels } from './linkGraph.js'
+import { initialLayout, repel } from './layout.js'
 
 const host = globalThis.__flotaHost__
 if (!host) throw new Error('Flota host not ready')
 
 const { React, MaterialUI, MaterialIcons, MuiStyles, store, utils, components = {} } = host
-const { useEffect, useMemo, useRef, useState, useCallback } = React
+const { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } = React
 const {
   Box, Typography, IconButton, Tooltip, TextField, InputAdornment, Button, ButtonBase,
   Popover, FormControlLabel, Checkbox, Divider,
@@ -34,10 +35,11 @@ const SPRING_K = 0.05
 const SPRING_LEN = { wiki: 100, ref: 100, tag: 80 }
 const CENTER_PULL = 0.01
 const DAMPING = 0.85
+const MAX_SPEED = 12
 const MAX_FRAMES = 300
 const DRAG_FOLLOW = 0.42
 const DRAG_RELAX_FRAMES = 100
-const MIN_SCALE = 0.2
+const MIN_SCALE = 0.08
 const MAX_SCALE = 5
 // 节点不多时所有名字都显示；多了只显示连接最多的几个，放大后再显示全部
 const LABEL_ALL_BELOW = 40
@@ -106,7 +108,7 @@ const buildGraph = (notes, { showTags, showGhosts }) => {
         const key = normalize(alias)
         if (!key || key === '无标题' || key === 'untitled') return
         const existing = aliasToIndex.get(key)
-        const newer = !existing || new Date(note.updated_at || 0) > new Date(nodes[existing].note.updated_at || 0)
+        const newer = !existing || timeOf(note.updated_at) > timeOf(nodes[existing].note.updated_at)
         if (newer) aliasToIndex.set(key, index)
       })
     }
@@ -194,38 +196,12 @@ const subgraph = (graph, keep) => {
 
 // ── 布局 ─────────────────────────────────────────────────────────
 
-const initialLayout = (count, w, h, previous) => {
-  const cx = w / 2
-  const cy = h / 2
-  const golden = Math.PI * (3 - Math.sqrt(5))
-  const radius = Math.min(w, h) * 0.38
-  return Array.from({ length: count }, (_, i) => {
-    const kept = previous?.[i]
-    if (kept) return { ...kept, vx: 0, vy: 0, fixed: false }
-    const angle = i * golden
-    const r = radius * Math.sqrt((i + 1) / count)
-    return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r, vx: 0, vy: 0, fixed: false }
-  })
-}
-
 const stepLayout = (positions, edges, w, h) => {
   const n = positions.length
   if (!n) return
   const cx = w / 2
   const cy = h / 2
-  for (let i = 0; i < n; i += 1) {
-    for (let j = i + 1; j < n; j += 1) {
-      const dx = positions[j].x - positions[i].x
-      const dy = positions[j].y - positions[i].y
-      const d2 = Math.max(0.01, dx * dx + dy * dy)
-      const d = Math.sqrt(d2)
-      const f = REPULSION / d2
-      positions[i].vx -= (dx / d) * f
-      positions[i].vy -= (dy / d) * f
-      positions[j].vx += (dx / d) * f
-      positions[j].vy += (dy / d) * f
-    }
-  }
+  repel(positions, REPULSION)
   edges.forEach(({ a, b, kind }) => {
     const dx = positions[b].x - positions[a].x
     const dy = positions[b].y - positions[a].y
@@ -240,6 +216,9 @@ const stepLayout = (positions, edges, w, h) => {
     if (p.fixed) { p.vx = 0; p.vy = 0; return }
     p.vx = (p.vx + (cx - p.x) * CENTER_PULL) * DAMPING
     p.vy = (p.vy + (cy - p.y) * CENTER_PULL) * DAMPING
+    // 挨得太近的两个点斥力极大，不限速会被弹到很远，整张图跟着缩小
+    const speed = Math.hypot(p.vx, p.vy)
+    if (speed > MAX_SPEED) { p.vx *= MAX_SPEED / speed; p.vy *= MAX_SPEED / speed }
     p.x += p.vx
     p.y += p.vy
   })
@@ -250,8 +229,14 @@ const nodeRadius = (node, degree) => {
   return Math.min(14, 4 + Math.sqrt(degree) * 2.2)
 }
 
+// 数据库里的「YYYY-MM-DD HH:MM:SS」是 UTC，直接交给 Date 会当成本地时间
+const timeOf = (value) => {
+  const text = String(value || '')
+  return new Date(/^\d{4}-\d\d-\d\d \d\d:/.test(text) && !/[Z+]/.test(text) ? `${text.replace(' ', 'T')}Z` : value || 0).getTime()
+}
+
 const relativeTime = (value) => {
-  const time = new Date(value || 0).getTime()
+  const time = timeOf(value)
   if (!time) return ''
   const minutes = Math.round((Date.now() - time) / 60000)
   if (minutes < 1) return '刚刚'
@@ -286,10 +271,10 @@ const GraphView = () => {
   const [dragIndex, setDragIndex] = useState(-1)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [transform, setTransform] = useState({ tx: 0, ty: 0, s: 1 })
-  const [, redraw] = useState(0)
 
   const containerRef = useRef(null)
-  const svgRef = useRef(null)
+  const canvasRef = useRef(null)
+  const drawRef = useRef(() => {})
   const positionsRef = useRef([])
   const layoutKeysRef = useRef([])
   const rafRef = useRef(0)
@@ -370,7 +355,7 @@ const GraphView = () => {
     const tick = () => {
       stepLayout(positionsRef.current, graph.edges, size.w, size.h)
       framesRef.current += 1
-      redraw((x) => (x + 1) % 1000)
+      drawRef.current()
       if (framesRef.current < MAX_FRAMES) rafRef.current = requestAnimationFrame(tick)
       else if (fit && !userMovedRef.current) fitRef.current()
     }
@@ -385,7 +370,10 @@ const GraphView = () => {
     const reused = kept.filter(Boolean).length
     positionsRef.current = initialLayout(graph.nodes.length, size.w, size.h, kept)
     layoutKeysRef.current = graph.nodes.map((node) => node.key)
-    if (reused < graph.nodes.length * 0.6) userMovedRef.current = false
+    if (reused < graph.nodes.length * 0.6) {
+      userMovedRef.current = false
+      fitRef.current()
+    }
     runLayout(reused === graph.nodes.length ? 60 : MAX_FRAMES)
     return () => cancelAnimationFrame(rafRef.current)
   }, [graph, size.w, size.h, runLayout])
@@ -447,7 +435,7 @@ const GraphView = () => {
 
   // ── 缩放、平移、拖动 ──
   useEffect(() => {
-    const element = svgRef.current
+    const element = canvasRef.current
     if (!element) return undefined
     const onWheel = (event) => {
       event.preventDefault()
@@ -473,17 +461,34 @@ const GraphView = () => {
     setTransform({ tx: cx - ((cx - current.tx) / current.s) * s, ty: cy - ((cy - current.ty) / current.s) * s, s })
   }
 
-  const onBackgroundDown = (event) => {
-    if (event.button !== 0) return
-    dragRef.current = { mode: 'pan', x: event.clientX, y: event.clientY, tx: transformRef.current.tx, ty: transformRef.current.ty, moved: false }
+  /** 指针下的节点。点击范围比圆点大一些，小点也好点；重叠时取最近的 */
+  const nodeAt = (event) => {
+    const rect = canvasRef.current?.getBoundingClientRect()
+    const points = positionsRef.current
+    if (!rect || points.length !== graph.nodes.length) return -1
+    const { tx, ty, s } = transformRef.current
+    const x = (event.clientX - rect.left - tx) / s
+    const y = (event.clientY - rect.top - ty) / s
+    let best = -1
+    let bestDistance = Infinity
+    points.forEach((p, index) => {
+      const distance = Math.hypot(p.x - x, p.y - y)
+      const reach = Math.max(nodeRadius(graph.nodes[index], graph.degree[index]), 8) / Math.min(1, s)
+      if (distance <= reach && distance < bestDistance) { best = index; bestDistance = distance }
+    })
+    return best
   }
-  const onNodeDown = (event, index) => {
+  const onCanvasDown = (event) => {
     if (event.button !== 0) return
-    event.stopPropagation()
+    const index = nodeAt(event)
+    if (index < 0) {
+      dragRef.current = { mode: 'pan', x: event.clientX, y: event.clientY, tx: transformRef.current.tx, ty: transformRef.current.ty, moved: false }
+      return
+    }
     const p = positionsRef.current[index]
-    if (!p) return
     dragRef.current = { mode: 'node', index, x: event.clientX, y: event.clientY, ox: p.x, oy: p.y, moved: false }
   }
+  const onCanvasMove = (event) => { if (!dragRef.current) setHoverIndex(nodeAt(event)) }
 
   useEffect(() => {
     const onMove = (event) => {
@@ -507,7 +512,7 @@ const GraphView = () => {
               p.y += (current.ty - p.y) * DRAG_FOLLOW
             }
             stepLayout(positionsRef.current, graph.edges, size.w, size.h)
-            redraw((x) => (x + 1) % 1000)
+            drawRef.current()
             rafRef.current = requestAnimationFrame(follow)
           }
           rafRef.current = requestAnimationFrame(follow)
@@ -580,35 +585,125 @@ const GraphView = () => {
     return topLabels.has(index)
   }
 
-  const positions = positionsRef.current
-  const ready = positions.length === graph.nodes.length
-  const visibleLabels = ready ? (() => {
-    const candidates = new Set()
-    for (let i = 0; i < graph.nodes.length; i += 1) {
-      if (labelCandidate(i)) candidates.add(i)
+  // 画布绘制：布局每帧直接重画，不经过 React
+  drawRef.current = () => {
+    const canvas = canvasRef.current
+    const positions = positionsRef.current
+    if (!canvas || !size.w || !size.h || positions.length !== graph.nodes.length) return
+    const ratio = window.devicePixelRatio || 1
+    const width = Math.round(size.w * ratio)
+    const height = Math.round(size.h * ratio)
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height }
+    const ctx = canvas.getContext('2d')
+    const { tx, ty, s } = transform
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    ctx.setTransform(ratio * s, 0, 0, ratio * s, ratio * tx, ratio * ty)
+
+    // 同一种样式的线、点合成一条路径一次画完
+    const paths = new Map()
+    const pathFor = (key, style) => {
+      if (!paths.has(key)) paths.set(key, { ...style, path: new Path2D() })
+      return paths.get(key).path
     }
-    const priorityIndices = [
-      hoverIndex,
-      activeIndex,
-      ...(matches ? [...matches] : []),
-      ...(focusSet ? [...focusSet] : []),
-    ].filter((i) => i >= 0 && (!dimmed(i) || i === focusIndex))
-    return selectVisibleLabels({
+    const flush = () => {
+      paths.forEach(({ path, fill, stroke, line = 1, dash = 0, opacity = 1 }) => {
+        ctx.globalAlpha = opacity
+        if (fill) { ctx.fillStyle = fill; ctx.fill(path) }
+        if (stroke) {
+          ctx.strokeStyle = stroke
+          ctx.lineWidth = line / s
+          ctx.setLineDash(dash ? [dash / s, dash / s] : [])
+          ctx.stroke(path)
+        }
+      })
+      paths.clear()
+      ctx.globalAlpha = 1
+      ctx.setLineDash([])
+    }
+
+    graph.edges.forEach(({ a, b, kind }) => {
+      const lit = focusIndex >= 0 && (a === focusIndex || b === focusIndex)
+      const faded = (focusSet && !lit) || (matches && !(matches.has(a) && matches.has(b)))
+      const ghost = graph.nodes[a].kind === 'ghost' || graph.nodes[b].kind === 'ghost'
+      const path = pathFor(`${lit ? 'lit' : kind === 'tag' ? 'tag' : 'link'}|${faded}|${ghost}`, {
+        stroke: lit ? primary : kind === 'tag' ? colors.tagEdge : colors.edge,
+        opacity: lit ? 0.7 : faded ? 0.35 : 1,
+        line: lit ? 1.4 : 1,
+        dash: ghost ? 3 : 0,
+      })
+      path.moveTo(positions[a].x, positions[a].y)
+      path.lineTo(positions[b].x, positions[b].y)
+    })
+    flush()
+
+    const margin = 120 / s
+    const left = -tx / s - margin, right = (size.w - tx) / s + margin
+    const top = -ty / s - margin, bottom = (size.h - ty) / s + margin
+    const inView = (p) => p.x > left && p.x < right && p.y > top && p.y < bottom
+    const drawNode = (index) => {
+      const p = positions[index]
+      if (!inView(p)) return
+      const node = graph.nodes[index]
+      const r = nodeRadius(node, graph.degree[index])
+      const lit = focusSet?.has(index) || matches?.has(index)
+      const fill = index === activeIndex || index === focusIndex ? primary
+        : lit && focusIndex >= 0 ? alpha(primary, 0.55)
+          : colors[node.kind]
+      const opacity = dimmed(index) ? 0.22 : 1
+      const hollow = node.kind === 'tag' || node.kind === 'ghost'
+      const path = pathFor(`${hollow ? node.kind : 'solid'}|${fill}|${opacity}`, hollow
+        ? { fill: colors.paper, stroke: fill, line: 1.4, dash: node.kind === 'ghost' ? 2 : 0, opacity }
+        : { fill, opacity })
+      if (node.kind === 'whiteboard') path.roundRect(p.x - r, p.y - r, r * 2, r * 2, r * 0.35)
+      else { path.moveTo(p.x + r, p.y); path.arc(p.x, p.y, r, 0, Math.PI * 2) }
+      // 当前打开的笔记：外面一圈细环
+      if (index === currentNoteIndex) {
+        const ring = r + 3 / s
+        const ringPath = pathFor('current', { stroke: primary, line: 1.2, opacity })
+        ringPath.moveTo(p.x + ring, p.y)
+        ringPath.arc(p.x, p.y, ring, 0, Math.PI * 2)
+      }
+    }
+    graph.nodes.forEach((_, index) => { if (index !== focusIndex) drawNode(index) })
+    flush()
+    if (focusIndex >= 0) { drawNode(focusIndex); flush() }
+
+    const candidates = new Set()
+    graph.nodes.forEach((_, index) => { if (labelCandidate(index) && inView(positions[index])) candidates.add(index) })
+    const labels = selectVisibleLabels({
       nodes: graph.nodes,
       positions,
       degree: graph.degree,
-      scale: transform.s,
+      scale: s,
       candidates,
-      priorityIndices,
+      priorityIndices: [hoverIndex, activeIndex, ...(matches || []), ...(focusSet || [])]
+        .filter((i) => i >= 0 && inView(positions[i]) && (!dimmed(i) || i === focusIndex)),
       labelAllScale: LABEL_ALL_SCALE,
       nodeRadiusFn: nodeRadius,
     })
-  })() : new Set()
-  const nodeRenderOrder = ready
-    ? (focusIndex >= 0
-      ? [...graph.nodes.map((_, i) => i).filter((i) => i !== focusIndex), focusIndex]
-      : graph.nodes.map((_, i) => i))
-    : []
+    const fontSize = 11.5 / Math.max(s, 0.6)
+    ctx.textAlign = 'center'
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = colors.paper
+    ctx.lineWidth = 3 / s
+    labels.forEach((index) => {
+      const p = positions[index]
+      const node = graph.nodes[index]
+      const strong = index === activeIndex || index === focusIndex
+      const full = node.kind === 'tag' ? `#${node.title}` : node.title
+      const text = truncateLabel(full, strong || index === hoverIndex ? 30 : 16)
+      const y = p.y + nodeRadius(node, graph.degree[index]) + fontSize + 2 / s
+      ctx.font = `${strong ? 600 : 400} ${fontSize}px ${theme.typography.fontFamily}`
+      ctx.globalAlpha = dimmed(index) ? 0.4 : 1
+      ctx.fillStyle = strong ? ink : colors.label
+      ctx.strokeText(text, p.x, y)
+      ctx.fillText(text, p.x, y)
+    })
+    ctx.globalAlpha = 1
+  }
+  useLayoutEffect(() => { drawRef.current() })
+
   const active = activeIndex >= 0 ? graph.nodes[activeIndex] : null
   const iconButtonSx = { width: 32, height: 32, borderRadius: '8px', color: 'text.secondary', '&:hover': { color: 'text.primary' } }
 
@@ -685,92 +780,17 @@ const GraphView = () => {
 
       {/* 画布 */}
       <Box ref={containerRef} sx={{ position: 'absolute', inset: 0 }}>
-        {ready && !emptyMessage && (
-          <svg
-            ref={svgRef}
-            width={size.w}
-            height={size.h}
+        {!emptyMessage && (
+          <canvas
+            ref={canvasRef}
             role="img"
             aria-label="笔记关联图"
-            style={{ display: 'block', cursor: dragRef.current?.mode === 'pan' ? 'grabbing' : 'default', userSelect: 'none' }}
-            onMouseDown={onBackgroundDown}
-          >
-            <g transform={`translate(${transform.tx}, ${transform.ty}) scale(${transform.s})`}>
-              {graph.edges.map(({ a, b, kind }, i) => {
-                const pa = positions[a]
-                const pb = positions[b]
-                if (!pa || !pb) return null
-                const lit = focusIndex >= 0 && (a === focusIndex || b === focusIndex)
-                const faded = (focusSet && !lit) || (matches && !(matches.has(a) && matches.has(b)))
-                return (
-                  <line
-                    key={i}
-                    x1={pa.x} y1={pa.y} x2={pb.x} y2={pb.y}
-                    stroke={lit ? primary : kind === 'tag' ? colors.tagEdge : colors.edge}
-                    strokeOpacity={lit ? 0.7 : faded ? 0.35 : 1}
-                    strokeWidth={(lit ? 1.4 : 1) / transform.s}
-                    strokeDasharray={graph.nodes[a].kind === 'ghost' || graph.nodes[b].kind === 'ghost' ? `${3 / transform.s} ${3 / transform.s}` : undefined}
-                  />
-                )
-              })}
-              {nodeRenderOrder.map((index) => {
-                const node = graph.nodes[index]
-                const p = positions[index]
-                if (!p || !node) return null
-                const r = nodeRadius(node, graph.degree[index])
-                const isActive = index === activeIndex
-                const isCurrent = index === currentNoteIndex
-                const isHoverOrActive = index === hoverIndex || isActive
-                const lit = focusSet?.has(index) || matches?.has(index)
-                const fade = dimmed(index)
-                const fill = isActive || index === focusIndex ? primary
-                  : lit && focusIndex >= 0 ? alpha(primary, 0.55)
-                    : colors[node.kind]
-                const opacity = fade ? 0.22 : 1
-                const fontSize = 11.5 / Math.max(transform.s, 0.6)
-                const fullLabel = node.kind === 'tag' ? `#${node.title}` : node.title
-                const shownLabel = isHoverOrActive ? fullLabel : truncateLabel(fullLabel, 16)
-                return (
-                  <g
-                    key={node.key}
-                    transform={`translate(${p.x}, ${p.y})`}
-                    style={{ cursor: 'pointer' }}
-                    onMouseEnter={() => { if (!dragRef.current) setHoverIndex(index) }}
-                    onMouseLeave={() => { if (!dragRef.current) setHoverIndex(-1) }}
-                    onMouseDown={(event) => onNodeDown(event, index)}
-                    onDoubleClick={() => openNode(node)}
-                  >
-                    <title>{fullLabel}</title>
-                    {/* 点击范围比圆点大一些，小点也好点 */}
-                    <circle r={Math.max(r, 8) / Math.min(1, transform.s)} fill="transparent" />
-                    {node.kind === 'whiteboard' ? (
-                      <rect x={-r} y={-r} width={r * 2} height={r * 2} rx={r * 0.35} fill={fill} opacity={opacity} />
-                    ) : node.kind === 'tag' || node.kind === 'ghost' ? (
-                      <circle r={r} fill={colors.paper} stroke={fill} strokeWidth={1.4 / transform.s}
-                        strokeDasharray={node.kind === 'ghost' ? `${2 / transform.s} ${2 / transform.s}` : undefined} opacity={opacity} />
-                    ) : (
-                      <circle r={r} fill={fill} opacity={opacity} />
-                    )}
-                    {/* 当前打开的笔记：外面一圈细环 */}
-                    {isCurrent && <circle r={r + 3 / transform.s} fill="none" stroke={primary} strokeWidth={1.2 / transform.s} opacity={opacity} />}
-                    {visibleLabels.has(index) && (
-                      <text
-                        y={r + fontSize + 2 / transform.s}
-                        textAnchor="middle"
-                        fontSize={fontSize}
-                        fontWeight={isActive || index === focusIndex ? 600 : 400}
-                        fill={isActive || index === focusIndex ? ink : colors.label}
-                        opacity={fade ? 0.4 : 1}
-                        style={{ pointerEvents: 'none', paintOrder: 'stroke', stroke: theme.palette.background.paper, strokeWidth: 3 / transform.s, strokeLinejoin: 'round' }}
-                      >
-                        {shownLabel}
-                      </text>
-                    )}
-                  </g>
-                )
-              })}
-            </g>
-          </svg>
+            style={{ display: 'block', width: '100%', height: '100%', cursor: dragIndex >= 0 ? 'grabbing' : hoverIndex >= 0 ? 'pointer' : 'default', userSelect: 'none' }}
+            onMouseDown={onCanvasDown}
+            onMouseMove={onCanvasMove}
+            onMouseLeave={() => { if (!dragRef.current) setHoverIndex(-1) }}
+            onDoubleClick={(event) => { const index = nodeAt(event); if (index >= 0) openNode(graph.nodes[index]) }}
+          />
         )}
 
         {(emptyMessage || noRelations) && (

@@ -2938,7 +2938,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
                         fontFamily: '"OPPOSans R", "OPPOSans", system-ui, -apple-system, sans-serif',
                         height: '100% !important',
                         overflow: 'auto !important',
-                        padding: '16px',
+                        padding: '16px 16px 44px', // 滚到底时最后一行在字数胶囊上方
                         boxSizing: 'border-box',
                         ...editorScrollbarSx,
                       },

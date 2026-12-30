@@ -60,7 +60,7 @@ class NoteService extends EventEmitter {
       };
       
       // 使用TagService规范化标签
-      const tagsString = TagService.formatTags(safeNoteData.tags);
+      const tagsString = TagService.formatTags(TagService.parseTags(safeNoteData.tags));
 
       // 导入时带上原来的时间，笔记才会落在日历上它真正写成的那天；无效或晚于现在的时间忽略
       const createdAt = toStoredTime(noteData?.created_at);

@@ -40,6 +40,10 @@ async function main() {
   await storage.softDeleteNote(syncId, true, storage.getNoteById(syncId, true))
   assert.equal(all().length, 2)
 
+  // 标签给字符串或数组都要留下（复制笔记、MCP 传的是字符串）
+  assert.equal((await notes.createNote({ title: '副本', tags: '工作, 周报' })).data.tags, '工作,周报')
+  assert.equal((await notes.createNote({ title: '数组', tags: ['工作', '周报'] })).data.tags, '工作,周报')
+
   // 画布：别处只挪过视图不算冲突，别处画过东西就另存一份
   const board = (ids, scrollX = 0) => JSON.stringify({ type: 'excalidraw', elements: ids.map(name => ({ id: name })), appState: { scrollX }, fileMap: {} })
   const canvas = (await notes.createNote({ title: '草图', content: board(['a']), note_type: 'whiteboard' })).data

@@ -76,7 +76,7 @@
     "name": "知识图谱",
     "builtin": true,
     "description": "把笔记之间的关联（双链、插入的笔记链接、相同的标签）画成一张图：点一个节点看它连着什么，双击打开。",
-    "version": "1.3.1",
+    "version": "1.3.3",
     "author": {
       "name": "Flota 团队",
       "url": "https://github.com/Xperiamol"
