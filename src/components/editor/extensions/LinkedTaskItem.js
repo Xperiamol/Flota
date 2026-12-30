@@ -363,7 +363,8 @@ export const LinkedTaskItem = TaskItem.extend({
         })
         write.text = text
         write.promise = promise
-        trackEditorSave(write, promise)
+        // 退出和同步要等它写完；写不成已经提示过，不能因为一个待办名字一直关不掉窗口
+        trackEditorSave(write, promise.catch(() => {}))
         const clearWrite = () => { if (write.promise === promise) write.promise = null }
         promise.then(clearWrite, (error) => {
           clearWrite()

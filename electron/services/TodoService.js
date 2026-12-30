@@ -302,7 +302,8 @@ class TodoService extends EventEmitter {
       const todo = this.todoDAO.findById(id);
       if (!todo) throw new Error(tr('待办事项不存在'));
 
-      const isRecurring = todo.repeat_type && todo.repeat_type !== 'none';
+      // 与 toggleTodoComplete 同一条件：没有截止日的按普通待办算
+      const isRecurring = todo.repeat_type && todo.repeat_type !== 'none' && todo.due_date;
       const isCompleted = isRecurring
         ? RepeatUtils.parseCompletions(todo.completions).includes(RepeatUtils.todayKey())
         : Boolean(todo.is_completed);
