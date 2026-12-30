@@ -500,7 +500,7 @@ const TodoItem = ({
               fontWeight: 600,
               whiteSpace: 'nowrap',
               flexShrink: 0,
-              opacity: isOverdue || isDueToday ? 0.9 : 0.72,
+              opacity: isOverdue || isDueToday ? 1 : 0.8,
               fontVariantNumeric: 'tabular-nums',
             }}>
               {dueLabel}

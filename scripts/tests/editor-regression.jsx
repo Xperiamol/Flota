@@ -855,6 +855,16 @@ $$
       assert(saved.length > 0, 'nothing saved')
       const last = saved[saved.length - 1].content
       assert(last.includes('手机上改过的新内容') && last.includes('补充：'), `saved stale content: ${last}`)
+      // 光标还在正文里、已经存好：别处的新版也要立刻换上，不然接着打字会把旧文整篇存回去
+      tiptap.commands.focus('end')
+      tiptap.commands.insertContent('光标在这')
+      await sleep(2100)
+      useStore.setState(state => ({ notes: state.notes.map(item => ({ ...item, content: '光标在时来的新版' })) }))
+      await sleep(300)
+      equal(document.querySelector('.wysiwyg-editor-content').textContent.includes('光标在时来的新版'), true)
+      tiptap.commands.insertContentAt(1, '再补：')
+      await sleep(2100)
+      equal(saved.at(-1).content.trim(), '再补：光标在时来的新版')
       // 有未保存的输入时，同步来的版本不覆盖编辑器
       tiptap.commands.insertContentAt(1, '未保存')
       await sleep(200)
@@ -1003,6 +1013,20 @@ $$
     await mountNote(ref.current.getMarkdown())
     await mountNote(ref.current.getMarkdown())
     equal(editor.state.doc.textContent, text)
+  })
+  await test('标注框没有标题、连着列表或在长文里，保存后标记都不被转义', async () => {
+    for (const source of [
+      '> [!note]\n> 关键指标：冷启动 < 600ms',
+      '> [!note]',
+      '> [!warning] 注意\n>\n> 第二段',
+      '> [!tip]-\n> 折叠',
+      '> 外层\n>\n> > [!note]\n> > 里层',
+      '前文 [[笔记A]]。\n\n> [!note]\n> 甲\n\n- 一\n- 二\n\n## 第二节\n\n> [!note]\n> 乙',
+      '- 项目\n\n  > [!note]\n  > 列表里',
+    ]) {
+      await mountNote(source)
+      equal(ref.current.getMarkdown().trim(), source)
+    }
   })
   await test('段内单个换行保存重开后保持（不再并成一行）', async () => {
     const stable = [

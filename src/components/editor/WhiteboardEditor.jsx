@@ -47,6 +47,8 @@ import { canvasBackground, createWhiteboardSurfaceSx, createWhiteboardSurfaceTok
 import WhiteboardToolbar from './WhiteboardToolbar'
 import { glassSx, glassSxFor, RADIUS } from '../../styles/materials'
 
+window.EXCALIDRAW_ASSET_PATH = new URL('./excalidraw/', document.baseURI).href
+
 const createMermaidDialogSlotProps = ({ isDark, primaryColor }) => {
   const tokens = createWhiteboardSurfaceTokens({ isDark, primaryColor })
   return {

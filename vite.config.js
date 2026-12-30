@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { cpSync } from 'fs'
 import { resolve } from 'path'
 
 // https://vitejs.dev/config/
@@ -14,6 +15,16 @@ export default defineConfig({
             res.setHeader('Content-Type', 'application/javascript')
           }
           next()
+        })
+      }
+    },
+    {
+      // 画布字体随应用带着，否则 Excalidraw 会去 CDN 取、被安全策略拦下。
+      // 中文手写体有 12MB，不带，中文照旧用系统字体。
+      name: 'excalidraw-fonts',
+      writeBundle() {
+        cpSync(resolve(__dirname, 'node_modules/@excalidraw/excalidraw/dist/prod/fonts'), resolve(__dirname, 'dist/excalidraw/fonts'), {
+          recursive: true, filter: source => !source.includes('Xiaolai')
         })
       }
     }

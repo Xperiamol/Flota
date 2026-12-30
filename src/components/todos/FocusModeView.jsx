@@ -627,7 +627,7 @@ const FocusModeView = ({
               flexWrap="wrap" 
               useFlexGap 
               justifyContent="center"
-              sx={{ opacity: 0.7 }}
+              sx={{ opacity: 0.92 }}
             >
               {currentTodo.priorityKey && (
                 <Chip

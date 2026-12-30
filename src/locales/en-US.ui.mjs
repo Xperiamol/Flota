@@ -1082,7 +1082,6 @@ export default {
   "打开待办详情": "Open to-do details",
   "取消关联（待办保留）": "Unlink (keep to-do)",
   "变回普通任务": "Back to plain task",
-  "远端有新版本，未合并到当前编辑": "A newer remote version wasn't merged into this edit",
   "应用": "Apply",
   "输入 SVG 源码后在这里预览": "Paste SVG source to preview",
   "SVG 预览": "SVG preview",

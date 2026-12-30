@@ -1,5 +1,5 @@
 import React from 'react';
-import { createTheme, alpha, getContrastRatio, lighten } from '@mui/material/styles';
+import { createTheme, alpha, darken, getContrastRatio, lighten } from '@mui/material/styles';
 import { ArrowDropDown, CheckCircle, Error as ErrorIcon, Info, Warning } from '../components/common/AppIcons';
 import { choiceChipStyles } from './choiceChipStyles';
 import { EASING, DURATION_MS } from '../utils/animationConfig';
@@ -17,6 +17,14 @@ const radioCheckedIcon = React.createElement('span', { className: 'FlotaRadio-ic
 const readableOnDark = (color, background) => {
     let result = color;
     for (let step = 1; step <= 12 && getContrastRatio(result, background) < 5; step++) result = lighten(color, step * 0.06);
+    return result;
+};
+
+/** 主色在深色下为了当文字用调亮过，再垫在白字后面就看不清了：实心按钮用压深一点的同一个颜色 */
+const solidBehindWhite = (color) => {
+    if (getContrastRatio(color, '#fff') < 3) return color; // 本来就是浅色，按钮上配的是深色字
+    let result = color;
+    for (let step = 1; step <= 12 && getContrastRatio(result, '#fff') < 4.5; step++) result = darken(color, step * 0.04);
     return result;
 };
 
@@ -39,6 +47,8 @@ export const createAppTheme = (mode = 'light', chosenColor = '#1976d2', { onWall
     const backgroundDefault = isDark ? '#131315' : '#ecece8';
     const backgroundPaper = isDark ? '#1f1f22' : '#ffffff';
     const primaryColor = isDark ? readableOnDark(chosenColor, backgroundPaper) : chosenColor;
+
+    const solidPrimary = isDark ? solidBehindWhite(primaryColor) : primaryColor;
 
     // 全应用的材质（菜单 / 弹窗 / 浮窗 / 横条 …）定义在 materials.js，组件用 glassSx(theme, 材质名) 取用。
     const materials = createMaterials(isDark);
@@ -88,7 +98,7 @@ export const createAppTheme = (mode = 'light', chosenColor = '#1976d2', { onWall
                 main: isDark ? '#f87171' : '#dc2626',
             },
             warning: {
-                main: isDark ? '#fbbf24' : '#d97706',
+                main: isDark ? '#fbbf24' : '#b45309',
             },
             info: {
                 main: isDark ? '#60a5fa' : '#2563eb',
@@ -239,11 +249,11 @@ export const createAppTheme = (mode = 'light', chosenColor = '#1976d2', { onWall
                         '&:hover': { boxShadow: 'none' },
                     },
                     containedPrimary: {
-                        backgroundColor: primaryColor,
+                        backgroundColor: solidPrimary,
                         backgroundImage: 'none',
                         boxShadow: 'none',
                         '&:hover': {
-                            backgroundColor: primaryColor,
+                            backgroundColor: solidPrimary,
                             backgroundImage: 'none',
                             filter: 'brightness(0.94)',
                             boxShadow: 'none',

@@ -135,8 +135,8 @@ const isCorruptSerialization = (sourceText, markdown) => hasNativeCodeGarbage(ma
 const postprocessMarkdown = (md) => {
   if (!md) return md
   const out = transformOutsideMath(md, text => text
-    // 支持多层嵌套引用 > > \[!type\]；代码和公式保持原样。
-    .replace(/^((?:>\s*)+)\\\[!(\w+)\\\]/gm, '$1[!$2]')
+    // 支持多层嵌套引用 > > \[!type\] 和列表里的引用；代码和公式保持原样。
+    .replace(/^([ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(?:>\s*)+)\\\[!(\w+)\\\]/gm, '$1[!$2]')
     // 还原双链，保持 markdown-it wikiLink 与 useLinkGraph 的扫描一致。
     .replace(/\\\[\\\[([^\]\n]+?)\\\]\\\]/g, '[[$1]]')
     // 还原嵌入：![[xxx]] → \!\[\[xxx\]\] / !\[\[xxx\]\] 都还原
@@ -2498,13 +2498,6 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
   // 当前笔记的 undo 基线：撤销最多只能回到这里，不能继续撤到空文档/上一状态
   const undoBaselineRef = useRef(content ?? '')
 
-  // 用户是否正在编辑（区分本地编辑和外部同步）
-  // - 用户输入后置 true
-  // - 外部 content 与本地一致或显式应用更新后置 false
-  const userEditingRef = useRef(false)
-
-  // 远端待合并的内容（dirty + 不一致时挂起，由用户决定）
-  const [pendingExternalContent, setPendingExternalContent] = useState(null)
   const [contextMenu, setContextMenu] = useState(null)
   const [blockSelectMode, setBlockSelectMode] = useState(false)
   const [selectedBlocks, setSelectedBlocks] = useState([])
@@ -2758,8 +2751,6 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       // WikiLinkMark 装饰扫描产生的事务不算用户编辑，跳过以免把"上一篇笔记的初始内容"
       // 当成新笔记的内容回写造成串内容。
       if (transaction?.getMeta?.('wikiLinkRescan')) return
-      // 标记用户正在编辑，外部 content 变化时进入 dirty gate
-      userEditingRef.current = true
       scheduleMarkdownChange(ed)
     },
 
@@ -3093,8 +3084,6 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       lastNoteIdRef.current = noteId ?? null
       lastExternalContentRef.current = incoming
       undoBaselineRef.current = incoming
-      userEditingRef.current = false
-      setPendingExternalContent(null)
       setContextMenu(null)
       setBlockSelectMode(false)
       setSelectedBlocks([])
@@ -3104,17 +3093,13 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
     // 与上次已处理的内容完全一致，跳过（幂等）
     if (incoming === lastExternalContentRef.current) return
 
-    // 如果用户正在编辑且编辑器有焦点，不直接覆盖——挂起等用户确认
-    if (userEditingRef.current && editor.isFocused) {
-      setPendingExternalContent(incoming)
-      return
-    }
+    // 刚打的字还没交给外层（120ms 内）：以手上的为准。其余情况外层都确认过没有未保存的修改，
+    // 必须马上换成新版：只弹提示、继续显示旧文的话，接着打字会把旧文整篇存回去，盖掉新版。
+    if (pendingMarkdownEditorRef.current) return
 
     // 安全更新
     lastExternalContentRef.current = incoming
     undoBaselineRef.current = incoming
-    userEditingRef.current = false
-    setPendingExternalContent(null)
     const timer = setTimeout(() => {
       isSyncingRef.current = true
       replaceContentKeepingView(editor, preprocessMarkdown(incoming))
@@ -3553,65 +3538,6 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
         setSelectedBlocks={setSelectedBlocks}
         onExit={exitBlockSelectMode}
       />
-      {/* 远端待合并通知：用户正在编辑时收到外部同步内容，挂起等用户决定 */}
-      {pendingExternalContent !== null && (
-        <Box
-          sx={{
-            position: 'sticky',
-            top: 8,
-            mx: 2,
-            mb: 1,
-            p: '8px 12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-            borderRadius: '10px',
-            border: '1px solid',
-            borderColor: 'warning.light',
-            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(245,158,11,0.12)' : 'rgba(254,243,199,0.95)',
-            backdropFilter: BLUR.medium,
-            WebkitBackdropFilter: BLUR.medium,
-            zIndex: 10,
-            boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
-          }}
-        >
-          <MuiTypography variant="body2" sx={{ flex: 1, fontSize: 13, color: 'text.primary' }}>{tr('远端有新版本，未合并到当前编辑')}</MuiTypography>
-          <IconButton
-            size="small"
-            onClick={() => {
-              // 应用远端版本（覆盖本地编辑）
-              const incoming = pendingExternalContent
-              setPendingExternalContent(null)
-              userEditingRef.current = false
-              lastExternalContentRef.current = incoming
-              undoBaselineRef.current = incoming
-              isSyncingRef.current = true
-              replaceContentKeepingView(editor, preprocessMarkdown(incoming))
-              isSyncingRef.current = false
-              // 通知父组件本地内容已变为远端版本
-              onChangeRef.current?.(incoming)
-            }}
-            sx={{
-              fontSize: 12, px: 1.2, py: 0.4, borderRadius: '6px',
-              color: 'warning.dark', fontWeight: 600,
-              '&:hover': { bgcolor: 'rgba(245,158,11,0.18)' },
-            }}
-          >
-            <span style={{ fontSize: 12 }}>{tr('应用')}</span>
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={() => setPendingExternalContent(null)}
-            sx={{
-              fontSize: 12, px: 1.2, py: 0.4, borderRadius: '6px',
-              color: 'text.secondary',
-              '&:hover': { bgcolor: 'rgba(0,0,0,0.06)' },
-            }}
-          >
-            <span style={{ fontSize: 12 }}>{tr('忽略')}</span>
-          </IconButton>
-        </Box>
-      )}
       {/* 点击编辑器下方空白区域时聚焦到末尾 */}
       <Box
         sx={{ minHeight: '40vh', cursor: 'text' }}

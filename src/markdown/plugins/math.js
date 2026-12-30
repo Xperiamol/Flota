@@ -65,7 +65,8 @@ export default function mathPlugin(md, { render = true } = {}) {
     if (state.sCount[startLine] - state.blkIndent >= 4) return false
     const first = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine]).trim()
     // 序列化后的双链 \[\[笔记\]\] 是转义文本，不能当作 \[ ... \] 块公式。
-    if (first.startsWith('\\[\\[')) return false
+    // \[!note\] 同理，是没写标题的标注框；当成公式的话，还原转义时会被跳过，标记就坏在正文里。
+    if (first.startsWith('\\[\\[') || /^\\\[!\w+\\\]/.test(first)) return false
     const open = first.startsWith('$$') ? '$$' : first.startsWith('\\[') ? '\\[' : null
     if (!open) return false
     const close = open === '$$' ? '$$' : '\\]'

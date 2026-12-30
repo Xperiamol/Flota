@@ -53,6 +53,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useStandaloneContext } from '../common/StandaloneProvider'
 import { dateLocale } from '../../utils/dateLocale'
 import { parseTags, formatTags } from '../../utils/tagUtils'
+import { countEditorWords } from '../../utils/wordStats'
 import { createNoteBase, saveFromBase } from '../../utils/noteBase'
 import { notifyError, notifyInfo, notifySuccess, notifyWithAction, reportResult } from '../../utils/notify'
 import { createTodo } from '../../api/todoAPI'
@@ -131,35 +132,6 @@ const paneEnterSx = {
   '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
 }
 const SCROLL_SYNC_KEY = 'flota.splitScrollSync'
-
-const getPlainTextForWordStats = (content = '') => String(content || '')
-  // wiki link 按可见文本统计：[[Title|Alias]] 计 Alias，[[Title#A]] 计 Title。
-  .replace(/!?\[\[([^\]\n]+?)\]\]/g, (_m, inner) => {
-    const [targetPart, aliasPart] = String(inner || '').split('|')
-    return ` ${String(aliasPart || targetPart || '').split('#')[0]} `
-  })
-  .replace(/```[^\n]*\n?/g, ' ')
-  .replace(/```/g, ' ')
-  .replace(/!\[[^\]]*]\([^)]+\)/g, ' ')
-  .replace(/\[([^\]]+)]\([^)]+\)/g, ' $1 ')
-  .replace(/<[^>]+>/g, ' ')
-  .replace(/&nbsp;/g, ' ')
-  .replace(/&(?:amp|lt|gt|quot|#39);/g, ' ')
-  .replace(/[#>*_`~|=\-[\](){},.:;!?，。！？、；：“”"'《》「」『』]/g, ' ')
-
-const countEditorWords = (content = '') => {
-  const raw = String(content || '')
-  const plain = getPlainTextForWordStats(raw)
-  const latinWords = plain.match(/\p{Script=Latin}+(?:[-']\p{Script=Latin}+)*/gu) || []
-  const digits = plain.match(/\p{Number}/gu) || []
-  const cjkChars = plain.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu) || []
-  const emoji = plain.match(/\p{Extended_Pictographic}/gu) || []
-
-  return {
-    wordCount: latinWords.length + digits.length + cjkChars.length + emoji.length,
-    charCount: Array.from(raw).length,
-  }
-}
 
 const NoteEditor = ({ onCollapseSidebar }) => {
   // 检测是否在独立窗口模式下运行

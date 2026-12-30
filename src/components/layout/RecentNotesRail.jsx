@@ -111,7 +111,7 @@ const RecentNotesRail = () => {
         marginTop: '6px',
         paddingTop: '8px',
         paddingBottom: '4px',
-        opacity: dimmed ? 0.55 : 1,
+        opacity: dimmed ? 0.75 : 1,
         transition: `opacity ${NAV_DURATION}ms ${NAV_EASING}`,
         position: 'relative',
       }}

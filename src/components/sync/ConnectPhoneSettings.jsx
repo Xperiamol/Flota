@@ -18,7 +18,8 @@ function QrBox({ src, revealed, onReveal, size = 220, placeholder }) {
       onClick={onReveal}
       sx={{
         position: 'relative', width: size, height: size, borderRadius: 2, overflow: 'hidden', flexShrink: 0,
-        bgcolor: '#fff', border: '1px solid', borderColor: 'divider', cursor: revealed ? 'default' : 'pointer',
+        // 白底只给二维码留静区，没有码时深色页里不该有一块白
+        bgcolor: src ? '#fff' : 'action.hover', border: '1px solid', borderColor: 'divider', cursor: revealed ? 'default' : 'pointer',
       }}
     >
       {src && (
