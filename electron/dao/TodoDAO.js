@@ -469,7 +469,8 @@ class TodoDAO {
     
     const stmt = db.prepare(`
       UPDATE todos 
-      SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+      SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP,
+          updated_at = MAX(CURRENT_TIMESTAMP, COALESCE(datetime(updated_at, '+1 second'), CURRENT_TIMESTAMP))
       WHERE id = ?
     `);
     const result = stmt.run(id).changes > 0;
@@ -493,7 +494,8 @@ class TodoDAO {
     const db = this.getDB();
     const stmt = db.prepare(`
       UPDATE todos 
-      SET is_deleted = 0, deleted_at = NULL, updated_at = CURRENT_TIMESTAMP
+      SET is_deleted = 0, deleted_at = NULL,
+          updated_at = MAX(CURRENT_TIMESTAMP, COALESCE(datetime(updated_at, '+1 second'), CURRENT_TIMESTAMP))
       WHERE id = ?
     `);
     const result = stmt.run(id).changes > 0;

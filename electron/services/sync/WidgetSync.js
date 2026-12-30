@@ -159,9 +159,14 @@ class WidgetSync {
     await this.prepareUpload();
     if (!widget.isDeleted) {
       const codePath = `${this.dir}code/${id}.html`;
-      await this.client.prepareWrite?.(codePath, code => !remote || remote.d ||
-        this.hash([remote.name, code, remote.pinned, false, remote.source, remote.storeId]) === remote.h);
-      await this.client.uploadText(codePath, widget.code || '', 'text/html; charset=utf-8');
+      const content = widget.code || '';
+      let alreadyUploaded = false;
+      await this.client.prepareWrite?.(codePath, code => {
+        alreadyUploaded = code === content;
+        return alreadyUploaded || !remote || remote.d ||
+          this.hash([remote.name, code, remote.pinned, false, remote.source, remote.storeId]) === remote.h;
+      });
+      if (!alreadyUploaded) await this.client.uploadText(codePath, content, 'text/html; charset=utf-8');
     }
     stats.uploaded++;
     return this.widgetEntry(widget);

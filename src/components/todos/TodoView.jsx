@@ -42,6 +42,7 @@ import dragManager from '../../utils/DragManager';
 import { rescheduleOptions } from '../../utils/todoReschedule';
 import { useError } from '../common/ErrorProvider';
 import { isTodoCompleted, isTodoOverdue, isFutureRecurringTodo, quadrantRowWeights } from '../../utils/todoDisplayUtils';
+import { toggleSubtask } from '../../utils/toggleSubtask';
 import { useStore } from '../../store/useStore';
 import { deleteTodosWithUndo } from '../../utils/undoableDelete';
 
@@ -453,83 +454,17 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
     }
   };
 
-  const handleToggleSubtask = async (parentSyncId, subtask) => {
-    if (!parentSyncId || subtaskBusyIds.has(subtask.id)) return;
-    const previousCompleted = subtask.is_completed;
-    const nextCompleted = !Boolean(previousCompleted);
-    const currentSubtasks = subtasksByParent[parentSyncId] || [];
-    const nextSubtasks = currentSubtasks.map((item) => (
-      item.id === subtask.id ? { ...item, is_completed: nextCompleted ? 1 : 0 } : item
-    ));
-    const visibleTodos = Array.isArray(todos) ? todos : Object.values(todos || {}).flat();
-    const parentTodo = visibleTodos.find((todo) => todo.sync_id === parentSyncId);
-    const allSubtasksCompleted = nextSubtasks.length > 0
-      && nextSubtasks.every((item) => Boolean(item.is_completed));
-
-    setSubtaskBusyIds((current) => new Set(current).add(subtask.id));
-    setSubtasksByParent((current) => ({
-      ...current,
-      [parentSyncId]: nextSubtasks
-    }));
-
-    try {
-      const updated = await toggleTodoComplete(subtask.id);
-      if (updated) {
-        setSubtasksByParent((current) => ({
-          ...current,
-          [parentSyncId]: (current[parentSyncId] || []).map((item) => (
-            item.id === subtask.id ? { ...item, ...updated } : item
-          ))
-        }));
-      }
-
-      const parentCompleted = parentTodo ? isTodoCompleted(parentTodo) : false;
-      const shouldSyncParent = parentTodo
-        && !isFutureRecurringTodo(parentTodo)
-        && parentCompleted !== allSubtasksCompleted;
-
-      if (shouldSyncParent) {
-        if (allSubtasksCompleted) {
-          setCelebratingTodos((current) => new Set([...current, parentTodo.id]));
-          await new Promise((resolve) => setTimeout(resolve, 360));
-        }
-
-        try {
-          await toggleTodoComplete(parentTodo.id);
-          await loadTodos();
-        } catch (parentError) {
-          console.error('同步主任务完成状态失败:', parentError);
-          showError(parentError, tr('同步主任务完成状态失败'));
-        } finally {
-          if (allSubtasksCompleted) {
-            setTimeout(() => {
-              setCelebratingTodos((current) => {
-                const next = new Set(current);
-                next.delete(parentTodo.id);
-                return next;
-              });
-            }, 1000);
-          }
-        }
-      }
-
-      onRefresh?.();
-    } catch (error) {
-      setSubtasksByParent((current) => ({
-        ...current,
-        [parentSyncId]: (current[parentSyncId] || []).map((item) => (
-          item.id === subtask.id ? { ...item, is_completed: previousCompleted } : item
-        ))
-      }));
-      showError(error, tr('更新子任务失败'));
-    } finally {
-      setSubtaskBusyIds((current) => {
-        const next = new Set(current);
-        next.delete(subtask.id);
-        return next;
-      });
-    }
-  };
+  const handleToggleSubtask = (parentSyncId, subtask) => toggleSubtask({
+    parentSyncId, subtask, subtaskBusyIds, setSubtaskBusyIds, setSubtasksByParent, setCelebratingTodos, loadTodos,
+    getParentTodo: (syncId) => (Array.isArray(todos) ? todos : Object.values(todos || {}).flat())
+      .find((todo) => todo.sync_id === syncId),
+    onUpdated: onRefresh,
+    onParentError: (error) => {
+      console.error('同步主任务完成状态失败:', error);
+      showError(error, tr('同步主任务完成状态失败'));
+    },
+    onChildError: (error) => showError(error, tr('更新子任务失败')),
+  });
 
   const handleFocusTimeLogged = useCallback((updatedTodo) => {
     if (!updatedTodo || !updatedTodo.id) return;

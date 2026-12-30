@@ -300,9 +300,14 @@ class SyncEngine extends EventEmitter {
       const stats = await require('../recordings').store().sync(this.client, this.config.rootPath, this.storage.getContentsWithAudio());
       result.uploaded += stats.uploaded;
       result.downloaded += stats.downloaded;
+      if (stats.failures?.length) {
+        result.errors = (result.errors || 0) + stats.failures.length;
+        result.errorDetails = [...(result.errorDetails || []), ...stats.failures.map(({ name, message }) =>
+          tr('录音转写同步失败（{0}）：{1}', name, message))];
+      }
     } catch (error) {
       result.errors = (result.errors || 0) + 1;
-      result.errorDetails = [...(result.errorDetails || []), '录音转写同步失败：' + error.message];
+      result.errorDetails = [...(result.errorDetails || []), tr('录音转写同步失败：{0}', error.message)];
     }
   }
 
@@ -1228,6 +1233,7 @@ class SyncEngine extends EventEmitter {
     // 是否一致，避免另一设备先写正文、尚未更新索引时被覆盖。
     const remote = this._lastRemoteManifest?.files?.[task.fileId];
     const isMarkdown = task.remotePath.endsWith('.md') && (task.data?.note_type || 'markdown') === 'markdown';
+    const isWhiteboard = task.remotePath.endsWith('.wb') && task.data?.note_type === 'whiteboard';
     let unknownBody = null;
     await this.client.prepareWrite?.(task.remotePath, content => {
       // 上次可能已写完正文、却在提交 manifest 前退出；同一正文可安全幂等重试。
@@ -1237,7 +1243,15 @@ class SyncEngine extends EventEmitter {
       if (!/^[a-f0-9]{32}$/i.test(remote.h || '')) return true;
       if (task.fileId === 'global_todos' || task.fileId === 'global_settings') return true;
       if (this.matchesNoteHash(content, remote)) return true;
-      if (!isMarkdown || remote.ext !== '.md' || isLockedContent(task.data?.content) !== isLockedContent(content)) return false;
+      if (isWhiteboard && remote.ext === '.wb') {
+        try {
+          if (!Array.isArray(JSON.parse(content)?.elements)) return false;
+        } catch {
+          return false;
+        }
+      } else if (!isMarkdown || remote.ext !== '.md' || isLockedContent(task.data?.content) !== isLockedContent(content)) {
+        return false;
+      }
       const settled = this.isSettledUnknownBody(task.fileId, content, remote);
       if (settled) unknownBody = content;
       return settled;

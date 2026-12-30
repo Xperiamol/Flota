@@ -10,6 +10,7 @@ const listen = (ch) => (cb) => {
 
 const INVOKE_ALLOWLIST = new Set([
   'todo:toggleComplete',
+  'todo:setCompleted',
   'google-calendar:get-config',
   'google-calendar:get-status',
   'google-calendar:save-config',
@@ -148,6 +149,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getOverdue: inv('todo:getOverdue'),
     update: inv('todo:update'),
     toggleComplete: inv('todo:toggleComplete'),
+    setCompleted: inv('todo:setCompleted'),
     delete: inv('todo:delete'),
     search: inv('todo:search'),
     getByPriority: inv('todo:getByPriority'),

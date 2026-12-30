@@ -82,17 +82,21 @@ function createStore(root) {
       if (m && names.has(m[1]) && m[2] > (versions.get(m[1]) || '')) versions.set(m[1], m[2])
     }
     for (const name of names) {
-      const local = read(name)
-      const rev = versions.get(name) || ''
-      const base = remote + name + '.'
-      if (local && local.revision > rev) {
-        await client.uploadJson(base + local.revision + '.json', local)
-        stats.uploaded++
-      } else if (rev && rev > (local?.revision || '')) {
-        const doc = await client.downloadJson(base + rev + '.json')
-        if (doc?.revision !== rev) throw Error(tr('转写版本不匹配'))
-        put(name, doc)
-        stats.downloaded++
+      try {
+        const local = read(name)
+        const rev = versions.get(name) || ''
+        const base = remote + name + '.'
+        if (local && local.revision > rev) {
+          await client.uploadJson(base + local.revision + '.json', local)
+          stats.uploaded++
+        } else if (rev && rev > (local?.revision || '')) {
+          const doc = await client.downloadJson(base + rev + '.json')
+          if (doc?.revision !== rev) throw Error(tr('转写版本不匹配'))
+          put(name, doc)
+          stats.downloaded++
+        }
+      } catch (error) {
+        (stats.failures ||= []).push({ name, message: error.message })
       }
     }
     return stats

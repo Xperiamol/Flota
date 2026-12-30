@@ -14,10 +14,8 @@ import TodoFormFields from './TodoFormFields';
 import TimeZoneUtils from '../../utils/timeZoneUtils';
 import { updateTodo, getTodoTagSuggestions, fetchSubtasks, createTodo, deleteTodo, toggleTodoComplete } from '../../api/todoAPI';
 import {
-  getTodayStr,
-  isFutureRecurringTodo,
+  getTodoCompletionState,
   isRecurringTodo,
-  isTodoCompleted,
   parseCompletions
 } from '../../utils/todoDisplayUtils';
 import { getMessages } from '../../utils/i18n'
@@ -161,11 +159,8 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
   const subtaskProgress = subtasks.length > 0
     ? Math.round((completedSubtaskCount / subtasks.length) * 100)
     : 0;
-  const storedCompletedForOperation = todo && (isRecurringTodo(todo)
-    ? parseCompletions(todo.completions).includes(getTodayStr())
-    : isTodoCompleted(todo));
-  const completedForOperation = parentCompletedOverride ?? Boolean(storedCompletedForOperation);
-  const futureCompletionUnavailable = !completedForOperation && Boolean(todo) && isFutureRecurringTodo(todo);
+  const { completed: completedForOperation, disabled: futureCompletionUnavailable } =
+    getTodoCompletionState(todo, parentCompletedOverride);
   const hasIncompleteSubtasks = subtasks.length > 0 && completedSubtaskCount < subtasks.length;
   const completionUnavailable = futureCompletionUnavailable
     || (!completedForOperation && hasIncompleteSubtasks);

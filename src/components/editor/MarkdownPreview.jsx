@@ -19,9 +19,9 @@ import { getLocalPathFromFileUrl } from '../../utils/fileUrl'
 import { openNoteLink } from '../../utils/linkUtils'
 import { editorScrollbarSx } from '../../styles/commonStyles'
 import { previewTaskListSx } from '../../styles/taskListSx'
-import useTodoReferences, { findTodoByReference, refreshTodoReferences } from '../../hooks/useTodoReferences'
-import { isFutureRecurringTodo, isTodoCompleted } from '../../utils/todoDisplayUtils'
-import { fetchSubtasks, toggleTodoComplete } from '../../api/todoAPI'
+import useTodoReferences, { findTodoByReference, refreshTodoReferences, todoReferenceStore } from '../../hooks/useTodoReferences'
+import { getTodoCompletionState } from '../../utils/todoDisplayUtils'
+import { setLinkedTodo } from '../../utils/linkedToggle'
 import {
   cacheHighlight,
   deferPreviewMath,
@@ -715,10 +715,10 @@ const MarkdownPreview = ({
       const todo = findTodoByReference(referencedTodos, item.getAttribute('data-todo-ref'))
       const input = item.querySelector(':scope > .task-list-checkbox input')
       if (!todo || !input) return
-      const done = isTodoCompleted(todo)
-      input.checked = done
-      input.disabled = !done && isFutureRecurringTodo(todo)
-      item.setAttribute('data-checked', String(done))
+      const { completed, disabled } = getTodoCompletionState(todo)
+      input.checked = completed
+      input.disabled = disabled
+      item.setAttribute('data-checked', String(completed))
     })
   }, [previewNode, renderedHTML, referencedTodos, hasLinkedTasks])
   useEffect(() => {
@@ -731,11 +731,17 @@ const MarkdownPreview = ({
       const todo = findTodoByReference(referencedTodos, item.getAttribute('data-todo-ref'))
       if (!todo) { input.checked = !input.checked; return }
       try {
-        if (input.checked && (await fetchSubtasks(todo.sync_id)).some((child) => !child.is_completed)) throw new Error(tr('这条待办还有没完成的子任务，先在待办里处理'))
-        await toggleTodoComplete(todo.id)
+        const updated = await setLinkedTodo(todo.id, input.checked)
+        if (!updated) return
+        const { completed, disabled } = getTodoCompletionState(updated)
+        input.checked = completed
+        input.disabled = disabled
+        item.setAttribute('data-checked', String(completed))
         await refreshTodoReferences()
       } catch (error) {
-        input.checked = !input.checked
+        await refreshTodoReferences()
+        const current = findTodoByReference(todoReferenceStore.getState().todos, item.getAttribute('data-todo-ref'))
+        input.checked = getTodoCompletionState(current || todo).completed
         notifyError(error?.message || tr('操作失败'))
       }
     }

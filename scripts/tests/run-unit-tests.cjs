@@ -10,4 +10,6 @@ const files = readdirSync(__dirname)
   .map(name => join(__dirname, name));
 const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
 if (result.error) console.error(result.error);
-process.exit(result.status ?? 1);
+const sqlite = spawnSync(process.execPath, [join(__dirname, 'run-electron-node.cjs'), join(__dirname, 'todo-merge.cjs')], { stdio: 'inherit' });
+if (sqlite.error) console.error(sqlite.error);
+process.exit((result.status ?? 1) || (sqlite.status ?? 1));

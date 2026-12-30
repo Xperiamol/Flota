@@ -406,13 +406,20 @@ class StorageAdapter {
       // 云端 updated_at 更新 → 继续执行下方更新逻辑，恢复该条目
     }
 
-    // 对非循环 todo：本地 updated_at 严格更新时跳过（最后写入即为准 LWW）
-    // 避免用旧云端数据覆盖本地已修改的状态（例如手机已完成，但云端副本由另一设备推送了旧数据）
-    // 循环 todo 仍需继续处理以合并 completions 数组，不在此处跳过
-    if (existing && !existing.is_deleted && (existing.repeat_type || 'none') === 'none') {
-      if (existing.updated_at > cloudTime) {
-        return; // 本地更新，保留本地状态，跳过云端旧数据
-      }
+    const isRecurring = existing?.repeat_type && existing.repeat_type !== 'none';
+    const localCompletions = isRecurring ? RepeatUtils.parseCompletions(existing.completions) : [];
+    const mergedCompletions = isRecurring
+      ? RepeatUtils.mergeCompletions(localCompletions, RepeatUtils.parseCompletions(todoData.completions))
+      : null;
+
+    // 旧循环记录只能补充完成日期，普通字段仍由较新的版本决定。
+    if (existing && !existing.is_deleted && existing.updated_at > cloudTime) {
+      if (!mergedCompletions || mergedCompletions.length === new Set(localCompletions).size) return;
+      const id = existing.db_id || existing.id;
+      const updates = { completions: JSON.stringify(mergedCompletions) };
+      if (!skipChangeLog) updates.updated_at = this.todoDAO.findById(id).updated_at;
+      this.todoDAO.update(id, updates, { skipChangeLog });
+      return;
     }
 
     // 规范化数据：确保所有字段都是 SQLite 兼容的类型
@@ -443,12 +450,7 @@ class StorageAdapter {
 
     if (existing) {
 
-      // Schedule model: merge completions arrays (union) instead of overwriting
-      if (existing.repeat_type && existing.repeat_type !== 'none') {
-        const localCompletions = RepeatUtils.parseCompletions(existing.completions);
-        const cloudCompletions = RepeatUtils.parseCompletions(normalizedData.completions);
-        normalizedData.completions = JSON.stringify(RepeatUtils.mergeCompletions(localCompletions, cloudCompletions));
-      }
+      if (mergedCompletions) normalizedData.completions = JSON.stringify(mergedCompletions);
 
       // 整表下载 todos.json 时跳过未变化的条目，避免对数千条相同记录执行无意义 UPDATE + SELECT
       if (skipChangeLog && this._isTodoUnchanged(existing, normalizedData)) {

@@ -104,6 +104,7 @@ import { ANIMATIONS, createAnimationString, createTransitionString, GREEN_SWEEP_
 import { useStore } from '../../store/useStore';
 import { deleteTodosWithUndo } from '../../utils/undoableDelete';
 import { isTodoCompleted, isTodoOverdue, isFutureRecurringTodo, shortDueLabel } from '../../utils/todoDisplayUtils';
+import { toggleSubtask } from '../../utils/toggleSubtask';
 import logger from '../../utils/logger';
 
 // 简单的 Web Audio API 铃铛声
@@ -528,81 +529,13 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
     }
   };
 
-  const handleToggleSubtask = async (parentSyncId, subtask) => {
-    if (!parentSyncId || subtaskBusyIds.has(subtask.id)) return;
-    const previousCompleted = subtask.is_completed;
-    const nextCompleted = !Boolean(previousCompleted);
-    const currentSubtasks = subtasksByParent[parentSyncId] || [];
-    const nextSubtasks = currentSubtasks.map((item) => (
-      item.id === subtask.id ? { ...item, is_completed: nextCompleted ? 1 : 0 } : item
-    ));
-    const parentTodo = todosRef.current.find((todo) => todo.sync_id === parentSyncId);
-    const allSubtasksCompleted = nextSubtasks.length > 0
-      && nextSubtasks.every((item) => Boolean(item.is_completed));
-
-    setSubtaskBusyIds((current) => new Set(current).add(subtask.id));
-    setSubtasksByParent((current) => ({
-      ...current,
-      [parentSyncId]: nextSubtasks
-    }));
-
-    try {
-      const updated = await toggleTodoComplete(subtask.id);
-      if (updated) {
-        setSubtasksByParent((current) => ({
-          ...current,
-          [parentSyncId]: (current[parentSyncId] || []).map((item) => (
-            item.id === subtask.id ? { ...item, ...updated } : item
-          ))
-        }));
-      }
-
-      const parentCompleted = parentTodo ? isTodoCompleted(parentTodo) : false;
-      const shouldSyncParent = parentTodo
-        && !isFutureRecurringTodo(parentTodo)
-        && parentCompleted !== allSubtasksCompleted;
-
-      if (shouldSyncParent) {
-        if (allSubtasksCompleted) {
-          setCelebratingTodos((current) => new Set([...current, parentTodo.id]));
-          await new Promise((resolve) => setTimeout(resolve, 360));
-        }
-
-        try {
-          await toggleTodoComplete(parentTodo.id);
-          await loadTodos();
-        } catch (parentError) {
-          console.error('同步主任务完成状态失败:', parentError);
-        } finally {
-          if (allSubtasksCompleted) {
-            setTimeout(() => {
-              setCelebratingTodos((current) => {
-                const next = new Set(current);
-                next.delete(parentTodo.id);
-                return next;
-              });
-            }, 1000);
-          }
-        }
-      }
-
-      onTodoUpdated?.();
-    } catch (error) {
-      setSubtasksByParent((current) => ({
-        ...current,
-        [parentSyncId]: (current[parentSyncId] || []).map((item) => (
-          item.id === subtask.id ? { ...item, is_completed: previousCompleted } : item
-        ))
-      }));
-      console.error('更新子任务失败:', error);
-    } finally {
-      setSubtaskBusyIds((current) => {
-        const next = new Set(current);
-        next.delete(subtask.id);
-        return next;
-      });
-    }
-  };
+  const handleToggleSubtask = (parentSyncId, subtask) => toggleSubtask({
+    parentSyncId, subtask, subtaskBusyIds, setSubtaskBusyIds, setSubtasksByParent, setCelebratingTodos, loadTodos,
+    getParentTodo: (syncId) => todosRef.current.find((todo) => todo.sync_id === syncId),
+    onUpdated: onTodoUpdated,
+    onParentError: (error) => console.error('同步主任务完成状态失败:', error),
+    onChildError: (error) => console.error('更新子任务失败:', error),
+  });
 
   const toggleSubtasksExpanded = (parentSyncId) => {
     setExpandedSubtaskParents((current) => {

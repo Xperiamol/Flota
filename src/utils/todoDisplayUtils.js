@@ -196,6 +196,14 @@ export function isFutureRecurringTodo(todo) {
   return dueDateStr > getTodayStr();
 }
 
+// A checkbox can undo today's completion after the schedule advances.
+export function getTodoCompletionState(todo, completedOverride) {
+  const completed = completedOverride ?? (todo && isRecurringTodo(todo)
+    ? parseCompletions(todo.completions).includes(getTodayStr())
+    : isTodoCompleted(todo));
+  return { completed, disabled: !completed && isFutureRecurringTodo(todo) };
+}
+
 const pad2 = (value) => String(value).padStart(2, '0');
 
 /**

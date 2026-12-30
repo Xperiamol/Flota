@@ -7,8 +7,10 @@ import vm from 'node:vm'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const source = fs.readFileSync('electron/services/sync/SyncEngine.js', 'utf8')
+let recordingsStore
 const context = { module: { exports: {} }, Buffer, console, process, setTimeout, setImmediate: () => {},
   require(name) {
+    if (name === '../recordings') return { store: () => recordingsStore }
     if (name === '../../utils/atomicFile') return require('../../electron/utils/atomicFile')
     if (name === '../nativeCore') return require('../../electron/services/nativeCore')
     if (name === './payloadValidation') return require('../../electron/services/sync/payloadValidation')
@@ -608,4 +610,98 @@ test('上传期间用户刚改的标题不会被合并结果写回旧值', async
   await e.executeUpload(task)
   assert.equal(current.title, '新标题')
   assert.equal(current.category, 'remote')
+})
+
+test('valid unknown whiteboard body is protected before upload after ten minutes', async () => {
+  const e = engine()
+  const remote = { ext: '.wb', h: 'a'.repeat(32), t: 1 }
+  const task = { fileId: 'board', remotePath: 'board.wb',
+    data: { note_type: 'whiteboard', content: '{"elements":[{"id":"local"}]}' } }
+  let records = {}
+  e._lastRemoteManifest = { files: { board: remote } }
+  e.loadUnknownBodies = () => records
+  e.saveUnknownBodies = value => { records = value }
+  e.syncWhiteboardPreview = async () => {}
+  const writes = []
+  e.storage = { noteDAO: { protectConflict: async (id, local, copy, copyId) => {
+    assert.equal(id, task.fileId)
+    assert.equal(local, task.data)
+    assert.equal(copy.note_type, 'whiteboard')
+    assert.equal(copy.content, body)
+    assert.match(copyId, /^conflict-/)
+    writes.push('copy')
+  } } }
+  let body
+  e.client = {
+    prepareWrite: async (_path, validate) => { if (!validate(body)) throw new Error('body conflict') },
+    uploadText: async (_path, content) => { assert.equal(content, task.data.content); writes.push('upload') },
+  }
+  for (body of ['not JSON', '{"elements":{}}', 'null']) {
+    await assert.rejects(e.executeUpload(task), /body conflict/)
+    assert.equal(records.board, undefined)
+  }
+  body = '{"elements":[{"id":"remote"}]}'
+  await assert.rejects(e.executeUpload(task), /body conflict/)
+  assert.ok(records.board)
+  assert.deepEqual(writes, [])
+  records.board.firstSeen -= 10 * 60 * 1000
+  await e.executeUpload(task)
+  assert.deepEqual(writes, ['copy', 'upload'])
+})
+
+test('widget manifest can publish after an interrupted upload when remote code is identical', async () => {
+  const { e } = widgetDataSync([])
+  const widget = { id: 'a', name: 'Widget', code: '<p>new</p>', updatedAt: 2 }
+  const cached = e.widgetEntry({ ...widget, code: '<p>old</p>', updatedAt: 1 })
+  const manifest = { widgets: { a: cached }, instances: {} }
+  e.loadRemoteManifest = async () => manifest
+  e.loadCache = () => manifest
+  e.saveCache = () => {}
+  e.log = () => {}
+  e.dao = { listWidgets: () => [widget], listAllInstances: () => [], getWidget: () => widget }
+  let body = '<p>someone else</p>'
+  const published = []
+  e.client = {
+    prepareWrite: async (_path, validate) => { if (!validate(body)) throw new Error('body conflict') },
+    uploadText: async () => assert.fail('the identical body is already uploaded'),
+    publishJson: async (_path, value) => published.push(value),
+  }
+  assert.equal((await e.run()).errors, 1)
+  assert.deepEqual(published.at(-1)?.widgets.a, cached)
+  published.length = 0
+  body = widget.code
+  const stats = await e.run()
+  assert.equal(stats.errors, 0)
+  assert.equal(stats.uploaded, 1)
+  assert.equal(published.length, 1)
+  assert.deepEqual(published[0].widgets.a, e.widgetEntry(widget))
+})
+
+test('recording sync counts successful entries after a bad revision and reports the failed entry', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flota-recording-sync-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const { createStore } = require('../../electron/services/recordings')
+  recordingsStore = createStore(root)
+  fs.mkdirSync(path.join(root, 'audio'))
+  fs.writeFileSync(path.join(root, 'audio', 'second.mp3'), '')
+  recordingsStore.save('audio/second.mp3', { text: 'new transcript' })
+  const revision = '1760000000000-00000000-0000-0000-0000-000000000001'
+  const e = engine()
+  e.config = { syncCategories: ['notes', 'attachments'], rootPath: '/remote/' }
+  e.storage = { getContentsWithAudio: () => ['![bad](audio/first.mp3)', '![good](audio/second.mp3)'] }
+  const uploads = []
+  e.client = {
+    exists: async () => true,
+    list: async () => [{ href: 'first.mp3.' + revision + '.json' }],
+    downloadJson: async () => ({ revision: 'wrong revision' }),
+    uploadJson: async (_path, doc) => uploads.push(doc.audio),
+  }
+  const result = { uploaded: 1, downloaded: 2, errors: 1, errorDetails: ['previous issue'] }
+  await e.syncRecordings(result)
+  assert.deepEqual(uploads, ['audio/second.mp3'])
+  assert.equal(result.uploaded, 2)
+  assert.equal(result.downloaded, 2)
+  assert.equal(result.errors, 2)
+  assert.equal(result.errorDetails[0], 'previous issue')
+  assert.match(result.errorDetails[1], /first\.mp3/)
 })

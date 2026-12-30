@@ -1,10 +1,12 @@
 import { tr } from '../../../utils/tr.mjs'
 import TaskItem from '@tiptap/extension-task-item'
-import { createTodo, deleteTodo, fetchSubtasks, toggleTodoComplete, updateTodo } from '../../../api/todoAPI'
+import { createTodo, deleteTodo, fetchTodos, updateTodo } from '../../../api/todoAPI'
 import { findTodoByReference, refreshTodoReferences, retainTodoReferences, todoReferenceStore } from '../../../hooks/useTodoReferences'
-import { isFutureRecurringTodo, isTodoCompleted, isTodoOverdue, shortDueLabel as dueLabel } from '../../../utils/todoDisplayUtils'
+import { getTodoCompletionState, isTodoOverdue, shortDueLabel as dueLabel } from '../../../utils/todoDisplayUtils'
 import { referenceLink } from '../../../utils/todoReferences'
 import { linkedTaskLabel, todoReferenceFromHref } from '../../../utils/linkedTasks'
+import { setLinkedTodo } from '../../../utils/linkedToggle'
+import { trackEditorSave } from '../../../utils/editorSaveRegistry'
 import { notifyError, notifyWithAction } from '../../../utils/notify'
 
 /**
@@ -59,7 +61,7 @@ export async function promoteTask(editor, pos, sourceNote) {
   const todo = await createTodo({ content: text.slice(0, 200), description: sourceNote ? referenceLink('note', sourceNote) : '' })
   const reference = todo?.sync_id || todo?.id
   if (reference == null) throw new Error(tr('待办没有建成'))
-  if (node.attrs.checked && todo?.id != null) await toggleTodoComplete(todo.id)
+  if (node.attrs.checked && todo?.id != null) await setLinkedTodo(todo.id, true)
   // 建待办期间这一项可能挪了位置：按原节点找回来
   let target = pos
   if (editor.state.doc.nodeAt(pos) !== node) {
@@ -108,7 +110,7 @@ export const LinkedTaskItem = TaskItem.extend({
           }
           // 勾选状态以待办为准，正文里写的是保存时的快照
           const todo = findTodoByReference(todoReferenceStore.getState().todos, reference)
-          const checked = todo ? isTodoCompleted(todo) : node.attrs.checked
+          const checked = todo ? getTodoCompletionState(todo).completed : node.attrs.checked
           state.write(`${checked ? '[x]' : '[ ]'} ${linkedTaskLabel(firstText(node), reference)}`)
           if (node.firstChild) state.closeBlock(node.firstChild)
           node.forEach((child, _offset, index) => { if (index > 0) state.render(child, node, index) })
@@ -147,7 +149,7 @@ export const LinkedTaskItem = TaskItem.extend({
               list.setAttribute('data-tight', 'true')
               const item = document.createElement('li')
               item.setAttribute('data-type', 'taskItem')
-              item.setAttribute('data-checked', String(Boolean(todo && isTodoCompleted(todo))))
+              item.setAttribute('data-checked', String(Boolean(todo && getTodoCompletionState(todo).completed)))
               item.setAttribute('data-todo-ref', reference)
               const text = document.createElement('p')
               text.textContent = children[0].textContent
@@ -178,6 +180,7 @@ export const LinkedTaskItem = TaskItem.extend({
       let release = null
       let unsubscribe = null
       let busy = false
+      let completionRevision = 0
 
       const position = () => (typeof getPos === 'function' ? getPos() : null)
       const currentTodo = () => (node.attrs.todoRef ? findTodoByReference(todoReferenceStore.getState().todos, node.attrs.todoRef) : null)
@@ -232,10 +235,10 @@ export const LinkedTaskItem = TaskItem.extend({
           return
         }
         item.classList.remove('is-missing')
-        const done = isTodoCompleted(todo)
+        const { completed: done, disabled } = getTodoCompletionState(todo)
         checkbox.checked = done
         item.dataset.checked = String(done)
-        checkbox.disabled = !editor.isEditable || (!done && isFutureRecurringTodo(todo))
+        checkbox.disabled = !editor.isEditable || disabled
 
         const badge = button('', 'flota-task-badge', openMenu, tr('已同步到待办 · 点击查看'))
         const color = quadrantColor(todo)
@@ -275,23 +278,21 @@ export const LinkedTaskItem = TaskItem.extend({
         event.stopPropagation()
         const desired = checkbox.checked
         const todo = currentTodo()
-        if (!todo || busy || !editor.isEditable) { checkbox.checked = !desired; return }
-        busy = true
+        if (!todo || !editor.isEditable) { checkbox.checked = !desired; return }
+        const revision = ++completionRevision
         try {
-          if (desired && (await fetchSubtasks(todo.sync_id)).some((child) => !child.is_completed)) {
-            throw new Error(tr('这条待办还有没完成的子任务，先在待办里处理'))
-          }
-          await toggleTodoComplete(todo.id)
+          const updated = await setLinkedTodo(todo.id, desired)
+          if (!updated) return
+          await refreshTodoReferences()
+          if (editor.isDestroyed || revision !== completionRevision || currentTodo()?.id !== todo.id) return
           // 正文里的快照也跟着改，撤销时回到原来的状态
           const pos = position()
-          if (typeof pos === 'number') setTaskAttrs(editor, pos, { checked: desired })
-          await refreshTodoReferences()
-        } catch (error) {
-          checkbox.checked = !desired
-          notifyError(error?.message || tr('操作失败'))
-        } finally {
-          busy = false
+          if (typeof pos === 'number') setTaskAttrs(editor, pos, { checked: getTodoCompletionState(updated).completed })
           render()
+        } catch (error) {
+          await refreshTodoReferences()
+          if (!editor.isDestroyed && revision === completionRevision) render()
+          notifyError(error?.message || tr('操作失败'))
         }
       }
       item.addEventListener('change', onChange, true)
@@ -331,6 +332,45 @@ export const LinkedTaskItem = TaskItem.extend({
     // 已经同步过的文字：只有这一行真的被改过才写回待办，避免把笔记里的旧快照写回去
     this.storage.seenText = new Map([...collectLinked(editor.state.doc)].map(([reference, entry]) => [reference, entry.text]))
     this.storage.renameTimer = null
+    this.storage.pendingRenames = new Map()
+    this.storage.renameWrites = new Map()
+    this.storage.flushRenames = () => {
+      const { todos, loading } = todoReferenceStore.getState()
+      this.storage.pendingRenames.forEach((text, reference) => {
+        const todo = findTodoByReference(todos, reference)
+        if (!todo && !loading) return
+        let write = this.storage.renameWrites.get(reference)
+        if (write?.promise && write.text === text) return
+        if (!write?.promise && text === this.storage.seenText.get(reference)) {
+          this.storage.pendingRenames.delete(reference)
+          return
+        }
+        if (!write) {
+          write = {}
+          this.storage.renameWrites.set(reference, write)
+        }
+        const save = async () => {
+          const target = todo || findTodoByReference(await fetchTodos({ includeCompleted: true }), reference)
+          if (!target) return false
+          await updateTodo(target.id, { content: text.slice(0, 200) })
+          return true
+        }
+        const promise = (write.promise ? write.promise.then(save, save) : save()).then((saved) => {
+          if (!saved) return
+          this.storage.seenText.set(reference, text)
+          if (this.storage.pendingRenames.get(reference) === text) this.storage.pendingRenames.delete(reference)
+          void refreshTodoReferences()
+        })
+        write.text = text
+        write.promise = promise
+        trackEditorSave(write, promise)
+        const clearWrite = () => { if (write.promise === promise) write.promise = null }
+        promise.then(clearWrite, (error) => {
+          clearWrite()
+          notifyError(tr('待办改名没成功：{0}', error?.message || tr('未知原因')))
+        })
+      })
+    }
     this.storage.pendingRemoval = new Set()
     this.storage.watch = () => {
       if (this.storage.release) return
@@ -346,7 +386,8 @@ export const LinkedTaskItem = TaskItem.extend({
         const todo = findTodoByReference(todos, reference)
         if (!todo?.content || todo.content === entry.text) return
         // 笔记里改过、还没写回待办的，以笔记为准
-        if (entry.text !== this.storage.seenText.get(reference)) return
+        if (this.storage.pendingRenames.has(reference) || this.storage.renameWrites.get(reference)?.promise ||
+          entry.text !== this.storage.seenText.get(reference)) return
         // 正在改的这一行先不动，改完会写回待办
         const { from } = editor.state.selection
         if (editor.isFocused && from > entry.pos && from < entry.pos + entry.node.nodeSize) return
@@ -379,33 +420,30 @@ export const LinkedTaskItem = TaskItem.extend({
     const wholeDoc = transaction.steps.some((step) => step.from === 0 && step.to >= transaction.before.content.size)
     if (after.size) this.storage.watch?.()
     if (fromSync || wholeDoc || transaction.getMeta('preventUpdate')) {
-      after.forEach((entry, reference) => this.storage.seenText.set(reference, entry.text))
+      after.forEach((entry, reference) => {
+        if (!this.storage.pendingRenames.has(reference)) this.storage.seenText.set(reference, entry.text)
+      })
       return
     }
 
-    // 改名：停顿一下再写回待办
+    // 捕获改名，销毁时可以冲刷最后一次编辑，即使计时器还未运行。
     after.forEach((entry, reference) => {
       if (!this.storage.seenText.has(reference)) this.storage.seenText.set(reference, entry.text)
+      else if (entry.text !== before.get(reference)?.text) {
+        if (entry.text) this.storage.pendingRenames.set(reference, entry.text)
+        else this.storage.pendingRenames.delete(reference)
+      }
     })
     clearTimeout(this.storage.renameTimer)
-    this.storage.renameTimer = setTimeout(() => {
-      if (editor.isDestroyed) return
-      const { todos } = todoReferenceStore.getState()
-      collectLinked(editor.state.doc).forEach((entry, reference) => {
-        if (!entry.text || entry.text === this.storage.seenText.get(reference)) return
-        this.storage.seenText.set(reference, entry.text)
-        const todo = findTodoByReference(todos, reference)
-        if (!todo || todo.content === entry.text) return
-        updateTodo(todo.id, { content: entry.text.slice(0, 200) })
-          .then(() => refreshTodoReferences())
-          .catch((error) => notifyError(tr('待办改名没成功：{0}', error?.message || tr('未知原因'))))
-      })
-    }, RENAME_DELAY)
+    this.storage.renameTimer = setTimeout(this.storage.flushRenames, RENAME_DELAY)
 
     // 删掉了关联任务：待办保留，提示条上可以一起删掉
     const removed = [...before.keys()].filter((reference) => !after.has(reference))
     if (!removed.length) return
-    removed.forEach((reference) => this.storage.pendingRemoval.add(reference))
+    removed.forEach((reference) => {
+      this.storage.pendingRenames.delete(reference)
+      this.storage.pendingRemoval.add(reference)
+    })
     clearTimeout(this.storage.removalTimer)
     this.storage.removalTimer = setTimeout(() => {
       if (editor.isDestroyed) return
@@ -432,6 +470,7 @@ export const LinkedTaskItem = TaskItem.extend({
 
   onDestroy() {
     clearTimeout(this.storage.renameTimer)
+    this.storage.flushRenames?.()
     clearTimeout(this.storage.removalTimer)
     this.storage.unsubscribe?.()
     this.storage.release?.()

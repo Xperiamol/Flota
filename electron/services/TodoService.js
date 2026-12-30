@@ -80,6 +80,7 @@ class TodoService extends EventEmitter {
     // 撤销删除：广播与批量更新相同，各视图照常刷新
     this._ipc('todo:restore', (ids) => { const c = this.restoreTodos(ids); this.emit('todos-batch-updated', ids); return c })
     this._ipc('todo:toggleComplete', (id) => { const t = this.toggleTodoComplete(id); this.emit('todo-updated', t); return t })
+    this._ipc('todo:setCompleted', (id, completed) => { const t = this.setTodoCompleted(id, completed); this.emit('todo-updated', t); return t })
     this._ipc('todo:addFocusTime', (id, s) => { const t = this.addFocusTime(id, s); this.emit('todo-updated', t); return t })
     this._ipc('todo:getStats', () => this.getTodoStats())
     this._ipc('todo:getDueToday', () => this.getTodosDueToday())
@@ -294,6 +295,23 @@ class TodoService extends EventEmitter {
       if (tags.length > 0) this.tagService.updateTagsUsage(tags);
     }
     return restored;
+  }
+
+  setTodoCompleted(id, completed) {
+    return this.todoDAO.getDB().transaction(() => {
+      const todo = this.todoDAO.findById(id);
+      if (!todo) throw new Error(tr('待办事项不存在'));
+
+      const isRecurring = todo.repeat_type && todo.repeat_type !== 'none';
+      const isCompleted = isRecurring
+        ? RepeatUtils.parseCompletions(todo.completions).includes(RepeatUtils.todayKey())
+        : Boolean(todo.is_completed);
+      if (isCompleted === completed) return todo;
+      if (completed && this.getSubtasks(todo.sync_id).some(child => !child.is_completed)) {
+        throw new Error(tr('这条待办还有没完成的子任务，先在待办里处理'));
+      }
+      return this.toggleTodoComplete(id);
+    }).immediate();
   }
 
   /**

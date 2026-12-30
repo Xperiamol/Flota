@@ -326,6 +326,8 @@ module.exports = {
   '转写文件格式不正确': 'Invalid transcript file format',
   '转写时间段无效': 'Invalid transcript segment timestamps',
   '请先同步录音文件': 'Please sync the recording file first',
+  '录音转写同步失败（{0}）：{1}': 'Recording transcript sync failed ({0}): {1}',
+  '录音转写同步失败：{0}': 'Recording transcript sync failed: {0}',
   '转写版本不匹配': 'Transcript revision mismatch',
 
   // 导出、备份、导入
@@ -583,6 +585,7 @@ module.exports = {
   '更新笔记 {0} 失败: {1}': 'Failed to update note {0}: {1}',
   '获取标签建议失败': 'Failed to load tag suggestions',
   '待办事项内容不能为空': 'To-do content cannot be empty',
+  '这条待办还有没完成的子任务，先在待办里处理': 'This to-do still has open subtasks; finish them in To-dos first',
   '待办事项不存在': 'To-do not found',
   '专注时长必须为正数': 'Focus duration must be positive',
   '标签名称不能为空': 'Tag name cannot be empty',

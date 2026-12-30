@@ -20,6 +20,7 @@ export const updateTodo = (id, todoData) => invoke('todo:update', id, todoData);
 export const deleteTodo = (id) => invoke('todo:delete', id);
 export const restoreTodos = (ids) => invoke('todo:restore', ids);
 export const toggleTodoComplete = (id) => invoke('todo:toggleComplete', id);
+export const setTodoCompleted = (id, completed) => invoke('todo:setCompleted', id, completed);
 export const fetchSubtasks = (parentSyncId) => invoke('todo:getSubtasks', parentSyncId);
 export const fetchSubtasksForParents = (parentSyncIds) => invoke('todo:getSubtasksForParents', parentSyncIds);
 export const addTodoFocusTime = (id, durationSeconds) => invoke('todo:addFocusTime', id, durationSeconds);
