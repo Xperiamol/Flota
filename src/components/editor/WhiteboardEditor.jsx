@@ -1,3 +1,4 @@
+import { notifyInfo } from '../../utils/notify'
 import { tr } from '../../utils/tr.mjs'
 import { filesNeedingSave, preserveWhiteboardFileMap } from '../../utils/whiteboardFileMap'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
@@ -319,9 +320,27 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
   // 画布自己写进数据库的内容（按笔记 id）。数据库里的内容变成了别的版本（云同步下载、独立窗口、AI）时据此识别
   const knownContentRef = useRef(new Map())
   const awaitingInitialChangeRef = useRef(true)
-  const updateNote = useCallback((id, updates) => {
-    if (typeof updates?.content === 'string') knownContentRef.current.set(String(id), updates.content)
-    return storeUpdateNote(id, updates)
+  const updateNote = useCallback(async (id, updates) => {
+    if (typeof updates?.content !== 'string') return storeUpdateNote(id, updates)
+    const key = String(id)
+    const known = knownContentRef.current
+    const baseContent = known.get(key)
+    known.set(key, updates.content)
+    const undo = () => {
+      if (known.get(key) !== updates.content) return
+      if (baseContent === undefined) known.delete(key)
+      else known.set(key, baseContent)
+    }
+    try {
+      // 带上改起的那一版：库里已经是别处存的版本时，主进程会把被盖掉的那份另存成画布
+      const result = await storeUpdateNote(id, { ...updates, ...(baseContent === undefined ? {} : { baseContent }) })
+      if (result?.success === false) undo()
+      if (result?.conflictCopy) notifyInfo(tr('这篇笔记在别处也改过，那一份另存为「{0}」', result.conflictCopy.title))
+      return result
+    } catch (error) {
+      undo()
+      throw error
+    }
   }, [storeUpdateNote])
   // 列表里的画布可能只有摘要；凡是要读旧正文再写回的地方都先经过这里
   const withContent = useCallback(note => isContentOmitted(note) ? loadNoteContent(note.id) : note, [loadNoteContent])
@@ -890,6 +909,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       }
 
       note = await withContent(note)
+      knownContentRef.current.set(String(note.id), note.content || '')
 
       // 笔记类型是画布，但内容为空
       if (!note.content) {
@@ -953,6 +973,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
         }
 
         note = await withContent(note)
+        knownContentRef.current.set(String(note.id), note.content || '')
 
         // 笔记类型是画布，但内容为空
         if (!note.content) {

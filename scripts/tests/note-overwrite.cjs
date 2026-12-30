@@ -39,6 +39,21 @@ async function main() {
   assert.equal(all()[0].content, '扫描之后写的')
   await storage.softDeleteNote(syncId, true, storage.getNoteById(syncId, true))
   assert.equal(all().length, 2)
+
+  // 画布：别处只挪过视图不算冲突，别处画过东西就另存一份
+  const board = (ids, scrollX = 0) => JSON.stringify({ type: 'excalidraw', elements: ids.map(name => ({ id: name })), appState: { scrollX }, fileMap: {} })
+  const canvas = (await notes.createNote({ title: '草图', content: board(['a']), note_type: 'whiteboard' })).data
+  const before = all().length
+  await notes.updateNote(canvas.id, { content: board(['a'], 200) })
+  result = await notes.updateNote(canvas.id, { content: board(['a', 'b']), baseContent: board(['a']) })
+  assert.equal(result.conflictCopy, undefined)
+  assert.equal(all().length, before)
+  await notes.updateNote(canvas.id, { content: board(['a', 'b', '别处']) })
+  result = await notes.updateNote(canvas.id, { content: board(['a', 'b', '这里']), baseContent: board(['a', 'b']) })
+  assert.match(result.conflictCopy.title, /^草图 · /)
+  const copy = await notes.getNoteById(result.conflictCopy.id)
+  assert.equal(copy.data.note_type, 'whiteboard')
+  assert.equal(copy.data.content, board(['a', 'b', '别处']))
   console.log('RESULT note-overwrite ok')
 }
 main().then(() => process.exit(0), error => { console.log('ERROR', error); process.exit(1) })

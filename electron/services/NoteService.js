@@ -7,6 +7,19 @@ const { toStoredTime } = require('../utils/fileTimes');
 const { isLockedNote, isLockedContent } = require('../utils/notePrivacy.mjs');
 const { tr } = require('../utils/mainTr');
 
+// 画布正文里还带着视图位置：只挪过视图不算改过
+const sameCanvas = (a, b) => {
+  try {
+    const [left, right] = [a, b].map((content) => {
+      const { elements = [], fileMap = {} } = JSON.parse(content || '{}');
+      return JSON.stringify([elements, fileMap]);
+    });
+    return left === right;
+  } catch {
+    return false;
+  }
+};
+
 class NoteService extends EventEmitter {
   constructor() {
     super();
@@ -115,6 +128,7 @@ class NoteService extends EventEmitter {
     const current = this.noteDAO.findById(id);
     const stored = current?.content || '';
     if (!current || stored === baseContent || stored === incoming.content || isLockedNote(current)) return null;
+    if (current.note_type === 'whiteboard' && (sameCanvas(stored, baseContent) || sameCanvas(stored, incoming.content))) return null;
     const content = keepMineAsCopy ? incoming.content : stored;
     if (!content.trim()) return null;
     const copy = this.noteDAO.create({

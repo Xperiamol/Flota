@@ -34,7 +34,8 @@ const enterAnimationSx = {
 }
 
 const looksUnfinished = (msg) => Boolean(msg?.stopped) || /回复达到.*(上限|限制)/.test(messageText(msg?.content))
-const looksFailed = (msg) => /^❌/.test(messageText(msg?.content).trim())
+// 一个字都没回就报错时，存下来的整条回复只有一行「⚠️ 原因」
+const looksFailed = (msg) => /^(❌|⚠️[^\n]{0,200}$)/.test(messageText(msg?.content).trim())
 
 // 记录进入会话时已有的消息数，只有之后新增的消息才播入场动画，打开历史对话不逐条播
 export function useAnimatedStartIndex(conversationId, count, loading = false, resetKey = true) {

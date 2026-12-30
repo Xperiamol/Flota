@@ -1038,7 +1038,8 @@ $$
     } }
     const scene = (ids) => JSON.stringify({ type: 'excalidraw', version: 2, elements: convertToExcalidrawElements(ids.map((id, index) => ({ id, type: 'rectangle', x: 40 + index * 160, y: 40, width: 120, height: 80 }))), appState: { viewBackgroundColor: '#ffffff' }, fileMap: {} })
     const original = useStore.getState().updateNote
-    useStore.setState({ notes: [{ id: 'board-sync', title: '同步画布', note_type: 'whiteboard', content: scene(['a']) }], updateNote: async () => ({ success: true }) })
+    const boardSaves = []
+    useStore.setState({ notes: [{ id: 'board-sync', title: '同步画布', note_type: 'whiteboard', content: scene(['a']) }], updateNote: async (id, data) => { boardSaves.push(data); return { success: true } } })
     let getContent = null
     try {
       root.render(wrap(<div style={{ width: 900, height: 600 }}><WhiteboardEditor noteId="board-sync" onGetContent={getter => { getContent = getter }} /></div>))
@@ -1049,9 +1050,20 @@ $$
       // 没存过视野的画布打开时内容居中，不会有一截压在左上角的工具栏下面
       const { scrollX, scrollY } = JSON.parse(await getContent()).appState
       assert(scrollX > 200 && scrollY > 100, `canvas without a saved view is not centered: ${scrollX}, ${scrollY}`)
-      useStore.setState(state => ({ notes: state.notes.map(note => ({ ...note, content: scene(['a', 'b', 'c']) })) }))
+      const scene3 = scene(['a', 'b', 'c'])
+      useStore.setState(state => ({ notes: state.notes.map(note => ({ ...note, content: scene3 })) }))
       for (let i = 0; i < 40 && await count() !== 3; i++) await sleep(100)
       equal(await count(), 3)
+      // 接着改：保存时带上改起的那一版，主进程才认得出别处又存过
+      await sleep(400)
+      const surface = document.querySelector('.excalidraw')
+      for (const init of [{ key: 'a', code: 'KeyA', metaKey: true, ctrlKey: true }, { key: 'Delete', code: 'Delete' }]) {
+        surface.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }))
+        await sleep(200)
+      }
+      equal(await count(), 0)
+      await waitFor(() => boardSaves.some(data => data.content), 'whiteboard save')
+      equal(boardSaves.at(-1).baseContent, scene3)
     } finally {
       useStore.setState({ updateNote: original, notes: [] })
     }
