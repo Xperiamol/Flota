@@ -789,6 +789,7 @@ export default {
   "加入待办失败：{0}": "Couldn't add to To-dos: {0}",
   "切换置顶": "Toggle pin",
   "需要留意": "Needs attention",
+  "其他内容": "Other items",
   "未命名笔记": "Untitled note",
   "已导出到 {0}；{1}": "Exported to {0}; {1}",
   "已导出到 {0}": "Exported to {0}",

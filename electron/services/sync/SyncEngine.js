@@ -281,13 +281,14 @@ class SyncEngine extends EventEmitter {
         if (fileId && (kind === 'notes' || kind === 'images') && !titles.has(fileId)) {
           try {
             const note = await this.storage.getNoteById(fileId, true);
-            titles.set(fileId, note?.title || '');
+            titles.set(fileId, note ? note.title || '' : null);
           } catch {
-            titles.set(fileId, '');
+            titles.set(fileId, null);
           }
         }
         const message = typeof detail === 'string' ? detail : detail.error || '';
-        issues.push({ fileId, title: titles.get(fileId) || '', message, level, kind });
+        // title 为 null 表示不是笔记（待办、设置、组件、录音），界面据此换名称、不给跳转
+        issues.push({ fileId, title: titles.get(fileId) ?? null, message, level, kind });
       }
     }
     return issues;

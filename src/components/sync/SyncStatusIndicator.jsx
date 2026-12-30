@@ -465,14 +465,20 @@ const SyncStatusIndicator = () => {
               <List dense disablePadding>
                 {lastIssues.map(({ fileId, title, message, level, kind }, index) => (
                   <ListItem key={`${fileId}:${level}:${index}`} disablePadding>
-                    <ListItemButton onClick={() => {
-                      setAnchorEl(null);
-                      if (fileId && (kind === 'notes' || kind === 'images')) {
+                    {title == null ? (
+                      <ListItemText
+                        sx={{ px: 2 }}
+                        primary={kind === 'todos' ? t('cloudSync.todos') : kind === 'settings' ? t('cloudSync.settings') : tr('其他内容')}
+                        secondary={message}
+                      />
+                    ) : (
+                      <ListItemButton sx={{ borderRadius: 1 }} onClick={() => {
+                        setAnchorEl(null);
                         openNoteLink(referenceUrl('note', fileId));
-                      }
-                    }}>
-                      <ListItemText primary={title || tr('未命名笔记')} secondary={message} />
-                    </ListItemButton>
+                      }}>
+                        <ListItemText primary={title || tr('未命名笔记')} secondary={message} />
+                      </ListItemButton>
+                    )}
                   </ListItem>
                 ))}
               </List>
