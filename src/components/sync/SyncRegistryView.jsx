@@ -449,11 +449,29 @@ const SyncRegistryView = ({ onOpenSettings }) => {
 
             {/* 服务：只有一个可选时直接显示名称 */}
             {item.availableProviders.length > 1 ? (
-              <FormControl size="small" sx={{ width: 150, flexShrink: 0 }}>
+              <FormControl size="small" sx={{ flexShrink: 0 }}>
                 <Select
                   value={item.selectedProvider}
                   onChange={(e) => handleProviderChange(item, e.target.value)}
-                  sx={{ fontSize: '0.8125rem', '& .MuiSelect-select': { py: 0.625 } }}
+                  inputProps={{ 'aria-label': tr('{0}同步服务', item.name) }}
+                  sx={{
+                    height: 28,
+                    fontSize: '0.75rem',
+                    borderRadius: '8px',
+                    color: 'text.secondary',
+                    '& .MuiSelect-select': {
+                      py: 0,
+                      pl: 1.25,
+                      pr: '26px !important',
+                      minHeight: 'unset',
+                      lineHeight: '28px',
+                      textAlign: 'right',
+                    },
+                    '& .MuiSelect-icon': {
+                      right: 4,
+                      fontSize: 18,
+                    },
+                  }}
                 >
                   {item.availableProviders.map((provider) => (
                     <MenuItem key={provider.id} value={provider.id}>{provider.name}</MenuItem>
@@ -461,7 +479,18 @@ const SyncRegistryView = ({ onOpenSettings }) => {
                 </Select>
               </FormControl>
             ) : (
-              <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0, minWidth: 64, textAlign: 'right' }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{
+                  flexShrink: 0,
+                  minWidth: 64,
+                  height: 28,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                }}
+              >
                 {item.availableProviders[0]?.name}
               </Typography>
             )}

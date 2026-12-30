@@ -295,7 +295,7 @@ const MarkdownToolbar = ({
       let i = 0
       for (; i < effectiveOrder.length; i++) {
         const id = effectiveOrder[i]
-        const w = id === '|' ? SEP_W : ITEM_W
+        const w = id === '|' ? SEP_W : id === 'taskList' ? 46 : ITEM_W
         const reserve = i < effectiveOrder.length - 1 ? MORE_BTN_RESERVE : 0
         if (used + w + reserve > total) break
         used += w
@@ -410,10 +410,10 @@ const MarkdownToolbar = ({
         <React.Fragment key={id}>
           <Box sx={{ display: 'inline-flex', alignItems: 'center' }}>
             <Tooltip title={tr('任务列表')} placement="bottom">
-              <span><IconButton size="small" aria-label={tr('任务列表')} disabled={disabled} onClick={() => applyBlock(def.block)} sx={{ ...btnSx, ...activeSx, width: 28, borderTopRightRadius: 0, borderBottomRightRadius: 0 }}><TaskListIcon /></IconButton></span>
+              <span><IconButton size="small" aria-label={tr('任务列表')} disabled={disabled} onClick={() => applyBlock(def.block)} sx={{ ...btnSx, ...activeSx, width: 28, p: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0 }}><TaskListIcon /></IconButton></span>
             </Tooltip>
             <Tooltip title={tr('更多任务选项')} placement="bottom">
-              <span><IconButton size="small" aria-label={tr('更多任务选项')} aria-haspopup="menu" disabled={disabled} onClick={toggleAnchor(setTaskAnchor)} sx={{ ...btnSx, width: 16, ml: '-2px', borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}><DropdownIcon sx={{ fontSize: '14px !important' }} /></IconButton></span>
+              <span><IconButton size="small" aria-label={tr('更多任务选项')} aria-haspopup="menu" disabled={disabled} onClick={toggleAnchor(setTaskAnchor)} sx={{ ...btnSx, width: 16, p: 0, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}><DropdownIcon sx={{ fontSize: '14px !important' }} /></IconButton></span>
             </Tooltip>
           </Box>
           <Menu anchorEl={taskAnchor} open={Boolean(taskAnchor)} onClose={() => setTaskAnchor(null)}>
@@ -600,7 +600,7 @@ const MarkdownToolbar = ({
     >
       {effectiveOrder.map((id, index) => {
         const hidden = index >= visibleCount
-        const visibleWidth = id === '|' ? 10 : 36
+        const visibleWidth = id === '|' ? 10 : id === 'taskList' ? 44 : 36
         return (
           <Box
             key={`toolbar-item-${id}-${index}`}

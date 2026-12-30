@@ -178,18 +178,30 @@ export default function MCPSettings({ enabled, onEnabledChange }) {
     return (
         <Box>
             <Box sx={settingsSectionSx}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-                    <CodeIcon color="primary" fontSize="large" />
-                    <Box sx={{ flex: 1 }}>
-                        <Typography variant="h6" sx={sectionTitleSx}>{tr('MCP 服务器')}</Typography>
+                <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                        <CodeIcon color="primary" fontSize="large" />
+                        <Box sx={{ flex: 1 }}>
+                            <Typography variant="h6" sx={sectionTitleSx}>{tr('MCP 服务器')}</Typography>
 
+                        </Box>
+                        <Chip
+                            icon={installed ? <CheckCircleIcon /> : <InfoIcon />}
+                            label={installed ? tr('已安装') : tr('未安装')}
+                            color={installed ? 'success' : 'default'}
+                            size="small"
+                        />
                     </Box>
-                    <Chip
-                        icon={installed ? <CheckCircleIcon /> : <InfoIcon />}
-                        label={installed ? tr('已安装') : tr('未安装')}
-                        color={installed ? 'success' : 'default'}
-                        size="small"
-                    />
+
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        {!installed ? (
+                            <Button variant="contained" startIcon={<DownloadIcon />} onClick={handleInstallClick} disabled={installing}>
+                                {installing ? tr('安装中...') : tr('下载并安装 (~104MB)')}
+                            </Button>
+                        ) : (
+                            <Button variant="outlined" color="error" startIcon={<DeleteIcon />} onClick={handleUninstall} disabled={loading}>{tr('卸载')}</Button>
+                        )}
+                    </Box>
                 </Box>
 
                 {installed && installInfo && (
@@ -216,16 +228,6 @@ export default function MCPSettings({ enabled, onEnabledChange }) {
                         <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>{tr('下载 78MB，请保持网络连接稳定')}</Typography>
                     </Box>
                 )}
-
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 1 }}>
-                    {!installed ? (
-                        <Button variant="contained" startIcon={<DownloadIcon />} onClick={handleInstallClick} disabled={installing}>
-                            {installing ? tr('安装中...') : tr('下载并安装 (~104MB)')}
-                        </Button>
-                    ) : (
-                        <Button variant="outlined" color="error" startIcon={<DeleteIcon />} onClick={handleUninstall} disabled={loading}>{tr('卸载')}</Button>
-                    )}
-                </Box>
             </Box>
 
             {/* 使用说明 */}

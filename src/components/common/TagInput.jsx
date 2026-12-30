@@ -273,6 +273,7 @@ const TagInput = ({
           <Tooltip title={tr('清空标签')}>
             <IconButton
               size="small"
+              aria-label={tr('清空标签')}
               onClick={(e) => { e.stopPropagation(); clearAllTags(); }}
               sx={{ p: 0.4 }}
             >

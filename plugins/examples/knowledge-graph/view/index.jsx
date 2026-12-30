@@ -1,7 +1,7 @@
 // 知识图谱：把笔记之间的关联画成一张图，点一个节点看它连着什么，双击打开。
 // 关联来自三处：[[双链]]、插入的笔记 / 画布链接、相同的标签——不写双链的笔记也能连起来。
 // 视图由插件 surface "main:view" 注入主区域，通过 globalThis.__flotaHost__ 取宿主的 React / MUI / store 单例。
-import { extractAppReferences, extractWikiTargets, parseNoteTags } from './linkGraph.js'
+import { extractAppReferences, extractWikiTargets, parseNoteTags, truncateLabel, selectVisibleLabels } from './linkGraph.js'
 
 const host = globalThis.__flotaHost__
 if (!host) throw new Error('Flota host not ready')
@@ -573,7 +573,7 @@ const GraphView = () => {
     if (focusSet) return !focusSet.has(index)
     return false
   }
-  const labelShown = (index) => {
+  const labelCandidate = (index) => {
     if (focusSet?.has(index) || matches?.has(index) || index === currentNoteIndex) return !dimmed(index) || index === focusIndex
     if (graph.nodes[index].kind === 'tag') return transform.s >= LABEL_ALL_SCALE
     if (graph.nodes.length <= LABEL_ALL_BELOW || transform.s >= LABEL_ALL_SCALE) return true
@@ -582,6 +582,33 @@ const GraphView = () => {
 
   const positions = positionsRef.current
   const ready = positions.length === graph.nodes.length
+  const visibleLabels = ready ? (() => {
+    const candidates = new Set()
+    for (let i = 0; i < graph.nodes.length; i += 1) {
+      if (labelCandidate(i)) candidates.add(i)
+    }
+    const priorityIndices = [
+      hoverIndex,
+      activeIndex,
+      ...(matches ? [...matches] : []),
+      ...(focusSet ? [...focusSet] : []),
+    ].filter((i) => i >= 0 && (!dimmed(i) || i === focusIndex))
+    return selectVisibleLabels({
+      nodes: graph.nodes,
+      positions,
+      degree: graph.degree,
+      scale: transform.s,
+      candidates,
+      priorityIndices,
+      labelAllScale: LABEL_ALL_SCALE,
+      nodeRadiusFn: nodeRadius,
+    })
+  })() : new Set()
+  const nodeRenderOrder = ready
+    ? (focusIndex >= 0
+      ? [...graph.nodes.map((_, i) => i).filter((i) => i !== focusIndex), focusIndex]
+      : graph.nodes.map((_, i) => i))
+    : []
   const active = activeIndex >= 0 ? graph.nodes[activeIndex] : null
   const iconButtonSx = { width: 32, height: 32, borderRadius: '8px', color: 'text.secondary', '&:hover': { color: 'text.primary' } }
 
@@ -686,12 +713,14 @@ const GraphView = () => {
                   />
                 )
               })}
-              {graph.nodes.map((node, index) => {
+              {nodeRenderOrder.map((index) => {
+                const node = graph.nodes[index]
                 const p = positions[index]
-                if (!p) return null
+                if (!p || !node) return null
                 const r = nodeRadius(node, graph.degree[index])
                 const isActive = index === activeIndex
                 const isCurrent = index === currentNoteIndex
+                const isHoverOrActive = index === hoverIndex || isActive
                 const lit = focusSet?.has(index) || matches?.has(index)
                 const fade = dimmed(index)
                 const fill = isActive || index === focusIndex ? primary
@@ -699,6 +728,8 @@ const GraphView = () => {
                     : colors[node.kind]
                 const opacity = fade ? 0.22 : 1
                 const fontSize = 11.5 / Math.max(transform.s, 0.6)
+                const fullLabel = node.kind === 'tag' ? `#${node.title}` : node.title
+                const shownLabel = isHoverOrActive ? fullLabel : truncateLabel(fullLabel, 16)
                 return (
                   <g
                     key={node.key}
@@ -709,6 +740,7 @@ const GraphView = () => {
                     onMouseDown={(event) => onNodeDown(event, index)}
                     onDoubleClick={() => openNode(node)}
                   >
+                    <title>{fullLabel}</title>
                     {/* 点击范围比圆点大一些，小点也好点 */}
                     <circle r={Math.max(r, 8) / Math.min(1, transform.s)} fill="transparent" />
                     {node.kind === 'whiteboard' ? (
@@ -721,7 +753,7 @@ const GraphView = () => {
                     )}
                     {/* 当前打开的笔记：外面一圈细环 */}
                     {isCurrent && <circle r={r + 3 / transform.s} fill="none" stroke={primary} strokeWidth={1.2 / transform.s} opacity={opacity} />}
-                    {labelShown(index) && (
+                    {visibleLabels.has(index) && (
                       <text
                         y={r + fontSize + 2 / transform.s}
                         textAnchor="middle"
@@ -731,7 +763,7 @@ const GraphView = () => {
                         opacity={fade ? 0.4 : 1}
                         style={{ pointerEvents: 'none', paintOrder: 'stroke', stroke: theme.palette.background.paper, strokeWidth: 3 / transform.s, strokeLinejoin: 'round' }}
                       >
-                        {node.kind === 'tag' ? `#${node.title}` : node.title}
+                        {shownLabel}
                       </text>
                     )}
                   </g>

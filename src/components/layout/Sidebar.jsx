@@ -614,6 +614,10 @@ const Sidebar = () => {
         sx={{
           marginTop: 'auto',
           paddingTop: '8px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '2px',
         }}
       >
         <Box
@@ -621,7 +625,7 @@ const Sidebar = () => {
             width: '32px',
             height: '1px',
             backgroundColor: theme.palette.divider,
-            marginBottom: '8px',
+            marginBottom: '6px',
             opacity: 0.5,
           }}
         />

@@ -62,6 +62,7 @@ export const floatingComposerSx = (theme, { highlight = false } = {}) => {
 export const floatingComposerSendSx = (theme, { active = false, danger = false } = {}) => ({
   width: 36,
   height: 36,
+  p: 0,
   borderRadius: `${RADIUS.md}px`,
   flexShrink: 0,
   bgcolor: danger
@@ -78,16 +79,19 @@ export const floatingComposerSendSx = (theme, { active = false, danger = false }
   },
   '&.Mui-disabled': { color: theme.palette.action.disabled },
   transition: 'all 0.2s',
+  '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
 })
 
-// 输入框左侧的辅助按钮（附件、语音等）：安静的图标按钮
+// 输入框左侧的辅助按钮（附件、语音等）：与发送按钮同高同圆角
 export const floatingComposerToolSx = (theme) => ({
-  width: 32,
-  height: 32,
-  borderRadius: `${RADIUS.sm}px`,
+  width: 36,
+  height: 36,
+  p: 0,
+  borderRadius: `${RADIUS.md}px`,
   flexShrink: 0,
   color: 'text.secondary',
   transition: 'background-color 160ms ease, color 160ms ease',
+  '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
   '&:hover': {
     color: 'text.primary',
     bgcolor: alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.08 : 0.06),

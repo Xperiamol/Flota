@@ -24,6 +24,18 @@ export function buildScrollFadeMask({ top, bottom }, size = 16) {
 }
 
 /**
+ * 悬浮输入框上方的时间轴底部渐隐遮罩：
+ * 使用 mask-image 而非实色覆盖层，在简洁、纸感、磨砂、液态玻璃四种主题及壁纸下都能自然过渡，
+ * 且输入框下沿缝隙处完全透明，避免卡片从底部露底。
+ */
+export function buildTimelineBottomMask(composerHeight = 96) {
+  const height = Number.isFinite(composerHeight) ? composerHeight : 96
+  const fadeEnd = 16
+  const fadeStart = Math.max(fadeEnd + 28, Math.round(height - 24))
+  return `linear-gradient(to bottom, #000 0, #000 calc(100% - ${fadeStart}px), transparent calc(100% - ${fadeEnd}px), transparent 100%)`
+}
+
+/**
  * 监听滚动容器与内容尺寸变化，在上下仍有可滚内容时返回 mask-image 渐隐样式，滚到头取消。
  */
 export function useScrollFade(size = 16) {

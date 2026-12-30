@@ -313,7 +313,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
           <Tooltip title={tr('添加文件')}>
             <span>
               <IconButton size="small" aria-label={tr('添加文件')} disabled={submitting} onClick={handleAttachFile}
-                sx={{ ...floatingComposerToolSx(theme), mb: '2px' }}>
+                sx={floatingComposerToolSx(theme)}>
                 <AttachFile fontSize="small" />
               </IconButton>
             </span>
@@ -322,7 +322,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
             disabled={submitting}
             onAudioInsert={(audioPath) => addAttachment({ type: 'audio', path: audioPath })}
             onTranscription={(text) => setDraft((prev) => appendDraftText(prev, text))}
-            sx={{ ...floatingComposerToolSx(theme), mb: '2px' }}
+            sx={floatingComposerToolSx(theme)}
           />
           <InputBase
             data-draft

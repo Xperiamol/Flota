@@ -267,6 +267,14 @@ const LayerBar = ({ byLayer, total, value, onChange }) => (
 /* ── 模型卡片 ── */
 const ModelTile = ({ model, download, busy, onDownload, onImport, onCancel, onSwitch }) => {
   const progress = download ? Math.min(99, (download.loaded / download.total) * 100) : 0;
+  const statusLabel = download
+    ? `${formatMB(download.loaded)} / ${formatMB(download.total)}`
+    : model.active
+      ? tr('使用中')
+      : model.installed
+        ? tr('已下载')
+        : '';
+  const hasActions = Boolean(download) || !model.active;
   return (
     <Box sx={(theme) => ({
       ...insetSx(theme),
@@ -289,16 +297,22 @@ const ModelTile = ({ model, download, busy, onDownload, onImport, onCancel, onSw
         {model.bundled ? model.description : `${model.description} · ${model.sizeMB} MB`}
       </Typography>
       <Box sx={{ mt: 'auto', pt: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-        <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-          {download ? `${formatMB(download.loaded)} / ${formatMB(download.total)}` : model.active ? tr('使用中') : model.installed ? tr('已下载') : ''}
-        </Typography>
-        {!model.installed && !download && <Button size="small" disabled={busy} onClick={onImport}>{tr('导入')}</Button>}
-        {download ? (
-          <Button size="small" onClick={onCancel}>{tr('取消')}</Button>
-        ) : !model.active && (
-          <Button size="small" variant="outlined" onClick={model.installed ? onSwitch : onDownload} disabled={busy}>
-            {model.installed ? tr('切换') : tr('下载')}
-          </Button>
+        {statusLabel && (
+          <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+            {statusLabel}
+          </Typography>
+        )}
+        {hasActions && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, ml: 'auto' }}>
+            {!model.installed && !download && <Button size="small" disabled={busy} onClick={onImport}>{tr('导入')}</Button>}
+            {download ? (
+              <Button size="small" onClick={onCancel}>{tr('取消')}</Button>
+            ) : !model.active && (
+              <Button size="small" variant="outlined" onClick={model.installed ? onSwitch : onDownload} disabled={busy}>
+                {model.installed ? tr('切换') : tr('下载')}
+              </Button>
+            )}
+          </Box>
         )}
       </Box>
       {download && (

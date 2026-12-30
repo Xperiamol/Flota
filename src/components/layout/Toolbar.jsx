@@ -23,11 +23,11 @@ import {
   ChevronLeft,
   ChevronRight,
   EditNote as EditNoteIcon,
+  EventRounded,
   RestoreFromTrashRounded,
   DeleteSweepRounded
 } from '../common/AppIcons'
 import { openTrashSettings, useTrashActions } from '../notes/TrashView'
-import FlotaAIIcon from '../common/FlotaAIIcon'
 import { useStore } from '../../store/useStore'
 import { useWidgetStore, parseWidgetViewId } from '../../store/useWidgetStore'
 import { WidgetToolbarLeft, WidgetToolbarRight } from '../widgets/WidgetToolbar'
@@ -228,7 +228,7 @@ const Toolbar = ({
   };
 
   const calendarNavButtonSx = {
-    borderRadius: '8px',
+    borderRadius: '7px',
     color: 'text.secondary',
     '&:hover': {
       backgroundColor: 'action.hover',
@@ -239,9 +239,9 @@ const Toolbar = ({
 
   /** 日历导航按钮组 */
   const CalendarNavButtons = ({ button }) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
-      <Tooltip title={t('common.previous')}>
-        <IconButton aria-label={t('common.previous')} onClick={goToPreviousMonth} size="small" sx={calendarNavButtonSx}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+      <Tooltip title={tr('上一月')}>
+        <IconButton aria-label={tr('上一月')} onClick={goToPreviousMonth} size="small" sx={calendarNavButtonSx}>
           <ChevronLeft />
         </IconButton>
       </Tooltip>
@@ -252,8 +252,8 @@ const Toolbar = ({
             : t('sidebar.calendar')}
         </Typography>
       </Box>
-      <Tooltip title={t('common.next')}>
-        <IconButton aria-label={t('common.next')} onClick={goToNextMonth} size="small" sx={calendarNavButtonSx}>
+      <Tooltip title={tr('下一月')}>
+        <IconButton aria-label={tr('下一月')} onClick={goToNextMonth} size="small" sx={calendarNavButtonSx}>
           <ChevronRight />
         </IconButton>
       </Tooltip>
@@ -365,10 +365,10 @@ const Toolbar = ({
           showDeletedButton: false
         };
       default:
-        // 插件视图（如知识图谱）没有自己的"新建"语义，这里新建的是笔记，文案要说清楚
         return {
           title: 'Flota',
-          createButtonText: t('common.newNote'),
+          createButtonText: t('common.new'),
+          createTooltip: t('common.newNote'),
           createAction: handleCreateNote,
           showDeletedButton: false
         };
@@ -583,7 +583,7 @@ const Toolbar = ({
           <Button
             size="small"
             variant="outlined"
-            startIcon={<FlotaAIIcon />}
+            startIcon={<EventRounded sx={{ fontSize: '16px !important' }} />}
             onClick={handleOpenTaskPlanning}
             aria-label={tr('AI 任务规划')}
             className="titlebar-optional-label"
@@ -608,6 +608,7 @@ const Toolbar = ({
             title={tr('Flota 的消息')}
             aria-haspopup="menu"
             aria-expanded={Boolean(assistantMenu)}
+            sx={{ borderRadius: '7px' }}
             onClick={(event) => {
               setAssistantPrefs(readPrefs(localStorage))
               setAssistantMenu(event.currentTarget)
@@ -646,7 +647,7 @@ const Toolbar = ({
         { view: 'todo', commands: todoToolbarCommands },
       ].map(({ view, commands }) =>
         currentView === view && commands.length > 0 && (
-          <Box key={view} sx={{ display: 'flex', alignItems: 'center', gap: 0.375, mr: 0.375 }}>
+          <Box key={view} sx={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             {commands.map((command) => {
               const commandKey = `${command.pluginId}:${command.commandId}`
               const baseLabel = command.description || command.title || command.commandId
@@ -666,7 +667,7 @@ const Toolbar = ({
                       onClick={() => handlePluginCommandExecute(command)}
                       disabled={pluginCommandPending === commandKey}
                       aria-label={command.title}
-                      sx={{ '&.Mui-disabled': { opacity: 0.35 } }}
+                      sx={{ borderRadius: '7px', '&.Mui-disabled': { opacity: 0.35 } }}
                     >
                       {renderPluginCommandIcon(command)}
                     </IconButton>

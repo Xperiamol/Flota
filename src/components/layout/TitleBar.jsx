@@ -403,10 +403,10 @@ function MainTitleBar({ isMac, windowControls, windowTools, left, center, right,
         {center}
       </Box>
       <Box ref={rightRef} sx={{
-        display: 'flex', alignItems: 'center', gap: '2px', ml: 'auto', flexShrink: 1,
+        display: 'flex', alignItems: 'center', gap: '4px', ml: 'auto', flexShrink: 1,
         pr: 'calc(10px + var(--flota-window-controls-inset))', minWidth: 0,
       }}>
-        <Box data-titlebar-actions sx={{ display: 'flex', alignItems: 'center', gap: '2px', overflowX: 'auto', scrollbarWidth: 'none', py: '3px', '& > *': { flexShrink: 0 } }}>{right}</Box>
+        <Box data-titlebar-actions sx={{ display: 'flex', alignItems: 'center', gap: '4px', overflowX: 'auto', scrollbarWidth: 'none', py: '3px', '& > *': { flexShrink: 0 } }}>{right}</Box>
         <TitleBarAIButton />
         <SyncStatusIndicator />
       </Box>

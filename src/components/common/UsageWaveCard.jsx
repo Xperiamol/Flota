@@ -30,7 +30,7 @@ const UsageWaveCard = ({
   const circleSize = compact ? 124 : 220;
   const sectionGap = compact ? 1.25 : 3;
   const bottomSpacing = compact ? 1.25 : 3.5;
-  const contentMaxWidth = compact ? 320 : 480;
+  const contentMaxWidth = compact ? 320 : segments.length === 4 ? 540 : 480;
   const valueVariant = compact ? 'h6' : 'h5';
   // 水波球与首页「待办完成率」共用同一个组件
   const orb = <WaveOrb percent={percent} label={percentLabel || undefined} size={circleSize} accentColor={accentColor} />;
@@ -145,34 +145,44 @@ const UsageWaveCard = ({
           ) : null}
 
           {segments.length > 0 ? (
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                gap: 1.25,
-                mb: hint ? 1.5 : 0,
-              }}
-            >
-              {segments.map((segment) => (
-                <Box
-                  key={`${segment.label}-${segment.value}`}
-                  sx={{
-                    px: 1.5,
-                    py: 1.1,
-                    borderRadius: 2,
-                    bgcolor: theme.custom?.surface?.inset,
-                    border: '1px solid',
-                    borderColor: theme.palette.mode === 'dark' ? alpha('#ffffff', 0.08) : alpha('#d1d1d5', 0.7),
-                  }}
-                >
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.25 }}>
-                    {segment.label}
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {segment.value}
-                  </Typography>
-                </Box>
-              ))}
+            <Box sx={{ containerType: 'inline-size', mb: hint ? 1.5 : 0 }}>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: segments.length === 4
+                    ? 'repeat(4, minmax(0, 1fr))'
+                    : segments.length <= 3
+                      ? `repeat(${segments.length}, minmax(0, 1fr))`
+                      : 'repeat(auto-fit, minmax(140px, 1fr))',
+                  ...(segments.length === 4 ? {
+                    '@container (max-width: 440px)': {
+                      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                    },
+                  } : {}),
+                  gap: 1.25,
+                }}
+              >
+                {segments.map((segment) => (
+                  <Box
+                    key={`${segment.label}-${segment.value}`}
+                    sx={{
+                      px: 1.5,
+                      py: 1.1,
+                      borderRadius: 2,
+                      bgcolor: theme.custom?.surface?.inset,
+                      border: '1px solid',
+                      borderColor: theme.palette.mode === 'dark' ? alpha('#ffffff', 0.08) : alpha('#d1d1d5', 0.7),
+                    }}
+                  >
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.25 }}>
+                      {segment.label}
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {segment.value}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
             </Box>
           ) : null}
 

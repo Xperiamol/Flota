@@ -3122,4 +3122,7 @@ export default {
   "Flota 是开源项目。如果它帮到了你，点个 Star 能让更多人看到它。": "Flota is open source. If it helps you, a star helps more people find it.",
   "去 GitHub 点 Star": "Star on GitHub",
   "以后再说": "Maybe later",
+  "上一月": "Previous month",
+  "下一月": "Next month",
+  "{0}同步服务": "{0} sync service",
 }

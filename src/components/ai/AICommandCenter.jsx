@@ -745,7 +745,30 @@ const AICommandCenter = ({
       }}>
         <input ref={attachmentInputRef} type="file" hidden multiple accept={AI_ATTACHMENT_ACCEPT}
           onChange={event => { ingestAttachments(event.target.files); event.target.value = '' }} />
-        <IconButton size="small" aria-label={tr('添加图片或文本文件')} onClick={() => attachmentInputRef.current?.click()} disabled={attachmentLoading}>
+        <IconButton
+          size="small"
+          centerRipple={false}
+          aria-label={tr('添加图片或文本文件')}
+          onClick={() => attachmentInputRef.current?.click()}
+          disabled={attachmentLoading}
+          sx={(theme) => ({
+            flexShrink: 0,
+            width: 30,
+            height: 30,
+            p: 0,
+            borderRadius: 1,
+            color: 'text.secondary',
+            overflow: 'hidden',
+            '& .MuiTouchRipple-root': { inset: 0, borderRadius: 'inherit', overflow: 'hidden' },
+            '& .MuiTouchRipple-child': { borderRadius: '8px !important' },
+            '&:hover': {
+              color: 'text.primary',
+              bgcolor: alpha(theme.palette.text.primary, 0.06),
+            },
+            transition: 'background-color 160ms ease, color 160ms ease',
+            '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+          })}
+        >
           <AddIcon sx={{ fontSize: 18 }} />
         </IconButton>
         <TextField

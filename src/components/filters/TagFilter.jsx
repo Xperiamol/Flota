@@ -15,6 +15,7 @@ import {
   Clear as ClearIcon
 } from '../common/AppIcons';
 import { getTagColor } from '../../utils/tagUtils';
+import { groupTagsForDisplay } from '../../utils/tagFilterUtils.mjs';
 import BaseFilter from './BaseFilter';
 import { thinScrollbarSx } from '../../styles/commonStyles';
 
@@ -191,38 +192,51 @@ const TagFilter = ({
           <Typography variant="caption" sx={{ color: 'text.secondary', py: 0.5 }}>{tr('没有匹配的标签')}</Typography>
         ) : (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center', maxHeight: 132, ...thinScrollbarSx, scrollbarGutter: 'auto' }}>
-            {filteredTags.map((tag) => {
-              if (tag.isVirtual) {
-                // 虚拟根：仅作为视觉锚点的纯文字标记，不可点击
+            {groupTagsForDisplay(filteredTags).map((entry) => {
+              const renderPrefix = (prefix) => (
+                <Typography
+                  key={`virtual-${prefix.name}`}
+                  variant="caption"
+                  sx={(theme) => ({
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: alpha(theme.palette.text.primary, 0.5),
+                    px: 0.5,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  })}
+                >
+                  {prefix.name}/
+                </Typography>
+              );
+              const renderChip = (tag) => {
+                const showLabel = tag.depth === 1
+                  ? tag.name.substring(tag.name.indexOf('/') + 1)
+                  : tag.name;
                 return (
-                  <Typography
-                    key={`virtual-${tag.name}`}
-                    variant="caption"
-                    sx={(theme) => ({
-                      fontSize: 11,
-                      fontWeight: 600,
-                      color: alpha(theme.palette.text.primary, 0.5),
-                      px: 0.5
-                    })}
+                  <FilterChip
+                    key={tag.name}
+                    label={tag.depth === 1 ? `/${showLabel}` : showLabel}
+                    value={tag.name}
+                    isSelected={selectedTags.includes(tag.name)}
+                    onClick={toggleTag}
+                    color={getTagColor(tag.name)}
+                    count={tag.usage_count}
+                  />
+                );
+              };
+              if (entry.type === 'groupHead') {
+                return (
+                  <Box
+                    key={`group-${entry.prefix.name}`}
+                    sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, flexWrap: 'nowrap', maxWidth: '100%' }}
                   >
-                    {tag.name}/
-                  </Typography>
+                    {renderPrefix(entry.prefix)}
+                    {renderChip(entry.firstChild)}
+                  </Box>
                 );
               }
-              const showLabel = tag.depth === 1
-                ? tag.name.substring(tag.name.indexOf('/') + 1)
-                : tag.name;
-              return (
-                <FilterChip
-                  key={tag.name}
-                  label={tag.depth === 1 ? `/${showLabel}` : showLabel}
-                  value={tag.name}
-                  isSelected={selectedTags.includes(tag.name)}
-                  onClick={toggleTag}
-                  color={getTagColor(tag.name)}
-                  count={tag.usage_count}
-                />
-              );
+              return entry.tag.isVirtual ? renderPrefix(entry.tag) : renderChip(entry.tag);
             })}
           </Box>
         )}

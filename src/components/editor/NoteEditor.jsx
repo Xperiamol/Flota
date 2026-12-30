@@ -2507,7 +2507,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
                   whiteSpace: 'nowrap',
                   fontSize: '0.75rem',
                   fontWeight: 650,
-                  lineHeight: 1
+                  lineHeight: 1.3
                 }}
               >
                 {primaryTagLabel}

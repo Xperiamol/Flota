@@ -58,13 +58,16 @@ export default function CalendarNotesPanel({ selectedDate }) {
   )
 
   const empty = !day.created.length && !day.edited.length
+  const formattedDate = format(targetDate, tr('M月d日'), { locale: dateLocale })
+  const dayName = isToday(targetDate) ? tr('今天') : format(targetDate, 'EEEE', { locale: dateLocale })
   return (
     <Box sx={(theme) => ({ ...compactGlassPanelSx(theme), p: 0 })}>
       {/* 头部：与待办视图的「我的一天」同一种样式 */}
       <Box sx={{ px: 1.25, pt: 1, pb: 0.875, borderBottom: 1, borderColor: 'divider' }}>
-        <Typography sx={{ fontSize: 15, fontWeight: 750, lineHeight: 1.3, mb: 0.75 }}>
-          {format(targetDate, tr('MM月dd日'), { locale: dateLocale })}{isToday(targetDate) ? tr(' - 今天') : ''}
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, mb: 0.75 }}>
+          <Typography sx={{ fontSize: 15, fontWeight: 750, lineHeight: 1.3 }}>{formattedDate}</Typography>
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{dayName}</Typography>
+        </Box>
         <Box sx={{ display: 'flex', gap: 0.625, flexWrap: 'wrap' }}>
           <Chip icon={<NotesRounded />} label={tr('写了 {0}', day.created.length)} size="small" color="primary" variant="outlined"
             sx={{ height: 24, borderRadius: '8px', fontSize: '0.72rem', '& .MuiChip-icon': { fontSize: 15 } }} />

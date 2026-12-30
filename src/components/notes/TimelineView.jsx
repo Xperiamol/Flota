@@ -70,6 +70,7 @@ import TimelineDayPicker from './timeline/TimelineDayPicker'
 import useTimelineItemActions from './timeline/useTimelineItemActions'
 import { IMAGE_EXT, TIMELINE_TAG, splitEditableContent } from './timeline/timelineContent'
 import { glassSx } from '../../styles/materials'
+import { buildTimelineBottomMask } from '../../hooks/useScrollFade'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const DEFAULT_TIMELINE_TYPES = ['note', 'whiteboard', 'todo']
@@ -1144,7 +1145,9 @@ const TimelineView = ({ onTodoUpdated }) => {
           // 按悬浮输入框的实际高度留白：最后一条记录不会被盖住
           pb: `${Math.ceil(composerHeight) + 16}px`,
           overflow: 'auto',
-          overflowAnchor: 'none'
+          overflowAnchor: 'none',
+          maskImage: buildTimelineBottomMask(composerHeight),
+          WebkitMaskImage: buildTimelineBottomMask(composerHeight),
         }}
         onScroll={handleListScroll}
       >

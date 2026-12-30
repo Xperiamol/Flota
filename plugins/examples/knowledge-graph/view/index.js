@@ -1,4 +1,4 @@
-import { extractAppReferences, extractWikiTargets, parseNoteTags } from "./linkGraph.js";
+import { extractAppReferences, extractWikiTargets, parseNoteTags, truncateLabel, selectVisibleLabels } from "./linkGraph.js";
 const host = globalThis.__flotaHost__;
 if (!host) throw new Error("Flota host not ready");
 const { React, MaterialUI, MaterialIcons, MuiStyles, store, utils, components = {} } = host;
@@ -530,7 +530,7 @@ const GraphView = () => {
     if (focusSet) return !focusSet.has(index);
     return false;
   };
-  const labelShown = (index) => {
+  const labelCandidate = (index) => {
     if (focusSet?.has(index) || matches?.has(index) || index === currentNoteIndex) return !dimmed(index) || index === focusIndex;
     if (graph.nodes[index].kind === "tag") return transform.s >= LABEL_ALL_SCALE;
     if (graph.nodes.length <= LABEL_ALL_BELOW || transform.s >= LABEL_ALL_SCALE) return true;
@@ -538,6 +538,29 @@ const GraphView = () => {
   };
   const positions = positionsRef.current;
   const ready = positions.length === graph.nodes.length;
+  const visibleLabels = ready ? (() => {
+    const candidates = /* @__PURE__ */ new Set();
+    for (let i = 0; i < graph.nodes.length; i += 1) {
+      if (labelCandidate(i)) candidates.add(i);
+    }
+    const priorityIndices = [
+      hoverIndex,
+      activeIndex,
+      ...matches ? [...matches] : [],
+      ...focusSet ? [...focusSet] : []
+    ].filter((i) => i >= 0 && (!dimmed(i) || i === focusIndex));
+    return selectVisibleLabels({
+      nodes: graph.nodes,
+      positions,
+      degree: graph.degree,
+      scale: transform.s,
+      candidates,
+      priorityIndices,
+      labelAllScale: LABEL_ALL_SCALE,
+      nodeRadiusFn: nodeRadius
+    });
+  })() : /* @__PURE__ */ new Set();
+  const nodeRenderOrder = ready ? focusIndex >= 0 ? [...graph.nodes.map((_, i) => i).filter((i) => i !== focusIndex), focusIndex] : graph.nodes.map((_, i) => i) : [];
   const active = activeIndex >= 0 ? graph.nodes[activeIndex] : null;
   const iconButtonSx = { width: 32, height: 32, borderRadius: "8px", color: "text.secondary", "&:hover": { color: "text.primary" } };
   const emptyMessage = scope === "local" ? currentNoteIndex < 0 ? { title: "\u5148\u6253\u5F00\u4E00\u7BC7\u7B14\u8BB0", body: "\u300C\u5F53\u524D\u7B14\u8BB0\u300D\u53EA\u663E\u793A\u6B63\u5728\u770B\u7684\u8FD9\u7BC7\u7B14\u8BB0\u548C\u5B83\u5468\u56F4\u7684\u5185\u5BB9\u3002" } : null : noteCount === 0 ? { title: "\u8FD8\u6CA1\u6709\u7B14\u8BB0", body: "\u5199\u4E0B\u7B2C\u4E00\u7BC7\u7B14\u8BB0\u540E\uFF0C\u8FD9\u91CC\u4F1A\u663E\u793A\u5B83\u4EEC\u4E4B\u95F4\u7684\u5173\u8054\u3002" } : null;
@@ -617,17 +640,21 @@ const GraphView = () => {
           strokeDasharray: graph.nodes[a].kind === "ghost" || graph.nodes[b].kind === "ghost" ? `${3 / transform.s} ${3 / transform.s}` : void 0
         }
       );
-    }), graph.nodes.map((node, index) => {
+    }), nodeRenderOrder.map((index) => {
+      const node = graph.nodes[index];
       const p = positions[index];
-      if (!p) return null;
+      if (!p || !node) return null;
       const r = nodeRadius(node, graph.degree[index]);
       const isActive = index === activeIndex;
       const isCurrent = index === currentNoteIndex;
+      const isHoverOrActive = index === hoverIndex || isActive;
       const lit = focusSet?.has(index) || matches?.has(index);
       const fade = dimmed(index);
       const fill = isActive || index === focusIndex ? primary : lit && focusIndex >= 0 ? alpha(primary, 0.55) : colors[node.kind];
       const opacity = fade ? 0.22 : 1;
       const fontSize = 11.5 / Math.max(transform.s, 0.6);
+      const fullLabel = node.kind === "tag" ? `#${node.title}` : node.title;
+      const shownLabel = isHoverOrActive ? fullLabel : truncateLabel(fullLabel, 16);
       return /* @__PURE__ */ React.createElement(
         "g",
         {
@@ -643,6 +670,7 @@ const GraphView = () => {
           onMouseDown: (event) => onNodeDown(event, index),
           onDoubleClick: () => openNode(node)
         },
+        /* @__PURE__ */ React.createElement("title", null, fullLabel),
         /* @__PURE__ */ React.createElement("circle", { r: Math.max(r, 8) / Math.min(1, transform.s), fill: "transparent" }),
         node.kind === "whiteboard" ? /* @__PURE__ */ React.createElement("rect", { x: -r, y: -r, width: r * 2, height: r * 2, rx: r * 0.35, fill, opacity }) : node.kind === "tag" || node.kind === "ghost" ? /* @__PURE__ */ React.createElement(
           "circle",
@@ -656,7 +684,7 @@ const GraphView = () => {
           }
         ) : /* @__PURE__ */ React.createElement("circle", { r, fill, opacity }),
         isCurrent && /* @__PURE__ */ React.createElement("circle", { r: r + 3 / transform.s, fill: "none", stroke: primary, strokeWidth: 1.2 / transform.s, opacity }),
-        labelShown(index) && /* @__PURE__ */ React.createElement(
+        visibleLabels.has(index) && /* @__PURE__ */ React.createElement(
           "text",
           {
             y: r + fontSize + 2 / transform.s,
@@ -667,7 +695,7 @@ const GraphView = () => {
             opacity: fade ? 0.4 : 1,
             style: { pointerEvents: "none", paintOrder: "stroke", stroke: theme.palette.background.paper, strokeWidth: 3 / transform.s, strokeLinejoin: "round" }
           },
-          node.kind === "tag" ? `#${node.title}` : node.title
+          shownLabel
         )
       );
     }))
