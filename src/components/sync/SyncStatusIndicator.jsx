@@ -378,13 +378,14 @@ const SyncStatusIndicator = () => {
   return (
     <>
       <Tooltip title={getTooltipText()}>
-        <Box 
+        {/* 必须是真正的按钮：标题栏整条可拖动窗口，只有按钮不算拖动区，普通元素点了没反应 */}
+        <IconButton
           onClick={(e) => setAnchorEl(e.currentTarget)}
-          sx={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            cursor: 'pointer',
+          aria-label={getTooltipText()}
+          aria-haspopup="dialog"
+          sx={{
+            p: 0,
+            color: 'inherit',
             // 与标题栏其他按钮（置顶、AI）同尺寸同圆角
             borderRadius: '7px',
             width: 28,
@@ -394,7 +395,7 @@ const SyncStatusIndicator = () => {
           }}
         >
           {renderMainIcon()}
-        </Box>
+        </IconButton>
       </Tooltip>
 
       <Popover
