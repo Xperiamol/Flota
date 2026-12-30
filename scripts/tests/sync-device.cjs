@@ -50,6 +50,11 @@ class FolderDav {
     if (!fs.existsSync(this.file(remotePath))) throw new Error(`文件不存在: ${remotePath}`)
     return fs.readFileSync(this.file(remotePath), 'utf8')
   }
+  async prepareWrite(remotePath, validate) {
+    if (await this.exists(remotePath) && !validate(await this.downloadText(remotePath))) {
+      throw Object.assign(new Error('云端正文已被其他设备修改，已停止覆盖并等待重新合并'), { code: 'SYNC_CONCURRENT_WRITE' })
+    }
+  }
   async downloadJson(remotePath) { return JSON.parse(await this.downloadText(remotePath)) }
   async downloadBinary(remotePath) {
     if (!fs.existsSync(this.file(remotePath))) throw new Error(`文件不存在: ${remotePath}`)
@@ -137,6 +142,20 @@ class FolderDav {
           delete engine.computeSyncTasks
           expectOk(await notes.updateNote(byTitle(op.title).id, { content: op.content }), 'editDuringNextSync')
           return compute(...args)
+        }
+        break
+      }
+      case 'setTags':
+        expectOk(await notes.updateNote(byTitle(op.title).id, { tags: op.tags }), 'setTags')
+        break
+      case 'ageUnknownBodies': {
+        const { getUserDataPath } = require('../../electron/utils/userDataPath')
+        const dir = getUserDataPath()
+        for (const name of fs.readdirSync(dir).filter(name => /^sync-unknown-.*\.json$/.test(name))) {
+          const file = path.join(dir, name)
+          const state = JSON.parse(fs.readFileSync(file, 'utf8'))
+          for (const entry of Object.values(state)) entry.firstSeen -= 11 * 60 * 1000
+          fs.writeFileSync(file, JSON.stringify(state))
         }
         break
       }
@@ -270,6 +289,12 @@ class FolderDav {
       case 'createTodo':
         engine.storage.todoDAO.create({ content: op.content, description: op.description || '' })
         break
+      case 'readAsset': {
+        const { getUserDataPath } = require('../../electron/utils/userDataPath')
+        const file = path.join(getUserDataPath(), op.path)
+        outputs.push(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null)
+        break
+      }
       case 'writeAsset': {
         const { getUserDataPath } = require('../../electron/utils/userDataPath')
         const file = path.join(getUserDataPath(), op.path)
@@ -373,7 +398,7 @@ class FolderDav {
       case 'sync': {
         engine.client.calls = []
         const result = await engine.performSync()
-        outputs.push({ op: 'sync', success: result.success, calls: engine.client.calls, uploaded: result.uploaded, downloaded: result.downloaded, deleted: result.deleted, errors: result.errors, errorDetails: result.errorDetails })
+        outputs.push({ op: 'sync', success: result.success, calls: engine.client.calls, uploaded: result.uploaded, downloaded: result.downloaded, deleted: result.deleted, errors: result.errors, errorDetails: result.errorDetails, warnings: result.warnings, issues: result.issues })
         break
       }
       case 'dump':

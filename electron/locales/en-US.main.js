@@ -200,6 +200,8 @@ module.exports = {
   '云端画布缺少 elements，保留本地内容': 'Cloud whiteboard is missing elements; local content kept',
   '正文已下载，图片或附件待补全：{0}': 'Content downloaded, pending images or attachments: {0}',
   '资源重试记录损坏': 'Asset retry record is corrupted',
+  '图片下载不完整：{0}': 'Image download incomplete: {0}',
+  '附件下载不完整：{0}': 'Attachment download incomplete: {0}',
   '图片或附件仍待补全：{0}': 'Images or attachments still pending: {0}',
   '云端组件代码与索引不一致：{0}': 'Cloud widget code does not match manifest: {0}',
   '下载期间组件已在本地修改：{0}': 'Widget was modified locally during download: {0}',

@@ -21,6 +21,10 @@ const WidgetSync = require('./WidgetSync');
 const { getInstance: getDeviceIdManager } = require('../../utils/DeviceIdManager');
 const ImageCleanupService = require('../ImageCleanupService');
 const { tr } = require('../../utils/mainTr');
+const { isLockedContent } = require('../../utils/notePrivacy.mjs');
+
+const UNKNOWN_BODY_WAIT_MS = 10 * 60 * 1000;
+const sha256 = content => crypto.createHash('sha256').update(content).digest('hex');
 
 /**
  * 同步引擎类
@@ -189,17 +193,19 @@ class SyncEngine extends EventEmitter {
           skipped: 0,
           errors: 0,
           errorDetails: [],
+          warnings: [],
         };
         await this.syncRecordings(result);
         await this.syncWidgets(result);
         result.success = result.errors === 0;
         result.duration = Date.now() - startTime;
+        result.issues = await this.collectIssues(result);
         this.emit('syncComplete', result);
         this.log(`========== 初始化完成 (上传 ${result.uploaded} 个文件) ==========`);
         return result;
       }
 
-      const assetRetryErrors = await this.retryPendingAssets();
+      const assetRetry = await this.retryPendingAssets();
 
       // 阶段 2: 扫描与计算
       this.emit('syncProgress', { stage: 'scan', progress: 0.2 });
@@ -210,8 +216,9 @@ class SyncEngine extends EventEmitter {
       // 阶段 3: 执行
       this.emit('syncProgress', { stage: 'execute', progress: 0.4 });
       const result = await this.executeTasks(tasks);
-      result.errors += assetRetryErrors.length;
-      result.errorDetails.push(...assetRetryErrors);
+      result.errors += assetRetry.errors.length;
+      result.errorDetails.push(...assetRetry.errors);
+      result.warnings.push(...assetRetry.warnings);
 
       // 阶段 4: 提交 — 即使有非致命错误（如图片上传失败）也提交已成功部分
       this.emit('syncProgress', { stage: 'commit', progress: 0.9 });
@@ -244,6 +251,7 @@ class SyncEngine extends EventEmitter {
         this.logError('[GC] 清理旧删除记录失败', e);
       }
 
+      result.issues = await this.collectIssues(result);
       this.emit('syncComplete', result);
       this.log(`========== 同步完成 (${result.duration}ms) ==========`);
 
@@ -261,6 +269,28 @@ class SyncEngine extends EventEmitter {
         this.releaseSyncLock();
       }
     }
+  }
+
+  async collectIssues(result) {
+    const titles = new Map();
+    const issues = [];
+    for (const [level, details] of [['error', result.errorDetails], ['warning', result.warnings]]) {
+      for (const detail of details) {
+        const fileId = detail.fileId || '';
+        const kind = fileId === 'global_todos' ? 'todos' : fileId === 'global_settings' ? 'settings' : detail.kind || 'notes';
+        if (fileId && (kind === 'notes' || kind === 'images') && !titles.has(fileId)) {
+          try {
+            const note = await this.storage.getNoteById(fileId, true);
+            titles.set(fileId, note?.title || '');
+          } catch {
+            titles.set(fileId, '');
+          }
+        }
+        const message = typeof detail === 'string' ? detail : detail.error || '';
+        issues.push({ fileId, title: titles.get(fileId) || '', message, level, kind });
+      }
+    }
+    return issues;
   }
 
   async syncRecordings(result) {
@@ -998,10 +1028,7 @@ class SyncEngine extends EventEmitter {
     const local = this.getLocalData(fileId, localData);
     const content = await this.client.downloadText(remotePath);
     if (!this.matchesNoteHash(content, remoteEntry)) throw new Error(tr('云端冲突版本校验失败，请重新同步'));
-    const meta = remoteEntry.meta || {};
-    const remote = { title: meta.title || '', tags: meta.tags || '', category: meta.category || 'default',
-      note_type: meta.note_type || (remoteEntry.ext === '.wb' ? 'whiteboard' : 'markdown'),
-      meta: meta.extra || null, content };
+    const remote = this.getConflictRemoteNote(remoteEntry, content);
     // 冲突快照独立于定时历史设置。
     this.storage.noteDAO.protectConflict(fileId, local, remote);
     if (this.syncIPCHandler && this.config.conflictStrategy === 'ask') {
@@ -1020,6 +1047,13 @@ class SyncEngine extends EventEmitter {
       this.storage.noteDAO.protectConflict(fileId, local, remote, copyId);
       return { operation: 'upload', data: local };
     }
+  }
+
+  getConflictRemoteNote(remote, content) {
+    const meta = remote.meta || {};
+    return { title: meta.title || '', tags: meta.tags || '', category: meta.category || 'default',
+      note_type: meta.note_type || (remote.ext === '.wb' ? 'whiteboard' : 'markdown'),
+      meta: meta.extra || null, content };
   }
 
   /**
@@ -1094,6 +1128,7 @@ class SyncEngine extends EventEmitter {
       skipped: 0,
       errors: 0,
       errorDetails: [],
+      warnings: [],
       successfulTaskKeys: [],
       danglingFileIds: [],
     };
@@ -1138,6 +1173,7 @@ class SyncEngine extends EventEmitter {
       skip: async () => ({ skipped: 1 }),
     };
 
+    this._unknownBodiesSeen = new Set();
     for (const task of tasks) {
       try {
         const handler = operationHandlers[task.operation] || operationHandlers.skip;
@@ -1146,7 +1182,10 @@ class SyncEngine extends EventEmitter {
         markTaskSuccess(task);
         if (task.assetError) {
           result.errors++;
-          result.errorDetails.push({ fileId: task.fileId, error: task.assetError });
+          result.errorDetails.push({ fileId: task.fileId, error: task.assetError, kind: 'images' });
+        }
+        if (task.assetWarning) {
+          result.warnings.push({ fileId: task.fileId, error: task.assetWarning, kind: 'images' });
         }
       } catch (error) {
         if (error?.code === 'MANIFEST_DANGLING_ENTRY' && task.fileId) {
@@ -1160,9 +1199,15 @@ class SyncEngine extends EventEmitter {
         this.logError(`任务执行失败: ${task.fileId}`, error);
         // 任务级失败按非致命告警处理，不中断整次同步提交。
         result.errors++;
-        result.errorDetails.push({ fileId: task.fileId, error: error.message });
+        const detail = { fileId: task.fileId, error: error.message };
+        if (error.syncKind) detail.kind = error.syncKind;
+        result.errorDetails.push(detail);
       }
     }
+
+    const unknownBodiesSeen = this._unknownBodiesSeen;
+    this._unknownBodiesSeen = undefined;
+    this.pruneUnknownBodies(fileId => !unknownBodiesSeen.has(fileId));
 
     // 阶段级（scan/commit）异常会抛出并触发 syncError；
     // 到达这里说明本次同步可提交，任务失败仅作为告警。
@@ -1180,6 +1225,8 @@ class SyncEngine extends EventEmitter {
     // 正文和 manifest 使用读取时的 ETag 做条件提交。先检查正文与扫描快照
     // 是否一致，避免另一设备先写正文、尚未更新索引时被覆盖。
     const remote = this._lastRemoteManifest?.files?.[task.fileId];
+    const isMarkdown = task.remotePath.endsWith('.md') && (task.data?.note_type || 'markdown') === 'markdown';
+    let unknownBody = null;
     await this.client.prepareWrite?.(task.remotePath, content => {
       // 上次可能已写完正文、却在提交 manifest 前退出；同一正文可安全幂等重试。
       // prepareWrite 仍会绑定当前 ETag，检查之后的新写入不会被覆盖。
@@ -1187,8 +1234,18 @@ class SyncEngine extends EventEmitter {
       if (!remote) return false;
       if (!/^[a-f0-9]{32}$/i.test(remote.h || '')) return true;
       if (task.fileId === 'global_todos' || task.fileId === 'global_settings') return true;
-      return this.matchesNoteHash(content, remote);
+      if (this.matchesNoteHash(content, remote)) return true;
+      if (!isMarkdown || remote.ext !== '.md' || isLockedContent(task.data?.content) !== isLockedContent(content)) return false;
+      const settled = this.isSettledUnknownBody(task.fileId, content, remote);
+      if (settled) unknownBody = content;
+      return settled;
     });
+
+    if (unknownBody !== null) {
+      const remoteNote = this.getConflictRemoteNote(remote, unknownBody);
+      const copyId = unknownBody.trim() ? 'conflict-' + sha256(JSON.stringify([task.fileId, sha256(unknownBody)])) : null;
+      await this.storage.noteDAO.protectConflict(task.fileId, task.data, remoteNote, copyId);
+    }
 
     if (task.fileId === 'global_todos' || task.fileId === 'global_settings') {
       // 上传 JSON
@@ -1203,14 +1260,20 @@ class SyncEngine extends EventEmitter {
       if (note) {
         // 类型转换保留旧文件；新正文与索引提交成功前，旧索引仍可能引用它。
         const enabledCategories = this.config.syncCategories || [];
-        if (enabledCategories.includes('images')) {
-          await this.uploadNoteImages(note.content, note.note_type || 'markdown');
-        }
-        if (enabledCategories.includes('attachments')) {
-          await this.uploadNoteAttachments(note.content, note.note_type || 'markdown');
+        try {
+          if (enabledCategories.includes('images')) {
+            await this.uploadNoteImages(note.content, note.note_type || 'markdown');
+          }
+          if (enabledCategories.includes('attachments')) {
+            await this.uploadNoteAttachments(note.content, note.note_type || 'markdown');
+          }
+        } catch (error) {
+          error.syncKind = 'images';
+          throw error;
         }
 
         await this.client.uploadText(task.remotePath, note.content);
+        if (unknownBody !== null) this.pruneUnknownBodies(fileId => fileId === task.fileId);
 
         if (task.adoptRemoteMeta) {
           // 本地笔记换成远端的元数据；task.localEntry 就是 commit 要写进 manifest 的条目
@@ -1547,7 +1610,9 @@ class SyncEngine extends EventEmitter {
         const pending = this.loadPendingAssets();
         pending[task.fileId] = ['images', 'attachments'].filter(category => this.config.syncCategories.includes(category));
         this.savePendingAssets(pending);
-        task.assetError = tr('正文已下载，图片或附件待补全：{0}', error.message);
+        const message = tr('正文已下载，图片或附件待补全：{0}', error.message);
+        if (error.code === 'ASSET_MISSING') task.assetWarning = message;
+        else task.assetError = message;
       }
       await this.storage.upsertNote(noteData, true, task.expectedLocal);
 
@@ -1558,10 +1623,54 @@ class SyncEngine extends EventEmitter {
     }
   }
 
-  getPendingAssetsPath() {
+  getAccountStatePath(name) {
     const account = [this.config.baseUrl, this.config.username, this.config.rootPath].join('|');
-    const key = crypto.createHash('sha256').update(account).digest('hex').slice(0, 20);
-    return path.join(getUserDataPath(), `sync-assets-${key}.json`);
+    const key = sha256(account).slice(0, 20);
+    return path.join(getUserDataPath(), `sync-${name}-${key}.json`);
+  }
+
+  getPendingAssetsPath() {
+    return this.getAccountStatePath('assets');
+  }
+
+  loadUnknownBodies() {
+    try {
+      const records = JSON.parse(fs.readFileSync(this.getAccountStatePath('unknown'), 'utf8'));
+      if (records && typeof records === 'object' && !Array.isArray(records) &&
+          Object.values(records).every(record => typeof record?.body === 'string' && /^[a-f0-9]{64}$/.test(record.body) &&
+            typeof record.index === 'string' && Number.isFinite(record.firstSeen))) {
+        return Object.assign(Object.create(null), records);
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+    }
+    return Object.create(null);
+  }
+
+  saveUnknownBodies(records) {
+    writeFileAtomicSync(this.getAccountStatePath('unknown'), JSON.stringify(records));
+  }
+
+  isSettledUnknownBody(fileId, content, remote, now = Date.now()) {
+    this._unknownBodiesSeen?.add(fileId);
+    const records = this.loadUnknownBodies();
+    const body = sha256(content);
+    const index = `${remote.h}|${remote.t}`;
+    const previous = records[fileId];
+    if (previous?.body === body && previous.index === index && previous.firstSeen <= now) {
+      return now - previous.firstSeen >= UNKNOWN_BODY_WAIT_MS;
+    }
+    records[fileId] = { body, index, firstSeen: now };
+    this.saveUnknownBodies(records);
+    return false;
+  }
+
+  pruneUnknownBodies(shouldRemove) {
+    const records = this.loadUnknownBodies();
+    const obsolete = Object.keys(records).filter(shouldRemove);
+    if (obsolete.length === 0) return;
+    for (const fileId of obsolete) delete records[fileId];
+    this.saveUnknownBodies(records);
   }
 
   loadPendingAssets() {
@@ -1578,14 +1687,28 @@ class SyncEngine extends EventEmitter {
 
   async downloadNoteAssets(note) {
     const categories = this.config.syncCategories || [];
-    if (categories.includes('images')) await this.downloadNoteImages(note.content, note.note_type);
-    if (categories.includes('attachments')) await this.downloadNoteAttachments(note.content, note.note_type);
+    const missing = [];
+    for (const category of ['images', 'attachments']) {
+      if (!categories.includes(category)) continue;
+      try {
+        if (category === 'images') await this.downloadNoteImages(note.content, note.note_type);
+        else await this.downloadNoteAttachments(note.content, note.note_type);
+      } catch (error) {
+        if (error.code !== 'ASSET_MISSING') {
+          error.syncKind = 'images';
+          throw error;
+        }
+        missing.push(error.message);
+      }
+    }
+    if (missing.length) throw Object.assign(new Error(missing.join(', ')), { code: 'ASSET_MISSING', syncKind: 'images' });
   }
 
   async retryPendingAssets() {
-    if (!(this.config.syncCategories || []).includes('notes')) return [];
-    const pending = this.loadPendingAssets();
     const errors = [];
+    const warnings = [];
+    if (!(this.config.syncCategories || []).includes('notes')) return { errors, warnings };
+    const pending = this.loadPendingAssets();
     for (const id of Object.keys(pending)) {
       const note = await this.storage.getNoteById(id, false);
       if (!note || note.is_deleted) { delete pending[id]; continue; }
@@ -1596,13 +1719,16 @@ class SyncEngine extends EventEmitter {
           if (category === 'images') await this.downloadNoteImages(note.content, note.note_type);
           else await this.downloadNoteAttachments(note.content, note.note_type);
           remaining.delete(category);
-        } catch (error) { errors.push({ fileId: id, error: tr('图片或附件仍待补全：{0}', error.message) }); }
+        } catch (error) {
+          const details = error.code === 'ASSET_MISSING' ? warnings : errors;
+          details.push({ fileId: id, error: tr('图片或附件仍待补全：{0}', error.message), kind: 'images' });
+        }
       }
       if (remaining.size) pending[id] = [...remaining];
       else delete pending[id];
     }
     if (Object.keys(pending).length || fs.existsSync(this.getPendingAssetsPath())) this.savePendingAssets(pending);
-    return errors;
+    return { errors, warnings };
   }
 
   /**
@@ -1704,6 +1830,7 @@ class SyncEngine extends EventEmitter {
 
     this.log(`[Download Images] 发现 ${imageRefs.length} 个图片引用`);
     const failedImages = [];
+    let missingImages = 0;
 
     // 并发下载（maxConcurrency=3）—— 单个笔记可能引用数十张图片，串行会非常慢。
     // 限制并发数避免被 WebDAV 限流（坚果云对短时间内大量请求敏感）。
@@ -1719,11 +1846,13 @@ class SyncEngine extends EventEmitter {
       // 重试逻辑（最多3次）
       let success = false;
       for (let attempt = 1; attempt <= 3 && !success; attempt++) {
+        let downloading = true;
         try {
           const remotePath = this.config.rootPath + relativePath;
           this.log(`[Download Images] 下载图片 (尝试 ${attempt}/3): ${relativePath}`);
 
           const imageData = await this.client.downloadBinary(remotePath);
+          downloading = false;
           if (imageData?.length) {
             const localDir = path.dirname(localPath);
             if (!fs.existsSync(localDir)) {
@@ -1735,6 +1864,10 @@ class SyncEngine extends EventEmitter {
           }
         } catch (error) {
           this.log(`[Download Images] 图片下载失败 (尝试 ${attempt}/3): ${relativePath}, ${error.message}`);
+          if (downloading && error.message?.includes('不存在')) {
+            missingImages++;
+            break;
+          }
           if (attempt < 3) {
             await new Promise(r => setTimeout(r, 1000 * attempt));
           }
@@ -1756,7 +1889,9 @@ class SyncEngine extends EventEmitter {
     if (failedImages.length > 0) {
       this.emit('imageDownloadFailed', { failed: failedImages, total: imageRefs.length });
       this.log(`[Download Images] ${failedImages.length} 个图片下载失败`);
-      throw new Error(`图片下载不完整：${failedImages.join(", ")}`);
+      const error = new Error(tr('图片下载不完整：{0}', failedImages.join(', ')));
+      if (missingImages === failedImages.length) error.code = 'ASSET_MISSING';
+      throw error;
     }
   }
 
@@ -1765,11 +1900,19 @@ class SyncEngine extends EventEmitter {
     const refs = await this.extractAttachmentReferences(content, noteType);
     if (refs.length === 0) return;
 
+    const missing = [];
     for (const relativePath of refs) {
       try {
         const localPath = path.join(getUserDataPath(), relativePath);
         if (fs.existsSync(localPath) && fs.statSync(localPath).size > 0) continue;
-        const data = await this.client.downloadBinary(this.config.rootPath + relativePath);
+        let data;
+        try {
+          data = await this.client.downloadBinary(this.config.rootPath + relativePath);
+        } catch (error) {
+          if (!error.message?.includes('不存在')) throw error;
+          missing.push(relativePath);
+          continue;
+        }
         if (!data?.length) throw new Error(`附件下载为空：${relativePath}`);
         const localDir = path.dirname(localPath);
         if (!fs.existsSync(localDir)) fs.mkdirSync(localDir, { recursive: true });
@@ -1779,6 +1922,11 @@ class SyncEngine extends EventEmitter {
         this.log(`[Download Attachments] 附件下载失败: ${relativePath}, ${error.message}`);
         throw error;
       }
+    }
+    if (missing.length) {
+      const error = new Error(tr('附件下载不完整：{0}', missing.join(', ')));
+      error.code = 'ASSET_MISSING';
+      throw error;
     }
   }
 

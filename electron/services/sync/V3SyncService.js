@@ -32,6 +32,7 @@ class V3SyncService extends EventEmitter {
     this.isSyncing = false;
     this.status = 'disabled';
     this.lastError = null;
+    this.lastIssues = [];
     this.lastErrorCategory = null;
     this.lastSyncTime = 0;
     this.lastSyncDuration = 0;
@@ -72,6 +73,7 @@ class V3SyncService extends EventEmitter {
         console.error('[V3SyncService] 初始化失败:', error);
         this.status = 'error';
         this.lastError = error.message;
+        this.lastIssues = [];
       }
     }
 
@@ -225,6 +227,7 @@ class V3SyncService extends EventEmitter {
         ? Date.now() - this.lastSyncStartedAt
         : 0;
 
+      this.lastIssues = result.issues || [];
       if (result.success) {
         this.lastSyncTime = Date.now();
         this.status = 'success';
@@ -248,6 +251,7 @@ class V3SyncService extends EventEmitter {
       this.isSyncing = false;
       this.status = 'error';
       this.lastError = error.message;
+      this.lastIssues = [];
       this.lastErrorCategory = this.classifyError(error);
       this.emit('syncError', error);
     });
@@ -292,6 +296,7 @@ class V3SyncService extends EventEmitter {
       await nextEngine.testConnection();
     } catch (error) {
       this.lastError = error.message;
+      this.lastIssues = [];
       this.lastErrorCategory = this.classifyError(error);
       this.status = this.isEnabled ? 'error' : 'disabled';
       throw error;
@@ -313,6 +318,7 @@ class V3SyncService extends EventEmitter {
     this.isSyncing = false;
     this.status = 'idle';
     this.lastError = null;
+    this.lastIssues = [];
     this.lastErrorCategory = null;
     this.saveConfig();
 
@@ -482,6 +488,7 @@ class V3SyncService extends EventEmitter {
       return await this.engine.performSync();
     } catch (error) {
       this.lastError = error.message;
+      this.lastIssues = [];
       this.status = 'error';
       this.emit('syncError', error);
       throw error;
@@ -651,6 +658,7 @@ class V3SyncService extends EventEmitter {
       syncing: this.isSyncing,
       status: this.status,
       lastError: this.lastError,
+      lastIssues: this.lastIssues,
       lastErrorCategory: this.lastErrorCategory,
       lastSyncTime: this.lastSyncTime,
       lastSyncDuration: this.lastSyncDuration,

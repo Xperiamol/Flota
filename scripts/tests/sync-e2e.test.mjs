@@ -35,7 +35,12 @@ const createCloud = () => {
     assert.equal(result.errors, 0, `${device} 同步出错: ${JSON.stringify(result.errorDetails)}`)
     return result
   }
-  return { run, notesOf, note, sync, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) }
+  const addRemoteAsset = (relativePath, content) => {
+    const file = path.join(dir, 'remote', 'Flota', relativePath)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, content)
+  }
+  return { run, notesOf, note, sync, addRemoteAsset, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) }
 }
 
 // 笔记的 updated_at 精确到秒；需要"之后"发生的操作要隔开一秒以上
@@ -628,5 +633,110 @@ test('取消冲突不会覆盖任一端，重试保留两份，历史不重复',
     cloud.sync('B')
     assert.equal(cloud.note('B', title).content, '本机')
     assert.equal(cloud.note('B', title + ' · 云端副本').content, '云端')
+  } finally { cloud.cleanup() }
+})
+
+test('持续未知的云端正文先保存为副本，再上传并收敛', () => {
+  const cloud = createCloud()
+  const title = '未知正文'
+  const localBody = '原正文'
+  const unknownBody = '别处写的正文'
+  const sync = { op: 'sync' }
+  const readRemote = { op: 'readRemoteNote', title }
+  try {
+    startWithSharedNote(cloud, title, localBody)
+    const [first, firstRemote, second, secondRemote] = cloud.run('A', [
+      { op: 'corruptRemote', title, content: unknownBody },
+      { op: 'setTags', title, tags: '新标签' },
+      sync, readRemote, sync, readRemote,
+    ])
+    assert.equal(first.errors, 1)
+    assert.equal(firstRemote.content, unknownBody)
+    assert.equal(second.errors, 1)
+    assert.equal(secondRemote.content, unknownBody)
+    const [healed, healedRemote] = cloud.run('A', [{ op: 'ageUnknownBodies' }, sync, readRemote])
+    assert.equal(healed.errors, 0)
+    assert.equal(healedRemote.content, localBody)
+    assert.equal(cloud.note('A', title + ' · 云端副本')?.content, unknownBody)
+    cloud.sync('A')
+    cloud.sync('B')
+    for (const device of ['A', 'B']) {
+      const idle = cloud.sync(device)
+      assert.deepEqual([idle.uploaded, idle.downloaded, idle.deleted], [0, 0, 0])
+      assert.equal(cloud.notesOf(device).filter(note => note.title === title + ' · 云端副本').length, 1)
+    }
+    assert.deepEqual(cloud.notesOf('A'), cloud.notesOf('B'))
+    assert.deepEqual(first.issues.map(({ title, level, kind }) => ({ title, level, kind })), [
+      { title, level: 'error', kind: 'notes' },
+    ])
+  } finally { cloud.cleanup() }
+})
+
+test('未知云端正文再次变化后重新计时', () => {
+  const cloud = createCloud()
+  const title = '变化的未知正文'
+  try {
+    startWithSharedNote(cloud, title, '原正文')
+    const [first, changed, remote] = cloud.run('A', [
+      { op: 'corruptRemote', title, content: '首次未知正文' },
+      { op: 'setTags', title, tags: '新标签' },
+      { op: 'sync' },
+      { op: 'ageUnknownBodies' },
+      { op: 'corruptRemote', title, content: '另一种正文' },
+      { op: 'sync' }, { op: 'readRemoteNote', title },
+    ])
+    assert.equal(first.errors, 1)
+    assert.equal(changed.errors, 1)
+    assert.equal(remote.content, '另一种正文')
+    assert.equal(cloud.notesOf('A').length, 1)
+    const [healed] = cloud.run('A', [{ op: 'ageUnknownBodies' }, { op: 'sync' }])
+    assert.equal(healed.errors, 0)
+    assert.equal(cloud.note('A', title + ' · 云端副本')?.content, '另一种正文')
+  } finally { cloud.cleanup() }
+})
+
+test('锁定状态不同的未知云端正文始终保留', () => {
+  const cloud = createCloud()
+  const title = '上锁笔记'
+  try {
+    startWithSharedNote(cloud, title, 'FLOTA-LOCK-1:密文')
+    const [first, aged, remote] = cloud.run('A', [
+      { op: 'corruptRemote', title, content: '云端明文' },
+      { op: 'setTags', title, tags: '新标签' },
+      { op: 'sync' },
+      { op: 'ageUnknownBodies' },
+      { op: 'sync' }, { op: 'readRemoteNote', title },
+    ])
+    assert.equal(first.errors, 1)
+    assert.equal(aged.errors, 1)
+    assert.equal(remote.content, '云端明文')
+    assert.equal(cloud.notesOf('A').length, 1)
+  } finally { cloud.cleanup() }
+})
+
+test('缺失的云端图片关联笔记并提示，补齐后自动下载', () => {
+  const cloud = createCloud()
+  const title = '带缺失图片的笔记'
+  const imagePath = 'images/missing.png'
+  const categories = { op: 'categories', value: ['notes', 'images'] }
+  const sync = { op: 'sync' }
+  try {
+    cloud.run('A', [{ op: 'create', title, content: `![图片](${imagePath})` }, sync])
+    const [missing, stillMissing] = cloud.run('B', [categories, sync, sync])
+    for (const result of [missing, stillMissing]) {
+      assert.equal(result.errors, 0)
+      assert.equal(result.success, true)
+      assert.equal(result.warnings.length, 1)
+      assert.equal(result.calls.filter(call => call.method === 'downloadBinary').length, 1)
+      assert.deepEqual(result.issues.map(({ title, level, kind }) => ({ title, level, kind })), [
+        { title, level: 'warning', kind: 'images' },
+      ])
+    }
+    cloud.addRemoteAsset(imagePath, 'image bytes')
+    const [repaired, image, idle] = cloud.run('B', [categories, sync, { op: 'readAsset', path: imagePath }, sync])
+    assert.deepEqual(repaired.warnings, [])
+    assert.deepEqual(repaired.issues, [])
+    assert.equal(image, 'image bytes')
+    assert.equal(idle.calls.filter(call => call.method === 'downloadBinary').length, 0)
   } finally { cloud.cleanup() }
 })

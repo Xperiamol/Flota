@@ -788,6 +788,7 @@ export default {
   "已把 {0} 条任务加入待办，勾选和改名会两边同步": "Added {0} tasks to To-dos; checks and renames sync both ways",
   "加入待办失败：{0}": "Couldn't add to To-dos: {0}",
   "切换置顶": "Toggle pin",
+  "需要留意": "Needs attention",
   "未命名笔记": "Untitled note",
   "已导出到 {0}；{1}": "Exported to {0}; {1}",
   "已导出到 {0}": "Exported to {0}",

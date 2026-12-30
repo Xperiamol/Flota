@@ -14,6 +14,7 @@ const context = { module: { exports: {} }, Buffer, console, process, setTimeout,
     if (name === './payloadValidation') return require('../../electron/services/sync/payloadValidation')
     if (name.endsWith('userDataPath')) return { getUserDataPath: () => os.tmpdir() }
     if (name === '../../utils/repeatUtils') return require('../../electron/utils/repeatUtils')
+    if (name.endsWith('notePrivacy.mjs')) return require('../../electron/utils/notePrivacy.mjs')
     if (name.endsWith('mainTr')) return require('../../electron/utils/mainTr')
     if (name.startsWith('.')) return {}
     return require(name)
@@ -436,6 +437,9 @@ test('正文已上传而索引未提交时可幂等重试，其他正文仍拒�
   const e = engine()
   e._lastRemoteManifest = { files: { note: { ext: '.md', h: 'a'.repeat(32) } } }
   e.storage = { calculateNoteHash: () => 'b'.repeat(32) }
+  let records = {}
+  e.loadUnknownBodies = () => records
+  e.saveUnknownBodies = value => { records = value }
   let current = 'my new body', uploads = 0
   e.client = {
     prepareWrite: async (_path, validate) => { if (!validate(current)) throw new Error('body conflict') },

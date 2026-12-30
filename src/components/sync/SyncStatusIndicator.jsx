@@ -1,5 +1,8 @@
 import { tr } from '../../utils/tr.mjs'
 import { requireSyncSuccess } from '../../utils/syncResult'
+import { moduleError } from '../../utils/syncIssues'
+import { openNoteLink } from '../../utils/linkUtils'
+import { referenceUrl } from '../../utils/todoReferences'
 import { notifyError } from '../../utils/notify'
 import { useState, useEffect } from 'react';
 import {
@@ -11,6 +14,7 @@ import {
   Typography,
   List,
   ListItem,
+  ListItemButton,
   ListItemText,
   ListItemIcon,
   Chip,
@@ -50,6 +54,7 @@ const SyncStatusIndicator = () => {
   });
 
   const [anchorEl, setAnchorEl] = useState(null);
+  const [lastIssues, setLastIssues] = useState([]);
 
   useEffect(() => {
     loadSyncStatus();
@@ -78,15 +83,7 @@ const SyncStatusIndicator = () => {
     });
 
     const removeCompleteListener = window.electronAPI?.sync?.onSyncComplete?.((result) => {
-      const now = new Date();
-      setModules(prev => ({
-        ...prev,
-        notes: prev.notes.enabled ? { ...prev.notes, syncing: false, lastSync: now, error: null } : prev.notes,
-        images: prev.images.enabled ? { ...prev.images, syncing: false, lastSync: now, error: null } : prev.images,
-        attachments: prev.attachments.enabled ? { ...prev.attachments, syncing: false, lastSync: now, error: null } : prev.attachments,
-        settings: prev.settings.enabled ? { ...prev.settings, syncing: false, lastSync: now, error: null } : prev.settings,
-        todos: prev.todos.provider === 'nutcloud' && prev.todos.enabled ? { ...prev.todos, syncing: false, lastSync: now, error: null } : prev.todos,
-      }));
+      loadSyncStatus();
 
       if (result.downloaded > 0 || result.deleted > 0) {
         loadNotes?.();
@@ -95,6 +92,7 @@ const SyncStatusIndicator = () => {
     });
 
     const removeErrorListener = window.electronAPI?.sync?.onSyncError?.((error) => {
+      setLastIssues([]);
       setModules(prev => ({
         ...prev,
         notes: prev.notes.enabled ? { ...prev.notes, syncing: false, error: error.message } : prev.notes,
@@ -191,7 +189,7 @@ const SyncStatusIndicator = () => {
         todosProvider = 'nutcloud';
         todosEnabled = v3.enabled || false;
         todosLastSync = v3.lastSyncTime ? new Date(v3.lastSyncTime) : null;
-        todosError = v3.lastError || null;
+        todosError = moduleError(v3, 'todos');
         todosSyncing = v3.status === 'syncing';
       } else if (googleCalConfig?.success && googleCalConfig.data?.enabled) {
         todosProvider = 'google-calendar';
@@ -209,30 +207,31 @@ const SyncStatusIndicator = () => {
         todosSyncing = caldavStatus?.data?.syncing || false;
       }
 
+      setLastIssues(v3.lastIssues || []);
       setModules({
         notes: {
           enabled: v3.enabled && syncCategories.includes('notes'),
           syncing: v3.enabled && syncCategories.includes('notes') && v3.status === 'syncing',
           lastSync: v3.lastSyncTime ? new Date(v3.lastSyncTime) : null,
-          error: v3.enabled && syncCategories.includes('notes') ? v3.lastError : null
+          error: v3.enabled && syncCategories.includes('notes') ? moduleError(v3, 'notes') : null
         },
         images: {
           enabled: v3.enabled && syncCategories.includes('images'),
           syncing: v3.enabled && syncCategories.includes('images') && v3.status === 'syncing',
           lastSync: v3.lastSyncTime ? new Date(v3.lastSyncTime) : null,
-          error: v3.enabled && syncCategories.includes('images') ? v3.lastError : null
+          error: v3.enabled && syncCategories.includes('images') ? moduleError(v3, 'images') : null
         },
         attachments: {
           enabled: v3.enabled && syncCategories.includes('attachments'),
           syncing: v3.enabled && syncCategories.includes('attachments') && v3.status === 'syncing',
           lastSync: v3.lastSyncTime ? new Date(v3.lastSyncTime) : null,
-          error: v3.enabled && syncCategories.includes('attachments') ? v3.lastError : null
+          error: v3.enabled && syncCategories.includes('attachments') ? moduleError(v3, 'images') : null
         },
         settings: {
           enabled: v3.enabled && syncCategories.includes('settings'),
           syncing: v3.enabled && syncCategories.includes('settings') && v3.status === 'syncing',
           lastSync: v3.lastSyncTime ? new Date(v3.lastSyncTime) : null,
-          error: v3.enabled && syncCategories.includes('settings') ? v3.lastError : null
+          error: v3.enabled && syncCategories.includes('settings') ? moduleError(v3, 'settings') : null
         },
         todos: {
           enabled: todosEnabled,
@@ -458,6 +457,27 @@ const SyncStatusIndicator = () => {
               </>
             )}
           </List>
+
+          {lastIssues.length > 0 && (
+            <>
+              <Divider sx={{ my: 1 }} />
+              <Typography variant="subtitle2">{tr('需要留意')}</Typography>
+              <List dense disablePadding>
+                {lastIssues.map(({ fileId, title, message, level, kind }, index) => (
+                  <ListItem key={`${fileId}:${level}:${index}`} disablePadding>
+                    <ListItemButton onClick={() => {
+                      setAnchorEl(null);
+                      if (fileId && (kind === 'notes' || kind === 'images')) {
+                        openNoteLink(referenceUrl('note', fileId));
+                      }
+                    }}>
+                      <ListItemText primary={title || tr('未命名笔记')} secondary={message} />
+                    </ListItemButton>
+                  </ListItem>
+                ))}
+              </List>
+            </>
+          )}
 
           {!Object.values(modules).some(m => m.enabled) && (
             <Box sx={{ textAlign: 'center', py: 3 }}>
