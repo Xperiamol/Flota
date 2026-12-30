@@ -71,6 +71,7 @@ const AIChatView = lazy(() => import('./components/ai/AIChatView'))
 const ConflictResolutionDialog = lazy(() => import('./components/sync/ConflictResolutionDialog'))
 const OnboardingTour = lazy(() => import('./components/common/OnboardingTour'))
 const WhatsNew = lazy(() => import('./components/common/WhatsNew'))
+const StarPrompt = lazy(() => import('./components/common/StarPrompt'))
 
 // 加载指示器组件
 // 多数懒加载几十毫秒就好，转圈延后出现，避免一闪而过
@@ -1604,6 +1605,7 @@ function App() {
         <Suspense fallback={null}>
           <OnboardingTour ready={appReady} />
           <WhatsNew ready={appReady} />
+          <StarPrompt ready={appReady} />
         </Suspense>
         <TodoReferenceDialogs />
       </DragAnimationProvider>

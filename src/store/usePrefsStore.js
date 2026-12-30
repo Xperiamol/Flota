@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DEFAULT_NOTE_SORT } from '../utils/noteSort.mjs'
+import { INITIAL_STAR_PROMPT } from '../utils/starPrompt.mjs'
 
 /**
  * 界面偏好（只影响本机显示，不需要主进程知道）：设置 → 编辑器 / 笔记与文件 / 待办。
@@ -38,6 +39,7 @@ export const usePrefsStore = create(
       todoDefaultDue: 'none', // 新建待办默认截止：none | today
       externalFileMode: 'preview', // 外部文件打开后默认 preview | edit
       autoCheckUpdates: true, // 启动时自动检查更新
+      starPrompt: INITIAL_STAR_PROMPT, // 点 Star 提示出现过几次、是否已处理
       setPref: (key, value) => set({ [key]: value }),
     }),
     { name: 'Flota-prefs', version: 1 }
