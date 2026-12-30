@@ -38,14 +38,16 @@ export default function calloutPlugin(md, options = {}) {
     if (nextToken && nextToken.type === 'paragraph_open') {
       const contentToken = tokens[idx + 2]
       if (contentToken && contentToken.type === 'inline') {
-        const match = contentToken.content.match(/^\[!(\w+)\](?:\s+(.+))?/)
+        const match = contentToken.content.match(/^\[!(\w+)\](?:[ \t]+(.+))?/)
         if (match) {
           const type = match[1].toLowerCase()
           const title = match[2] || ''
           const typeConfig = allTypes[type] || allTypes.note
 
-          // 移除 callout 标记（只移除 [!type] 和可选的标题，保留同行剩余内容）
-          contentToken.content = contentToken.content.replace(/^\[!\w+\](?:\s+\S[^\n]*)?/, '').trim()
+          // 去掉标记所在的第一行。渲染用的是 children，只改 content 不起作用
+          const lineEnd = contentToken.children.findIndex(child => child.type === 'softbreak' || child.type === 'hardbreak')
+          contentToken.children = lineEnd < 0 ? [] : contentToken.children.slice(lineEnd + 1)
+          contentToken.content = contentToken.content.replace(/^[^\n]*\n?/, '').trim()
 
           // 如果第一段被清空，将空 paragraph 标记为隐藏（不能 splice，会破坏渲染器索引）
           if (!contentToken.content) {
@@ -64,7 +66,7 @@ export default function calloutPlugin(md, options = {}) {
           return `<div class="${className} ${className}-${type}">
   <div class="${className}-header"${contentToken.content ? '' : ' style="margin-bottom:0"'}>
     <span class="${className}-icon">${typeConfig.icon}</span>
-    <span class="${className}-title">${title || typeConfig.label}</span>
+    <span class="${className}-title">${md.utils.escapeHtml(title || typeConfig.label)}</span>
   </div>
   <div class="${className}-content">`
         }
