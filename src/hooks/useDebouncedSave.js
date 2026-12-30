@@ -48,8 +48,11 @@ export const useDebouncedSave = (saveCallback, delay = 2000, maxWait = Math.max(
   }, [stageDraft])
   
   // 取消待处理的保存
+  // 返回值用来在别处把这份内容存好之后清掉它的草稿，否则下次启动会恢复出一份过期副本。
   const cancelSave = useCallback(() => {
     if (pendingSaveRef.current) stageDraft()
+    const staged = draftRef.current
+    const written = draftWrite.current
     draftRef.current = null
     clearTimeout(deadlineRef.current)
     deadlineRef.current = null
@@ -58,6 +61,11 @@ export const useDebouncedSave = (saveCallback, delay = 2000, maxWait = Math.max(
       timeoutRef.current = null
     }
     pendingSaveRef.current = false
+    return async () => {
+      if (!staged || !window.electronAPI?.notes?.clearDraft) return
+      await written.catch(() => {})
+      await window.electronAPI.notes.clearDraft({ key: staged.key, revision: staged.revision })
+    }
   }, [stageDraft])
 
   // 串行执行保存，并且只在保存的是最新版本时清除 pending。
@@ -84,7 +92,7 @@ export const useDebouncedSave = (saveCallback, delay = 2000, maxWait = Math.max(
         }
       })
     activeSaveRef.current = savePromise
-    trackEditorSave(draftId.current, savePromise)
+    trackEditorSave(draftId.current, savePromise, draftRef.current?.noteId)
 
     try {
       await savePromise

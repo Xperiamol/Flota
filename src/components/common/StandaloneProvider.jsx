@@ -67,7 +67,13 @@ export const StandaloneProvider = ({ children, windowType, windowData }) => {
       if (source !== 'ai-undo' || useStandaloneStore.getState().selectedNoteId !== id) return
       useStandaloneStore.setState({ selectedNoteId: null, notes: [] })
     })
+    // 同步在主进程落盘，不逐条广播：独立窗口要自己重读，否则接着旧正文往下写
+    const offSync = window.electronAPI.sync?.onSyncComplete?.(() => {
+      const { selectedNoteId, loadNote } = useStandaloneStore.getState()
+      if (selectedNoteId) loadNote(selectedNoteId)
+    })
     return () => {
+      offSync?.()
       offDeleted?.()
       offAI?.()
       try {

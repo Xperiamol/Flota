@@ -504,10 +504,14 @@ class StorageAdapter {
    *
    * @param {string} syncId - sync_id
    * @param {boolean} [skipChangeLog=true] - 是否跳过变更日志
+   * @param {object} [expectedLocal] - 扫描时的本地版本；之后又改过就不删，留给下一轮重新判断
    * @returns {Promise<void>}
    */
-  async softDeleteNote(syncId, skipChangeLog = true) {
-    const existing = await this.getNoteById(syncId, true);
+  async softDeleteNote(syncId, skipChangeLog = true, expectedLocal = undefined) {
+    const existing = this.getNoteById(syncId, true);
+    if (expectedLocal !== undefined && !isDeepStrictEqual(existing, expectedLocal)) {
+      throw new Error(tr('下载期间本地笔记已修改，保留本地内容并在下次同步重新合并'));
+    }
     if (existing) {
       await this.noteDAO.softDelete(existing.db_id || existing.id, { skipChangeLog });
     }

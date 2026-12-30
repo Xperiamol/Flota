@@ -738,7 +738,7 @@ const useStore = create(
                                 }
                             } catch {}
 
-                            return { success: true, data: updatedNote }
+                            return { success: true, data: updatedNote, ...(result?.conflictCopy ? { conflictCopy: result.conflictCopy } : {}) }
                         }
                         return { success: false, error: result?.error || 'Failed to update note' }
                     } catch (error) {

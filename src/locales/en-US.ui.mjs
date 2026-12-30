@@ -781,6 +781,8 @@ export default {
   "上一篇笔记": "Previous note",
   "「{0}」的修改没保存上：{1}": "Changes to \"{0}\" weren't saved: {1}",
   "自动保存失败，请稍后重试": "Auto-save failed, try again later",
+  "切换视图时": "When switching views",
+  "这篇笔记在别处也改过，那一份另存为「{0}」": "This note was also changed elsewhere. That version was saved as “{0}”",
   "切换笔记时": "When switching notes",
   "检查窗口状态失败": "Couldn't check window state",
   "关闭编辑器时": "When closing the editor",

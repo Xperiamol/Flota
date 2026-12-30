@@ -107,6 +107,28 @@ class NoteService extends EventEmitter {
   }
 
   /**
+   * 编辑器不是从库里现在这一版改起的：两份里会丢掉的那一份另存成笔记。
+   * 默认留下库里的（编辑器正开着，以手上的为准）；keepMineAsCopy 时留下送来的这份。
+   */
+  keepOverwrittenVersion(id, incoming, baseContent, keepMineAsCopy) {
+    if (typeof baseContent !== 'string' || typeof incoming.content !== 'string') return null;
+    const current = this.noteDAO.findById(id);
+    const stored = current?.content || '';
+    if (!current || stored === baseContent || stored === incoming.content || isLockedNote(current)) return null;
+    const content = keepMineAsCopy ? incoming.content : stored;
+    if (!content.trim()) return null;
+    const copy = this.noteDAO.create({
+      title: `${current.title || tr('未命名笔记')} · ${tr('另一处的修改')}`,
+      content,
+      tags: current.tags,
+      category: current.category,
+      note_type: current.note_type,
+    });
+    this.emit('note-created', copy);
+    return { id: copy.id, title: copy.title };
+  }
+
+  /**
    * 更新笔记
    * @param {boolean} silent - 是否静默更新（不触发事件）
    */
@@ -147,6 +169,14 @@ class NoteService extends EventEmitter {
           return { success: false, error: tr('笔记已上锁或已更新，请重新打开') };
         }
       }
+      const { baseContent, keepMineAsCopy } = normalizedData;
+      delete normalizedData.baseContent;
+      delete normalizedData.keepMineAsCopy;
+      const conflictCopy = this.keepOverwrittenVersion(id, normalizedData, baseContent, keepMineAsCopy);
+      // 过期的重试：库里已经有更新的版本，只留下副本，不碰现在的正文
+      if (conflictCopy && keepMineAsCopy) {
+        return { success: true, data: this.noteDAO.findById(id), conflictCopy };
+      }
       // 清除自动保存定时器
       this.clearAutoSaveTimer(id);
       
@@ -164,7 +194,8 @@ class NoteService extends EventEmitter {
       }
       return {
         success: true,
-        data: note
+        data: note,
+        ...(conflictCopy ? { conflictCopy } : {})
       };
     } catch (error) {
       console.error('更新笔记失败:', error);

@@ -1010,6 +1010,7 @@ class SyncEngine extends EventEmitter {
           task.localEntry = localEntry;
         }
         if (oldExt) task.oldRemotePath = this.getRemotePath(fileId, oldExt);
+        if (operation === 'delete-local') task.expectedLocal = localData.localNotes[fileId];
         if (operation === 'download' && fileId !== 'global_todos' && fileId !== 'global_settings') {
           task.expectedLocal = localData.localNotes[fileId] || null;
           task.localEntry = localEntry;
@@ -1970,7 +1971,7 @@ class SyncEngine extends EventEmitter {
       this.log(`[Delete Local] 跳过 global_settings 删除`);
     } else {
       // 软删除笔记/画布
-      await this.storage.softDeleteNote(task.fileId, true);
+      await this.storage.softDeleteNote(task.fileId, true, task.expectedLocal);
       this.log(`[Delete Local] 已软删除本地笔记: ${task.fileId}`);
     }
   }

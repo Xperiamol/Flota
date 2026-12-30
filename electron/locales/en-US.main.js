@@ -260,6 +260,8 @@ module.exports = {
   '自定义搜索端点不能为空': 'Custom search endpoint cannot be empty',
   '联网搜索可用，返回 {0} 条结果，首条：{1}': 'Web search works: {0} result(s), top result: {1}',
   '无标题': 'Untitled',
+  '未命名笔记': 'Untitled note',
+  '另一处的修改': 'changes made elsewhere',
   '联网搜索请求成功，但未返回结果': 'Web search succeeded but returned no results',
   '搜索关键词为空': 'Search query is empty',
   '联网搜索未启用，请在设置中开启': 'Web search is disabled. Enable it in Settings',

@@ -3194,6 +3194,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
   // ── 对外暴露接口 ─────────────────────────────────────────────────────────────
   useImperativeHandle(ref, () => ({
     getEditor: () => editor,
+    flushInput: emitPendingMarkdown,
     flushUploads: async () => {
       while (pendingAssetUploads.current.size) await Promise.all([...pendingAssetUploads.current])
       if (assetUploadFailure.current) { const error = assetUploadFailure.current; assetUploadFailure.current = null; throw error }

@@ -80,7 +80,7 @@ export const useStandaloneStore = create((set, get) => ({
             note.id === updatedNote.id ? updatedNote : note
           )
         }))
-        return { success: true, data: updatedNote }
+        return { success: true, data: updatedNote, ...(result.conflictCopy ? { conflictCopy: result.conflictCopy } : {}) }
       }
       
       return { success: false, error: result?.error || tr('保存未返回已持久化的笔记，请重试') }

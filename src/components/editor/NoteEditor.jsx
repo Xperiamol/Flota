@@ -53,6 +53,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useStandaloneContext } from '../common/StandaloneProvider'
 import { dateLocale } from '../../utils/dateLocale'
 import { parseTags, formatTags } from '../../utils/tagUtils'
+import { createNoteBase, saveFromBase } from '../../utils/noteBase'
 import { notifyError, notifyInfo, notifySuccess, notifyWithAction, reportResult } from '../../utils/notify'
 import { createTodo } from '../../api/todoAPI'
 import { referenceLink } from '../../utils/todoReferences'
@@ -353,14 +354,26 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     return result
   }
 
+  // 当前正文是从库里哪一版改起的，每次载入换一个新对象：后台保存拿着旧对象，不会被新一轮编辑影响
+  const noteBaseRef = useRef(null)
+  const reportConflictCopy = (result) => {
+    if (result?.conflictCopy) notifyInfo(tr('这篇笔记在别处也改过，那一份另存为「{0}」', result.conflictCopy.title))
+    return result
+  }
+
   // 切换笔记 / 关闭编辑器时的后台保存：编辑缓冲区马上会被新笔记替换，
   // 所以失败时必须告诉用户，并提供用同一份内容重试的入口，否则修改会无声丢失。
-  const saveInBackground = (noteId, payload, reason) => {
-    const run = () => saveQueue.add(noteId, async () => ensureUpdateSucceeded(await updateNote(noteId, payload)))
+  const saveInBackground = (noteId, payload, reason, clearDraft) => {
+    const base = noteBaseRef.current
+    const run = (retry = false) => saveQueue.add(noteId, async () => {
+      // 重试的是当时的旧内容：之后又存过新版本的话，旧内容只进副本，不能倒盖回去
+      reportConflictCopy(ensureUpdateSucceeded(await saveFromBase(base, noteId, payload, updateNote, { keepMineAsCopy: retry })))
+      await clearDraft?.()
+    })
       .catch((error) => {
         console.error(`[NoteEditor] ${reason}保存失败:`, error)
         const title = payload.title || useStore.getState().notes.find((note) => String(note.id) === String(noteId))?.title || tr('上一篇笔记')
-        notifyWithAction(tr('「{0}」的修改没保存上：{1}', title, error?.message || tr('未知原因')), { label: tr('重试'), onClick: run }, 'error')
+        notifyWithAction(tr('「{0}」的修改没保存上：{1}', title, error?.message || tr('未知原因')), { label: tr('重试'), onClick: () => run(true) }, 'error')
       })
     run()
   }
@@ -393,6 +406,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     refreshActiveWysiwygSnapshot()
     const stateToSave = createSavePayload({ ...prevStateRef.current })
     if (stateToSave.note_type === 'whiteboard') delete stateToSave.content
+    const base = noteBaseRef.current
 
     // 使用保存队列避免并发冲突
     return saveQueue.add(noteId, async () => {
@@ -400,7 +414,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
 
       for (let attempt = 0; attempt < retries; attempt++) {
         try {
-          const result = ensureUpdateSucceeded(await updateNote(noteId, stateToSave))
+          const result = reportConflictCopy(ensureUpdateSucceeded(await saveFromBase(base, noteId, stateToSave, updateNote)))
           const persistedSavedAt = getSavedAtFromUpdateResult(result)
           setLastSaved(persistedSavedAt || currentNote?.updated_at || currentNote?.created_at || null)
           // 保存请求发出后用户可能继续输入。只有当前内容仍与本次快照一致时，
@@ -576,10 +590,10 @@ const NoteEditor = ({ onCollapseSidebar }) => {
         if (stateToSave.note_type === 'whiteboard') delete stateToSave.content
 
         // 先取消当前的防抖保存
-        cancelSave()
+        const clearDraft = cancelSave()
 
         // 使用保存队列立即保存，确保按顺序执行
-        saveInBackground(oldNoteId, stateToSave, tr('切换笔记时'))
+        saveInBackground(oldNoteId, stateToSave, tr('切换笔记时'), clearDraft)
       }
     }
 
@@ -595,16 +609,12 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     // 如果从笔记视图切换到其他视图，且有选中的笔记且有未保存的更改，立即保存
     if (prevView === 'notes' && currentView !== 'notes' && selectedNoteId && hasUnsavedChangesRef.current) {
       logger.log('[NoteEditor] 切换视图前保存笔记，从', prevView, '切换到', currentView)
-      cancelSave()
+      const clearDraft = cancelSave()
       const noteId = selectedNoteId
       refreshActiveWysiwygSnapshot()
       const stateToSave = createSavePayload({ ...prevStateRef.current })
       if (stateToSave.note_type === 'whiteboard') delete stateToSave.content
-      saveQueue.add(noteId, async () => {
-        ensureUpdateSucceeded(await updateNote(noteId, stateToSave))
-      }).catch(error => {
-        console.error('[NoteEditor] 切换视图时保存失败:', error)
-      })
+      saveInBackground(noteId, stateToSave, tr('切换视图时'), clearDraft)
     }
 
     // 更新前一个视图
@@ -670,6 +680,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       setHasUnsavedChanges(false)
       setShowSaveError(false)
 
+      noteBaseRef.current = createNoteBase(currentNote)
       // 保存新笔记的状态到 ref
       prevStateRef.current = {
         title: newTitle,
@@ -698,6 +709,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       setTags('')
       setLastSaved(null)
       setHasUnsavedChanges(false)
+      noteBaseRef.current = null
       prevStateRef.current = { title: '', content: '', tags: '' }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -718,6 +730,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     setHasUnsavedChanges(false)
     hasUnsavedChangesRef.current = false
     setShowSaveError(false)
+    noteBaseRef.current = createNoteBase(freshNote)
     prevStateRef.current = {
       title: nextTitle,
       content: nextContent,
@@ -736,6 +749,9 @@ const NoteEditor = ({ onCollapseSidebar }) => {
 
       const freshNote = useStore.getState().notes.find((note) => String(note.id) === String(activeId))
       if (!freshNote || (!noteIds.includes(String(activeId)) && !noteIds.includes(String(freshNote.sync_id)))) return
+      // AI 写完时用户还在打字：手上的内容留着，保存时 AI 那一版会另存成副本，两份都在
+      wysiwygEditorRef.current?.flushInput?.()
+      if (hasUnsavedChangesRef.current) return
       applyFreshNoteSnapshot(freshNote)
     }
     window.addEventListener('ai-notes-updated', handleAINoteUpdate)
@@ -750,6 +766,8 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   const storeNoteType = currentNote?.note_type
   useEffect(() => {
     if (!currentNote || hasUnsavedChangesRef.current) return
+    wysiwygEditorRef.current?.flushInput?.()
+    if (hasUnsavedChangesRef.current) return
     if (String(currentNote.id) !== String(selectedNoteIdRef.current)) return
     const local = prevStateRef.current
     // 画布由 WhiteboardEditor 自己管理内容
@@ -757,7 +775,10 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     const freshContent = storeContent || ''
     const freshTitle = storeTitle || ''
     const localContent = finalizeMarkdownForStorage(local.content || '')
-    if (freshContent === localContent && freshTitle === (local.title || '').trim()) return
+    if (freshContent === localContent && freshTitle === (local.title || '').trim()) {
+      if (noteBaseRef.current) Object.assign(noteBaseRef.current, { title: freshTitle.trim(), content: freshContent })
+      return
+    }
     applyFreshNoteSnapshot(currentNote)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeContent, storeTitle, storeNoteType, applyFreshNoteSnapshot])
@@ -1319,6 +1340,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
 
       logger.log('MD转画布: 数据库更新完成')
       if (String(selectedNoteIdRef.current) !== guard.noteId || guard.token !== conversionGuardRef.current) return
+      noteBaseRef.current = createNoteBase(updateResult.data)
 
       // 然后更新本地状态，触发 WhiteboardEditor 挂载
       setNoteType('whiteboard')
@@ -1373,6 +1395,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
 
       // 更新本地状态
       if (String(selectedNoteIdRef.current) !== guard.noteId || guard.token !== conversionGuardRef.current) return
+      noteBaseRef.current = createNoteBase(updateResult.data)
       setNoteType('whiteboard')
       setContent('')
       prevStateRef.current.noteType = 'whiteboard'
@@ -1419,10 +1442,11 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       if (await whiteboardGetContentFunc() !== whiteboardContent) throw new Error(tr('转换期间画布已修改，请重新发起转换'))
       assertConversionStillCurrent(guard)
       conversionEvent(true)
-      ensureUpdateSucceeded(await updateNote(selectedNoteId, {
+      const updateResult = ensureUpdateSucceeded(await updateNote(selectedNoteId, {
         ...guard.snapshot, content: finalMarkdown, note_type: 'markdown'
       }))
       if (String(selectedNoteIdRef.current) !== guard.noteId || guard.token !== conversionGuardRef.current) return
+      noteBaseRef.current = createNoteBase(updateResult.data)
       setNoteType('markdown')
       setContent(finalMarkdown)
       prevStateRef.current.noteType = 'markdown'
