@@ -113,11 +113,25 @@ export const SHORTCUT_CATEGORIES = {
   },
 };
 
+const browserPlatform = () => globalThis.navigator?.userAgentData?.platform || globalThis.navigator?.platform || '';
+export const isMacPlatform = (platform = browserPlatform()) => /mac/i.test(platform);
+
+const macModifierSymbols = {
+  cmdorctrl: '⌘', cmd: '⌘', command: '⌘', meta: '⌘',
+  ctrl: '⌃', control: '⌃', shift: '⇧', alt: '⌥', option: '⌥',
+};
+
 // 格式化快捷键显示
-export const formatShortcutDisplay = (shortcut) => {
+export const formatShortcutDisplay = (shortcut, platform, { nativeEditing = false } = {}) => {
   if (!shortcut) return '';
-  
-  // 在浏览器环境中统一使用Ctrl，避免使用process对象
+
+  if (isMacPlatform(platform)) {
+    return shortcut.split('+').map((part) => {
+      const key = part.trim();
+      const symbol = macModifierSymbols[key.toLowerCase()];
+      return nativeEditing && symbol === '⌃' ? '⌘' : symbol || key;
+    }).join(' + ');
+  }
   return shortcut
     .replace('CmdOrCtrl', 'Ctrl')
     .replace('Cmd', '⌘')

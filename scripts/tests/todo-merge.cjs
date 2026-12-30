@@ -74,8 +74,26 @@ test('setting recurring completion reads today even after advancing the due date
   assert.deepEqual(JSON.parse(todos.setTodoCompleted(row.id, false).completions), [])
 })
 
+test('priority totals count open main tasks and exclude subtasks in every quadrant', () => {
+  const before = dao.getPriorityStats()
+  for (const [quadrant, important, urgent] of [
+    ['urgent', 1, 1], ['important', 1, 0], ['normal', 0, 1], ['low', 0, 0],
+  ]) {
+    const priority = { is_important: important, is_urgent: urgent }
+    const parent = dao.create({ content: `Parent ${quadrant}`, ...priority })
+    dao.create({ content: `Child ${quadrant}`, parent_todo_id: parent.sync_id, ...priority })
+    const completed = dao.create({ content: `Completed ${quadrant}`, ...priority })
+    dao.update(completed.id, { is_completed: 1 })
+    const deleted = dao.create({ content: `Deleted ${quadrant}`, ...priority })
+    dao.softDelete(deleted.id)
+  }
+  assert.deepEqual(dao.getPriorityStats(), Object.fromEntries(
+    Object.entries(before).map(([quadrant, count]) => [quadrant, count + 1]),
+  ))
+})
+
 after(() => {
   process.on('exit', (code) => {
-    if (code === 0) console.log('RESULT 4 SQLite tests passed')
+    if (code === 0) console.log('RESULT 5 SQLite tests passed')
   })
 })

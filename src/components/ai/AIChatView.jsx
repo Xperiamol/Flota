@@ -30,6 +30,7 @@ import useAIChatSession from '../../hooks/useAIChatSession'
 import { notifyError, notifySuccess } from '../../utils/notify'
 import { isImeComposing } from '../../utils/imeUtils'
 import { useReleaseBlocker } from '../../utils/releaseGuard'
+import AIModelSetupHint from './AIModelSetupHint'
 import AssistantReply, { UserMessage, useAnimatedStartIndex } from './AssistantReply'
 
 // 多模态：粘贴 / 拖拽 图片
@@ -69,7 +70,6 @@ export default function AIChatView({ onTodoUpdated }) {
   const [input, setInput] = useState('')
   const [pendingImages, setPendingImages] = useState([]) // [{ id, dataUrl }]
   useReleaseBlocker(pendingImages.length > 0)
-  const [visionEnabled, setVisionEnabled] = useState(false)
   const [messageContextMenu, setMessageContextMenu] = useState(null)
   const [inputContextMenu, setInputContextMenu] = useState(null)
 
@@ -99,6 +99,9 @@ export default function AIChatView({ onTodoUpdated }) {
     displayMessages,
     executingActionIds,
     awaitingConfirm,
+    modelReady,
+    visionEnabled,
+    configureButtonRef,
     loading,
     draft,
     backgroundStreamingId: streamingConvId,
@@ -164,15 +167,6 @@ export default function AIChatView({ onTodoUpdated }) {
     if (noteId == null) return ''
     return notes.find((note) => String(note.id) === String(noteId))?.title || ''
   }, [backgroundStreamingConversation, notes])
-
-  // 读取 vision 开关
-  useEffect(() => {
-    let cancelled = false
-    window.electronAPI?.ai?.getConfig?.().then((r) => {
-      if (!cancelled && r?.success) setVisionEnabled(Boolean(r.data?.visionEnabled))
-    }).catch(() => {})
-    return () => { cancelled = true }
-  }, [])
 
   // 自动滚动到底部：仅当用户已经停留在接近底部（≤80px）时才自动跟随，
   // 否则尊重用户向上滚动的位置，不强行拽回。
@@ -253,18 +247,20 @@ export default function AIChatView({ onTodoUpdated }) {
   useEffect(() => {
     if (currentView !== 'ai' || !aiCommandRequest?.prompt) return
     const { prompt, autoSend } = aiCommandRequest
+    if (autoSend && modelReady === null) return
     if (loading) {
       setInput(prompt)
       return
     }
     aiClearCommandRequest?.()
     if (autoSend) {
+      if (!modelReady) setInput((current) => current || prompt)
       handleSend(prompt)
     } else {
       setInput(prompt)
       inputRef.current?.focus()
     }
-  }, [aiCommandRequest, aiClearCommandRequest, currentView, handleSend, loading])
+  }, [aiCommandRequest, aiClearCommandRequest, currentView, handleSend, loading, modelReady])
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !isImeComposing(e)) {
@@ -534,6 +530,7 @@ export default function AIChatView({ onTodoUpdated }) {
               ))}
             </Box>
           )}
+          <AIModelSetupHint modelReady={modelReady} buttonRef={configureButtonRef} />
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-end' }}>
           <TextField
             data-draft
@@ -625,8 +622,8 @@ export default function AIChatView({ onTodoUpdated }) {
         >{tr('清空输入')}</MenuItem>
         <MenuItem
           onClick={() => {
-            handleSend()
             closeInputContextMenu()
+            handleSend()
           }}
           disabled={!input.trim() || loading}
         >{tr('发送')}</MenuItem>

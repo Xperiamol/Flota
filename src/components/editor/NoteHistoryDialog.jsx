@@ -4,6 +4,7 @@ import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogCont
 import { HistoryOutlined } from '@mui/icons-material'
 import MarkdownPreview from './MarkdownPreview'
 import { editorScrollbarSx } from '../../styles/commonStyles'
+import { notifySuccess } from '../../utils/notify'
 
 export default function NoteHistoryDialog({ noteId, onClose, onRestored }) {
   const [versions, setVersions] = useState([])
@@ -13,6 +14,7 @@ export default function NoteHistoryDialog({ noteId, onClose, onRestored }) {
   const [revision, setRevision] = useState('')
   const [loading, setLoading] = useState(true)
   const [restoring, setRestoring] = useState(false)
+  const [enablingSnapshots, setEnablingSnapshots] = useState(false)
   const [error, setError] = useState('')
   const request = useRef(0)
   useEffect(() => {
@@ -37,6 +39,21 @@ export default function NoteHistoryDialog({ noteId, onClose, onRestored }) {
       setSnapshot(result.data)
     }).catch(e => { if (request.current === token) setError(e.message) })
   }, [noteId, selected])
+  const enableSnapshots = async () => {
+    setEnablingSnapshots(true)
+    setError('')
+    try {
+      const result = await window.electronAPI.settings.set('noteHistoryEnabled', true)
+      if (!result?.success) throw new Error(result?.error || tr('保存设置失败'))
+      setPolicy((current) => ({ ...current, enabled: true }))
+      window.dispatchEvent(new Event('flota:settings-updated'))
+      notifySuccess(tr('已开启自动快照'))
+    } catch (error) {
+      setError(error.message)
+    } finally {
+      setEnablingSnapshots(false)
+    }
+  }
   const restore = async () => {
     setRestoring(true); setError('')
     try {
@@ -53,7 +70,19 @@ export default function NoteHistoryDialog({ noteId, onClose, onRestored }) {
     <DialogContent sx={{ px: 0, pb: 0, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
       {error && <Alert severity="error" sx={{ mx: 3, my: 1 }}>{error}</Alert>}
       {loading ? <Box sx={{ p: 6, textAlign: 'center' }}><CircularProgress size={24} /></Box> : !versions.length ?
-        <Box sx={{ py: 8, textAlign: 'center', color: 'text.secondary' }}><HistoryOutlined sx={{ fontSize: 40, opacity: .4 }} /><Typography sx={{ mt: 1 }}>{tr('还没有历史版本')}</Typography><Typography variant="body2" sx={{ mt: .5 }}>{policy.enabled ? tr('修改前自动保存旧内容，{0} 秒内的连续编辑共用一份快照。', policy.intervalSeconds) : tr('自动快照已关闭，可在设置 → 编辑器中开启。')}</Typography></Box> :
+        <Box sx={{ py: 8, textAlign: 'center', color: 'text.secondary' }}>
+          <HistoryOutlined sx={{ fontSize: 40, opacity: .4 }} />
+          <Typography sx={{ mt: 1 }}>{tr('还没有历史版本')}</Typography>
+          {policy.enabled ? (
+            <Typography variant="body2" sx={{ mt: .5 }}>
+              {tr('修改前自动保存旧内容，{0} 秒内的连续编辑共用一份快照。', policy.intervalSeconds)}
+            </Typography>
+          ) : (
+            <Button size="small" disabled={enablingSnapshots} onClick={enableSnapshots} sx={{ mt: 1 }}>
+              {tr('开启自动快照')}
+            </Button>
+          )}
+        </Box> :
         <Box sx={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', flexDirection: { xs: 'column', sm: 'row' }, borderTop: 1, borderColor: 'divider', mt: 1 }}>
           <List sx={{ ...editorScrollbarSx, width: { xs: '100%', sm: 210 }, minHeight: 0, flexShrink: 0, overflow: 'auto', maxHeight: { xs: 140, sm: 'none' }, borderRight: { sm: 1 }, borderColor: 'divider', p: 1 }}>
             {versions.map(item => <ListItemButton key={item.id} selected={item.id === selected} onClick={() => setSelected(item.id)} disabled={restoring} sx={{ borderRadius: 2, mb: .5 }}>

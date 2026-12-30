@@ -7,7 +7,10 @@ const SortFilterButton = forwardRef(function SortFilterButton(
   ref
 ) {
   return (
-    <Tooltip title={tr('排序和筛选')}>
+    <Tooltip
+      title={filtersVisible ? '' : tr('排序和筛选')}
+      slotProps={{ transition: { timeout: filtersVisible ? 0 : undefined } }}
+    >
       <Badge
         ref={ref}
         color="primary"

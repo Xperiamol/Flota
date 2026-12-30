@@ -258,7 +258,8 @@ export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }) {
   const overdueItems = (items || []).filter((todo) => todo.overdue)
   const visibleToday = todayItems.slice(0, MAX_TODOS)
   const visibleOverdue = overdueItems.slice(0, Math.max(0, MAX_TODOS - visibleToday.length))
-  const more = (items?.length || 0) - visibleToday.length - visibleOverdue.length
+  const total = items?.length || 0
+  const more = total - visibleToday.length - visibleOverdue.length
 
   const renderRow = (todo) => {
     const checked = done.includes(todo.id)
@@ -282,7 +283,7 @@ export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }) {
   }
 
   return (
-    <HomeCard icon={Today} title={tr('今日待办')} meta={todayItems.length || null} onOpen={onOpen}>
+    <HomeCard icon={Today} title={tr('今日待办')} meta={total || null} onOpen={onOpen}>
       {items && !todayItems.length && <Typography sx={{ fontSize: 14, color: 'text.secondary', pb: 1 }}>{tr('今天没有待办')}</Typography>}
       <Box sx={{ mx: -1 }}>
         {visibleToday.map(renderRow)}

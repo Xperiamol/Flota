@@ -13,6 +13,10 @@ import widgetSDK from '../../electron/services/widgets/runtime/sdk.js?raw'
 import WidgetProbeHost, { collectProblems, probeWidget } from '../../src/components/widgets/WidgetProbeHost'
 import { exportToSvg } from '@excalidraw/excalidraw'
 import AICommandCenter from '../../src/components/ai/AICommandCenter'
+import AIChatView from '../../src/components/ai/AIChatView'
+import AssistantReply from '../../src/components/ai/AssistantReply'
+import NoteHistoryDialog from '../../src/components/editor/NoteHistoryDialog'
+import { TodayTodosCard } from '../../src/components/settings/homeCards'
 import MemoryUpdateNotice from '../../src/components/ai/MemoryUpdateNotice'
 import { replaceDataImagesInHtml } from '../../src/utils/dataUrlImage'
 import React, { createRef } from 'react'
@@ -467,6 +471,104 @@ window.runEditorTests = async () => {
       await waitFor(() => document.querySelector('#final-gallery svg'), 'final gallery')
     }
   })
+  await test('UI 审计：未配置模型时两个输入框都保留草稿并聚焦设置', async () => {
+    const previousAPI = window.electronAPI
+    const previousState = useStore.getState()
+    const opened = []
+    let sends = 0
+    window.electronAPI = {
+      ...previousAPI,
+      ai: {
+        getConfig: async () => ({ success: true, data: { enabled: false } }),
+        session: { send: async () => { sends += 1; return { success: true } } },
+      },
+      widgets: { openInMain: async (target) => { opened.push(target) } },
+    }
+    useStore.setState({ currentView: 'ai', notes: [], selectedNoteId: null, aiActiveConvId: null, aiConversations: [] })
+    try {
+      for (const [name, surface] of [
+        ['full page', <AIChatView />],
+        ['floating panel', <AICommandCenter open notesOverride={[]} selectedNoteIdOverride={null} onClose={() => {}} />],
+      ]) {
+        root.render(wrap(surface))
+        const findConfigure = () => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === '去配置')
+        await waitFor(findConfigure, 'AI setup hint')
+        assert(document.body.textContent.includes('还没有配置模型'), 'missing AI setup message')
+        const input = document.querySelector('textarea')
+        input.focus()
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, '保留这条草稿')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        await sleep(50)
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+        await waitFor(() => document.activeElement === findConfigure(), `${name} setup focus`)
+        await sleep(150)
+        assert(document.activeElement === findConfigure(), `${name} moved focus away from setup`)
+        equal(input.value, '保留这条草稿')
+        equal(useStore.getState().aiConversations.length, 0)
+        equal(sends, 0)
+        findConfigure().click()
+        root.render(wrap(<div />))
+        await sleep(50)
+      }
+      equal(opened, Array(2).fill({ view: 'settings', settingsTab: 3 }))
+    } finally {
+      root.render(wrap(<div />))
+      await sleep(50)
+      window.electronAPI = previousAPI
+      useStore.setState(previousState)
+    }
+  })
+  await test('UI 审计：AI 错误回复只显示重试', async () => {
+    root.render(wrap(<AssistantReply
+      msg={{ role: 'assistant', content: '测试错误', error: 'test' }}
+      last onRetry={() => {}} onSaveAsNote={() => {}} onAskFollowUp={() => {}}
+    />))
+    await waitFor(() => document.querySelector('.reply-actions button'), 'error reply actions')
+    equal([...document.querySelectorAll('.reply-actions button')].map(button => button.textContent.trim()), ['重试'])
+    root.render(wrap(<div />))
+  })
+  await test('UI 审计：今日待办总数包含逾期，剩余数扣除已展示项', async () => {
+    const previousAPI = window.electronAPI
+    const overdue = Array.from({ length: 7 }, (_, index) => ({ id: index, content: '逾期待办' }))
+    const today = Array.from({ length: 11 }, (_, index) => ({ id: index + 10, content: '今日待办' }))
+    window.electronAPI = {
+      ...previousAPI,
+      invoke: async (channel) => ({ success: true, data: channel === 'todo:getOverdue' ? overdue : today }),
+    }
+    try {
+      root.render(wrap(<TodayTodosCard onOpen={() => {}} />))
+      await waitFor(() => document.querySelector('.home-card-meta'), 'today todo count')
+      equal(document.querySelector('.home-card-meta').textContent, '18')
+      equal(document.querySelectorAll('input[type=checkbox]').length, 6)
+      assert(document.body.textContent.includes('还有 12 项'), 'wrong remaining task count')
+    } finally {
+      root.render(wrap(<div />))
+      await sleep(50)
+      window.electronAPI = previousAPI
+    }
+  })
+  await test('UI 审计：历史版本空状态可写入自动快照设置', async () => {
+    const previousAPI = window.electronAPI
+    const writes = []
+    window.electronAPI = {
+      ...previousAPI,
+      notes: { versions: async () => ({ success: true, data: { versions: [] } }) },
+      settings: { set: async (...args) => { writes.push(args); return { success: true } } },
+    }
+    try {
+      root.render(wrap(<NoteHistoryDialog noteId="empty-history" onClose={() => {}} />))
+      const findEnable = () => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === '开启自动快照')
+      await waitFor(findEnable, 'enable auto snapshots')
+      findEnable().click()
+      await waitFor(() => document.body.textContent.includes('已开启自动快照'), 'auto snapshots confirmation')
+      equal(writes, [['noteHistoryEnabled', true]])
+      assert(!findEnable(), 'auto snapshot control stayed visible after enabling')
+    } finally {
+      root.render(wrap(<div />))
+      await sleep(50)
+      window.electronAPI = previousAPI
+    }
+  })
   await test('画布反馈：已完成卡片的结果不再重复显示为气泡', async () => {
     const oldAPI = window.electronAPI, oldState = useStore.getState()
     const messages = [
@@ -512,7 +614,7 @@ window.runEditorTests = async () => {
     const oldState = useStore.getState()
     let sent
     window.electronAPI = { ...oldAPI, ai: {
-      getConfig: async () => ({ success: true, data: { visionEnabled: true } }),
+      getConfig: async () => ({ success: true, data: { enabled: true, apiKey: 'test-key', visionEnabled: true } }),
       // 发送走主进程会话（session.send），附件以多模态 content 发出
       session: {
         send: async payload => { sent = payload; return { success: true } },

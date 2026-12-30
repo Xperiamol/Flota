@@ -2,6 +2,7 @@ import { tr } from '../utils/tr.mjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import usePendingActionExecution from './usePendingActionExecution'
+import useAIModelConfiguration from './useAIModelConfiguration'
 import { buildContext } from '../utils/aiCore/contextBuilder'
 import { getAppSettingsSnapshot } from '../utils/aiCore/appSettings'
 import {
@@ -73,6 +74,7 @@ export default function useAIChatSession({
   onSendAccepted,
   onSendSettled,
 }) {
+  const { modelReady, visionEnabled, configureButtonRef, canSendWithModel } = useAIModelConfiguration()
   const conversation = useStore((state) => state.aiConversations.find((item) => item.id === conversationId) || null)
   const streams = useStore((state) => state.aiStreams)
   const savedMessages = conversation?.messages || EMPTY_MESSAGES
@@ -205,7 +207,7 @@ export default function useAIChatSession({
     const trimmed = String(text || '').trim()
     const messageContent = content ?? trimmed
     const hasContent = Array.isArray(messageContent) ? messageContent.length > 0 : Boolean(String(messageContent).trim())
-    if (!hasContent || loading) return false
+    if (!hasContent || loading || !canSendWithModel()) return false
 
     // 文字确认：只有纯文字才可能是「好的 / 确认」；最后一条回复里待确认的简单卡依次执行
     const confirmable = typeof messageContent === 'string' && isExplicitPendingActionConfirmation(trimmed)
@@ -226,7 +228,7 @@ export default function useAIChatSession({
     const meta = { title: defaultTitle, ...noteScope }
     await dispatch(id, trimmed, (options) => window.electronAPI.ai.session.send({ conversationId: id, meta, content: messageContent, text: trimmed, options }))
     return true
-  }, [defaultTitle, dispatch, ensureConversation, executeAction, loading, noteScope])
+  }, [canSendWithModel, defaultTitle, dispatch, ensureConversation, executeAction, loading, noteScope])
 
   /** 停止当前会话的生成（组装上下文阶段也能停，不会稍后偷偷发出请求） */
   const cancel = useCallback(() => {
@@ -247,16 +249,19 @@ export default function useAIChatSession({
   const retryLast = useCallback(() => {
     if (loading || !conversationId) return
     const lastUserIndex = messagesRef.current.map((message) => message.role).lastIndexOf('user')
-    if (lastUserIndex < 0) return
+    if (lastUserIndex < 0 || !canSendWithModel()) return
     const lastUser = messagesRef.current[lastUserIndex]
     setOutgoing({ id: conversationId, savedCount: messagesRef.current.length, messages: messagesRef.current.slice(0, lastUserIndex + 1) })
     dispatch(conversationId, messageText(lastUser.content), (options) => window.electronAPI.ai.session.retry({ conversationId, options }))
-  }, [conversationId, dispatch, loading])
+  }, [canSendWithModel, conversationId, dispatch, loading])
 
   /** 正在后台生成、但不是当前显示的会话（AI 页面用来提示「另一个对话仍在生成」） */
   const backgroundStreamingId = Object.keys(streams).find((id) => id !== conversationId) || null
 
   return {
+    modelReady,
+    visionEnabled,
+    configureButtonRef,
     messages,
     messagesRef,
     displayMessages,

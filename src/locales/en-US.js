@@ -609,7 +609,7 @@ const enUS = {
     usageInstructions: 'Usage Instructions',
     usageInstructionsList: [
       'Enable proxy and fill in proxy address',
-      'Click "Save Configuration" button',
+      'Changes are saved automatically',
       'Restart Flota to apply configuration',
       'Optional: Click "Test Proxy" to verify connection'
     ],

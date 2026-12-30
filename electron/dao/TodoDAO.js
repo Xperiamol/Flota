@@ -18,6 +18,8 @@ const OVERDUE_SQL = '((length(due_date) = 10 AND due_date < ?) OR (length(due_da
 // 某天到期；参数 [dayKey, dayStartUTC, dayEndUTC]
 const DUE_ON_DAY_SQL = '((length(due_date) = 10 AND due_date = ?) OR (length(due_date) > 10 AND due_date >= ? AND due_date <= ?))';
 
+const MAIN_TODO_WHERE = "is_deleted = 0 AND (parent_todo_id IS NULL OR parent_todo_id NOT LIKE '%-%-%-%-%')";
+
 class TodoDAO {
   constructor() {
     this.dbManager = getInstance();
@@ -693,22 +695,21 @@ class TodoDAO {
     const todayEnd = TimeZoneUtils.todayEndUTC();
     const today = new Date();
     const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const mainTodoWhere = "is_deleted = 0 AND (parent_todo_id IS NULL OR parent_todo_id NOT LIKE '%-%-%-%-%')";
     
-    const totalStmt = db.prepare(`SELECT COUNT(*) as count FROM todos WHERE ${mainTodoWhere}`);
-    const completedStmt = db.prepare(`SELECT COUNT(*) as count FROM todos WHERE ${mainTodoWhere} AND is_completed = 1`);
-    const pendingStmt = db.prepare(`SELECT COUNT(*) as count FROM todos WHERE ${mainTodoWhere} AND is_completed = 0`);
+    const totalStmt = db.prepare(`SELECT COUNT(*) as count FROM todos WHERE ${MAIN_TODO_WHERE}`);
+    const completedStmt = db.prepare(`SELECT COUNT(*) as count FROM todos WHERE ${MAIN_TODO_WHERE} AND is_completed = 1`);
+    const pendingStmt = db.prepare(`SELECT COUNT(*) as count FROM todos WHERE ${MAIN_TODO_WHERE} AND is_completed = 0`);
     const overdueStmt = db.prepare(`
       SELECT COUNT(*) as count FROM todos 
-      WHERE ${mainTodoWhere} AND is_completed = 0 AND ${OVERDUE_SQL}
+      WHERE ${MAIN_TODO_WHERE} AND is_completed = 0 AND ${OVERDUE_SQL}
     `);
     const dueTodayStmt = db.prepare(`
       SELECT COUNT(*) as count FROM todos 
-      WHERE ${mainTodoWhere} AND is_completed = 0 AND ${DUE_ON_DAY_SQL} AND NOT ${OVERDUE_SQL}
+      WHERE ${MAIN_TODO_WHERE} AND is_completed = 0 AND ${DUE_ON_DAY_SQL} AND NOT ${OVERDUE_SQL}
     `);
     const todayCompletedStmt = db.prepare(`
       SELECT COUNT(*) as count FROM todos
-      WHERE ${mainTodoWhere}
+      WHERE ${MAIN_TODO_WHERE}
         AND is_completed = 1
         AND completed_at IS NOT NULL
         AND datetime(completed_at) >= datetime(?)
@@ -716,7 +717,7 @@ class TodoDAO {
     `);
     const todayRecurringCompletedStmt = db.prepare(`
       SELECT COUNT(*) as count FROM todos
-      WHERE ${mainTodoWhere}
+      WHERE ${MAIN_TODO_WHERE}
         AND repeat_type IS NOT NULL
         AND repeat_type != 'none'
         AND completions LIKE ?
@@ -724,25 +725,25 @@ class TodoDAO {
     const deletedStmt = db.prepare('SELECT COUNT(*) as count FROM todos WHERE is_deleted = 1');
     
     // 获取专注时长统计
-    const totalFocusTimeStmt = db.prepare(`SELECT COALESCE(SUM(focus_time_seconds), 0) as total FROM todos WHERE ${mainTodoWhere}`);
+    const totalFocusTimeStmt = db.prepare(`SELECT COALESCE(SUM(focus_time_seconds), 0) as total FROM todos WHERE ${MAIN_TODO_WHERE}`);
     const todayFocusTimeStmt = db.prepare(`
       SELECT COALESCE(SUM(focus_time_seconds), 0) as total FROM todos 
-      WHERE ${mainTodoWhere} AND DATE(updated_at) = DATE(?)
+      WHERE ${MAIN_TODO_WHERE} AND DATE(updated_at) = DATE(?)
     `);
     const weekFocusTimeStmt = db.prepare(`
       SELECT COALESCE(SUM(focus_time_seconds), 0) as total FROM todos 
-      WHERE ${mainTodoWhere} AND updated_at >= datetime(?, '-6 days')
+      WHERE ${MAIN_TODO_WHERE} AND updated_at >= datetime(?, '-6 days')
     `);
     const monthFocusTimeStmt = db.prepare(`
       SELECT COALESCE(SUM(focus_time_seconds), 0) as total FROM todos 
-      WHERE ${mainTodoWhere} AND updated_at >= datetime(?, '-29 days')
+      WHERE ${MAIN_TODO_WHERE} AND updated_at >= datetime(?, '-29 days')
     `);
     
     // 获取按时完成率统计：completed_at <= due_date
     // 比较完整的时间戳，如果due_date只有日期则会是当天00:00:00
     const completedOnTimeStmt = db.prepare(`
       SELECT COUNT(*) as count FROM todos 
-      WHERE ${mainTodoWhere} AND is_completed = 1 
+      WHERE ${MAIN_TODO_WHERE} AND is_completed = 1
       AND due_date IS NOT NULL 
       AND completed_at IS NOT NULL 
       -- completed_at 是 CURRENT_TIMESTAMP（'YYYY-MM-DD HH:MM:SS'，UTC），due_date 是纯日期或 ISO 时间戳，
@@ -756,7 +757,7 @@ class TodoDAO {
     // 调试：获取有截止日期的已完成待办总数
     const completedWithDueDateStmt = db.prepare(`
       SELECT COUNT(*) as count FROM todos 
-      WHERE ${mainTodoWhere} AND is_completed = 1 AND due_date IS NOT NULL
+      WHERE ${MAIN_TODO_WHERE} AND is_completed = 1 AND due_date IS NOT NULL
     `);
     
     const completed = completedStmt.get().count;
@@ -798,10 +799,10 @@ class TodoDAO {
   getPriorityStats() {
     const db = this.getDB();
     
-    const urgentStmt = db.prepare('SELECT COUNT(*) as count FROM todos WHERE is_deleted = 0 AND is_important = 1 AND is_urgent = 1 AND is_completed = 0');
-    const importantStmt = db.prepare('SELECT COUNT(*) as count FROM todos WHERE is_deleted = 0 AND is_important = 1 AND is_urgent = 0 AND is_completed = 0');
-    const normalStmt = db.prepare('SELECT COUNT(*) as count FROM todos WHERE is_deleted = 0 AND is_important = 0 AND is_urgent = 1 AND is_completed = 0');
-    const lowStmt = db.prepare('SELECT COUNT(*) as count FROM todos WHERE is_deleted = 0 AND is_important = 0 AND is_urgent = 0 AND is_completed = 0');
+    const urgentStmt = db.prepare(`SELECT COUNT(*) as count FROM todos WHERE ${MAIN_TODO_WHERE} AND is_important = 1 AND is_urgent = 1 AND is_completed = 0`);
+    const importantStmt = db.prepare(`SELECT COUNT(*) as count FROM todos WHERE ${MAIN_TODO_WHERE} AND is_important = 1 AND is_urgent = 0 AND is_completed = 0`);
+    const normalStmt = db.prepare(`SELECT COUNT(*) as count FROM todos WHERE ${MAIN_TODO_WHERE} AND is_important = 0 AND is_urgent = 1 AND is_completed = 0`);
+    const lowStmt = db.prepare(`SELECT COUNT(*) as count FROM todos WHERE ${MAIN_TODO_WHERE} AND is_important = 0 AND is_urgent = 0 AND is_completed = 0`);
     
     return {
       urgent: urgentStmt.get().count,

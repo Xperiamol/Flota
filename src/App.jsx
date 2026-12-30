@@ -201,6 +201,9 @@ function App() {
     const store = useStore.getState()
     if (target.pluginStore) return store.openPluginStore?.({ type: 'plugin', tab: 'installed' })
     if (target.filterBy) store.setTodoNavigationRequest?.({ filterBy: target.filterBy, viewMode: 'focus', showCompleted: false })
+    if (target.view === 'settings' && Number.isInteger(target.settingsTab)) {
+      store.setSettingsTabValue(target.settingsTab)
+    }
     if (target.view) store.setCurrentView?.(target.view)
   }), [])
 
@@ -302,6 +305,11 @@ function App() {
     () => createAppTheme(resolvedTheme, primaryColor, { onWallpaper: backgroundPattern === 'custom' && Boolean(wallpaperPath) }),
     [resolvedTheme, primaryColor, backgroundPattern, wallpaperPath]
   )
+
+  const canShowNoteNavigator = currentView === 'notes' && Boolean(selectedNoteId)
+  useEffect(() => {
+    if (noteNavigatorOpen && !canShowNoteNavigator) setNoteNavigatorOpen(false)
+  }, [canShowNoteNavigator, noteNavigatorOpen, setNoteNavigatorOpen])
 
   // 只在大纲打开时订阅正文：订阅整个笔记列表的话，每次自动保存整个应用都要重新渲染
   const noteNavigatorContent = useStore((state) => state.noteNavigatorOpen
@@ -1594,7 +1602,7 @@ function App() {
         )}
 
         <NoteNavigator
-          open={noteNavigatorOpen}
+          open={noteNavigatorOpen && canShowNoteNavigator}
           onClose={() => setNoteNavigatorOpen(false)}
           portalContainer={aiCommandCenterPortalContainer}
           noteId={selectedNoteId}

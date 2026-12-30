@@ -7,6 +7,7 @@ import { notifyError } from '../../utils/notify'
 import { useState, useEffect } from 'react';
 import {
   Box,
+  Button,
   IconButton,
   Tooltip,
   CircularProgress,
@@ -246,6 +247,12 @@ const SyncStatusIndicator = () => {
     }
   };
 
+  const syncEnabled = Object.values(modules).some(m => m.enabled);
+  const handleOpenSyncSettings = () => {
+    setAnchorEl(null);
+    window.electronAPI.widgets.openInMain({ view: 'settings', settingsTab: 6 });
+  };
+
   const handleManualSync = async () => {
     try {
       // 立即设置同步中状态
@@ -414,14 +421,16 @@ const SyncStatusIndicator = () => {
         <Box sx={{ p: 2, minWidth: 320, maxHeight: '70vh', overflow: 'auto' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
             <Typography variant="h6">{t('cloudSync.syncStatus')}</Typography>
-            <IconButton
-              size="small"
-              onClick={handleManualSync}
-              disabled={!Object.values(modules).some(m => m.enabled) || Object.values(modules).some(m => m.syncing)}
-              title={t('cloudSync.syncNow')}
-            >
-              <SyncIcon />
-            </IconButton>
+            {syncEnabled && (
+              <IconButton
+                size="small"
+                onClick={handleManualSync}
+                disabled={Object.values(modules).some(m => m.syncing)}
+                title={t('cloudSync.syncNow')}
+              >
+                <SyncIcon />
+              </IconButton>
+            )}
           </Box>
 
           <List dense disablePadding>
@@ -485,12 +494,15 @@ const SyncStatusIndicator = () => {
             </>
           )}
 
-          {!Object.values(modules).some(m => m.enabled) && (
+          {!syncEnabled && (
             <Box sx={{ textAlign: 'center', py: 3 }}>
               <CloudOffIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1 }} />
               <Typography variant="body2" color="text.secondary">
                 {t('cloudSync.noModulesEnabled')}
               </Typography>
+              <Button size="small" onClick={handleOpenSyncSettings} sx={{ mt: 1 }}>
+                {tr('去设置云同步')}
+              </Button>
             </Box>
           )}
         </Box>

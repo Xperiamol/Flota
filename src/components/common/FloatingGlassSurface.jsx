@@ -1,11 +1,11 @@
 import { forwardRef } from 'react'
-import { Box, ClickAwayListener, Fade, Paper, Portal } from '@mui/material'
+import { Box, ClickAwayListener, Fade, Paper, Portal, useMediaQuery } from '@mui/material'
 import { glassSx } from '../../styles/materials'
 
 export const FLOATING_LAYER_Z_INDEX = {
-  contextMenu: 1500,
-  selectionPanel: 1560,
-  aiPanel: 1340
+  contextMenu: 1260,
+  selectionPanel: 1290,
+  aiPanel: 1200
 }
 
 // solid：与菜单 / 弹出框同一种材质；frosted：更透的浮窗材质（AI 小窗、筛选器等可拖动浮窗）
@@ -36,8 +36,9 @@ const FloatingGlassSurface = forwardRef(function FloatingGlassSurface({
   portalContainer,
   sx
 }, ref) {
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const paper = (
-    <Fade in={open} timeout={{ enter: 160, exit: 120 }} mountOnEnter unmountOnExit>
+    <Fade in={open} timeout={reduceMotion ? 0 : { enter: 160, exit: 120 }} mountOnEnter unmountOnExit>
       <Paper
         ref={ref}
         onDrop={onDrop}

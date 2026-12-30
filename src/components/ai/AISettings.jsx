@@ -28,6 +28,7 @@ import { settingsFieldGroupSx, settingsRowSx, settingsSectionSx, sectionTitleSx 
 import { AgentHero, CapabilityGrid } from './AIAgentShowcase';
 import { usePrefsStore } from '../../store/usePrefsStore';
 import { useHomeStore } from '../../store/useHomeStore';
+import { isAIModelReady } from '../../utils/aiCore/modelReadiness.mjs';
 
 const isEnabledSetting = (value) => value === true || value === 'true' || value === 1 || value === '1';
 
@@ -179,6 +180,7 @@ const AISettings = ({ showSnackbar }) => {
       if (!result?.success) {
         if (showSnackbar) showSnackbar(result.error || t('ai.saveFailed'), 'error');
       } else {
+        window.dispatchEvent(new Event('flota:settings-updated'));
         if (showSnackbar) showSnackbar(t('ai.configSaved'), 'success');
       }
     } catch (error) {
@@ -270,7 +272,7 @@ const AISettings = ({ showSnackbar }) => {
     return links[providerId] || null;
   };
 
-  const ready = Boolean(config.enabled && (config.apiKey || (config.provider === 'custom' && config.apiUrl)));
+  const ready = isAIModelReady(config);
   const scrollToModel = () => document.getElementById('ai-settings-model')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const disabledSx = { opacity: config.enabled ? 1 : 0.45, transition: 'opacity 160ms ease' };
 

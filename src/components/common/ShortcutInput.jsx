@@ -2,9 +2,9 @@ import { tr } from '../../utils/tr.mjs'
 import { useState, useEffect } from 'react';
 import { Box, ButtonBase, Typography, IconButton, Tooltip, alpha } from '@mui/material';
 import { Clear as ClearIcon, Refresh as ResetIcon } from './AppIcons';
-import { validateShortcut, formatShortcutDisplay } from '../../utils/shortcutUtils';
+import { validateShortcut, formatShortcutDisplay, isMacPlatform } from '../../utils/shortcutUtils';
 
-const ShortcutInput = ({ value = '', defaultValue = '', onChange, onValidationChange, disabled = false, label = tr('快捷键'), placeholder = tr('设置快捷键') }) => {
+const ShortcutInput = ({ value = '', defaultValue = '', onChange, onValidationChange, disabled = false, label = tr('快捷键'), nativeEditing = false, placeholder = tr('设置快捷键') }) => {
   const [recording, setRecording] = useState(false);
   const [currentKeys, setCurrentKeys] = useState([]);
   const [error, setError] = useState('');
@@ -33,7 +33,7 @@ const ShortcutInput = ({ value = '', defaultValue = '', onChange, onValidationCh
     const key = event.key === ' ' ? 'Space' : /^[a-z0-9]$/i.test(event.key) ? event.key.toUpperCase() : event.key;
     const mainKey = ['Control', 'Meta', 'Alt', 'Shift'].includes(key) ? '' : key;
     const keys = [...modifiers, ...(mainKey ? [mainKey] : [])];
-    setCurrentKeys(keys);
+    setCurrentKeys(isMacPlatform() && event.metaKey && !event.ctrlKey ? ['Cmd', ...keys.slice(1)] : keys);
     if (!mainKey || (!modifiers.length && mainKey !== 'Enter')) return;
     const next = keys.join('+');
     const result = validateShortcut(next);
@@ -42,14 +42,16 @@ const ShortcutInput = ({ value = '', defaultValue = '', onChange, onValidationCh
     stopRecording();
     event.currentTarget.blur();
   };
-  const keys = recording ? currentKeys : formatShortcutDisplay(value).split('+').map(key => key.trim()).filter(Boolean);
+  const displayValue = formatShortcutDisplay(value, undefined, { nativeEditing });
+  const displayedKeys = recording ? formatShortcutDisplay(currentKeys.join('+')) : displayValue;
+  const keys = displayedKeys.split('+').map(key => key.trim()).filter(Boolean);
 
   return <Box sx={{ minWidth: 0 }}>
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5 }}>
       <Tooltip title={disabled ? tr('由编辑器内置') : recording ? tr('Esc 取消') : tr('点击后按下新的快捷键')}>
         <Box component="span" sx={{ minWidth: 0 }}>
           <ButtonBase
-            aria-label={tr('{0}：{1}', label, value ? formatShortcutDisplay(value) : tr('未设置'))}
+            aria-label={tr('{0}：{1}', label, displayValue || tr('未设置'))}
             aria-pressed={recording}
             disabled={disabled}
             onClick={() => { setRecording(true); setCurrentKeys([]); setError(''); }}

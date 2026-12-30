@@ -65,7 +65,6 @@ const FilterPopover = ({
   totalSelected = 0,
   onClearAll,
   resultText,
-  maxHeight = 'min(480px, calc(100vh - 120px))',
   portalContainer,
   children
 }) => {
@@ -90,9 +89,11 @@ const FilterPopover = ({
 
   useLayoutEffect(() => {
     if (!open) return undefined;
-    const update = () => setLayout(computeLayout(anchorRef));
+    const update = () => {
+      setLayout(computeLayout(anchorRef));
+      setDragPosition((prev) => (prev ? clampPosition(prev.x, prev.y) : prev));
+    };
     update();
-    setDragPosition((prev) => (prev ? clampPosition(prev.x, prev.y) : prev));
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
   }, [open, anchorRef, clampPosition]);
@@ -134,7 +135,7 @@ const FilterPopover = ({
       clickAwayDisabled={dragging}
       position={position}
       width={current.width}
-      maxHeight={maxHeight}
+      maxHeight={`calc(100dvh - ${position.y + VIEWPORT_MARGIN}px)`}
       density="compact"
       portalContainer={portalContainer}
       material="frosted"
@@ -149,7 +150,7 @@ const FilterPopover = ({
         onMouseDown={handleDragStart}
         onDoubleClick={resetPosition}
         sx={{
-          display: 'flex', alignItems: 'center', gap: 1, pl: 1.75, pr: 0.75, pt: 0.875, pb: 0.25,
+          display: 'flex', flexShrink: 0, alignItems: 'center', gap: 1, pl: 1.75, pr: 0.75, pt: 0.875, pb: 0.25,
           cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none',
         }}
       >
@@ -191,7 +192,7 @@ const FilterPopover = ({
 
       {showFooter && (
         <Box sx={{
-          display: 'flex', alignItems: 'center', gap: 1, pl: 1.75, pr: 1, py: 0.75,
+          display: 'flex', flexShrink: 0, alignItems: 'center', gap: 1, pl: 1.75, pr: 1, py: 0.75,
           borderTop: 1, borderColor: 'divider',
         }}>
           <Typography sx={{ flex: 1, fontSize: 12, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>

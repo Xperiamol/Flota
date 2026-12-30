@@ -42,6 +42,7 @@ import { messageText } from '../../utils/aiCore/messageModel'
 import { WHITEBOARD_AI_EXAMPLES } from '../../utils/whiteboardAIPrompts'
 import PanelIconButton from '../common/PanelIconButton'
 import { glassSx } from '../../styles/materials'
+import AIModelSetupHint from './AIModelSetupHint'
 import AssistantReply, { UserMessage, useAnimatedStartIndex } from './AssistantReply'
 
 const PANEL_WIDTH = 400
@@ -152,17 +153,9 @@ const AICommandCenter = ({
   const [attachments, setAttachments] = useState([])
   const [attachmentLoading, setAttachmentLoading] = useState(false)
   const [attachmentError, setAttachmentError] = useState('')
-  const [visionEnabled, setVisionEnabled] = useState(false)
   const attachmentEpochRef = useRef(0)
   const attachmentReadingRef = useRef(false)
   const attachmentInputRef = useRef(null)
-  useEffect(() => {
-    let disposed = false
-    window.electronAPI?.ai?.getConfig?.().then(result => {
-      if (!disposed) setVisionEnabled(result?.data?.visionEnabled === true || result?.data?.visionEnabled === 'true')
-    }).catch(() => {})
-    return () => { disposed = true }
-  }, [open])
   const ingestAttachments = async (files) => {
     if (attachmentReadingRef.current) { setAttachmentError(tr('正在读取附件，请稍后再添加')); return }
     const epoch = attachmentEpochRef.current
@@ -294,6 +287,9 @@ const AICommandCenter = ({
     displayMessages,
     executingActionIds,
     awaitingConfirm,
+    modelReady,
+    visionEnabled,
+    configureButtonRef,
     loading,
     draft,
     activeTool,
@@ -335,7 +331,9 @@ const AICommandCenter = ({
   useEffect(() => {
     if (!open) return
     setPosition(prev => prev || restorePosition(getDefaultPosition(panelSize)))
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 120)
+    const timer = window.setTimeout(() => {
+      if (document.activeElement !== configureButtonRef.current) inputRef.current?.focus()
+    }, 120)
     return () => window.clearTimeout(timer)
   // 仅在打开时恢复一次；拖动缩放过程中不抢回输入框焦点。
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -439,18 +437,20 @@ const AICommandCenter = ({
   useEffect(() => {
     if (!open || !aiCommandRequest?.prompt) return
     const { prompt, autoSend } = aiCommandRequest
+    if (autoSend && modelReady === null) return
     if (loading) {
       setInput(prompt)
       return
     }
     aiClearCommandRequest?.()
     if (autoSend) {
+      if (!modelReady) setInput((current) => current || prompt)
       handleSend(prompt)
     } else {
       setInput(prompt)
       window.setTimeout(() => inputRef.current?.focus(), 30)
     }
-  }, [aiClearCommandRequest, aiCommandRequest, handleSend, loading, open])
+  }, [aiClearCommandRequest, aiCommandRequest, handleSend, loading, modelReady, open])
 
   const handleKeyDown = (event) => {
     // 输入法组字时的回车是确认候选词，不能当成发送
@@ -720,6 +720,7 @@ const AICommandCenter = ({
       </Box>
       {/* 输入区：一个圆角输入框，发送按钮放在框内右下角 */}
       <Box sx={{ px: 1.25, pt: 0.75, pb: 1.25 }}>
+      <AIModelSetupHint modelReady={modelReady} buttonRef={configureButtonRef} />
       <Box sx={(theme) => {
         const dark = theme.palette.mode === 'dark'
         return {

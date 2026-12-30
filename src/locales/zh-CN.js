@@ -609,7 +609,7 @@ const zhCN = {
     usageInstructions: '使用说明',
     usageInstructionsList: [
       '启用代理并填写代理地址',
-      '点击"保存配置"按钮',
+      '修改后自动保存',
       '重启 Flota 使配置生效',
       '可选：点击"测试代理"验证连接'
     ],

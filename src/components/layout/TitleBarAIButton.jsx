@@ -4,15 +4,16 @@ import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../../store/useStore'
 import FlotaAIIcon from '../common/FlotaAIIcon'
 import shortcutManager from '../../utils/ShortcutManager'
+import { formatShortcutDisplay, isMacPlatform } from '../../utils/shortcutUtils'
 
-export const formatShortcut = (key) => String(key || '')
-  .replace(/CmdOrCtrl/g, navigator.platform?.includes('Mac') ? '⌘' : 'Ctrl')
-  .replace(/\+/g, navigator.platform?.includes('Mac') ? '' : '+')
+export const formatShortcut = (key) => isMacPlatform()
+  ? formatShortcutDisplay(key).split(' + ').join('')
+  : String(key || '').replace(/CmdOrCtrl/g, 'Ctrl')
 
 /** 标题栏右上角、云同步旁的 AI 入口：任何页面一键打开 / 关闭 AI 小窗 */
 export default function TitleBarAIButton() {
   const { enabled, open, setOpen } = useStore(useShallow((state) => ({
-    enabled: state.aiCommandCenterEnabled,
+    enabled: state.aiCommandCenterEnabled && state.currentView !== 'ai',
     open: state.aiCommandCenterOpen,
     setOpen: state.setAiCommandCenterOpen,
   })))

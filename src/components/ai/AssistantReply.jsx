@@ -267,7 +267,6 @@ const AssistantReply = React.memo(function AssistantReply({
   const extraSources = sources.length > MAX_VISIBLE_SOURCES ? sources.slice(MAX_VISIBLE_SOURCES) : []
 
   const showContinue = Boolean(last && !isLive && looksUnfinished(msg) && onContinue)
-  const showRetryText = Boolean(last && !isLive && looksFailed(msg) && onRetry)
   const hasCopyableText = Boolean(textContent)
 
   const handleCopy = () => {
@@ -388,7 +387,17 @@ const AssistantReply = React.memo(function AssistantReply({
             '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
           }}
         >
-          {!isLive && (
+          {!isLive && (isError ? (
+            last && onRetry && (
+              <ButtonBase
+                onClick={onRetry}
+                disabled={loading}
+                sx={(theme) => ({ ...quietTextBtnSx(theme), ml: 0.25 })}
+              >
+                {tr('重试')}
+              </ButtonBase>
+            )
+          ) : (
             <>
               {hasCopyableText && (
                 <PanelIconButton
@@ -438,15 +447,6 @@ const AssistantReply = React.memo(function AssistantReply({
                   sx={(theme) => ({ ...quietTextBtnSx(theme), ml: 0.25 })}
                 >
                   {compact ? tr('继续') : tr('继续生成')}
-                </ButtonBase>
-              )}
-              {showRetryText && (
-                <ButtonBase
-                  onClick={onRetry}
-                  disabled={loading}
-                  sx={(theme) => ({ ...quietTextBtnSx(theme), ml: 0.25 })}
-                >
-                  {tr('重试')}
                 </ButtonBase>
               )}
               {visibleSources.length > 0 && (
@@ -512,10 +512,10 @@ const AssistantReply = React.memo(function AssistantReply({
                 </Box>
               )}
             </>
-          )}
+          ))}
         </Box>
 
-        {msg.memoryUpdates && (
+        {!isError && msg.memoryUpdates && (
           <MemoryUpdateNotice
             variant={compact ? 'pill' : 'chip'}
             updates={msg.memoryUpdates}

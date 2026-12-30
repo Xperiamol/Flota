@@ -75,7 +75,8 @@ import {
     SHORTCUT_CATEGORIES,
     getShortcutsByCategory,
     checkShortcutConflict,
-    resetShortcutsToDefault
+    resetShortcutsToDefault,
+    isMacPlatform
 } from '../../utils/shortcutUtils';
 import shortcutManager from '../../utils/ShortcutManager';
 import { useError } from '../common/ErrorProvider';
@@ -1161,11 +1162,7 @@ const Settings = () => {
         { value: 'neat', label: tr('规整') },
         { value: 'sketchy', label: tr('手绘') },
     ];
-    const isMacOS =
-        typeof navigator !== 'undefined' &&
-        String(navigator.userAgentData?.platform || Reflect.get(navigator, 'platform') || '')
-            .toLowerCase()
-            .includes('mac');
+    const isMacOS = isMacPlatform();
     const titleBarOptions = [
         { value: 'mac', label: t('settings.titleBarMac') },
         { value: 'windows', label: t('settings.titleBarWindows') },
@@ -1756,6 +1753,7 @@ const Settings = () => {
                                                         defaultValue={config.defaultKey}
                                                         onChange={(newKey) => handleShortcutChange(config.id, newKey)}
                                                         disabled={!!config.readOnly}
+                                                        nativeEditing={config.readOnly && ['basics', 'format'].includes(config.category)}
                                                         label={config.name}
                                                     />
 
