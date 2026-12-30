@@ -22,7 +22,9 @@ let server, browser, socket, profile
   let executable
   for (const candidate of candidates) { if (await fs.access(candidate).then(() => true, () => false)) { executable = candidate; break } }
   if (!executable) throw new Error(electronEngine ? 'Electron executable is unavailable' : 'Set CHROME_PATH to a local Chromium browser executable')
-  server = await createServer({ root, server: { host: '127.0.0.1', port: 0, strictPort: false }, optimizeDeps: { entries: ['scripts/tests/editor-regression.html'] }, logLevel: 'error' })
+  // 依赖缓存按工作树分开：多个工作树共用 node_modules 时，默认缓存会被别处改写，页面中途刷新、测试中断
+  const cacheDir = path.join(os.tmpdir(), `flota-editor-vite-${require('node:crypto').createHash('sha1').update(root).digest('hex').slice(0, 10)}`)
+  server = await createServer({ root, cacheDir, server: { host: '127.0.0.1', port: 0, strictPort: false }, optimizeDeps: { entries: ['scripts/tests/editor-regression.html'] }, logLevel: 'error' })
   await server.listen()
   const port = server.httpServer.address().port
   profile = await fs.mkdtemp(path.join(os.tmpdir(), 'flota-editor-test-'))
@@ -92,7 +94,16 @@ let server, browser, socket, profile
     await call('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
     await sleep(200)
   }
-  const noteResults = await evaluate('window.runEditorTests()').catch(async error => {
+  const runTests = () => evaluate('window.runEditorTests()')
+  const noteResults = await runTests().catch(async error => {
+    // 冷缓存时 vite 会在中途发现新依赖并刷新页面：等它就绪后从头完整跑一遍，只重来一次
+    if (!/navigated or closed/.test(error.message)) throw error
+    console.log('Page reloaded for new dependencies; running all tests again')
+    await sleep(1500)
+    await waitFor(() => evaluate('window.testReady && typeof window.runEditorTests === "function"').catch(() => false), 'dependency reload')
+    if (process.env.EDITOR_FILTER) await evaluate(`window.testFilter = ${JSON.stringify(process.env.EDITOR_FILTER)}`)
+    return runTests()
+  }).catch(async error => {
     const step = await evaluate('window.testStep').catch(() => 'unknown')
     throw new Error(`${error.message}; test step: ${step}`)
   })
