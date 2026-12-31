@@ -1,8 +1,6 @@
 services:
   flota:
-    build:
-      context: ..
-      dockerfile: server/Dockerfile
+    image: ghcr.io/xperiamol/flota:${FLOTA_VERSION:-latest}
     environment:
       FLOTA_PASSWORD: ${FLOTA_PASSWORD:?Set FLOTA_PASSWORD in server/.env}
       FLOTA_TRUST_PROXY: "1"

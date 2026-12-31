@@ -11,7 +11,7 @@ To use the light version on a computer, open `https://your-domain/?light`.
 
 ## What you need
 
-- A server that can run Docker Compose, x86 or ARM. Flota uses about 100 MB of memory while running. The image is built on the server during setup, which needs about 3 GB of available memory (RAM plus swap) and at least 10 GB of free disk space.
+- A server that can run Docker Compose, x86 or ARM. Flota uses about 100 MB of memory while running. The image takes about 900 MB on disk.
 - A domain pointed at that server, with ports 80 and 443 reachable.
 
 ## Set it up in five minutes
@@ -25,10 +25,10 @@ cp .env.example .env
 Edit `.env`: set `FLOTA_DOMAIN` and a `FLOTA_PASSWORD` with at least 10 characters. Then run:
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 ```
 
-The first build downloads dependencies and compiles the app, so it takes a while. When it finishes, open `https://your-domain` in a browser and enter the password you set.
+This downloads a prebuilt image. Once it is running, open `https://your-domain` in a browser and enter the password you set.
 
 For AI, enter your own model address and key in **Settings → AI**. Requests are sent from your server.
 
@@ -65,12 +65,21 @@ tar -czf flota-data-backup.tar.gz data
 docker compose start
 ```
 
-To update, pull the latest code from the repository, then rebuild and start:
+To update, download the new image from the `server` directory and restart:
 
 ```sh
-git pull
-cd server
-docker compose up -d --build
+docker compose pull
+docker compose up -d
+```
+
+To stay on a specific version, set `FLOTA_VERSION=<version>` in `.env`.
+
+## Build the image yourself
+
+Build on the server if downloads are slow or you have changed the code. This needs about 3 GB of available memory (RAM plus swap) and at least 10 GB of free disk space:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 ## Without Docker

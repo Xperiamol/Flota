@@ -180,7 +180,7 @@ Caddy is included and obtains HTTPS certificates automatically. Have a domain re
 git clone https://github.com/Xperiamol/Flota.git
 cd Flota/server
 cp .env.example .env   # fill in FLOTA_DOMAIN and FLOTA_PASSWORD
-docker compose up -d --build
+docker compose up -d
 ```
 
 It is built for personal use, with a single password to sign in. Locked notes are stored encrypted; other notes are plain text on the server. Long-term memory, custom widgets, the vault, plugins, desktop cards, and global shortcuts are currently desktop-only.

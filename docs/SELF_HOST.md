@@ -11,7 +11,7 @@
 
 ## 需要什么
 
-- 一台能运行 Docker Compose 的服务器，x86 和 ARM 都可以。运行时占用约 100 MB 内存；首次安装会在服务器上构建镜像，需要约 3 GB 可用内存（物理内存加 swap）和 10 GB 以上空闲磁盘。
+- 一台能运行 Docker Compose 的服务器，x86 和 ARM 都可以。运行时占用约 100 MB 内存；镜像展开后约 900 MB。
 - 一个已经指向这台服务器的域名，服务器的 80 和 443 端口可以访问。
 
 ## 五分钟装好
@@ -25,10 +25,10 @@ cp .env.example .env
 编辑 `.env`，填写 `FLOTA_DOMAIN` 和至少 10 个字符的 `FLOTA_PASSWORD`，然后运行：
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 ```
 
-第一次构建要下载依赖并编译，需要等一会儿。完成后在浏览器打开 `https://你的域名`，输入刚设置的密码。
+这会下载已经打包好的镜像。启动后在浏览器打开 `https://你的域名`，输入刚设置的密码。
 
 AI 在「设置 → AI」里填自己的模型地址和密钥，请求由你的服务器发出。
 
@@ -65,12 +65,21 @@ tar -czf flota-data-backup.tar.gz data
 docker compose start
 ```
 
-更新前在仓库目录拉取代码，再重新构建启动：
+更新时在 `server` 目录下载新镜像，再重新启动：
 
 ```sh
-git pull
-cd server
-docker compose up -d --build
+docker compose pull
+docker compose up -d
+```
+
+想固定在某个版本，在 `.env` 里写 `FLOTA_VERSION=版本号`。
+
+## 自己构建镜像
+
+镜像下载慢，或者改过代码时，可以在服务器上构建。需要约 3 GB 可用内存（物理内存加 swap）和 10 GB 以上空闲磁盘：
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 ## 不用 Docker

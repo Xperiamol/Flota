@@ -180,7 +180,7 @@ Flota 把这几件事自然地连在了一起：
 git clone https://github.com/Xperiamol/Flota.git
 cd Flota/server
 cp .env.example .env   # 填写 FLOTA_DOMAIN 和 FLOTA_PASSWORD
-docker compose up -d --build
+docker compose up -d
 ```
 
 适合个人使用，用一个密码登录。上锁的笔记加密存放，其余笔记在服务器上是明文。长期记忆、自定义组件、密码箱、插件、桌面小窗和全局快捷键目前只在桌面版提供。

@@ -1,6 +1,6 @@
 name: Web Docker image
 
-# 自部署网页版的镜像。推 v* 标签时发布版本号和 latest；手动触发时只发布 edge
+# 自部署网页版的镜像。推 v* 标签时发布版本号和 latest；手动触发时只更新 latest
 on:
   push:
     tags:
@@ -44,6 +44,21 @@ jobs:
       - name: Publish one tag for both architectures
         run: |
           echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          TAGS="-t $IMAGE:edge"
-          case "$GITHUB_REF" in refs/tags/v*) TAGS="-t $IMAGE:${GITHUB_REF_NAME#v} -t $IMAGE:latest" ;; esac
+          TAGS="-t $IMAGE:latest"
+          case "$GITHUB_REF" in refs/tags/v*) TAGS="$TAGS -t $IMAGE:${GITHUB_REF_NAME#v}" ;; esac
           docker buildx imagetools create $TAGS "$IMAGE:build-${{ github.run_id }}-amd64" "$IMAGE:build-${{ github.run_id }}-arm64"
+
+  # 按安装说明走一遍：下载镜像、启动、经 Caddy 的 HTTPS 打开
+  install:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install as documented
+        working-directory: server
+        run: |
+          printf 'FLOTA_DOMAIN=localhost\nFLOTA_PASSWORD=smoke test password\n' > .env
+          docker compose -f docker-compose.yml -f docker-compose.build.yml config -q
+          docker compose up -d
+          curl -kfsS --retry 30 --retry-delay 2 --retry-all-errors https://localhost/healthz
+          curl -kfsS -H 'X-Flota: 1' -d '{"password":"smoke test password"}' -o /dev/null -w '登录 %{http_code}\n' https://localhost/api/login

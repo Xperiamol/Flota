@@ -1,0 +1,7 @@
+# 自己构建镜像：docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  flota:
+    image: flota-local
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
