@@ -9,7 +9,7 @@ const load = async file => {
   const result = await build({ entryPoints: [file], bundle: true, write: false, format: 'esm', platform: 'node' })
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`)
 }
-const { renderComposer } = await load('src/utils/diagrams/composer/index.js')
+const { renderComposer } = await load('src/utils/diagrams/composer/index.ts')
 
 // Render a single primitive at a known width; returns elements and the node box.
 const render = (node, w = 600) => {

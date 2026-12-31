@@ -4,7 +4,7 @@ import test from 'node:test'
 import { withTr } from './with-tr.mjs'
 
 // 纯函数模块，直接按源码加载（与 pending-actions.test.mjs 一致，不引入测试框架）
-const source = await readFile(new URL('../../src/components/notes/timeline/timelineContent.js', import.meta.url), 'utf8')
+const source = await readFile(new URL('../../src/components/notes/timeline/timelineContent.ts', import.meta.url), 'utf8')
 const {
   splitEditableContent, joinEditableContent, parseTodoInput,
   buildMergedDayContent, buildMergedDayTitle, toTodoText, appendDraftText,

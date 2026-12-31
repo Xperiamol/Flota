@@ -9,8 +9,8 @@ const load = async file => {
   const result = await build({ entryPoints: [file], bundle: true, write: false, format: 'esm', platform: 'node' })
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`)
 }
-const { renderComposer } = await load('src/utils/diagrams/composer/index.js')
-const { wrapTextToWidth } = await load('src/utils/diagrams/shared.js')
+const { renderComposer } = await load('src/utils/diagrams/composer/index.ts')
+const { wrapTextToWidth } = await load('src/utils/diagrams/shared.ts')
 
 const rects = els => els.filter(e => e.type === 'rectangle')
 const widest = els => Math.max(...rects(els).map(r => r.x + r.width)) - Math.min(...rects(els).map(r => r.x))

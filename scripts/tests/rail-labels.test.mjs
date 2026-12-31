@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { railLabels } from '../../src/utils/railLabels.mjs'
+import { railLabels } from '../../src/utils/railLabels.ts'
 
 test('rail labels skip leading decoration and keep emoji and supplementary characters', () => {
   assert.deepEqual(railLabels([' …… +笔记', ' # 🚀发射', '𠮷野', ' 42']), ['笔', '🚀', '𠮷', '4'])

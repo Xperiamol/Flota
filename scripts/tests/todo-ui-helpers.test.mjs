@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { computeScrollFade, buildScrollFadeMask } from '../../src/hooks/useScrollFade.js'
-import { getPluginInitial, buildPluginTooltip, findDuplicatePluginIconIds } from '../../src/utils/sidebarPluginIcons.mjs'
-import { quadrantRowWeights } from '../../src/utils/todoDisplayUtils.js'
+import { computeScrollFade, buildScrollFadeMask } from '../../src/hooks/useScrollFade.ts'
+import { getPluginInitial, buildPluginTooltip, findDuplicatePluginIconIds } from '../../src/utils/sidebarPluginIcons.ts'
+import { quadrantRowWeights } from '../../src/utils/todoDisplayUtils.ts'
 
 test('computeScrollFade 与 buildScrollFadeMask 在首尾和中间状态输出正确渐隐', () => {
   assert.deepEqual(computeScrollFade(0, 300, 280), { top: false, bottom: false })

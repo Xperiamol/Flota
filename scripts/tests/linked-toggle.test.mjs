@@ -22,7 +22,7 @@ test('linked completion writes serially per ID and keeps only the latest queued 
   const { promise: blocked, resolve: release } = Promise.withResolvers()
   const calls = []
   const { setLinkedTodo } = await loadRenderer(
-    "export { setLinkedTodo } from './src/utils/linkedToggle.js'",
+    "export { setLinkedTodo } from './src/utils/linkedToggle.ts'",
     async (channel, id, target) => {
       assert.equal(channel, 'todo:setCompleted')
       calls.push([id, target])
@@ -48,7 +48,7 @@ test('linked completion writes serially per ID and keeps only the latest queued 
 
 test('a future recurring checkbox is checked and can be cleared if completed today', async () => {
   const { getTodayStr, toDateKey, getTodoCompletionState } = await loadRenderer(
-    "export * from './src/utils/todoDisplayUtils.js'",
+    "export * from './src/utils/todoDisplayUtils.ts'",
   )
   const tomorrow = new Date()
   tomorrow.setDate(tomorrow.getDate() + 1)
@@ -68,7 +68,7 @@ test('a failed optimistic child completion cannot complete its parent', async ()
   let busy = new Set()
   const errors = []
   const { toggleSubtask } = await loadRenderer(
-    "export { toggleSubtask } from './src/utils/toggleSubtask.js'",
+    "export { toggleSubtask } from './src/utils/toggleSubtask.ts'",
     async (channel, id) => {
       if (channel === 'todo:getSubtasks') {
         assert.equal(id, 'parent')
@@ -107,9 +107,9 @@ test('destroying a linked editor immediately writes its pending rename and track
   const todo = { id: 1, sync_id: 'todo', content: 'original' }
   const writes = []
   const { LinkedTaskItem, todoReferenceStore, flushEditorSaves } = await loadRenderer(`
-    export { LinkedTaskItem } from './src/components/editor/extensions/LinkedTaskItem.js'
-    export { todoReferenceStore } from './src/hooks/useTodoReferences.js'
-    export { flushEditorSaves } from './src/utils/editorSaveRegistry.js'
+    export { LinkedTaskItem } from './src/components/editor/extensions/LinkedTaskItem.ts'
+    export { todoReferenceStore } from './src/hooks/useTodoReferences.ts'
+    export { flushEditorSaves } from './src/utils/editorSaveRegistry.ts'
   `, async (channel, _id, patch) => {
     if (channel === 'todo:getAll') return [todo]
     assert.equal(channel, 'todo:update')

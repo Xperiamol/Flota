@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import test from 'node:test'
 
 // 渲染层是 Vite ESM、仓库默认 CommonJS；用原文件测试纯逻辑，无需引入测试框架。
-const source = await readFile(new URL('../../src/utils/aiCore/pendingActions.js', import.meta.url), 'utf8')
+const source = await readFile(new URL('../../src/utils/aiCore/pendingActions.ts', import.meta.url), 'utf8')
 const { getDisplayMessages, getLatestConfirmableActions, isExplicitPendingActionConfirmation, stripInternalActionAnnotations } =
   await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
 const require = createRequire(import.meta.url)

@@ -2,8 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { resolveContextPolicy } from '../../src/utils/aiCore/contextPolicy.js'
-import { applyLocation, getUiLocation, getVisibleNoteId, noteWindowLocation } from '../../src/utils/aiCore/uiLocation.js'
+import { resolveContextPolicy } from '../../src/utils/aiCore/contextPolicy.ts'
+import { applyLocation, getUiLocation, getVisibleNoteId, noteWindowLocation } from '../../src/utils/aiCore/uiLocation.ts'
 const require = createRequire(import.meta.url)
 const { buildContextSection } = require('../../electron/services/aichat/systemPrompt')
 const AIChatService = require('../../electron/services/aichat')

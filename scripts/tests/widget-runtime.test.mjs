@@ -84,7 +84,7 @@ test('商店组件的清单都合法，且注册表条目都能找到文件', ()
 })
 
 test('组件图标：SDK 文档、图标集与商店组件使用同一套名字', () => {
-  const iconsSource = fs.readFileSync(path.join(root, 'src/components/widgets/widgetIcons.jsx'), 'utf8')
+  const iconsSource = fs.readFileSync(path.join(root, 'src/components/widgets/widgetIcons.tsx'), 'utf8')
   const block = iconsSource.slice(iconsSource.indexOf('export const WIDGET_ICONS = {'), iconsSource.indexOf('}', iconsSource.indexOf('export const WIDGET_ICONS = {')))
   const names = [...block.matchAll(/^\s+(\w+):/gm)].map((match) => match[1])
   const docSource = fs.readFileSync(path.join(root, 'electron/services/widgets/sdkDoc.js'), 'utf8')

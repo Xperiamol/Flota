@@ -4,7 +4,7 @@ import vm from 'node:vm'
 import test from 'node:test'
 
 const handlersSource = readFileSync(new URL('../../electron/ipc/windowHandlers.js', import.meta.url), 'utf8')
-const hookSource = readFileSync(new URL('../../src/hooks/useFitWindowHeight.js', import.meta.url), 'utf8')
+const hookSource = readFileSync(new URL('../../src/hooks/useFitWindowHeight.ts', import.meta.url), 'utf8')
   .replace("import { useEffect } from 'react'", '')
   .replace('export default function', 'function')
 

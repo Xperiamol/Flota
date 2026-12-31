@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { INITIAL_STAR_PROMPT, STAR_SNOOZE_MS, answerStarPrompt, recordActiveDay, shouldAskForStar } from '../../src/utils/starPrompt.mjs'
+import { INITIAL_STAR_PROMPT, STAR_SNOOZE_MS, answerStarPrompt, recordActiveDay, shouldAskForStar } from '../../src/utils/starPrompt.ts'
 
 const used = days => Array.from({ length: days }, (_, i) => `2026-01-${i + 1}`).reduce(recordActiveDay, INITIAL_STAR_PROMPT)
 const now = 1_800_000_000_000

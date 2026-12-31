@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { selectionAfterRemoval } from '../../src/utils/noteSelection.js'
+import { selectionAfterRemoval } from '../../src/utils/noteSelection.ts'
 test('deletion chooses a surviving neighbor and preserves unrelated selection', () => {
   const notes = [1,2,3,4].map(id => ({id}))
   assert.equal(selectionAfterRemoval(notes, 2, [2]), 3)

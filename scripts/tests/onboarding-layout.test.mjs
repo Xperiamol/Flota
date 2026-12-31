@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { TOUR_LAYOUT, computeTourLayout } from '../../src/utils/onboardingLayout.js'
+import { TOUR_LAYOUT, computeTourLayout } from '../../src/utils/onboardingLayout.ts'
 
 const { margin } = TOUR_LAYOUT
 const sidebarButton = top => ({ left: 16, top, width: 36, height: 36 })

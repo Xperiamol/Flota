@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { eveningRequest, findingRequest, noteRequest, parseInsight } from '../../src/utils/proactiveAI.mjs'
+import { eveningRequest, findingRequest, noteRequest, parseInsight } from '../../src/utils/proactiveAI.ts'
 
 const now = new Date(2026, 11, 23, 20, 30)
 const note = (id, content, day = 23, title = '') => ({ id, sync_id: `n${id}`, content, title, created_at: new Date(2026, 11, day, 9).toISOString() })

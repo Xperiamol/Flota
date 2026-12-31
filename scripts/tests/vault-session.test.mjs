@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createVaultSession } from '../../src/utils/vaultSession.mjs'
-import { openVaultFile, generateRecoveryCode, spaceKey } from '../../src/utils/noteVault.mjs'
+import { createVaultSession } from '../../src/utils/vaultSession.ts'
+import { openVaultFile, generateRecoveryCode, spaceKey } from '../../src/utils/noteVault.ts'
 
 const memoryStorage = () => {
   const data = new Map()

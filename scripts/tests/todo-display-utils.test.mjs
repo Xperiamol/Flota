@@ -11,7 +11,7 @@ const {
   isFutureRecurringTodo,
   isTodoCompleted,
   shortDueLabel,
-} = await import('../../src/utils/todoDisplayUtils.js')
+} = await import('../../src/utils/todoDisplayUtils.ts')
 
 const withFakeNow = (isoString, fn) => async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(isoString) })
@@ -97,7 +97,7 @@ test('shortDueLabel: 英文界面同样成立', async (t) => {
     // 通过 esbuild 独立打包避免 Node ESM 缓存共享 zh-CN 版 tr.mjs
     const { build } = await import('esbuild')
     const out = await build({
-      entryPoints: ['src/utils/todoDisplayUtils.js'],
+      entryPoints: ['src/utils/todoDisplayUtils.ts'],
       bundle: true,
       write: false,
       format: 'esm',

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { withTr } from './with-tr.mjs'
 const load = async path => import(`data:text/javascript;base64,${Buffer.from(withTr(await readFile(new URL(path, import.meta.url), 'utf8'))).toString('base64')}`)
-const { readAIAttachment, buildAttachmentMessage } = await load('../../src/utils/aiAttachments.js')
-const { imageUploadName } = await load('../../src/utils/editorImageSource.js')
+const { readAIAttachment, buildAttachmentMessage } = await load('../../src/utils/aiAttachments.ts')
+const { imageUploadName } = await load('../../src/utils/editorImageSource.ts')
 
 test('图片按原格式编码，图片与文本可以一起发送', async () => {
   const image = await readAIAttachment(new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }), { visionEnabled: true })
@@ -32,7 +32,7 @@ test('粘贴图片文件名与真实 MIME 一致，不强制命名为 PNG', () =
   assert.match(imageUploadName({ type: '', name: '照片.GIF' }), /\.gif$/)
   assert.throws(() => imageUploadName({ type: 'image/heic' }), /无法识别/)
 })
-let dataSource = await readFile(new URL('../../src/utils/dataUrlImage.js', import.meta.url), 'utf8')
+let dataSource = await readFile(new URL('../../src/utils/dataUrlImage.ts', import.meta.url), 'utf8')
 dataSource = dataSource.replace("import { imageAPI } from '../api/imageAPI'", 'const imageAPI = {}')
 const { dataUrlToBuffer } = await import(`data:text/javascript;base64,${Buffer.from(withTr(dataSource)).toString('base64')}`)
 test('非 base64 的中文 SVG 使用 UTF-8 编码，保存后不损坏文字', () => {

@@ -5,7 +5,7 @@ import {
   canRequestReply, canShowDigest, canShowWeek, effectivePace, hintFeedback, recordHint,
   readHintState, setHintPace, undoHintPace, writeHintState,
   assistantMood, digestAt, partitionAssistantItems, readPrefs, readReplies, saveReply, shouldRequestReply, sourceKeyOf, weekAt, writePrefs,
-} from '../../src/utils/timelineAssistant.mjs'
+} from '../../src/utils/timelineAssistant.ts'
 
 const now = new Date(2026, 11, 24, 10)
 const digestTime = now.getTime()

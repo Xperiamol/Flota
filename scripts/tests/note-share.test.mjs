@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { plainText, redactPrivateLinks } from '../../src/utils/noteShare.mjs'
+import { plainText, redactPrivateLinks } from '../../src/utils/noteShare.ts'
 
 test('复制文字去掉 Markdown 记号，清单转成勾选框', () => {
   const source = '# 周会\n\n**重点**和*斜体*，见[链接](https://a.example)。\n\n- [x] 整理\n- [ ] 排期\n- 一项\n> 引用\n\n---\n![图](images/a.png)'

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { splitGraphemes, nextSmoothCount, DRAIN_DURATION_MS } from '../../src/utils/aiCore/smoothText.mjs'
-import rehypeCaret from '../../src/utils/aiCore/rehypeCaret.mjs'
-import { getRunningTool, groupCompletedTools } from '../../src/utils/aiCore/toolSummary.mjs'
+import { splitGraphemes, nextSmoothCount, DRAIN_DURATION_MS } from '../../src/utils/aiCore/smoothText.ts'
+import rehypeCaret from '../../src/utils/aiCore/rehypeCaret.ts'
+import { getRunningTool, groupCompletedTools } from '../../src/utils/aiCore/toolSummary.ts'
 
 test('splitGraphemes 按字素切分，不拆开代理对、ZWJ emoji 与组合字符', () => {
   assert.deepEqual(splitGraphemes(''), [])

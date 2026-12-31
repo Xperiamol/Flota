@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { detectTaskHint } from '../../src/utils/taskHint.mjs'
-import { extractFollowUps, followUpToTodo } from '../../src/utils/followUps.mjs'
+import { detectTaskHint } from '../../src/utils/taskHint.ts'
+import { extractFollowUps, followUpToTodo } from '../../src/utils/followUps.ts'
 
 // 2026-12-24 是周四
 const now = new Date(2026, 11, 24, 10, 0)

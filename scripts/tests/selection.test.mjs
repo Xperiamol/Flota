@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { range, retain, selectAll, toggle } from '../../src/utils/selection.mjs'
+import { range, retain, selectAll, toggle } from '../../src/utils/selection.ts'
 
 const order = [1, 2, 3, 4, 5]
 
@@ -31,9 +31,9 @@ test('retain 去掉不可见项，没变化时返回原集合', () => {
 
 test('多选的使用方只调用 hook 提供的方法（批量删除后曾调用不存在的 clearSelection 而崩溃）', () => {
   const read = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8')
-  const hook = read('hooks/useMultiSelect.js')
+  const hook = read('hooks/useMultiSelect.ts')
   const provided = hook.slice(hook.lastIndexOf('return {'))
-  for (const file of ['components/notes/NoteList.jsx', 'components/todos/TodoList.jsx']) {
+  for (const file of ['components/notes/NoteList.tsx', 'components/todos/TodoList.tsx']) {
     for (const [, name] of read(file).matchAll(/\b(?:multiSelect|ms)\.(\w+)/g)) {
       assert.match(provided, new RegExp(`\\b${name}\\b`), `${file}: ${name}`)
     }

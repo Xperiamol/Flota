@@ -9,9 +9,9 @@ const load = async file => {
   const result = await build({ entryPoints: [file], bundle: true, write: false, format: 'esm', platform: 'node' })
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`)
 }
-const { renderComposer } = await load('src/utils/diagrams/composer/index.js')
-const { applyScenePatch } = await load('src/utils/diagrams/editScene.js')
-const { createGenerationTask } = await load('src/utils/aiCore/generationTask.js')
+const { renderComposer } = await load('src/utils/diagrams/composer/index.ts')
+const { applyScenePatch } = await load('src/utils/diagrams/editScene.ts')
+const { createGenerationTask } = await load('src/utils/aiCore/generationTask.ts')
 
 test('Composer rejects invalid dimensions, node types and dangling connections', () => {
   for (const tree of [
@@ -95,7 +95,7 @@ test('moving a bound shape keeps attached text and arrow endpoint connected', ()
   assert.equal(text.y, 120)
 })
 
-const { normalizeDiagramColor, ensureReadableTextColor } = await load('src/utils/diagrams/shared.js')
+const { normalizeDiagramColor, ensureReadableTextColor } = await load('src/utils/diagrams/shared.ts')
 test('native colors normalize RGB and reject unsupported fills instead of silently rendering black', () => {
   assert.equal(normalizeDiagramColor('rgb(15, 23, 42)'), '#0f172a')
   assert.equal(normalizeDiagramColor('rgb(100% 100% 100%)'), '#ffffff')
@@ -120,7 +120,7 @@ test('contrast fallback stays readable even on intermediate luminance background
   }
 })
 
-const { prepareSceneStyle } = await load('src/utils/diagrams/sceneStyle.js')
+const { prepareSceneStyle } = await load('src/utils/diagrams/sceneStyle.ts')
 test('legacy gradients repair in both styles without moving geometry or recoloring valid scenes', () => {
   const scene = [
     { id: 'banner', type: 'rectangle', x: 3.5, y: 7.2, width: 300, height: 100, backgroundColor: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', roughness: 1 },

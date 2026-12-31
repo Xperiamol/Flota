@@ -5,8 +5,8 @@ import {
   truncateLabel,
   selectVisibleLabels,
 } from '../../plugins/examples/knowledge-graph/view/linkGraph.js'
-import { groupTagsForDisplay } from '../../src/utils/tagFilterUtils.mjs'
-import { buildTimelineBottomMask } from '../../src/hooks/useScrollFade.js'
+import { groupTagsForDisplay } from '../../src/utils/tagFilterUtils.ts'
+import { buildTimelineBottomMask } from '../../src/hooks/useScrollFade.ts'
 
 test('知识图谱标签宽度：中文按 1、英文按 0.5 计算，超过 16 截断加省略号', () => {
   assert.equal(displayWidth('笔记'), 2)

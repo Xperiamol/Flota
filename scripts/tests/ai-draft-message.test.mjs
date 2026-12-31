@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { withDraft, isDraftMessage } from '../../src/utils/aiCore/draftMessage.mjs'
+import { withDraft, isDraftMessage } from '../../src/utils/aiCore/draftMessage.ts'
 
 test('没有草稿：未在生成时原样返回历史消息', () => {
   const history = [

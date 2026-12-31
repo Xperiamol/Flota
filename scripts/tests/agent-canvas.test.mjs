@@ -14,7 +14,7 @@ const stubs = { name: 'stubs', setup(b) {
     export const createSvgAsset = (src, o = {}) => { if (!/<svg[\\s\\S]*<\\/svg>\\s*$/.test(src)) throw new Error('SVG 标签未闭合'); return { elements: [{ id: 'img', type: 'image', x: 0, y: 0, width: 200, height: 100, fileId: 'f1', customData: { kind: 'svg-image', svgSource: src } }], files: { f1: { id: 'f1' } } } }
     export const createSvgDataURL = () => ''` }))
 } }
-const out = await build({ entryPoints: ['src/utils/diagrams/agentCanvas.js'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent', plugins: [stubs], external: ['@excalidraw/excalidraw'] })
+const out = await build({ entryPoints: ['src/utils/diagrams/agentCanvas.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent', plugins: [stubs], external: ['@excalidraw/excalidraw'] })
 const { readCanvasSpec, renderCanvasSpec, summarizeRendered } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`)
 
 const tree = { title: '月报', layout: { type: 'stack.v', gap: 24 }, children: [{ type: 'stat', props: { value: '6', unit: '本', label: '读完' } }, { type: 'chart', props: { kind: 'bar', data: [{ label: '7月', value: 3 }, { label: '8月', value: 5 }] } }] }

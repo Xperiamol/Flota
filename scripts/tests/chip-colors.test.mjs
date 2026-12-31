@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { getContrastRatio } from '@mui/system/colorManipulator'
-import { chipColors, DARK_CHIP_BACKGROUND } from '../../src/utils/chipColors.mjs'
+import { chipColors, DARK_CHIP_BACKGROUND } from '../../src/utils/chipColors.ts'
 
 const read = (file) => readFileSync(new URL(`../../src/${file}`, import.meta.url), 'utf8')
 const hex = (text) => [...text.matchAll(/color: '(#[0-9a-f]{6})'/gi)].map((m) => m[1])
 const presets = [
-  ...hex(read('components/settings/Settings.jsx').split('const themeColorPresets = [')[1].split('];')[0]),
-  ...hex(read('utils/priorityUtils.js')),
+  ...hex(read('components/settings/Settings.tsx').split('const themeColorPresets = [')[1].split('];')[0]),
+  ...hex(read('utils/priorityUtils.ts')),
   '#9c27b0', // 待办行里的标签
   // 标签名算出来的颜色：色相一圈，取饱和度和亮度范围的两端
   ...Array.from({ length: 36 }, (_, i) => [`hsl(${i * 10}, 60%, 45%)`, `hsl(${i * 10}, 80%, 54%)`]).flat(),

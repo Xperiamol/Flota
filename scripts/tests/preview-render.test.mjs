@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseHTML } from 'linkedom'
-import { createMarkdownRenderer } from '../../src/markdown/index.js'
-import { sanitizeMarkdownHtml } from '../../src/markdown/sanitizeHtml.js'
+import { createMarkdownRenderer } from '../../src/markdown/index.ts'
+import { sanitizeMarkdownHtml } from '../../src/markdown/sanitizeHtml.ts'
 import {
   cacheHighlight, deferPreviewMath, fillPreviewMath, isReplacedContent, patchPreviewBlocks, previewRenderDelay, transferPreviewBlock,
-} from '../../src/utils/previewRender.mjs'
-import { detailPopoverModifiers, placeDetailPopover } from '../../src/utils/detailPopoverPlacement.mjs'
-import { linkScroll, mapScrollTop } from '../../src/utils/previewScrollSync.mjs'
+} from '../../src/utils/previewRender.ts'
+import { detailPopoverModifiers, placeDetailPopover } from '../../src/utils/detailPopoverPlacement.ts'
+import { linkScroll, mapScrollTop } from '../../src/utils/previewScrollSync.ts'
 
 const { document } = parseHTML('<!doctype html><html><body></body></html>')
 globalThis.document = document

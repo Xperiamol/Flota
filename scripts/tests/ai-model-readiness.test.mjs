@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isAIModelReady } from '../../src/utils/aiCore/modelReadiness.mjs'
+import { isAIModelReady } from '../../src/utils/aiCore/modelReadiness.ts'
 
 test('chat and settings require AI to be enabled and credentials to be configured', () => {
   assert.equal(isAIModelReady(), false)

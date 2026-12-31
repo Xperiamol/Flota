@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shouldSkipReload } from '../../src/store/notesFreshness.mjs'
+import { shouldSkipReload } from '../../src/store/notesFreshness.ts'
 
 const matching = {
   ifChanged: true,

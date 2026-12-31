@@ -1,0 +1,307 @@
+import { tr } from '../../utils/tr.ts'
+import React, { useState, useEffect } from 'react';
+import {
+    Box,
+    Typography,
+    Button,
+    Alert,
+    LinearProgress,
+    Chip,
+    Dialog,
+    DialogTitle,
+    DialogContent,
+    DialogContentText,
+    DialogActions
+} from '@mui/material';
+import {
+    Download as DownloadIcon,
+    CheckCircle as CheckCircleIcon,
+    Delete as DeleteIcon,
+    Info as InfoIcon,
+    Storage as StorageIcon,
+    Code as CodeIcon,
+    ContentCopy as CopyIcon
+} from '../common/AppIcons';
+import mcpAPI from '../../api/mcpAPI';
+import McpHttpSection from './McpHttpSection';
+import { settingsFieldGroupSx, settingsSectionSx, sectionTitleSx } from '../../styles/commonStyles';
+
+export default function MCPSettings({ enabled, onEnabledChange }) {
+    const [installed, setInstalled] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [installing, setInstalling] = useState(false);
+    const [progress, setProgress] = useState(0);
+    const [installInfo, setInstallInfo] = useState(null);
+    const [statusMessage, setStatusMessage] = useState('');
+    const [copySuccess, setCopySuccess] = useState(false);
+    const [uninstallDialog, setUninstallDialog] = useState(false);
+    const [errorDialog, setErrorDialog] = useState({ open: false, message: '' });
+    const [downloadConfirmDialog, setDownloadConfirmDialog] = useState(false);
+
+    // 生成 Claude Desktop 配置 JSON
+    const generateClaudeConfig = () => {
+        if (!installInfo?.path) return null;
+
+        // JSON.stringify 会自动转义反斜杠，所以这里直接使用原始路径
+        const launcherPath = `${installInfo.path}\\mcp-server-launcher.js`;
+
+        return {
+            mcpServers: {
+                Flota: {
+                    command: 'node',
+                    args: [launcherPath]
+                }
+            }
+        };
+    };
+
+    // 复制配置到剪贴板
+    const handleCopyConfig = async () => {
+        const config = generateClaudeConfig();
+        if (!config) return;
+
+        try {
+            const jsonText = JSON.stringify(config, null, 2);
+            await navigator.clipboard.writeText(jsonText);
+            setCopySuccess(true);
+            setTimeout(() => setCopySuccess(false), 2000);
+        } catch (error) {
+            console.error('复制失败:', error);
+            setErrorDialog({ open: true, message: tr('复制失败，请手动复制') });
+        }
+    };
+
+    // 检查安装状态
+    const checkInstallStatus = async () => {
+        setLoading(true);
+        try {
+            const result = await mcpAPI.checkMCPInstalled();
+            if (result.success) {
+                setInstalled(result.data);
+                if (result.data) {
+                    const infoResult = await mcpAPI.getMCPInstallInfo();
+                    if (infoResult.success) {
+                        setInstallInfo(infoResult.data);
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('检查 MCP 安装状态失败:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        checkInstallStatus();
+    }, []);
+
+    // 显示下载确认对话框
+    const handleInstallClick = () => {
+        setDownloadConfirmDialog(true);
+    };
+
+    // 确认下载并开始安装
+    const confirmInstall = async () => {
+        setDownloadConfirmDialog(false);
+        await handleInstall();
+    };
+
+    // 处理安装
+    const handleInstall = async () => {
+        setInstalling(true);
+        setProgress(0);
+        setStatusMessage(tr('正在连接服务器...'));
+
+        try {
+            // 监听进度事件
+            const removeProgressListener = window.electronAPI.mcp.onProgress?.((data) => {
+                setProgress(data.percent || 0);
+                if (data.status === 'downloading') {
+                    setStatusMessage(tr('下载中... {0}%', data.percent));
+                } else if (data.status === 'extracting') {
+                    setStatusMessage(tr('正在解压...'));
+                } else if (data.status === 'retrying') {
+                    setStatusMessage(tr('下载失败，正在重试...'));
+                }
+            });
+
+            const result = await mcpAPI.installMCPServer();
+
+            if (removeProgressListener) removeProgressListener();
+
+            if (result.success) {
+                setStatusMessage(tr('安装成功！'));
+                await checkInstallStatus();
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error) {
+            console.error('安装 MCP Server 失败:', error);
+            setStatusMessage(tr('安装失败: {0}', error.message));
+            setErrorDialog({ open: true, message: tr('安装失败: {0}\n\n请检查网络连接或稍后重试。', error.message) });
+        } finally {
+            setInstalling(false);
+            setProgress(0);
+            setTimeout(() => setStatusMessage(''), 3000);
+        }
+    };
+
+    // 处理卸载
+    const handleUninstall = async () => {
+        setUninstallDialog(true);
+    };
+
+    const confirmUninstall = async () => {
+        setUninstallDialog(false);
+        setLoading(true);
+        try {
+            const result = await mcpAPI.uninstallMCPServer();
+            if (result.success) {
+                setInstalled(false);
+                setInstallInfo(null);
+                if (enabled) {
+                    onEnabledChange(false);
+                }
+            }
+        } catch (error) {
+            console.error('卸载 MCP Server 失败:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (loading && !installing) {
+        return <LinearProgress />;
+    }
+
+    return (
+        <Box>
+            <Box sx={settingsSectionSx}>
+                <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                        <CodeIcon color="primary" fontSize="large" />
+                        <Box sx={{ flex: 1 }}>
+                            <Typography variant="h6" sx={sectionTitleSx}>{tr('MCP 服务器')}</Typography>
+
+                        </Box>
+                        <Chip
+                            icon={installed ? <CheckCircleIcon /> : <InfoIcon />}
+                            label={installed ? tr('已安装') : tr('未安装')}
+                            color={installed ? 'success' : 'default'}
+                            size="small"
+                        />
+                    </Box>
+
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        {!installed ? (
+                            <Button variant="contained" startIcon={<DownloadIcon />} onClick={handleInstallClick} disabled={installing}>
+                                {installing ? tr('安装中...') : tr('下载并安装 (~104MB)')}
+                            </Button>
+                        ) : (
+                            <Button variant="outlined" color="error" startIcon={<DeleteIcon />} onClick={handleUninstall} disabled={loading}>{tr('卸载')}</Button>
+                        )}
+                    </Box>
+                </Box>
+
+                {installed && installInfo && (
+                    <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
+                        <Typography variant="caption" display="block" gutterBottom>
+                            <StorageIcon fontSize="small" sx={{ verticalAlign: 'middle', mr: 0.5 }} />
+                            <strong>{tr('版本:')}</strong> {installInfo.version}
+                        </Typography>
+                        <Typography variant="caption" display="block" gutterBottom>
+                            <strong>{tr('大小:')}</strong> {installInfo.size}
+                        </Typography>
+                        <Typography variant="caption" display="block" sx={{ wordBreak: 'break-all' }}>
+                            <strong>{tr('路径:')}</strong> {installInfo.path}
+                        </Typography>
+                    </Box>
+                )}
+
+                {installing && (
+                    <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
+                        <Typography variant="body2" gutterBottom>
+                            {statusMessage || tr('正在下载并安装... {0}%', progress)}
+                        </Typography>
+                        <LinearProgress variant="determinate" value={progress} />
+                        <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>{tr('下载 78MB，请保持网络连接稳定')}</Typography>
+                    </Box>
+                )}
+            </Box>
+
+            {/* 使用说明 */}
+            {installed && (
+                <Alert severity="info" sx={{ mb: 2 }}>
+                    <Box sx={{ mb: 1 }}>
+                        <Typography variant="body2" gutterBottom sx={{ fontWeight: 600 }}>{tr('配置 Claude Desktop:')}</Typography>
+                        <Button
+                            fullWidth
+                            size="small"
+                            variant="contained"
+                            startIcon={copySuccess ? <CheckCircleIcon /> : <CopyIcon />}
+                            onClick={handleCopyConfig}
+                            disabled={!installInfo}
+                            color={copySuccess ? 'success' : 'primary'}
+                            sx={{ mt: 1 }}
+                        >
+                            {copySuccess ? tr('已复制') : tr('复制配置')}
+                        </Button>
+                    </Box>
+                    <Typography variant="caption" component="div" sx={{ mt: 1, color: 'text.secondary' }}>{tr('1. 点击上方按钮复制配置 JSON')}<br />{tr('2. 打开 Claude Desktop 配置文件')}<br />
+                        &nbsp;&nbsp;&nbsp;• Windows: <code>%APPDATA%\Claude\claude_desktop_config.json</code><br />
+                        &nbsp;&nbsp;&nbsp;• macOS: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code><br />{tr('3. 将复制的配置粘贴到')}{' '}<code>mcpServers</code>{' '}{tr('对象中')}<br />{tr('4. 保存文件并重启 Claude Desktop')}</Typography>
+
+                    {installInfo && (
+                        <Box sx={(theme) => ({ mt: 2, p: 1.5, bgcolor: theme.custom?.surface?.inset, borderRadius: 2, border: '1px solid', borderColor: 'divider' })}>
+                            <Typography variant="caption" component="div" sx={{ fontFamily: 'monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                                {JSON.stringify(generateClaudeConfig(), null, 2)}
+                            </Typography>
+                        </Box>
+                    )}
+                </Alert>
+            )}
+
+            {/* 卸载确认对话框 */}
+            <Dialog open={uninstallDialog} onClose={() => setUninstallDialog(false)} maxWidth="xs" fullWidth>
+                <DialogTitle>{tr('确认卸载')}</DialogTitle>
+                <DialogContent>
+                    <DialogContentText>{tr('确定要卸载 MCP Server？卸载后需要重新下载才能使用。')}</DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setUninstallDialog(false)}>{tr('取消')}</Button>
+                    <Button onClick={confirmUninstall} color="error" variant="contained">{tr('确认卸载')}</Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* 下载确认对话框 */}
+            <Dialog open={downloadConfirmDialog} onClose={() => setDownloadConfirmDialog(false)} maxWidth="xs" fullWidth>
+                <DialogTitle>{tr('MCP Server 未安装')}</DialogTitle>
+                <DialogContent>
+                    <DialogContentText>{tr('首次使用 MCP 功能需要下载组件')}</DialogContentText>
+                    <DialogContentText sx={{ mt: 1, color: 'text.secondary' }}>{tr('组件大小约 104 MB')}</DialogContentText>
+                    <DialogContentText sx={{ mt: 2 }}>{tr('是否立即下载？')}</DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setDownloadConfirmDialog(false)}>{tr('取消')}</Button>
+                    <Button onClick={confirmInstall} color="primary" variant="contained" startIcon={<DownloadIcon />}>{tr('立即下载')}</Button>
+                </DialogActions>
+            </Dialog>
+
+            <McpHttpSection />
+
+            {/* 错误提示对话框 */}
+            <Dialog open={errorDialog.open} onClose={() => setErrorDialog({ open: false, message: '' })} maxWidth="xs" fullWidth>
+                <DialogTitle>{tr('提示')}</DialogTitle>
+                <DialogContent>
+                    <DialogContentText sx={{ whiteSpace: 'pre-wrap' }}>
+                        {errorDialog.message}
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setErrorDialog({ open: false, message: '' })} variant="contained">{tr('确定')}</Button>
+                </DialogActions>
+            </Dialog>
+        </Box>
+    );
+}

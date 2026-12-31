@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { withTr } from './with-tr.mjs'
-import { tr } from '../../src/utils/tr.mjs'
+import { tr } from '../../src/utils/tr.ts'
 const require = createRequire(import.meta.url)
 const AIService = require('../../electron/services/AIService.js')
 const { ImageStorageService } = require('../../electron/services/ImageStorageService.js')
@@ -42,7 +42,7 @@ test('图片部分落盘失败必须报错，不能返回残缺索引冒充成�
 })
 
 // 只替换外部生成/IPC 依赖，执行生产代码中的动作解析、结果校验及保存事务。
-let source = await readFile(new URL('../../src/utils/whiteboardAI.js', import.meta.url), 'utf8')
+let source = await readFile(new URL('../../src/utils/whiteboardAI.ts', import.meta.url), 'utf8')
 // 渲染模块换成桩：__whiteboardGenerate 决定「渲染结果」，其余保存、合并、回滚逻辑都是生产代码
 source = source.replace("import logger from './logger'", 'const logger = { warn() {} }')
   .replace('../../electron/utils/notePrivacy.mjs', new URL('../../electron/utils/notePrivacy.mjs', import.meta.url).href)
@@ -112,7 +112,7 @@ test('保存及读取保留网格和视口，不保存临时编辑状态', () =>
 })
 
 // 运行编辑器实际事件处理函数，注入 scene/保存/生成依赖来重现异步竞争。
-const editorSource = await readFile(new URL('../../src/components/editor/WhiteboardEditor.jsx', import.meta.url), 'utf8')
+const editorSource = await readFile(new URL('../../src/components/editor/WhiteboardEditor.tsx', import.meta.url), 'utf8')
 const start = editorSource.indexOf('const handleExternalGenerate = async (event) => {')
 const end = editorSource.indexOf('window.addEventListener(WHITEBOARD_AI_GENERATE_EVENT', start)
 const handlerSource = editorSource.slice(start, end)

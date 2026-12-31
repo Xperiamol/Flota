@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { rescheduleOptions } from '../../src/utils/todoReschedule.js'
+import { rescheduleOptions } from '../../src/utils/todoReschedule.ts'
 
 const thursday = new Date(2026, 11, 24, 10)
 const days = (todo, now = thursday) => rescheduleOptions({ id: 1, ...todo }, now).map(({ day }) => day)

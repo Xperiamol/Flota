@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { referencesIn, referenceLink, relatedTodos, noteTodoReferences } from '../../src/utils/todoReferences.js'
+import { referencesIn, referenceLink, relatedTodos, noteTodoReferences } from '../../src/utils/todoReferences.ts'
 
 test('relationships use stable IDs and survive Markdown escaping and renaming', () => {
   const note = { id: 12, sync_id: 'note/stable', title: '资料 [新版]\\计划' }
@@ -21,7 +21,7 @@ test('embedded tasks deduplicate backlinks and code samples are not relationship
 })
 
 test('list scopes use exact tags and stable source links, never the current UI filter', async () => {
-  const { tasksForScope, todoEmbedSelection } = await import('../../src/utils/todoReferences.js')
+  const { tasksForScope, todoEmbedSelection } = await import('../../src/utils/todoReferences.ts')
   const todos = [{ sync_id: 'one', tags: '工作,计划', description: '[来源](app://note/source)' }, {sync_id:'two',tags:'工作计划',description:''}, {sync_id:'three',tags:'工作',description:'', parent_todo_id:'one'}]
   assert.deepEqual(tasksForScope(todos,'tag/工作').map(t=>t.sync_id),['one'])
   assert.deepEqual(tasksForScope(todos,'note/source').map(t=>t.sync_id),['one'])
@@ -32,7 +32,7 @@ test('list scopes use exact tags and stable source links, never the current UI f
 })
 
 test('AI list insertion refreshes the source note, ordinary task creation does not', async () => {
-  const { getEditedNoteIds } = await import('../../src/utils/aiCore/noteRefresh.js')
+  const { getEditedNoteIds } = await import('../../src/utils/aiCore/noteRefresh.ts')
   assert.deepEqual(getEditedNoteIds({name:'create_todos',args:{source_note_id:'stable-source',embed_in_note:true}}),['stable-source'])
   assert.deepEqual(getEditedNoteIds({name:'create_todos',args:{source_note_id:'stable-source'}}),[])
 })

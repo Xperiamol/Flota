@@ -8,11 +8,11 @@ const load = async entry => {
   const out = await build({ entryPoints: [entry], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' })
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`)
 }
-const { summarizeWhiteboard, canvasSummaryOf, canvasPreviewText } = await load('src/utils/whiteboardSummary.js')
+const { summarizeWhiteboard, canvasSummaryOf, canvasPreviewText } = await load('src/utils/whiteboardSummary.ts')
 const { summarizeCanvas } = createRequire(import.meta.url)('../../electron/services/nativeCore')
-const { createPreviewScheduler, previewDimensions, PREVIEW_MAX_EDGE } = await load('src/utils/whiteboardPreviewScheduler.js')
-const { filesNeedingSave, preserveWhiteboardFileMap } = await load('src/utils/whiteboardFileMap.js')
-const { referencesIn } = await load('src/utils/todoReferences.js')
+const { createPreviewScheduler, previewDimensions, PREVIEW_MAX_EDGE } = await load('src/utils/whiteboardPreviewScheduler.ts')
+const { filesNeedingSave, preserveWhiteboardFileMap } = await load('src/utils/whiteboardFileMap.ts')
+const { referencesIn } = await load('src/utils/todoReferences.ts')
 
 const board = (elements, fileMap) => JSON.stringify({ type: 'excalidraw', elements, fileMap })
 

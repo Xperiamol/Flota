@@ -10,9 +10,9 @@ const loadFrontend = async (file) => {
   const result = await build({ entryPoints: [file], bundle: true, write: false, format: 'esm', platform: 'node' })
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`)
 }
-const { default: ImageResolver } = await loadFrontend('src/utils/ImageProtocolResolver.js')
-const { imageAPI } = await loadFrontend('src/api/imageAPI.js')
-const { messageText } = await loadFrontend('src/utils/aiCore/messageModel.js')
+const { default: ImageResolver } = await loadFrontend('src/utils/ImageProtocolResolver.ts')
+const { imageAPI } = await loadFrontend('src/api/imageAPI.ts')
+const { messageText } = await loadFrontend('src/utils/aiCore/messageModel.ts')
 const pathSource = await readFile(new URL('../../electron/utils/userDataPath.js', import.meta.url), 'utf8')
 const loadPathResolver = (platform, env, electron) => {
   const context = {
@@ -105,7 +105,7 @@ test('message text preserves multimodal text order', () => {
 
 
 test('独立窗口保存失败不得把未落盘内容写成已保存的 store 快照', async () => {
-  const { useStandaloneStore } = await loadFrontend('src/store/useStandaloneStore.js')
+  const { useStandaloneStore } = await loadFrontend('src/store/useStandaloneStore.ts')
   const previousWindow = globalThis.window
   try {
     globalThis.window = { electronAPI: { notes: { update: async () => ({ success: false, error: 'disk full' }) } } }
@@ -116,7 +116,7 @@ test('独立窗口保存失败不得把未落盘内容写成已保存的 store �
   } finally { globalThis.window = previousWindow }
 })
 
-const { preserveWhiteboardFileMap } = await loadFrontend('src/utils/whiteboardFileMap.js')
+const { preserveWhiteboardFileMap } = await loadFrontend('src/utils/whiteboardFileMap.ts')
 test('缺图画布保存仍保留图片路径，已删除元素的引用才移除', () => {
   const map = preserveWhiteboardFileMap([
     { type: 'image', fileId: 'missing' }, { type: 'image', fileId: 'new' },
@@ -127,7 +127,7 @@ test('缺图画布保存仍保留图片路径，已删除元素的引用才移�
   assert.deepEqual(map, { missing: { fileName: 'pending.png' }, new: { fileName: 'new.png' } })
 })
 
-const { default: SaveQueue } = await loadFrontend('src/utils/SaveQueue.js')
+const { default: SaveQueue } = await loadFrontend('src/utils/SaveQueue.ts')
 test('保存队列不提前完成同一笔记后续请求，失败必须经成功重试才解除屏障', async () => {
   const queue = new SaveQueue()
   let release, secondFinished = false

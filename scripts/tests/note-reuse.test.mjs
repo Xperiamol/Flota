@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 // 与 pending-actions 测试相同：直接加载源文件（无依赖的纯函数）
-const source = await readFile(new URL('../../src/store/noteReuse.js', import.meta.url), 'utf8')
+const source = await readFile(new URL('../../src/store/noteReuse.ts', import.meta.url), 'utf8')
 const { reuseUnchangedNotes, sameNoteRecord } =
   await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
 

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { holidayPlan, applyHoliday, keepUserChoice } from '../../src/utils/holiday.mjs'
+import { holidayPlan, applyHoliday, keepUserChoice } from '../../src/utils/holiday.ts'
 
 const day = (month, date, year = 2026) => new Date(year, month - 1, date, 12)
 

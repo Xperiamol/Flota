@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { searchNoteList } from '../../src/store/noteSearch.mjs'
+import { searchNoteList } from '../../src/store/noteSearch.ts'
 
 test('keyword results publish immediately and stale related results never append', async () => {
     for (const waitForNotes of [false, true]) {

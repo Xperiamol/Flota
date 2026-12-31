@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { generateRecoveryCode, openLocalSpace, sealNote, saveLocalSpace, enableSpaceRecovery, resetSpacePassword, openVaultFile } from '../../src/utils/noteVault.mjs'
+import { generateRecoveryCode, openLocalSpace, sealNote, saveLocalSpace, enableSpaceRecovery, resetSpacePassword, openVaultFile } from '../../src/utils/noteVault.ts'
 
 test('recovery migrates existing data, preserves later changes and rejects outdated credentials', async () => {
   const notes = [{ id: 'a', title: '隐私', content: '正文', tags: [], createdAt: 1, updatedAt: 2 }]

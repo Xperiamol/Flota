@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { moduleError } from '../../src/utils/syncIssues.js'
+import { moduleError } from '../../src/utils/syncIssues.ts'
 
 test('a detailed sync error only marks its module', () => {
   const v3 = {

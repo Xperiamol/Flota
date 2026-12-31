@@ -4,7 +4,7 @@ import test from 'node:test'
 import { withTr } from './with-tr.mjs'
 
 // 纯函数模块，直接按源码加载
-const source = await readFile(new URL('../../src/utils/linkedTasks.js', import.meta.url), 'utf8')
+const source = await readFile(new URL('../../src/utils/linkedTasks.ts', import.meta.url), 'utf8')
 const {
   linkedTaskLabel, parseLinkedLabel, listTaskLines, promoteTasksInMarkdown, countPromotableTasks, todoReferenceFromHref,
 } = await import(`data:text/javascript;base64,${Buffer.from(withTr(source)).toString('base64')}`)

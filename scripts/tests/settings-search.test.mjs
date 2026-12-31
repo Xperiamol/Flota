@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { searchSettings, SETTINGS_SEARCH_ITEMS } from '../../src/components/settings/settingsSearchIndex.js'
-import { SETTINGS_CATEGORY_NAMES } from '../../src/components/settings/settingsCategories.js'
+import { searchSettings, SETTINGS_SEARCH_ITEMS } from '../../src/components/settings/settingsSearchIndex.ts'
+import { SETTINGS_CATEGORY_NAMES } from '../../src/components/settings/settingsCategories.ts'
 
 test('search covers every settings category without duplicate ids or nonexistent tabs', () => {
   assert.equal(new Set(SETTINGS_SEARCH_ITEMS.map(item => item.id)).size, SETTINGS_SEARCH_ITEMS.length)

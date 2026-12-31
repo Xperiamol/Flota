@@ -94,7 +94,7 @@ test('Windows keeps Acrylic; Linux keeps transparency without importing a macOS-
 })
 
 test('the glass surface reveals the native material while the opacity slider still reaches opaque', async () => {
-  const source = (await readFile(new URL('../../src/hooks/useDesktopWidgetAppearance.js', import.meta.url), 'utf8'))
+  const source = (await readFile(new URL('../../src/hooks/useDesktopWidgetAppearance.ts', import.meta.url), 'utf8'))
     .replace(/import .* from 'react'/, '').replace(/export default /g, '').replace(/export /g, '')
   const context = vm.createContext({})
   vm.runInContext(source, context)

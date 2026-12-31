@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const testDir = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(testDir, '../..')
-const lazyLibraryUrl = pathToFileURL(path.join(rootDir, 'src/plugins/createLazyLibrary.mjs')).href
+const lazyLibraryUrl = pathToFileURL(path.join(rootDir, 'src/plugins/createLazyLibrary.ts')).href
 const { createLazyLibrary } = await import(lazyLibraryUrl)
 const budgetScriptUrl = pathToFileURL(path.join(rootDir, 'scripts/check-startup-budget.cjs')).href
 const { collectInitialScripts } = await import(budgetScriptUrl)
@@ -81,7 +81,7 @@ test('source guard forbids wildcard icon imports outside the plugin library', ()
       if (entry.isDirectory()) scan(fullPath)
       else if (/\.(?:js|jsx|mjs)$/.test(entry.name)) {
         const relative = path.relative(rootDir, fullPath).replaceAll(path.sep, '/')
-        if (relative === 'src/plugins/pluginIconLibrary.js') continue
+        if (relative === 'src/plugins/pluginIconLibrary.ts') continue
         const text = fs.readFileSync(fullPath, 'utf8')
         if (/import\s+\*\s+as\s+\w+[^\n]*(?:AppIcons|@mui\/icons-material)/m.test(text)) {
           violations.push(relative)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import MarkdownIt from 'markdown-it'
-import callout from '../../src/markdown/plugins/callout.js'
+import callout from '../../src/markdown/plugins/callout.ts'
 
 const render = text => new MarkdownIt({ breaks: true }).use(callout).render(text)
 const parts = html => ({

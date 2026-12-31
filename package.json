@@ -21,6 +21,7 @@
     "mcp:server": "node scripts/manage-sqlite.js node && node electron/mcp-server.js",
     "sqlite:electron": "node scripts/manage-sqlite.js electron",
     "sqlite:node": "node scripts/manage-sqlite.js node",
+    "typecheck": "tsc -p .",
     "test": "node scripts/tests/run-unit-tests.cjs",
     "test:core": "cargo test --manifest-path native/flota-core/Cargo.toml",
     "test:ai-actions": "node --test scripts/tests/pending-actions.test.mjs && node scripts/tests/run-electron-node.cjs scripts/tests/action-journal.cjs",
@@ -144,11 +145,15 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
     "concurrently": "^9.2.1",
     "cross-env": "^10.1.0",
     "electron": "^39.2.7",
     "electron-builder": "^26.4.0",
     "sharp": "^0.32.6",
+    "typescript": "^5.9.3",
     "wait-on": "^8.0.4"
   },
   "overrides": {

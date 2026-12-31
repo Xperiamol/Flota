@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildGreeting, buildGreetingDetails, timeGreeting } from '../../src/utils/greeting.mjs'
+import { buildGreeting, buildGreetingDetails, timeGreeting } from '../../src/utils/greeting.ts'
 import { buildGreetingMessages, createGreeting, parseGreeting } from '../../electron/services/aichat/greeting.js'
 
 const now = new Date(2026, 11, 21, 13)

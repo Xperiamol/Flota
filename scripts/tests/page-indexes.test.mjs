@@ -1,8 +1,8 @@
 // 页面提速用的索引必须和逐条比较的结果一致
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { extractFollowUps, normalizeText } from '../../src/utils/followUps.mjs'
-import { countWords } from '../../src/utils/topWords.mjs'
+import { extractFollowUps, normalizeText } from '../../src/utils/followUps.ts'
+import { countWords } from '../../src/utils/topWords.ts'
 
 const now = new Date(2026, 11, 24, 10, 0)
 

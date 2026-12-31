@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sortNotes, DEFAULT_NOTE_SORT } from '../../src/utils/noteSort.mjs'
+import { sortNotes, DEFAULT_NOTE_SORT } from '../../src/utils/noteSort.ts'
 
 test('笔记默认保留原列表引用', () => {
   const notes = [{ title: '笔记', is_pinned: 1 }, { title: '另一篇' }]

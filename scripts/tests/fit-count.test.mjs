@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitCount } from '../../src/utils/fitCount.mjs'
+import { fitCount } from '../../src/utils/fitCount.ts'
 
 const opts = { gap: 4, moreHeight: 18 }
 

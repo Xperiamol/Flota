@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { createNoteBase, changesSince, saveFromBase } from '../../src/utils/noteBase.js'
-import { flushEditorSaves, trackEditorSave } from '../../src/utils/editorSaveRegistry.js'
+import { createNoteBase, changesSince, saveFromBase } from '../../src/utils/noteBase.ts'
+import { flushEditorSaves, trackEditorSave } from '../../src/utils/editorSaveRegistry.ts'
 
 const note = { id: 7, title: '标题', content: '第一版', tags: ['a', 'b'], note_type: 'markdown' }
 

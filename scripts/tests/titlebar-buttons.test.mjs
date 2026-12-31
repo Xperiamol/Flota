@@ -6,8 +6,8 @@ import fs from 'node:fs'
 const read = name => fs.readFileSync(new URL(`../../src/components/${name}`, import.meta.url), 'utf8')
 
 test('顶栏里的同步状态和 AI 入口用按钮打开', () => {
-  assert.match(read('layout/TitleBar.jsx'), /:is\(button, \[role="button"\]/)
-  for (const file of ['sync/SyncStatusIndicator.jsx', 'layout/TitleBarAIButton.jsx']) {
+  assert.match(read('layout/TitleBar.tsx'), /:is\(button, \[role="button"\]/)
+  for (const file of ['sync/SyncStatusIndicator.tsx', 'layout/TitleBarAIButton.tsx']) {
     const source = read(file)
     const triggers = [...source.matchAll(/<(\w+)(\s+(?:(?!<\w)[\s\S])*?onClick=\{(?:\(e\) => setAnchorEl|\(\) => setOpen\(!open))/g)]
     assert.ok(triggers.length > 0, file)

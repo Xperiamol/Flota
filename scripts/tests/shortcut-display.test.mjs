@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatShortcutDisplay } from '../../src/utils/shortcutUtils.js'
+import { formatShortcutDisplay } from '../../src/utils/shortcutUtils.ts'
 
 test('macOS displays native symbols for each modifier', () => {
   assert.equal(formatShortcutDisplay('CmdOrCtrl+Shift+Alt+Ctrl+K', 'MacIntel'), '⌘ + ⇧ + ⌥ + ⌃ + K')

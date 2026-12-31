@@ -4,7 +4,7 @@ import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-const source = await readFile(new URL('../../src/hooks/useDragAnimation.js', import.meta.url), 'utf8')
+const source = await readFile(new URL('../../src/hooks/useDragAnimation.ts', import.meta.url), 'utf8')
 const { DragAnimationContext, useDragAnimation } = await import(
   `data:text/javascript;base64,${Buffer.from(source.replace("'react'", JSON.stringify(import.meta.resolve('react')))).toString('base64')}`
 )
@@ -31,10 +31,10 @@ test('a genuinely missing provider still fails explicitly', () => {
 })
 
 test('provider and list consumers share the non-visual context module', async () => {
-  const provider = await readFile(new URL('../../src/components/common/DragAnimationProvider.jsx', import.meta.url), 'utf8')
+  const provider = await readFile(new URL('../../src/components/common/DragAnimationProvider.tsx', import.meta.url), 'utf8')
   assert.match(provider, /import \{ DragAnimationContext \} from '\.\.\/\.\.\/hooks\/useDragAnimation'/)
   assert.doesNotMatch(provider, /createContext|export const useDragAnimation/)
-  for (const file of ['notes/NoteList.jsx', 'todos/TodoList.jsx']) {
+  for (const file of ['notes/NoteList.tsx', 'todos/TodoList.tsx']) {
     const consumer = await readFile(new URL(`../../src/components/${file}`, import.meta.url), 'utf8')
     assert.match(consumer, /import \{ useDragAnimation \} from '\.\.\/\.\.\/hooks\/useDragAnimation'/)
   }

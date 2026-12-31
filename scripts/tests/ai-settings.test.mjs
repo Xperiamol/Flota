@@ -46,7 +46,7 @@ test('read tool only exposes the supported catalog and current values, never arb
   assert.ok(!JSON.stringify(result).includes('secret'))
 })
 
-const bundled = await build({ entryPoints: ['src/utils/aiCore/appSettings.js'], bundle: true, write: false, format: 'cjs', platform: 'node', logLevel: 'silent', plugins: [{ name: 'test-stores', setup(build) {
+const bundled = await build({ entryPoints: ['src/utils/aiCore/appSettings.ts'], bundle: true, write: false, format: 'cjs', platform: 'node', logLevel: 'silent', plugins: [{ name: 'test-stores', setup(build) {
   build.onResolve({ filter: /store\/use(?:PrefsStore|Store)$/ }, args => ({ path: args.path.includes('Prefs') ? 'prefs' : 'app', namespace: 'test-store' }))
   build.onLoad({ filter: /.*/, namespace: 'test-store' }, args => ({ contents: `export const ${args.path === 'prefs' ? 'usePrefsStore' : 'useStore'} = { getState: () => globalThis.${args.path} }` }))
 } }] })

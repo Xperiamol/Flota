@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sealNote, openNote } from '../../src/utils/noteVault.mjs'
+import { sealNote, openNote } from '../../src/utils/noteVault.ts'
 import WebSearchService from '../../electron/services/websearch/index.js'
 
 test('vault supports UTF-8, randomized encryption, authentication and long documents', async () => {
@@ -57,7 +57,7 @@ test('model download resumes after interruption, rejects damaged data and falls 
 })
 
 test('portable vault preserves tags and rejects wrong passwords, duplicate ids and single note files', async () => {
-  const { openVaultFile } = await import('../../src/utils/noteVault.mjs')
+  const { openVaultFile } = await import('../../src/utils/noteVault.ts')
   const note = { id: crypto.randomUUID(), title: '跨端', content: '第一行\n第二行', tags: ['一','二'], createdAt: 1, updatedAt: 2 }
   const password = 'sample-password'
   const data = await sealNote([note], password)

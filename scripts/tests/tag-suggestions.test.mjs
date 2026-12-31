@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeTagSuggestions } from '../../src/utils/tagUtils.js'
+import { normalizeTagSuggestions } from '../../src/utils/tagUtils.ts'
 
 test('tag suggestions accept arrays and IPC envelopes', () => {
   assert.deepEqual(normalizeTagSuggestions(['工作', '计划']), ['工作', '计划'])
