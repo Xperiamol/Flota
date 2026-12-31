@@ -34,7 +34,7 @@ const recordLabel = (item) => {
   return text.length > 14 ? `${text.slice(0, 14)}…` : text || tr('这条记录')
 }
 
-export default function useTimelineItemActions({ refreshTodos, onTodoUpdated }) {
+export default function useTimelineItemActions({ refreshTodos, onTodoUpdated }: { refreshTodos: () => unknown; onTodoUpdated?: (todo?: any) => void }) {
   const createNote = useStore((state) => state.createNote)
   const updateNote = useStore((state) => state.updateNote)
   const deleteNote = useStore((state) => state.deleteNote)

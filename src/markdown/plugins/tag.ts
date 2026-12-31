@@ -8,6 +8,16 @@
  * #tag_name
  */
 
+import type MarkdownIt from 'markdown-it'
+
+export interface TagPluginOptions {
+  onClick?: (...args: any[]) => void
+  className?: string
+  pattern?: RegExp
+  allowedChars?: RegExp
+  enableNestedTags?: boolean
+}
+
 /**
  * 标签插件
  * @param {MarkdownIt} md - Markdown-it 实例
@@ -16,7 +26,7 @@
  * @param {string} options.className - CSS 类名
  * @param {RegExp} options.pattern - 自定义标签匹配模式
  */
-export default function tagPlugin(md, options = {}) {
+export default function tagPlugin(md: MarkdownIt, options: TagPluginOptions = {}) {
   const {
     onClick,
     className = 'markdown-tag',
@@ -31,7 +41,7 @@ export default function tagPlugin(md, options = {}) {
    * @param {string} tagName - 标签名
    * @returns {boolean} 是否有效
    */
-  function isValidTag(tagName) {
+  function isValidTag(tagName: string) {
     // 标签名不能为空
     if (!tagName || tagName.length === 0) {
       return false
@@ -46,31 +56,10 @@ export default function tagPlugin(md, options = {}) {
     return allowedChars.test(tagName)
   }
 
-  /**
-   * 检查字符是否是标签的有效边界
-   * @param {number} charCode - 字符码
-   * @returns {boolean} 是否是边界
-   */
-  function isTagBoundary(charCode) {
-    // 空格、标点符号、换行等
-    return (
-      charCode === 0x20 ||  // 空格
-      charCode === 0x09 ||  // Tab
-      charCode === 0x0A ||  // 换行
-      charCode === 0x0D ||  // 回车
-      charCode === 0x2C ||  // 逗号
-      charCode === 0x2E ||  // 句号
-      charCode === 0x3B ||  // 分号
-      charCode === 0x3A ||  // 冒号
-      charCode === 0x21 ||  // 感叹号
-      charCode === 0x3F ||  // 问号
-      charCode === 0x29 ||  // 右括号
-      charCode === 0x5D ||  // 右方括号
-      charCode === 0x7D ||  // 右花括号
-      charCode === 0x3E ||  // 大于号
-      charCode === undefined // 字符串结尾
-    )
-  }
+  // 标签两侧可以是空白、中英文标点，或一行的开头和结尾（charCodeAt 越界得到 NaN）
+  const isTagBoundary = (charCode: number) => (
+    Number.isNaN(charCode) || /[\s,.;:!?()\[\]{}>，。；：！？、（）【】《》「」]/.test(String.fromCharCode(charCode))
+  )
 
   // 添加内联规则解析标签
   md.inline.ruler.before('emphasis', 'hashtag', function(state, silent) {

@@ -60,7 +60,7 @@ function candidatesIn(note, now) {
   const created = parseTime(note.created_at || note.updated_at)
   const updated = parseTime(note.updated_at || note.created_at) || created
   // 隔天又改过的笔记，「明天」「周五」说的是哪天已经说不准了，只认写明月日的
-  const editedLater = updated - created > 86400000
+  const editedLater = (updated as any) - (created as any) > 86400000
   const hintFor = (text) => (editedLater && !hasAbsoluteDate(text) ? null : detectTaskHint(text, created))
   const found = []
   let fence = null
@@ -112,18 +112,18 @@ function candidatesOf(note, now) {
  * 判断一句话是否已经建成待办：相同，或一方包含另一方（太短的不算）。
  * 待办可能有几千条，按开头三个字建索引，不逐条比较
  */
-function todoMatcher(todos) {
-  const texts = todos.map((todo) => normalizeText(todo.content)).filter(Boolean)
+function todoMatcher(todos: any[]) {
+  const texts: string[] = todos.map((todo) => normalizeText(todo.content)).filter(Boolean)
   const exact = new Set(texts)
   const joined = texts.join('\n')
-  const byStart = new Map()
+  const byStart = new Map<string, string[]>()
   for (const text of exact) {
     if (text.length < 3) continue
     const start = text.slice(0, 3)
     if (!byStart.has(start)) byStart.set(start, [])
     byStart.get(start).push(text)
   }
-  return (sentence) => {
+  return (sentence: string) => {
     if (exact.has(sentence) || (sentence.length >= 4 && joined.includes(sentence))) return true
     for (let i = 0; i + 3 <= sentence.length; i++) {
       if (byStart.get(sentence.slice(i, i + 3))?.some((text) => sentence.startsWith(text, i))) return true

@@ -53,7 +53,7 @@ export default function useDesktopWidgetAppearance(enabled = true) {
   // 是就让窗口临时接收点击，移开后继续穿透。按住鼠标（拖滑块、拖卡片）期间保持不变。
   const through = enabled && clickThroughActive(appearance)
   const [pointerInside, setPointerInside] = useState(false)
-  const pointerApi = useRef({ setFrame: () => {} })
+  const pointerApi = useRef({ setFrame: (_frame: any) => {} })
   const scaleRef = useRef(appearance.scale || 1)
   scaleRef.current = appearance.scale || 1
   useEffect(() => {
@@ -90,10 +90,11 @@ export default function useDesktopWidgetAppearance(enabled = true) {
       const element = document.elementFromPoint(pointer.x, pointer.y)
       if (element?.tagName === 'IFRAME') {
         // 组件在沙箱 iframe 里：把 iframe 内的坐标发给组件，由它回答那里能不能点（见 sdk.js 的 pointer-probe）
-        const rect = element.getBoundingClientRect()
+        const frame = element as HTMLIFrameElement
+        const rect = frame.getBoundingClientRect()
         const zoom = scaleRef.current
         hostInteractive = false
-        element.contentWindow?.postMessage({ __flota: 1, type: 'pointer-probe', x: (pointer.x - rect.left) / zoom, y: (pointer.y - rect.top) / zoom }, '*')
+        frame.contentWindow?.postMessage({ __flota: 1, type: 'pointer-probe', x: (pointer.x - rect.left) / zoom, y: (pointer.y - rect.top) / zoom }, '*')
         return
       }
       frameInteractive = false

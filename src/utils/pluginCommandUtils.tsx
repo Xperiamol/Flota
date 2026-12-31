@@ -29,7 +29,10 @@ const BUILTIN_ICON_MAP = {
  * @param {number} [options.size=20] 图片图标的宽高
  * @returns {React.ReactNode}
  */
-export const getPluginCommandIcon = (command, options = {}) => {
+export const getPluginCommandIcon = (
+  command: { icon?: unknown; [key: string]: any } | null | undefined,
+  options: { fontSize?: 'inherit' | 'small' | 'medium' | 'large'; size?: number } = {}
+) => {
   const { fontSize = 'small', size = 20 } = options
   const iconMeta = command?.icon
 
@@ -37,7 +40,7 @@ export const getPluginCommandIcon = (command, options = {}) => {
     return React.cloneElement(DEFAULT_ICON, { fontSize })
   }
 
-  if (React.isValidElement(iconMeta)) {
+  if (React.isValidElement<any>(iconMeta)) {
     return React.cloneElement(iconMeta, { fontSize })
   }
 

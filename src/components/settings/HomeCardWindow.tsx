@@ -12,13 +12,19 @@ import { useHomeCardData, homeCardTarget, renderBuiltinHomeCard } from './homeCa
 const REFRESH_MS = 60 * 1000
 const STRIP = 10
 
+interface HomeCardWindowProps {
+  cardId: string
+  desktopKey?: string
+  layer?: string
+}
+
 /**
  * 桌面上的首页内置卡片（今日待办、快速记录……）：和首页同一套组件与数据。
  * 窗口本身就是卡片（半透明 + 可选背后模糊，见设置「桌面卡片外观」），顶部一条很细的可拖动条；
  * 按钮悬停时浮在右上角，不占高度。点卡片让主窗口打开对应页面。
  * 待办变化、窗口获得焦点、每分钟都会刷新，和主窗口保持一致。
  */
-export default function HomeCardWindow({ cardId, desktopKey, layer: initialLayer = 'desktop' }) {
+export default function HomeCardWindow({ cardId, desktopKey, layer: initialLayer = 'desktop' }: HomeCardWindowProps) {
   const [refreshKey, setRefreshKey] = useState(0)
   const [pinned, setPinned] = useState(initialLayer === 'top')
   const [hover, setHover] = useState(false)

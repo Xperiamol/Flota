@@ -27,6 +27,7 @@ import {
   useMediaQuery,
   alpha
 } from '@mui/material'
+import type { AlertColor } from '@mui/material'
 import {
   AutoMode as AutoSaveIcon,
   Explore as NavIcon,
@@ -133,7 +134,7 @@ const paneEnterSx = {
 }
 const SCROLL_SYNC_KEY = 'flota.splitScrollSync'
 
-const NoteEditor = ({ onCollapseSidebar }) => {
+const NoteEditor = ({ onCollapseSidebar }: { onCollapseSidebar?: () => void }) => {
   // 检测是否在独立窗口模式下运行
   let standaloneContext = null
   let isStandaloneMode = false
@@ -167,7 +168,6 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     noteNavigatorOpen: state.noteNavigatorOpen,
     setNoteNavigatorOpen: state.setNoteNavigatorOpen,
     initializeSettings: state.initializeSettings,
-    userAvatar: state.userAvatar,
   })))
   const store = standaloneContext || mainStore
   const {
@@ -179,7 +179,6 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     noteNavigatorOpen,
     setNoteNavigatorOpen,
     initializeSettings: initializeMainSettings,
-    userAvatar,
   } = mainStore
 
   const { t } = useTranslation()
@@ -260,7 +259,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   // 导出菜单锚点 + 导出中状态
   const [exportMenuAnchor, setExportMenuAnchor] = useState(null)
   const [exporting, setExporting] = useState(false)
-  const [exportNotice, setExportNotice] = useState({ open: false, severity: 'success', message: '' })
+  const [exportNotice, setExportNotice] = useState<{ open: boolean; severity: AlertColor; message: string }>({ open: false, severity: 'success', message: '' })
 
   const currentNote = notes.find(note => note.id === selectedNoteId)
   const todoRecords = useTodoReferences()
@@ -277,7 +276,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   const persistedNoteType = currentNote?.note_type || 'markdown'
   const selectedNoteIdRef = useRef(selectedNoteId)
   const prevNoteIdRef = useRef(null)
-  const prevStateRef = useRef({ title: '', content: '', tags: '', noteType: 'markdown' })
+  const prevStateRef = useRef<{ title: string; content: string; tags: string; noteType?: string }>({ title: '', content: '', tags: '', noteType: 'markdown' })
 
   // 切换笔记时按设置自动 AI 生成空标题/标签「建议」（不再静默覆盖标题）
   useAIAutoAnnotate({
@@ -335,7 +334,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
 
   // 切换笔记 / 关闭编辑器时的后台保存：编辑缓冲区马上会被新笔记替换，
   // 所以失败时必须告诉用户，并提供用同一份内容重试的入口，否则修改会无声丢失。
-  const saveInBackground = (noteId, payload, reason, clearDraft) => {
+  const saveInBackground = (noteId: any, payload: any, reason: string, clearDraft?: () => any) => {
     const base = noteBaseRef.current
     const run = (retry = false) => saveQueue.add(noteId, async () => {
       // 重试的是当时的旧内容：之后又存过新版本的话，旧内容只进副本，不能倒盖回去
@@ -449,7 +448,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
 
     let scrollEl = null
     let raf = 0
-    let pollTimer = 0
+    let pollTimer: ReturnType<typeof setTimeout> | number = 0
     let detached = false
 
     const findScrollEl = () => {
@@ -793,7 +792,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
 
   // 双链改名：用户改 title 时，将旧 title 缓存下来，触发延后的全库 link 重写
   const renameOriginRef = useRef(null) // { id, oldTitle }
-  const renameTimerRef = useRef(0)
+  const renameTimerRef = useRef<ReturnType<typeof setTimeout> | 0>(0)
   // 卸载时清理 renameTimer，避免卸载后再触发 setState/异步
   useEffect(() => () => {
     if (renameTimerRef.current) {
@@ -1042,9 +1041,9 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   }
 
   // 给预览的回调保持同一个引用（内部总是调最新的实现），否则每次击键预览都要重渲染
-  const previewHandlersRef = useRef({})
+  const previewHandlersRef = useRef<{ wiki?: (...args: any[]) => any; tag?: (tag: any) => any }>({})
   previewHandlersRef.current = { wiki: handleWikiLinkClick, tag: handleTagClick }
-  const handlePreviewWikiLink = useCallback((...args) => previewHandlersRef.current.wiki(...args), [])
+  const handlePreviewWikiLink = useCallback((...args: any[]) => previewHandlersRef.current.wiki(...args), [])
   const handlePreviewTag = useCallback((tag) => previewHandlersRef.current.tag(tag), [])
 
   // 分屏同步滚动（默认开，可在「更多」菜单里关掉）
@@ -1146,7 +1145,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
   const conversionGuardRef = useRef(0)
   useEffect(() => () => { conversionGuardRef.current += 1 }, [])
 
-  const beginConversion = () => ({
+  const beginConversion = (): { token: number; noteId: string; snapshot?: any } => ({
     token: ++conversionGuardRef.current,
     noteId: String(selectedNoteId),
   })
@@ -1399,7 +1398,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       if (!whiteboardContent) throw new Error(tr('无法读取画布内容，原画布已保留'))
       const { markdown, imageMap } = convertWhiteboardToMarkdown(whiteboardContent)
       let finalMarkdown = finalizeMarkdownForStorage(markdown)
-      for (const [fileName, imageData] of Object.entries(imageMap)) {
+      for (const [fileName, imageData] of Object.entries<any>(imageMap)) {
         let dataURL = imageData.dataURL
         if (!dataURL && imageData.sourceFileName) {
           const result = await window.electronAPI.whiteboard.loadImage(imageData.sourceFileName)
@@ -1668,7 +1667,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
     const clipboard = e.clipboardData
     if (!clipboard) return
 
-    const items = clipboard.items ? Array.from(clipboard.items) : []
+    const items: DataTransferItem[] = clipboard.items ? Array.from(clipboard.items) : []
     const imageItems = items.filter(item => item.type?.startsWith('image/'))
 
     const html = clipboard.getData('text/html') || ''
@@ -1796,7 +1795,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       return
     }
 
-    const files = Array.from(e.dataTransfer.files)
+    const files: File[] = Array.from(e.dataTransfer.files)
     if (files.length === 0) return
 
     try {
@@ -3169,7 +3168,6 @@ const NoteEditor = ({ onCollapseSidebar }) => {
           selectedNoteIdOverride={selectedNoteId}
           updateNoteOverride={updateNote}
           loadNotesOverride={standaloneContext?.loadNote ? () => standaloneContext.loadNote(selectedNoteId) : undefined}
-          userAvatarOverride={userAvatar}
           positionPersistKey="flota.aiCommandCenter.standalone.position"
         />
       )}

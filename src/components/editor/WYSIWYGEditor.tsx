@@ -3,6 +3,10 @@ import { NotesRounded as OfflineOcrIcon } from '@mui/icons-material'
 import { editorImageSource, imageUploadName } from '../../utils/editorImageSource'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useEditor, EditorContent, NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer } from '@tiptap/react'
+import type { NodeViewProps } from '@tiptap/react'
+import type { Editor } from '@tiptap/core'
+import type { ImageOptions } from '@tiptap/extension-image'
+import type { ReactNode, RefObject } from 'react'
 import { Extension, Mark } from '@tiptap/core'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
@@ -75,11 +79,31 @@ import ImagePreviewModal, { canvasToPngBlob } from '../common/ImagePreviewModal'
 import { DEFAULT_CONTEXT_MENU_ITEMS, ALL_CONTEXT_MENU_ITEMS, CONTEXT_MENU_ITEM_LABELS } from './contextMenuConfig'
 import { editorScrollbarSx } from '../../styles/commonStyles'
 
+declare module '@tiptap/core' {
+  interface Storage {
+    markdown: any
+  }
+  interface Commands<ReturnType> {
+    textColor: {
+      setTextColor: (color: string) => ReturnType
+      unsetTextColor: () => ReturnType
+      toggleTextColor: (color: string) => ReturnType
+    }
+  }
+}
+
+type ContainerRef = RefObject<HTMLElement | null>
+
+interface EditorMenuProps {
+  editor: Editor | null
+  containerRef: ContainerRef
+}
+
 const lowlight = createLowlight(common)
 
 const StableLink = Link.extend({
   addAttributes() {
-    const parent = this.parent()
+    const parent = this.parent() as Record<string, any>
     return { ...parent, href: { ...parent.href, parseHTML: element => normalizeLinkUrl(element.getAttribute('href'), { allowRelative: true }) || null } }
   },
   addStorage() {
@@ -147,7 +171,7 @@ const postprocessMarkdown = (md) => {
 
 const BlockCachedMarkdown = Markdown.extend({
   onBeforeCreate() {
-    this.parent?.()
+    ;(this as any).parent?.()
     const { editor } = this
     editor.storage.markdown.getMarkdown = () => serializeByBlock(editor.storage.markdown.serializer, editor.state.doc)
   },
@@ -585,7 +609,7 @@ function isImageSrc(src) {
 
 // ─── 音频播放器组件 ──────────────────────────────────────────────────────────
 // ─── 附件卡片（PDF/文档等非图片非音频） ───────────────────────────────────────
-const AttachmentCard = ({ src, alt, selected, onContextMenu }) => {
+const AttachmentCard = ({ src, alt, selected, onContextMenu }: { src: string; alt?: string; selected?: boolean; onContextMenu?: (event: any) => void }) => {
   const filename = (alt || '').trim() || (String(src).split('/').pop() || tr('附件')).replace(/^[a-f0-9]{40}\.?/, '')
   const ext = getExtFromSrc(src).replace('.', '').toUpperCase() || tr('文件')
   const handleOpen = async (e) => {
@@ -629,7 +653,7 @@ const AttachmentCard = ({ src, alt, selected, onContextMenu }) => {
   )
 }
 
-const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
+const ImageNodeView = ({ node, selected, editor, getPos, extension }: NodeViewProps) => {
   const { src, alt, title } = node.attrs
   // ✅ 初始值 null，避免 <img src=""> 触发浏览器下载当前页面的报错
   const [displaySrc, setDisplaySrc] = useState(null)
@@ -805,7 +829,7 @@ const ImageNodeView = ({ node, selected, editor, getPos, extension }) => {
 // 默认沿用 prosemirror 的「行内」image 序列化，不会在图片后补块分隔符。
 // 于是「图片 + 标题」会被写成 `![](src)# 标题`（同一行），重新加载时 markdown-it
 // 不再把 `# 标题` 当作 ATX 标题，标题格式因此丢失。块级图片后补 closeBlock 修复。
-const CustomImage = Image.extend({
+const CustomImage = Image.extend<ImageOptions & { noteId?: number | string | null }>({
   renderHTML({ HTMLAttributes }) {
     return ['img', { ...this.options.HTMLAttributes, ...HTMLAttributes, src: editorImageSource(HTMLAttributes.src) }]
   },
@@ -844,7 +868,7 @@ const formatLanguageLabel = (lang) => {
 }
 
 // 代码块 NodeView：在右上角提供语言选择器，写回 node.attrs.language
-const CodeBlockNodeView = ({ node, updateAttributes, editor }) => {
+const CodeBlockNodeView = ({ node, updateAttributes, editor }: NodeViewProps) => {
   const [menuOpen, setMenuOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const anchorRef = useRef(null)
@@ -914,13 +938,21 @@ const CodeBlockNodeView = ({ node, updateAttributes, editor }) => {
         />
       )}
 
-      <NodeViewContent as="code" />
+      <NodeViewContent<'code'> as="code" />
     </NodeViewWrapper>
   )
 }
 
 // 语言选择浮层：用 Portal 渲染到 body，定位到锚点下方
-const CodeLanguageMenu = ({ anchorEl, filter, onFilterChange, languages, currentLang, onSelect, onClose }) => {
+const CodeLanguageMenu = ({ anchorEl, filter, onFilterChange, languages, currentLang, onSelect, onClose }: {
+  anchorEl: HTMLElement | null
+  filter: string
+  onFilterChange: (value: string) => void
+  languages: string[]
+  currentLang?: string | null
+  onSelect: (language: string) => void
+  onClose: () => void
+}) => {
   const menuRef = useRef(null)
   const [pos, setPos] = useState(null)
 
@@ -1018,7 +1050,7 @@ const CodeLanguageMenu = ({ anchorEl, filter, onFilterChange, languages, current
   )
 }
 
-const LanguageMenuRow = ({ label, hint, active, onClick }) => (
+const LanguageMenuRow = ({ label, hint, active, onClick }: { label: string; hint?: string; active?: boolean; onClick: () => void }) => (
   <Box
     onClick={onClick}
     sx={{
@@ -1184,7 +1216,7 @@ const getCalloutAnchorRect = (editor) => {
 const FLOATING_MARGIN = 8
 const CONTEXT_MENU_WIDTH = 196
 
-const useFloatingMenuPosition = (anchorRect, { containerRef, placement = 'bottom', align = 'left', offset = 6 } = {}) => {
+const useFloatingMenuPosition = (anchorRect: { top: number; bottom: number; left: number; right: number } | null | undefined, { containerRef, placement = 'bottom', align = 'left', offset = 6 }: { containerRef?: ContainerRef; placement?: string; align?: string; offset?: number } = {}) => {
   const menuRef = useRef(null)
   const [position, setPosition] = useState({ top: 0, left: 0, maxWidth: undefined, visibility: 'hidden' })
   const anchorTop = anchorRect?.top ?? null
@@ -1287,7 +1319,7 @@ const placePointMenuInRect = (x, y, rect, width = CONTEXT_MENU_WIDTH, height = 0
 }
 
 // ─── 链接 Bubble Menu ─────────────────────────────────────────────────────────
-const LinkBubbleMenu = ({ editor, containerRef }) => {
+const LinkBubbleMenu = ({ editor, containerRef }: EditorMenuProps) => {
   const [editing, setEditing] = useState(false)
   const [draftUrl, setDraftUrl] = useState('')
   const [urlError, setUrlError] = useState('')
@@ -1390,7 +1422,7 @@ const LinkBubbleMenu = ({ editor, containerRef }) => {
 }
 
 // ─── 表格 Bubble Menu ─────────────────────────────────────────────────────────
-const TableBubbleMenu = ({ editor, containerRef }) => {
+const TableBubbleMenu = ({ editor, containerRef }: EditorMenuProps) => {
   const isTableActive = editor?.isActive('table') ?? false
   const rect = (editor && isTableActive) ? getTableCellAnchorRect(editor) : null
   const { menuRef, position } = useFloatingMenuPosition(rect, {
@@ -1470,7 +1502,7 @@ const TableBubbleMenu = ({ editor, containerRef }) => {
 
 // ─── Callout 类型切换 Bubble Menu ─────────────────────────────────────────────
 // 检测光标是否在 callout（首段以 [!type] 开头的 blockquote）内，提供类型切换
-const CalloutBubbleMenu = ({ editor, containerRef }) => {
+const CalloutBubbleMenu = ({ editor, containerRef }: EditorMenuProps) => {
   // 所有 hooks 必须在条件 return 之前调用
   let calloutRect = null
   let currentType = ''
@@ -1560,7 +1592,14 @@ const CalloutBubbleMenu = ({ editor, containerRef }) => {
   )
 }
 
-const ContextMenuButton = ({ children, active = false, danger = false, disabled = false, shortcut, onClick }) => (
+const ContextMenuButton = ({ children, active = false, danger = false, disabled = false, shortcut, onClick }: {
+  children?: ReactNode
+  active?: boolean
+  danger?: boolean
+  disabled?: boolean
+  shortcut?: ReactNode
+  onClick: () => void
+}) => (
   <ButtonBase
     type="button"
     disabled={disabled}
@@ -1599,7 +1638,7 @@ const ContextMenuButton = ({ children, active = false, danger = false, disabled 
   </ButtonBase>
 )
 
-const ContextMenuSection = ({ children }) => (
+const ContextMenuSection = ({ children }: { children?: ReactNode }) => (
   <MuiTypography
     component="div"
     sx={{
@@ -1620,7 +1659,7 @@ const ContextMenuDivider = () => (
   <Box sx={{ height: 1, my: 0.5, bgcolor: 'divider', opacity: 0.7 }} />
 )
 
-const BlockSelectActionButton = ({ children, danger = false, disabled = false, onClick }) => (
+const BlockSelectActionButton = ({ children, danger = false, disabled = false, onClick }: { children?: ReactNode; danger?: boolean; disabled?: boolean; onClick: () => void }) => (
   <Box
     component="button"
     type="button"
@@ -1874,7 +1913,7 @@ const runSlashCommand = (editor, slashState, command) => {
   return command.run(editor)
 }
 
-const SlashCommandMenu = ({ editor, containerRef }) => {
+const SlashCommandMenu = ({ editor, containerRef }: EditorMenuProps) => {
   const [selectedIndex, setSelectedIndex] = useState(0)
   const slashState = getSlashState(editor)
   const query = slashState?.query?.toLowerCase() || ''
@@ -1963,6 +2002,11 @@ const BlockMultiSelectOverlay = ({
   selectedBlocks,
   setSelectedBlocks,
   onExit,
+}: EditorMenuProps & {
+  active: boolean
+  selectedBlocks: any[]
+  setSelectedBlocks: (value: any) => void
+  onExit: () => void
 }) => {
   const container = containerRef?.current
   const [toolbarFrame, setToolbarFrame] = useState(null)
@@ -2238,7 +2282,14 @@ const BlockMultiSelectOverlay = ({
   )
 }
 
-const EditorContextMenu = ({ editor, menu, noteId, containerRef, undoBaseline, blockSelectActive, onToggleBlockSelect, onClose }) => {
+const EditorContextMenu = ({ editor, menu, noteId, containerRef, undoBaseline, blockSelectActive, onToggleBlockSelect, onClose }: EditorMenuProps & {
+  menu: any
+  noteId?: number | string | null
+  undoBaseline?: string
+  blockSelectActive?: boolean
+  onToggleBlockSelect?: () => void
+  onClose: () => void
+}) => {
   const configuredItems = useStore((state) => state.contextMenuItems)
   const addBookmark = useBookmarks((s) => s.addBookmark)
   const enabledItems = useMemo(() => {
@@ -2345,7 +2396,7 @@ const EditorContextMenu = ({ editor, menu, noteId, containerRef, undoBaseline, b
     const clean = (text) => String(text || '').replace(/\s+/g, ' ').trim()
 
     // 选中的是图片 / 附件等整块节点：用资源地址做锚点（节点视图带 data-bookmark-key）
-    const node = selection.node
+    const node = (selection as { node?: any }).node
     const nodeKey = node?.attrs?.src
     if (nodeKey) {
       const label = clean(node.attrs.alt) || String(nodeKey).split(/[\\/]/).pop()
@@ -2482,10 +2533,23 @@ const EditorContextMenu = ({ editor, menu, noteId, containerRef, undoBaseline, b
  * - editorRef：始终指向当前 editor 实例，供异步回调（粘贴/拖放）使用
  */
 // privateContent：密码箱这类加密内容。图片和附件会以明文落盘、AI 会把文字发出去、待办引用会写进数据库，都要关掉。
-const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, onBlockSelectModeChange, onWikiLinkClick, onOpenAI, enableTodoReferences: todoReferences = true, privateContent = false, placeholder = tr('开始输入...') }, ref) => {
+interface WYSIWYGEditorProps {
+  noteId?: number | string | null
+  content?: string
+  onChange?: (markdown: string) => void
+  onEditorReady?: (editor: any) => void
+  onBlockSelectModeChange?: (active: boolean) => void
+  onWikiLinkClick?: (...args: any[]) => any
+  onOpenAI?: (...args: any[]) => any
+  enableTodoReferences?: boolean
+  privateContent?: boolean
+  placeholder?: string
+}
+
+const WYSIWYGEditor = forwardRef<any, WYSIWYGEditorProps>(({ noteId, content, onChange, onEditorReady, onBlockSelectModeChange, onWikiLinkClick, onOpenAI, enableTodoReferences: todoReferences = true, privateContent = false, placeholder = tr('开始输入...') }, ref) => {
   const enableTodoReferences = todoReferences && !privateContent
   // 用 ref 追踪最新 onChange，避免在 useEditor 回调中因闭包失效而用到旧 handler
-  const [todoPickerOpen, setTodoPickerOpen] = useState(false)
+  const [todoPickerOpen, setTodoPickerOpen] = useState<boolean | string>(false)
   const [linkedTaskMenu, setLinkedTaskMenu] = useState(null)
   const todoInsertRange = useRef(null)
   const onChangeRef = useRef(onChange)
@@ -2531,7 +2595,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
   onWikiLinkClickRef.current = onWikiLinkClick
 
   // [[ 自动补全：suggestion state（由 ProseMirror 插件回填）
-  const [wikiSuggestState, setWikiSuggestState] = useState({ open: false })
+  const [wikiSuggestState, setWikiSuggestState] = useState<{ open: boolean; query?: string; range?: { from: number; to: number }; [key: string]: any }>({ open: false })
   const wikiSuggestStateRef = useRef(wikiSuggestState)
   wikiSuggestStateRef.current = wikiSuggestState
   const allTitlesList = useMemo(() => {
@@ -2582,7 +2646,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
   ), [emitPendingMarkdown])
 
   // 始终指向最新 handleImageUpload，供 editorProps 闭包使用
-  const handleImageUploadRef = useRef(null)
+  const handleImageUploadRef = useRef<((blob: Blob, pos?: number) => any) | null>(null)
   const pendingAssetUploads = useRef(new Set())
   const assetUploadFailure = useRef(null)
   const trackAssetUpload = (task) => {
@@ -2645,15 +2709,15 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
     }
   }
 
-  const handleAttachmentUploadRef = useRef(null)
+  const handleAttachmentUploadRef = useRef<((file: File, pos?: number) => any) | null>(null)
 
   // 每次渲染都更新 ref，确保 editorProps 闭包用到的是最新版本
   const rejectPrivateAsset = () => { notifyError(tr('密码箱暂不支持图片和附件：它们没法一起加密')); return Promise.resolve() }
-  handleImageUploadRef.current = (...args) => {
+  handleImageUploadRef.current = (...args: [blob: Blob, pos?: number]) => {
     if (privateContent) return rejectPrivateAsset()
     return trackAssetUpload(handleImageUpload(...args))
   }
-  handleAttachmentUploadRef.current = (...args) => (privateContent ? rejectPrivateAsset() : trackAssetUpload(handleAttachmentUpload(...args)))
+  handleAttachmentUploadRef.current = (...args: [file: File, pos?: number]) => (privateContent ? rejectPrivateAsset() : trackAssetUpload(handleAttachmentUpload(...args)))
 
   // 只在建编辑器时用得到；直接写在选项里的话，每次重渲染都要把全文预处理一遍
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2662,7 +2726,6 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        history: { depth: 50, newGroupDelay: 500 },
         heading: { levels: [1, 2, 3, 4, 5, 6] },
         codeBlock: false, // 由 CodeBlockLowlight 接管
         link: false,
@@ -2784,9 +2847,9 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
         const htmlText = data.getData('text/html') || ''
         const hasTextualContent = Boolean(plainText.trim() || htmlText.trim())
 
-        if (plainText && (view.input?.shiftKey || getClipboardLink(plainText))) {
+        if (plainText && ((view as any).input?.shiftKey || getClipboardLink(plainText))) {
           event.preventDefault()
-          return pasteEditorText(view, plainText, { plain: Boolean(view.input?.shiftKey) })
+          return pasteEditorText(view, plainText, { plain: Boolean((view as any).input?.shiftKey) })
         }
 
         // 1) 图片：仅在没有文本时拦截上传，避免把图文混排里的占位图替换掉文本
@@ -2920,8 +2983,8 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       },
 
       handleClickOn: (_view, _pos, _node, _nodePos, event, direct) => {
-        if (!direct || !event?.target?.closest) return false
-        const link = event.target.closest('a[href]')
+        if (!direct || !(event?.target as Element | null)?.closest) return false
+        const link = (event.target as Element).closest('a[href]')
         if (!link) return false
 
         const href = String(link.getAttribute('href') || '')
@@ -3002,7 +3065,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
     }
     if (!dom) return
 
-    const onDragOver = (e) => {
+    const onDragOver = (e: DragEvent) => {
       // 让浏览器允许 drop
       if (e.dataTransfer?.types?.includes?.('Files') || Array.from(e.dataTransfer?.items || []).some(i => i.kind === 'file')) {
         e.preventDefault()
@@ -3010,8 +3073,8 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       }
     }
 
-    const onDrop = (e) => {
-      const files = Array.from(e.dataTransfer?.files || [])
+    const onDrop = (e: DragEvent) => {
+      const files: File[] = Array.from(e.dataTransfer?.files || [])
       if (!files.length) return
       const imageFiles = files.filter(f => f.type.startsWith('image/'))
       const otherFiles = files.filter(f => !f.type.startsWith('image/'))
@@ -3226,7 +3289,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
     },
     // 供外层（NoteEditor）的 onDrop 调用，与源码模式保持一致
     // pos 可选：外层若计算了鼠标落点可一并传入
-    insertImageFiles: (files, pos) => {
+    insertImageFiles: (files: ArrayLike<File>, pos?: number) => {
       Array.from(files)
         .filter(f => f.type.startsWith('image/'))
         .forEach(file => handleImageUploadRef.current?.(file, pos))

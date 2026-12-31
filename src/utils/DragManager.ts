@@ -4,7 +4,84 @@
  */
 import logger from './logger';
 
+export interface DragPoint { x: number; y: number }
+export type BoundaryPosition = 'top' | 'bottom' | 'left' | 'right'
+export interface DragHoverTarget { quadrant: string | null; calendarDay: string | null }
+/** startDrag 只用到的事件字段，原生与 React 鼠标事件都满足 */
+export interface DragStartEvent {
+  target: EventTarget | null
+  currentTarget: EventTarget | null
+  clientX: number
+  clientY: number
+  preventDefault(): void
+}
+// item 是笔记或待办，由 itemType 区分
+export interface DragStartData {
+  item: any
+  itemType: string
+  startPosition: DragPoint
+  sourceElement: HTMLElement | null
+  sourceRect: DOMRect | null
+}
+export interface DragMoveData {
+  item: any
+  itemType: string
+  currentPosition: DragPoint
+  deltaX: number
+  deltaY: number
+  distance: number
+}
+export interface DragEndData {
+  item: any
+  itemType: string
+  endPosition: DragPoint
+  shouldCreateWindow: boolean
+  quadrant: string | null
+  calendarDay: string | null
+}
+export interface CreateWindowData { item: any; itemType: string; endPosition: DragPoint }
+export interface DragBoundaryData {
+  isNearBoundary: boolean
+  boundaryPosition: BoundaryPosition | null
+  currentPosition: DragPoint
+}
+export interface DragCallbacks {
+  onDragStart?: ((data: DragStartData) => void) | null
+  onDragMove?: ((data: DragMoveData) => void) | null
+  onDragEnd?: ((data: DragEndData) => void) | null
+  onCreateWindow?: ((data: CreateWindowData) => void) | null
+  onHoverTargetChange?: ((target: DragHoverTarget | null) => void) | null
+  onBoundaryCheck?: ((data: DragBoundaryData) => void) | null
+}
+export interface DragOptions extends DragCallbacks {
+  dragThreshold?: number
+  windowBoundaryThreshold?: number
+}
+export interface DragState {
+  isDragging: boolean
+  draggedItem: any
+  draggedItemType: string | null
+  startPosition: DragPoint
+  currentPosition: DragPoint
+  dragThreshold: number
+  windowBoundaryThreshold: number
+  sourceElement?: HTMLElement | null
+  sourceRect?: DOMRect | null
+}
+
 class DragManager {
+  declare dragState: DragState
+  declare callbacks: DragCallbacks
+  declare boundHandlers: {
+    handleMouseMove: (event: MouseEvent) => void
+    handleMouseUp: (event: MouseEvent) => void
+  }
+  declare lastBoundaryState: { isNearBoundary: boolean; boundaryPosition: BoundaryPosition | null }
+  declare boundaryCheckThrottle: ReturnType<typeof setTimeout> | null
+  declare activeQuadrantElement: Element | null
+  declare quadrantFrame: number | null
+  declare pendingQuadrantPoint: DragPoint | null
+
   constructor() {
     this.dragState = {
       isDragging: false,
@@ -49,7 +126,7 @@ class DragManager {
    * @param {number} options.dragThreshold 拖拽阈值
    * @param {number} options.windowBoundaryThreshold 窗口边界阈值
    */
-  configure(options = {}) {
+  configure(options: DragOptions = {}) {
     this.callbacks = {
       ...this.callbacks,
       ...options
@@ -71,13 +148,13 @@ class DragManager {
    * @param {string} itemType 项目类型 ('note' | 'todo')
    * @param {Element} [sourceElement] 被拖的那一行；不传时取事件所在行
    */
-  startDrag(event, item, itemType, sourceElement) {
+  startDrag(event: DragStartEvent, item: any, itemType: string, sourceElement?: HTMLElement | null) {
     if (this.dragState.isDragging) {
       return;
     }
 
     // 记下源行及其位置：预览从这一行“拿起来”，取消时飞回这里
-    const source = sourceElement || event.target?.closest?.('[data-todo-id]') || event.currentTarget || null;
+    const source = sourceElement || (event.target as Element | null)?.closest?.<HTMLElement>('[data-todo-id]') || (event.currentTarget as HTMLElement | null) || null;
     this.dragState.sourceElement = source;
     this.dragState.sourceRect = source?.getBoundingClientRect?.() || null;
     this.dragState.draggedItem = item;
@@ -103,7 +180,7 @@ class DragManager {
    * 处理鼠标移动
    * @param {MouseEvent} event 鼠标事件
    */
-  handleMouseMove(event) {
+  handleMouseMove(event: MouseEvent) {
     if (!this.dragState.draggedItem) {
       return;
     }
@@ -155,14 +232,14 @@ class DragManager {
   // 同时命中"四象限格子"与"日历日期格"两类落点，二者共用同一套高亮属性。
   // 后者让列表里的待办（如「我的一天」面板）可以直接拖到日历上改期，
   // 不必和日历格子本身的原生 HTML5 拖拽（日历内部互拖）走同一套实现。
-  updateQuadrantFeedback(event) {
+  updateQuadrantFeedback(event: MouseEvent) {
     this.pendingQuadrantPoint = { x: event.clientX, y: event.clientY };
     if (this.quadrantFrame) return;
     this.quadrantFrame = requestAnimationFrame(() => {
       this.quadrantFrame = null;
       const point = this.pendingQuadrantPoint;
       const next = this.dragState.draggedItemType === 'todo' && point
-        ? document.elementFromPoint(point.x, point.y)?.closest?.('[data-todo-quadrant], [data-calendar-day]') || null
+        ? document.elementFromPoint(point.x, point.y)?.closest?.<HTMLElement>('[data-todo-quadrant], [data-calendar-day]') || null
         : null;
       if (next === this.activeQuadrantElement) return;
       this.activeQuadrantElement?.removeAttribute('data-global-drag-over');
@@ -183,13 +260,13 @@ class DragManager {
    * 处理鼠标释放
    * @param {MouseEvent} event 鼠标事件
    */
-  handleMouseUp(event) {
+  handleMouseUp(event: MouseEvent) {
     const wasDragging = this.dragState.isDragging;
     const draggedItem = this.dragState.draggedItem;
     const draggedItemType = this.dragState.draggedItemType;
     const dropTarget = document.elementFromPoint(event.clientX, event.clientY);
-    const quadrant = dropTarget?.closest?.('[data-todo-quadrant]')?.dataset?.todoQuadrant || null;
-    const calendarDay = dropTarget?.closest?.('[data-calendar-day]')?.dataset?.calendarDay || null;
+    const quadrant = dropTarget?.closest?.<HTMLElement>('[data-todo-quadrant]')?.dataset?.todoQuadrant || null;
+    const calendarDay = dropTarget?.closest?.<HTMLElement>('[data-calendar-day]')?.dataset?.calendarDay || null;
 
     // 检查是否在窗口边界释放（落在日历日期格上时优先按"改期"处理，不弹出独立窗口）
     const shouldCreateWindow = wasDragging && !calendarDay && this.isNearWindowBoundary(event);
@@ -224,7 +301,7 @@ class DragManager {
    * 检查窗口边界
    * @param {MouseEvent} event 鼠标事件
    */
-  checkWindowBoundary(event) {
+  checkWindowBoundary(event: MouseEvent) {
     const isNearBoundary = this.isNearWindowBoundary(event);
     const boundaryPosition = this.getBoundaryPosition(event);
 
@@ -271,7 +348,7 @@ class DragManager {
    * @param {MouseEvent} event 鼠标事件
    * @returns {boolean} 是否接近边界
    */
-  isNearWindowBoundary(event) {
+  isNearWindowBoundary(event: MouseEvent) {
     const threshold = this.dragState.windowBoundaryThreshold;
     const { clientX, clientY } = event;
     const { innerWidth, innerHeight } = window;
@@ -289,7 +366,7 @@ class DragManager {
    * @param {MouseEvent} event 鼠标事件
    * @returns {string|null} 边界位置 ('top', 'bottom', 'left', 'right')
    */
-  getBoundaryPosition(event) {
+  getBoundaryPosition(event: MouseEvent): BoundaryPosition | null {
     const threshold = this.dragState.windowBoundaryThreshold;
     const { clientX, clientY } = event;
     const { innerWidth, innerHeight } = window;
@@ -377,14 +454,14 @@ export default dragManager;
  * @param {Function} createWindowCallback 创建窗口的回调函数
  * @returns {Object} 拖拽处理器对象
  */
-export function createDragHandler(itemType, createWindowCallback) {
+export function createDragHandler(itemType: string, createWindowCallback: (item: any) => unknown) {
   return {
     /**
      * 处理拖拽开始
      * @param {MouseEvent} event 鼠标事件
      * @param {Object} item 被拖拽的项目
      */
-    handleDragStart: (event, item) => {
+    handleDragStart: (event: DragStartEvent, item: any) => {
       dragManager.configure({
         onDragStart: (dragData) => {
           logger.log(`开始拖拽${itemType}:`, dragData.item);

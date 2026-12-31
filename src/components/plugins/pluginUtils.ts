@@ -2,14 +2,14 @@ import { tr } from '../../utils/tr.ts'
 /**
  * 插件系统共享工具函数
  */
-export const getDisplayCategories = (plugin) => {
+export const getDisplayCategories = (plugin: any) => {
   if (!plugin) return []
   const categories = plugin.categories || []
   if (Array.isArray(categories)) return categories
   return typeof categories === 'string' ? [categories] : []
 }
 
-export const formatPermissions = (permissions) => {
+export const formatPermissions = (permissions: any) => {
   if (!permissions) return []
   if (Array.isArray(permissions)) return permissions
   return Object.entries(permissions)
@@ -17,7 +17,7 @@ export const formatPermissions = (permissions) => {
     .map(([key]) => key)
 }
 
-export const filterPlugins = (plugins, { search, category }) => {
+export const filterPlugins = (plugins: any[], { search, category }: { search?: string; category?: string }) => {
   if (!Array.isArray(plugins) || plugins.length === 0) return []
   return plugins.filter((plugin) => {
     const matchesCategory =
@@ -64,13 +64,13 @@ export const permissionDescriptions = {
 const BUILTIN_SUFFIX = /\s*\(Built-in\)\s*$/i
 
 /** 插件显示名 */
-export const pluginDisplayName = (plugin) => {
+export const pluginDisplayName = (plugin: any) => {
   // 市场里的名字优先：已安装的副本可能还是旧 manifest
   const name = plugin?.name || plugin?.manifest?.name || plugin?.id || tr('未知插件')
   return String(name).replace(BUILTIN_SUFFIX, '')
 }
 
 /** 是否 Flota 自带的插件 */
-export const isBuiltinPlugin = (plugin) => Boolean(
+export const isBuiltinPlugin = (plugin: any) => Boolean(
   plugin?.builtin || plugin?.manifest?.builtin || BUILTIN_SUFFIX.test(plugin?.manifest?.name || plugin?.name || '')
 )

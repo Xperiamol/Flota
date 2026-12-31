@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useMultiSelect } from './useMultiSelect'
 
 /** 列表的多选状态单向通知给 App 顶层工具栏 */
-export const useMultiSelectManager = ({ items = [], itemType = '', onMultiSelectChange, onMultiSelectRefChange }) => {
+export const useMultiSelectManager = ({ items = [], itemType = '', onMultiSelectChange, onMultiSelectRefChange }: { items?: any[]; itemType?: string; onMultiSelectChange?: (value: any) => void; onMultiSelectRefChange?: (ref: any) => void }) => {
   const order = useMemo(() => items.map((item) => item.id), [items])
   const multiSelect = useMultiSelect(order)
   const { isMultiSelectMode: active, selectedIds, selectAll, selectNone, exitMultiSelectMode } = multiSelect

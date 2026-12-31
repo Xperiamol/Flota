@@ -22,8 +22,11 @@ import { getMessages } from '../../utils/i18n'
 import { todoSchema, extractValidationErrors } from '../../validators/todoValidation';
 import { isImeComposing } from '../../utils/imeUtils'
 import { deleteTodosWithUndo } from '../../utils/undoableDelete'
+import type { Todo } from '../../types/models'
+import type { TypographyProps } from '@mui/material';
+import type { TodoFormFieldsHandle, TodoFormValue } from './TodoFormFields';
 
-const AnimatedProgressValue = ({ value, color = 'text.primary', variant = 'body2' }) => {
+const AnimatedProgressValue = ({ value, color = 'text.primary', variant = 'body2' }: { value: number; color?: string; variant?: TypographyProps['variant'] }) => {
   const previousValueRef = useRef(value);
   const [displayValue, setDisplayValue] = useState(value);
 
@@ -111,8 +114,15 @@ const mapTodoToForm = (todo) => {
   };
 };
 
-const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
-  const formRef = useRef(null);
+interface TodoEditDialogProps {
+  todo: Todo | null
+  open: boolean
+  onClose?: () => void
+  onUpdated?: (todo?: any, options?: { keepOpen?: boolean; [extra: string]: any }) => void
+}
+
+const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }: TodoEditDialogProps) => {
+  const formRef = useRef<TodoFormFieldsHandle | null>(null);
   const submitting = useRef(false);
   const [formData, setFormData] = useState(mapTodoToForm(todo));
   const [saving, setSaving] = useState(false);
@@ -281,7 +291,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
     }
   };
 
-  const buildUpdatePayload = (data = formData) => {
+  const buildUpdatePayload = (data: TodoFormValue = formData) => {
     const { due_date, due_time, ...rest } = data;
     return {
       ...rest,
@@ -400,7 +410,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
                   <Box
                     key={sub.id}
                     onDoubleClick={(event) => {
-                      if (!event.target.closest('button')) handleToggleSubtask(sub);
+                      if (!(event.target as HTMLElement).closest('button')) handleToggleSubtask(sub);
                     }}
                     sx={{
                       display: 'grid',
@@ -587,7 +597,7 @@ const TodoEditDialogBody = ({ todo, open, onClose, onUpdated }) => {
 };
 
 // 关闭时父组件会立刻把 todo 置空；留着上一份，让弹窗淡出而不是瞬间消失
-const TodoEditDialog = ({ todo, ...props }) => {
+const TodoEditDialog = ({ todo, ...props }: TodoEditDialogProps) => {
   const lastTodo = useRef(todo);
   if (todo) lastTodo.current = todo;
   return <TodoEditDialogBody todo={lastTodo.current} {...props} />;

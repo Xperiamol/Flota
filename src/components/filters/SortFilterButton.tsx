@@ -1,8 +1,15 @@
 import { tr } from '../../utils/tr.ts'
 import { forwardRef } from 'react';
+import type { MouseEventHandler } from 'react';
 import { IconButton, Tooltip, Badge, alpha } from '@mui/material';
 import { FilterList as FilterIcon } from '../common/AppIcons';
-const SortFilterButton = forwardRef(function SortFilterButton(
+interface SortFilterButtonProps {
+  filtersVisible?: boolean
+  onToggle?: MouseEventHandler<HTMLButtonElement>
+  active?: boolean
+}
+
+const SortFilterButton = forwardRef<HTMLSpanElement, SortFilterButtonProps>(function SortFilterButton(
   { filtersVisible, onToggle, active = false },
   ref
 ) {

@@ -44,17 +44,33 @@ const LAST = steps.length - 1
 const glide = properties => properties.map(name => `${name} ${DURATION.verySlow} ${EASING.standard}`).join(', ')
 const fade = properties => properties.map(name => `${name} ${DURATION.normal} ${EASING.standard}`).join(', ')
 
-const TourStage = forwardRef(function TourStage({ step, leaving, reducedMotion, onStep, onFinish, onStartNote, ...rest }, ref) {
+interface TourStageProps {
+  step: number
+  leaving: boolean
+  reducedMotion: boolean
+  onStep: (index: number) => void
+  onFinish: () => void
+  onStartNote: () => void
+}
+
+type TourLayout = ReturnType<typeof computeTourLayout> & {
+  scroll?: boolean
+  key?: string
+  viewportWidth?: number
+  viewportHeight?: number
+}
+
+const TourStage = forwardRef<HTMLDivElement, TourStageProps>(function TourStage({ step, leaving, reducedMotion, onStep, onFinish, onStartNote, ...rest }, ref) {
   const theme = useTheme()
   const item = steps[step]
-  const [layout, setLayout] = useState(null)
+  const [layout, setLayout] = useState<TourLayout | null>(null)
   // 第一次定位直接到位，之后的移动才做过渡
   const [settled, setSettled] = useState(false)
-  const header = useRef(null)
-  const content = useRef(null)
-  const footer = useRef(null)
-  const card = useRef(null)
-  const primaryButton = useRef(null)
+  const header = useRef<HTMLDivElement | null>(null)
+  const content = useRef<HTMLDivElement | null>(null)
+  const footer = useRef<HTMLDivElement | null>(null)
+  const card = useRef<HTMLDivElement | null>(null)
+  const primaryButton = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setSettled(true), 50)
@@ -76,7 +92,7 @@ const TourStage = forwardRef(function TourStage({ step, leaving, reducedMotion, 
       target = find()
       const shown = target && (target.checkVisibility?.({ visibilityProperty: true }) ?? true)
       const cardHeight = header.current.offsetHeight + content.current.offsetHeight + footer.current.offsetHeight + 2
-      const next = computeTourLayout({
+      const next: TourLayout = computeTourLayout({
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
         rect: shown ? target.getBoundingClientRect() : null,
@@ -197,14 +213,14 @@ const TourStage = forwardRef(function TourStage({ step, leaving, reducedMotion, 
   </Box>
 })
 
-export default function OnboardingTour({ ready = true }) {
+export default function OnboardingTour({ ready = true }: { ready?: boolean }) {
   const seen = usePrefsStore(state => state.onboardingSeen)
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
   const [open, setOpen] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [restoreFocus, setRestoreFocus] = useState(true)
   const [step, setStep] = useState(0)
-  const exitTimer = useRef(0)
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | number>(0)
   const closing = useRef(false)
 
   const show = useCallback(() => {
@@ -232,7 +248,7 @@ export default function OnboardingTour({ ready = true }) {
     setNoteTrashOpen(false)
     if (reportResult(await createNote(), tr('新建笔记'))) setCurrentView('notes')
   }, [finish])
-  const goTo = useCallback(index => setStep(Math.max(0, Math.min(LAST, index))), [])
+  const goTo = useCallback((index: number) => setStep(Math.max(0, Math.min(LAST, index))), [])
 
   useEffect(() => () => clearTimeout(exitTimer.current), [])
   useEffect(() => {

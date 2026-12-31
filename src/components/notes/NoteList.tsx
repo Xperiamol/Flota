@@ -76,7 +76,13 @@ const NOTE_SORT_OPTIONS = [
 
 const RENDER_BATCH = 150
 
-const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefChange }) => {
+interface NoteListProps {
+  showDeleted?: boolean
+  onMultiSelectChange?: (value: any) => void
+  onMultiSelectRefChange?: (ref: any) => void
+}
+
+const NoteList = ({ showDeleted = false, onMultiSelectChange, onMultiSelectRefChange }: NoteListProps) => {
   const { t } = useTranslation()
   const { showError, showSuccess } = useError()
   const {

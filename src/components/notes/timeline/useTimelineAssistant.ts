@@ -15,6 +15,7 @@ import { eveningRequest, findingRequest, noteRefOf, noteRequest, parseInsight } 
 import { openNoteLink } from '../../../utils/linkUtils'
 import { noteLabel } from '../../../utils/markdownTextUtils'
 import { askAI } from '../../../utils/widgets/askAI'
+import type { Note, Todo } from '../../../types/models'
 
 const HANDLED_KEY = 'flota.followups.handled'
 const PREFS_EVENT = 'timeline:assistant-prefs'
@@ -25,7 +26,7 @@ const converting = new Set()
 const HANDLED_EVENT = 'timeline:assistant-handled'
 
 function readHandled() {
-  try { return new Set(JSON.parse(localStorage.getItem(HANDLED_KEY) || '[]')) } catch { return new Set() }
+  try { return new Set<string>(JSON.parse(localStorage.getItem(HANDLED_KEY) || '[]')) } catch { return new Set<string>() }
 }
 
 const askedReviews = new Set()
@@ -45,7 +46,15 @@ async function relatedNotes(text, notes) {
   return ids.map((id) => byId.get(Number(id))).filter(Boolean)
 }
 
-export default function useTimelineAssistant({ items, notes, todos, refreshTodos, onTodoUpdated }) {
+interface TimelineAssistantOptions {
+  items: any[]
+  notes: Note[]
+  todos: Todo[]
+  refreshTodos: () => unknown
+  onTodoUpdated?: (todo?: any) => void
+}
+
+export default function useTimelineAssistant({ items, notes, todos, refreshTodos, onTodoUpdated }: TimelineAssistantOptions) {
   const [prefs, setPrefs] = useState(() => readPrefs(localStorage))
   const [hintState, setHintState] = useState(() => readHintState(localStorage))
   const [replies, setReplies] = useState(() => readReplies(localStorage))
@@ -73,7 +82,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
       if (key === REVIEWS_KEY || key === null) setReviews(readReviews(localStorage))
       if (key === HANDLED_KEY || key === null) setHandled(readHandled())
     }
-    const syncReply = ({ detail }) => {
+    const syncReply = ({ detail }: any) => {
       if (detail?.at != null) setReplies(detail.replies)
       if (!detail?.silent) {
         setPending(new Set(inFlight))
@@ -352,7 +361,7 @@ export default function useTimelineAssistant({ items, notes, todos, refreshTodos
     requested.add(sourceKey)
     inFlight.add(sourceKey)
     window.dispatchEvent(new CustomEvent(REPLY_EVENT))
-    let detail = { silent: sourceKey }
+    let detail: any = { silent: sourceKey }
     try {
       const { notes, todos } = latest.current
       const context = prefs.useHistory ? { related: await relatedNotes(text, notes), todos } : {}

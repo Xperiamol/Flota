@@ -1,4 +1,5 @@
 import { tr } from '../../utils/tr.ts'
+import type { Note } from '../../types/models'
 import { useEffect, useState } from 'react'
 import { Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Typography } from '@mui/material'
 import MarkdownPreview from './MarkdownPreview'
@@ -7,7 +8,13 @@ import { vaultSession } from '../../store/vaultSession'
 import { useStore } from '../../store/useStore'
 
 /** 单篇笔记的两个动作：把明文笔记移入密码箱；查看从前上锁的笔记 */
-export default function VaultDialog({ note, save, close }) {
+interface VaultDialogProps {
+  note: Note
+  save: (updates: { title: string; content: string; tags: string }, ...rest: any[]) => any
+  close: () => void
+}
+
+export default function VaultDialog({ note, save, close }: VaultDialogProps) {
   const locked = note.content.startsWith(vaultPrefix)
   const [password, setPassword] = useState('')
   const [plain, setPlain] = useState(null)

@@ -64,7 +64,7 @@ export const htmlTableToMarkdown = (html) => {
   if (!html || typeof html !== 'string') return ''
   if (!TABLE_HTML_RE.test(html)) return ''
 
-  let doc
+  let doc: Document
   try {
     doc = new DOMParser().parseFromString(html, 'text/html')
   } catch (_) {
@@ -228,7 +228,7 @@ const sanitizeUrl = (url) => {
   return trimmed
 }
 
-const renderInlineHtml = (node) => {
+const renderInlineHtml = (node: any): string => {
   if (!node) return ''
   if (node.nodeType === NODE_TYPE_TEXT) return collapseWhitespace(node.nodeValue || '')
   if (node.nodeType !== NODE_TYPE_ELEMENT) return ''
@@ -270,7 +270,7 @@ const renderInlineHtml = (node) => {
   }
 }
 
-const renderListItems = (listNode, ordered, depth = 0) => {
+const renderListItems = (listNode: Element, ordered: boolean, depth = 0): string => {
   if (!listNode) return ''
   const indent = '  '.repeat(depth)
   const lines = []
@@ -280,12 +280,12 @@ const renderListItems = (listNode, ordered, depth = 0) => {
     if (!li || li.nodeType !== NODE_TYPE_ELEMENT) return
     if (li.tagName.toLowerCase() !== 'li') return
 
-    const childLists = []
+    const childLists: Element[] = []
     const inlineNodes = []
     Array.from(li.childNodes).forEach((child) => {
       if (child.nodeType === NODE_TYPE_ELEMENT &&
-          /^(ul|ol)$/i.test(child.tagName)) {
-        childLists.push(child)
+          /^(ul|ol)$/i.test((child as Element).tagName)) {
+        childLists.push(child as Element)
       } else {
         inlineNodes.push(child)
       }
@@ -307,7 +307,8 @@ const renderListItems = (listNode, ordered, depth = 0) => {
   return lines.join('\n')
 }
 
-const renderBlockHtml = (node) => {
+// node 是任意 DOM 节点，按 nodeType 分支后当元素用
+const renderBlockHtml = (node: any): string => {
   if (!node) return ''
   if (node.nodeType === NODE_TYPE_TEXT) {
     const t = collapseWhitespace(node.nodeValue || '')
@@ -324,7 +325,7 @@ const renderBlockHtml = (node) => {
   }
 
   if (tag === 'p' || tag === 'div' || tag === 'section' || tag === 'article') {
-    const inline = Array.from(node.childNodes).map(child => {
+    const inline = Array.from<any>(node.childNodes).map(child => {
       if (child.nodeType === NODE_TYPE_ELEMENT &&
           /^(ul|ol|table|pre|blockquote|h[1-6]|hr)$/i.test(child.tagName)) {
         return `\n${renderBlockHtml(child)}\n`
@@ -372,7 +373,7 @@ const renderBlockHtml = (node) => {
  */
 export const htmlFragmentToMarkdown = (html) => {
   if (!html || typeof html !== 'string') return ''
-  let doc
+  let doc: Document
   try {
     doc = new DOMParser().parseFromString(`<div id="__flota_root__">${html}</div>`, 'text/html')
   } catch (_) {

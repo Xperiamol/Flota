@@ -57,8 +57,19 @@ import { useStore } from '../../store/useStore'
 import { STANDARD_CALLOUT_TYPES } from '../../markdown/calloutConfig.ts'
 import { requestLinkEditor } from './LinkEditorDialog'
 
+interface ToolbarItem {
+  group: string
+  label: string
+  type?: string
+  icon?: React.ComponentType<any>
+  inline?: [string, string, string]
+  block?: string
+  insert?: string
+  aiAction?: { prompt?: string; isChat?: boolean }
+}
+
 // 所有可用工具栏项的定义（id → 渲染配置）
-const ALL_TOOLBAR_ITEMS = {
+const ALL_TOOLBAR_ITEMS: Record<string, ToolbarItem> = {
   heading:    { group: 'paragraph', label: tr('标题'), type: 'heading' },
   bold:       { group: 'inline', label: tr('粗体'), icon: BoldIcon, inline: ['**', '**', tr('粗体文本')] },
   italic:     { group: 'inline', label: tr('斜体'), icon: ItalicIcon, inline: ['*', '*', tr('斜体文本')] },
@@ -200,6 +211,20 @@ function execWYSIWYGCommand(editor, def) {
   }
 }
 
+interface MarkdownToolbarProps {
+  onInsert: (before: string, after?: string, placeholder?: string) => any
+  sourceNote?: any
+  onBlockFormat?: (...args: any[]) => any
+  disabled?: boolean
+  viewMode?: string | null
+  onViewModeChange?: ((mode: any) => void) | null
+  editor?: any
+  editorMode?: string
+  blockSelectActive?: boolean
+  onToggleBlockSelect?: () => any
+  privateContent?: boolean
+}
+
 const MarkdownToolbar = ({
   onInsert,
   sourceNote,
@@ -212,7 +237,7 @@ const MarkdownToolbar = ({
   blockSelectActive = false,
   onToggleBlockSelect,
   privateContent = false,
-}) => {
+}: MarkdownToolbarProps) => {
   const [calloutAnchor, setCalloutAnchor] = React.useState(null)
   const [embedPickerOpen, setEmbedPickerOpen] = React.useState(false)
   const [todoPickerOpen, setTodoPickerOpen] = React.useState(false)
@@ -572,7 +597,7 @@ const MarkdownToolbar = ({
                 editor.chain().focus().unsetAllMarks().clearNodes().run()
               } else {
                 // markdown 模式：移除选中文本的常见格式标记
-                const textarea = document.querySelector('.note-editor textarea')
+                const textarea = document.querySelector<HTMLTextAreaElement>('.note-editor textarea')
                 if (!textarea) return
                 const start = textarea.selectionStart, end = textarea.selectionEnd
                 if (start === end) return

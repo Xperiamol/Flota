@@ -30,7 +30,7 @@ const unescapeBrackets = (text) => {
   return text.replace(/\\([\[\]])/g, '$1')
 }
 
-export const extractWikiTargets = (text) => {
+export const extractWikiTargets = (text: string) => {
   // 多数笔记没有双链，先看一眼，省得对全文跑几遍正则
   if (typeof text !== 'string' || !/\[\\?\[/.test(text)) return []
   const cleaned = unescapeBrackets(stripCodeBlocks(text))
@@ -143,7 +143,7 @@ export const useLinkGraph = create<LinkGraphState>()((set, get) => ({
 
     // 仅在真正有变化的字段上发新引用，避免正文里的双链变化让所有
     // 只关心标题集合的编辑器/预览组件重渲染。
-    const next = {}
+    const next: Partial<LinkGraphState> = {}
     if (titleChanged) {
       next.titleById = new Map(titleById)
     }

@@ -37,7 +37,11 @@ import AssistantReply, { UserMessage, useAnimatedStartIndex } from './AssistantR
 const MAX_IMAGES = 4
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024 // 6MB
 
-export default function AIChatView({ onTodoUpdated }) {
+interface AIChatViewProps {
+  onTodoUpdated?: () => void
+}
+
+export default function AIChatView({ onTodoUpdated }: AIChatViewProps) {
   const theme = useTheme()
   const {
     notes,
@@ -232,7 +236,7 @@ export default function AIChatView({ onTodoUpdated }) {
   }, [])
 
   // 发送：组装多模态内容（文字 + 图片），其余交给共用会话逻辑
-  const handleSend = useCallback((customPrompt) => {
+  const handleSend = useCallback((customPrompt?: string) => {
     const text = (customPrompt || input).trim()
     const images = customPrompt ? [] : pendingImages
     const content = images.length > 0
@@ -322,13 +326,13 @@ export default function AIChatView({ onTodoUpdated }) {
   }, [])
 
 
-  const ingestImageFiles = useCallback(async (files) => {
+  const ingestImageFiles = useCallback(async (files: FileList | File[]) => {
     if (!visionEnabled) return
     const items = Array.from(files || []).filter((f) => f && f.type?.startsWith('image/') && f.size <= MAX_IMAGE_BYTES)
     if (items.length === 0) return
-    const dataUrls = await Promise.all(items.map((f) => new Promise((resolve, reject) => {
+    const dataUrls = await Promise.all(items.map((f) => new Promise<string>((resolve, reject) => {
       const reader = new FileReader()
-      reader.onload = () => resolve(reader.result)
+      reader.onload = () => resolve(reader.result as string)
       reader.onerror = reject
       reader.readAsDataURL(f)
     })))

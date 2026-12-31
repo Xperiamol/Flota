@@ -24,6 +24,8 @@ import { insertInstanceIntoNote } from '../../utils/widgets/widgetActions'
 import { askAI } from '../../utils/widgets/askAI'
 import { notifyError, notifySuccess } from '../../utils/notify'
 import { useActionSteps } from '../../utils/aiCore/actionProgress'
+import type { ReactNode } from 'react'
+import type { ButtonProps } from '@mui/material'
 
 // AI 待确认动作卡（AI 功能页与「问 AI」小窗共用）。
 //
@@ -106,7 +108,7 @@ const formatElapsed = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds
 
 // ─── 基础样式 ───
 
-const surfaceSx = (theme, compact, tone) => {
+const surfaceSx = (theme, compact, tone?: string) => {
   const dark = theme.palette.mode === 'dark'
   return {
     mt: 0.75,
@@ -137,20 +139,45 @@ const btnSx = (compact) => ({
 
 const ghostBtnSx = (compact) => ({ ...btnSx(compact), color: 'text.secondary' })
 
-const PrimaryButton = ({ compact, children, ...props }) => (
+interface PendingActionCardProps {
+  action: any
+  executing?: boolean
+  onExecute?: (action: any, overrides?: any) => void
+  onDismiss?: (action: any) => void
+  onRestore?: (action: any) => void
+  onRevise?: (action: any) => void
+  compact?: boolean
+}
+
+interface PrimaryButtonProps extends ButtonProps {
+  compact?: boolean
+}
+
+const PrimaryButton = ({ compact, children, ...props }: PrimaryButtonProps) => (
   <Button size="small" variant="contained" color="primary" disableElevation sx={btnSx(compact)} {...props}>
     {children}
   </Button>
 )
 
-const GhostButton = ({ compact, children, ...props }) => (
+interface GhostButtonProps extends ButtonProps {
+  compact?: boolean
+}
+
+const GhostButton = ({ compact, children, ...props }: GhostButtonProps) => (
   <Button size="small" variant="text" color="inherit" sx={ghostBtnSx(compact)} {...props}>
     {children}
   </Button>
 )
 
+interface CardHeaderProps {
+  action: any
+  compact?: boolean
+  right?: ReactNode
+  label?: ReactNode
+}
+
 // 卡片顶部：类型图标 + 动作名；右侧放状态或附加信息
-const CardHeader = ({ action, compact, right, label }) => {
+const CardHeader = ({ action, compact, right, label }: CardHeaderProps) => {
   const Icon = ACTION_ICONS[action.name] || EditNoteIcon
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, px: compact ? 1.1 : 1.25, pt: compact ? 0.85 : 1, minHeight: 20 }}>
@@ -163,24 +190,47 @@ const CardHeader = ({ action, compact, right, label }) => {
   )
 }
 
-const CardBody = ({ compact, children, sx }) => (
+interface CardBodyProps {
+  compact?: boolean
+  children?: ReactNode
+  sx?: any
+}
+
+const CardBody = ({ compact, children, sx }: CardBodyProps) => (
   <Box sx={{ px: compact ? 1.1 : 1.25, pt: 0.4, ...sx }}>{children}</Box>
 )
 
-const CardFooter = ({ compact, left, children }) => (
+interface CardFooterProps {
+  compact?: boolean
+  left?: ReactNode
+  children?: ReactNode
+}
+
+const CardFooter = ({ compact, left, children }: CardFooterProps) => (
   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: compact ? 0.85 : 1, pt: 0.75, pb: compact ? 0.75 : 0.85 }}>
     <Box sx={{ flex: 1, minWidth: 0, pl: 0.25 }}>{left}</Box>
     {children}
   </Box>
 )
 
-const Summary = ({ compact, children }) => (
+interface SummaryProps {
+  compact?: boolean
+  children?: ReactNode
+}
+
+const Summary = ({ compact, children }: SummaryProps) => (
   <Typography sx={{ fontSize: compact ? 13 : 13.5, fontWeight: 600, lineHeight: 1.5, color: 'text.primary', wordBreak: 'break-word' }}>
     {children}
   </Typography>
 )
 
-const Note = ({ children, color = 'text.secondary', sx }) => (
+interface NoteProps {
+  children?: ReactNode
+  color?: string
+  sx?: any
+}
+
+const Note = ({ children, color = 'text.secondary', sx }: NoteProps) => (
   <Typography sx={{ display: 'block', mt: 0.4, fontSize: 12, lineHeight: 1.55, color, wordBreak: 'break-word', ...sx }}>
     {children}
   </Typography>
@@ -362,7 +412,12 @@ const StopButton = ({ actionId, phase, compact }) => phase ? (
 ) : null
 
 // ─── 执行中 ───
-const RunningActionCard = ({ action, compact }) => {
+interface RunningActionCardProps {
+  action: any
+  compact?: boolean
+}
+
+const RunningActionCard = ({ action, compact }: RunningActionCardProps) => {
   const theme = useTheme()
   const phase = useSyncExternalStore(subscribeGenerationTasks, () => getGenerationTaskPhase(action.actionId))
   const steps = useActionSteps((state) => state.byAction[action.actionId]) || []
@@ -400,7 +455,7 @@ const RunningActionCard = ({ action, compact }) => {
 }
 
 // ─── 普通卡 ───
-const SimpleActionCard = ({ action, executing, onExecute, onDismiss, onRestore, onRevise, compact }) => {
+const SimpleActionCard = ({ action, executing, onExecute, onDismiss, onRestore, onRevise, compact }: PendingActionCardProps) => {
   const theme = useTheme()
   const status = getStatus(action, executing)
   if (status === 'dismissed' || status === 'superseded') return <InactiveRow action={action} status={status} onRestore={onRestore} />
@@ -466,10 +521,19 @@ const SimpleActionCard = ({ action, executing, onExecute, onDismiss, onRestore, 
 }
 
 // ─── 批量卡：勾选后提交；整行可点，支持全选 ───
+interface BatchActionCardProps extends PendingActionCardProps {
+  itemsKey: string
+  makeKey: (item: any, index: number) => string
+  title: (count: number) => string
+  intro?: string
+  submitLabel: (count: number) => string
+  renderItem: (item: any, compact?: boolean) => ReactNode
+}
+
 const BatchActionCard = ({
   action, executing, onExecute, onDismiss, onRestore, onRevise, compact,
   itemsKey, makeKey, title, intro = '', submitLabel, renderItem
-}) => {
+}: BatchActionCardProps) => {
   const theme = useTheme()
   const [items, setItems] = useState(() => {
     const initial = Array.isArray(action.args?.[itemsKey]) ? action.args[itemsKey] : []
@@ -656,7 +720,7 @@ const WidgetProgressSteps = ({ progress }) => {
   )
 }
 
-const WidgetActionCard = (props) => {
+const WidgetActionCard = (props: PendingActionCardProps) => {
   const { action, executing, compact } = props
   const theme = useTheme()
   const status = getStatus(action, executing)
@@ -764,7 +828,7 @@ const InactiveRowText = ({ text }) => (
  * @param {Function} [props.onRevise] (action) => void，「修改」：把焦点交给输入框，让用户说要改哪里
  * @param {boolean} [props.compact]  小窗使用的紧凑尺寸
  */
-const PendingActionCard = (props) => {
+const PendingActionCard = (props: PendingActionCardProps) => {
   const { action } = props
   if (WIDGET_ACTIONS.has(action.name)) return <WidgetActionCard {...props} />
   if (action.name === 'create_todos') {

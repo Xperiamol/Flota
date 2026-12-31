@@ -68,8 +68,8 @@ export const ensureWidgetsLoaded = () => {
 }
 
 /** 组件主页的视图 id：侧边栏入口与主区域路由共用 */
-export const widgetViewId = (widgetId) => `widget:${widgetId}`
-export const parseWidgetViewId = (view) => (typeof view === 'string' && view.startsWith('widget:') ? view.slice('widget:'.length) : null)
+export const widgetViewId = (widgetId: string) => `widget:${widgetId}`
+export const parseWidgetViewId = (view: unknown) => (typeof view === 'string' && view.startsWith('widget:') ? view.slice('widget:'.length) : null)
 
 /** 打开组件主页；传入实例 id 时直接进入该实例 */
 export const openWidgetHome = (widgetId, instanceId = null) => {
@@ -78,7 +78,7 @@ export const openWidgetHome = (widgetId, instanceId = null) => {
 }
 
 /** 通过实例 id 打开它所属组件的主页并进入该实例 */
-export const openWidgetInstance = async (instanceId) => {
+export const openWidgetInstance = async (instanceId: string) => {
   const result = await window.electronAPI?.widgets?.getInstance(instanceId)
   if (result?.success) openWidgetHome(result.data.widget.id, instanceId)
   return Boolean(result?.success)

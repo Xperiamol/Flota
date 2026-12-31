@@ -53,7 +53,7 @@ const toColor = (tone) => {
 
 // ─── 原语注册表 ────────────────────────────────────
 
-const REGISTRY = {}
+const REGISTRY: Record<string, any> = {}
 const register = (type, def) => { REGISTRY[type] = def }
 
 const getDef = (type) => REGISTRY[type] || REGISTRY.__fallback
@@ -1110,7 +1110,7 @@ const scoreRoute = (pts, obstacles, ignoreKeys) => {
   return overlap * 10000 + len + bends * 20
 }
 
-const routeConnector = (a, b, options = {}) => {
+const routeConnector = (a: any, b: any, options: { fromOffset?: number; toOffset?: number; channelOffset?: number; obstacles?: any[] } = {}) => {
   const [fs, ts] = portSides(a, b)
   const s = offsetPortPoint(a, fs, options.fromOffset || 0)
   const e = offsetPortPoint(b, ts, options.toOffset || 0)

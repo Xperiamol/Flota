@@ -29,7 +29,11 @@ import { iconWithColor, flex, settingsRowSx } from '../../styles/commonStyles';
 import PanelIconButton from '../common/PanelIconButton';
 import { NUTSTORE_BASE_URL, getWebdavProviderName } from './webdavProvider';
 
-const SyncRegistryView = ({ onOpenSettings }) => {
+interface SyncRegistryViewProps {
+  onOpenSettings?: (...args: any[]) => void
+}
+
+const SyncRegistryView = ({ onOpenSettings }: SyncRegistryViewProps) => {
   const { showError } = useError();
   const [syncRegistry, setSyncRegistry] = useState([]);
   const [isInitialized, setIsInitialized] = useState(false); // 标记是否已初始化
@@ -385,7 +389,7 @@ const SyncRegistryView = ({ onOpenSettings }) => {
 
     const lastSync = new Date(item.lastSync);
     const now = new Date();
-    const diffMinutes = Math.floor((now - lastSync) / (1000 * 60));
+    const diffMinutes = Math.floor((Number(now) - Number(lastSync)) / (1000 * 60));
 
     if (diffMinutes < 1) return tr('刚刚');
     if (diffMinutes < 60) return tr('{0}分钟前', diffMinutes);

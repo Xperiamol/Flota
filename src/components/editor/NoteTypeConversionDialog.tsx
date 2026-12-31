@@ -14,7 +14,7 @@ import { Info as InfoIcon } from '../common/AppIcons'
 import FlotaAIIcon from '../common/FlotaAIIcon'
 
 /** 五彩转圈 + 逐点文字加载指示器 */
-function AiLoadingIndicator({ text }) {
+function AiLoadingIndicator({ text }: { text?: string }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', py: 4, gap: 2.5 }}>
       <Box sx={{
@@ -43,6 +43,15 @@ function AiLoadingIndicator({ text }) {
   )
 }
 
+interface NoteTypeConversionDialogProps {
+  open: boolean
+  onClose: (result: boolean | 'ai') => void
+  conversionType?: string | null
+  noteTitle?: string
+  loading?: boolean
+  loadingText?: string
+}
+
 /**
  * 笔记类型转换确认对话框
  * 用于 Markdown 和画布笔记之间的类型转换确认
@@ -55,7 +64,7 @@ const NoteTypeConversionDialog = ({
   noteTitle,
   loading = false,
   loadingText = '',
-}) => {
+}: NoteTypeConversionDialogProps) => {
   const isMarkdownToWhiteboard = conversionType === 'markdown-to-whiteboard'
   
   const handleConfirm = () => { onClose(true) }

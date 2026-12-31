@@ -72,7 +72,7 @@ export default function WidgetStoreSection() {
   const setPluginStoreCategories = useStore((state) => state.setPluginStoreCategories)
   const widgets = useWidgetStore((state) => state.widgets)
   const loaded = useWidgetStore((state) => state.loaded)
-  const [storeWidgets, setStoreWidgets] = useState(null)
+  const [storeWidgets, setStoreWidgets] = useState<any[] | null>(null)
   const [selected, setSelected] = useState(null) // { kind: 'store' | 'mine', id }
   const [pending, setPending] = useState({})
   const [menu, setMenu] = useState(null)
@@ -161,7 +161,7 @@ export default function WidgetStoreSection() {
     </Tooltip>
   )
 
-  const storeActions = (entry, { large } = {}) => (entry.installed
+  const storeActions = (entry: any, { large }: { large?: boolean } = {}) => (entry.installed
     ? <Button size={large ? 'medium' : 'small'} variant="outlined" startIcon={<OpenInNew fontSize="small" />} onClick={() => open(entry.widgetId)}>{tr('打开')}</Button>
     : (
       <Button size={large ? 'medium' : 'small'} variant="contained" disabled={Boolean(pending[entry.id])} onClick={() => addFromStore(entry)}

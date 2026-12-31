@@ -20,6 +20,16 @@ const writeStoredPosition = (key, position) => {
   }
 }
 
+interface DraggableFloatingPanelOptions {
+  panelRef: { current: HTMLElement | null }
+  position: any
+  setPosition: (position: any) => void
+  margin?: number
+  estimatedWidth?: number
+  estimatedHeight?: number
+  persistKey?: string
+}
+
 export const useDraggableFloatingPanel = ({
   panelRef,
   position,
@@ -28,7 +38,7 @@ export const useDraggableFloatingPanel = ({
   estimatedWidth = 320,
   estimatedHeight = 240,
   persistKey
-}) => {
+}: DraggableFloatingPanelOptions) => {
   const dragStateRef = useRef(null)
   const [dragging, setDragging] = useState(false)
 

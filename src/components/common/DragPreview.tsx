@@ -1,3 +1,5 @@
+import type { MutableRefObject } from 'react';
+import type { DragAnimationState } from './DragAnimationProvider';
 import { tr } from '../../utils/tr.ts'
 import { useState, useEffect, useLayoutEffect } from 'react';
 import { Box, Typography } from '@mui/material';
@@ -92,7 +94,12 @@ const prefersReducedMotion = () => {
  * 拖拽预览：从源行拿起（放大、微倾、加深投影）→ 跟随鼠标 → 放到落点时缩小淡出，没放到落点时飞回源行。
  * 位置由 DragAnimationProvider 每帧直接写外层的 transform；这里只负责卡片本身的外观与状态动画。
  */
-const DragPreview = ({ state, previewRef }) => {
+interface DragPreviewProps {
+  state: DragAnimationState;
+  previewRef: MutableRefObject<HTMLDivElement | null>;
+}
+
+const DragPreview = ({ state, previewRef }: DragPreviewProps) => {
   const {
     isDragging, phase, draggedItem, draggedItemType, origin, width, grabOffset,
     isNearBoundary, boundaryPosition, hoverTarget,

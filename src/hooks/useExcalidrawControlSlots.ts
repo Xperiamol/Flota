@@ -50,7 +50,7 @@ export default function useExcalidrawControlSlots(container, language = 'zh-CN',
   useEffect(() => {
     if (!container || !enabled) return undefined
     let frame = 0
-    let timer = 0
+    let timer: ReturnType<typeof setTimeout> | number = 0
     let contextPoint = null
     const findSlots = () => {
       cancelAnimationFrame(frame)

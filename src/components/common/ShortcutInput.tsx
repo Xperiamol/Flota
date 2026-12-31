@@ -4,7 +4,18 @@ import { Box, ButtonBase, Typography, IconButton, Tooltip, alpha } from '@mui/ma
 import { Clear as ClearIcon, Refresh as ResetIcon } from './AppIcons';
 import { validateShortcut, formatShortcutDisplay, isMacPlatform } from '../../utils/shortcutUtils';
 
-const ShortcutInput = ({ value = '', defaultValue = '', onChange, onValidationChange, disabled = false, label = tr('快捷键'), nativeEditing = false, placeholder = tr('设置快捷键') }) => {
+interface ShortcutInputProps {
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  onValidationChange?: (result: any) => void;
+  disabled?: boolean;
+  label?: string;
+  nativeEditing?: boolean;
+  placeholder?: string;
+}
+
+const ShortcutInput = ({ value = '', defaultValue = '', onChange, onValidationChange, disabled = false, label = tr('快捷键'), nativeEditing = false, placeholder = tr('设置快捷键') }: ShortcutInputProps) => {
   const [recording, setRecording] = useState(false);
   const [currentKeys, setCurrentKeys] = useState([]);
   const [error, setError] = useState('');

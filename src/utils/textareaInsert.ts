@@ -21,7 +21,11 @@
  *     execCommand 失败时由调用方把新内容写回 state。
  * @returns {{ start: number, end: number, success: boolean, nextValue: string }}
  */
-export const insertIntoTextarea = (textarea, text, options = {}) => {
+export const insertIntoTextarea = (
+  textarea: HTMLTextAreaElement | null | undefined,
+  text: unknown,
+  options: { getValue?: () => string; onFallback?: (nextValue: string) => void } = {}
+) => {
   if (!textarea) {
     return { start: 0, end: 0, success: false, nextValue: '' }
   }

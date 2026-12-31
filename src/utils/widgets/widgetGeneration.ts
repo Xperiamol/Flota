@@ -6,7 +6,7 @@ import { collectProblems, probeWidget } from '../../components/widgets/WidgetPro
 const SIZE_LABELS = { full: tr('组件主页（full）'), medium: tr('笔记 / 小窗（medium）'), compact: tr('首页卡片（compact）') }
 
 /** 按组件声明的每个尺寸各预跑一次（首页卡片等小尺寸布局也要能跑通），问题标上出错的尺寸 */
-export const probeAllSizes = async (draftId, sizes, signal) => {
+export const probeAllSizes = async (draftId: string, sizes: string[] | undefined, signal?: AbortSignal) => {
   const declared = Object.keys(SIZE_LABELS).filter((size) => sizes?.includes(size))
   const targets = (declared.length ? declared : ['full']).flatMap(size => ['light', 'dark'].map(theme => ({ size, theme, width: size === 'full' ? (theme === 'light' ? 960 : 600) : size === 'compact' ? 320 : 480 })))
   const results = []

@@ -5,8 +5,18 @@ import SegmentedControl from '../common/SegmentedControl'
 import useTodoReferences from '../../hooks/useTodoReferences'
 import { createTodo } from '../../api/todoAPI'
 import { referenceLink, tasksForScope } from '../../utils/todoReferences'
+import type { Note } from '../../types/models'
 
-export default function TodoReferencePicker({ open, onClose, onSelect, sourceNote, initialText = '', initialKind = 'single' }) {
+interface TodoReferencePickerProps {
+  open: boolean
+  onClose: () => void
+  onSelect: (...args: any[]) => unknown
+  sourceNote?: Note | null
+  initialText?: string
+  initialKind?: string
+}
+
+export default function TodoReferencePicker({ open, onClose, onSelect, sourceNote, initialText = '', initialKind = 'single' }: TodoReferencePickerProps) {
   const { todos, loading, error: loadError } = useTodoReferences()
   const [kind, setKind] = useState(initialKind)
   const [scope, setScope] = useState(sourceNote ? 'note' : 'all')

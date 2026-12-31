@@ -17,14 +17,14 @@ let enqueue = null
  * @param {'compact'|'medium'|'full'} [size]
  * @returns {Promise<{ errors: Array<{message: string, stack?: string}>, health: object | null, skipped?: boolean }>}
  */
-export const probeWidget = (draftId, size = 'full', signal, viewport = {}) => new Promise((resolve) => {
+export const probeWidget = (draftId: string, size = 'full', signal?: AbortSignal, viewport: { width?: number; height?: number; [key: string]: any } = {}) => new Promise((resolve) => {
   if (!enqueue) return resolve({ errors: [], health: null, skipped: true })
   if (signal?.aborted) return resolve({ errors: [], health: null, skipped: true })
   enqueue({ id: `${draftId}-${size}-${Date.now()}-${Math.random()}`, draftId, size, signal, viewport, resolve })
 })
 
 /** 由预跑结果得出需要修复的问题 */
-export const collectProblems = (probe) => {
+export const collectProblems = (probe: any) => {
   if (probe.skipped) return [{ message: tr('预览检查不可用，不能将未检查的草稿发布为组件'), fatal: true }]
   const problems = [...probe.errors]
   if (probe.health && probe.health.elements <= 2 && probe.health.text === 0) {

@@ -29,6 +29,15 @@ import { isImeComposing } from '../../utils/imeUtils'
  * 标签选择对话框组件
  * 用于批量设置笔记标签
  */
+interface TagSelectionDialogProps {
+  open?: boolean
+  onClose: () => void
+  onConfirm: (...args: any[]) => unknown
+  noteIds?: any[]
+  getAllTags?: (...args: any[]) => any
+  title?: React.ReactNode
+}
+
 const TagSelectionDialog = ({
   open = false,
   onClose,
@@ -36,8 +45,8 @@ const TagSelectionDialog = ({
   noteIds = [],
   getAllTags,
   title = tr('批量设置标签')
-}) => {
-  const [selectedTags, setSelectedTags] = useState(new Set());
+}: TagSelectionDialogProps) => {
+  const [selectedTags, setSelectedTags] = useState(new Set<string>());
   const [searchQuery, setSearchQuery] = useState('');
   const [newTagInput, setNewTagInput] = useState('');
   const [replaceMode, setReplaceMode] = useState(false); // 是否替换现有标签

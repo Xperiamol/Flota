@@ -1,16 +1,18 @@
 import { Extension } from '@tiptap/core'
+import type { Editor } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
 export const aiAssistSelectionPluginKey = new PluginKey('aiAssistSelection')
 
-const clampRange = (doc, range) => {
+const clampRange = (doc: ProseMirrorNode, range: { from?: number; to?: number } | null | undefined) => {
   const from = Math.max(0, Math.min(Number(range?.from) || 0, doc.content.size))
   const to = Math.max(from, Math.min(Number(range?.to) || 0, doc.content.size))
   return from < to ? { from, to } : null
 }
 
-export const showAIAssistSelection = (editor, range) => {
+export const showAIAssistSelection = (editor: Editor | null | undefined, range: { from?: number; to?: number } | null | undefined) => {
   if (!editor || editor.isDestroyed) return
   const safeRange = clampRange(editor.state.doc, range)
   if (!safeRange) return
@@ -21,7 +23,7 @@ export const showAIAssistSelection = (editor, range) => {
   )
 }
 
-export const hideAIAssistSelection = (editor) => {
+export const hideAIAssistSelection = (editor: Editor | null | undefined) => {
   if (!editor || editor.isDestroyed) return
   editor.view.dispatch(
     editor.state.tr

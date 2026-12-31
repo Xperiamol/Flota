@@ -1,4 +1,5 @@
 import { tr } from '../../utils/tr.ts'
+import type { SxProps, Theme } from '@mui/material'
 import React, { useState, useRef, useCallback } from 'react'
 import { IconButton, Tooltip } from '@mui/material'
 import { Mic as MicIcon, Stop as StopIcon } from '../common/AppIcons'
@@ -6,7 +7,14 @@ import { blobToWav } from '../../utils/audioCodec'
 import { notifyError } from '../../utils/notify'
 import { useReleaseBlocker } from '../../utils/releaseGuard'
 
-const AudioRecordButton = ({ onAudioInsert, onTranscription, disabled = false, sx }) => {
+interface AudioRecordButtonProps {
+  onAudioInsert?: (audioPath: string) => void
+  onTranscription?: (text: string, audioPath?: string) => void
+  disabled?: boolean
+  sx?: SxProps<Theme>
+}
+
+const AudioRecordButton = ({ onAudioInsert, onTranscription, disabled = false, sx }: AudioRecordButtonProps) => {
   const [isRecording, setIsRecording] = useState(false)
   const [sttBusy, setSttBusy] = useState(false)
   useReleaseBlocker(isRecording || sttBusy)

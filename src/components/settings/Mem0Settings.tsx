@@ -108,7 +108,14 @@ const pulseSx = {
   '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
 };
 
-const SkeletonBlock = ({ width, height, radius = 6, sx }) => (
+interface SkeletonBlockProps {
+  width: number | string
+  height: number | string
+  radius?: number
+  sx?: any
+}
+
+const SkeletonBlock = ({ width, height, radius = 6, sx }: SkeletonBlockProps) => (
   <Box sx={[(theme) => ({ width, height, borderRadius: `${radius}px`, bgcolor: theme.custom?.surface?.active }), pulseSx, ...(sx ? [sx] : [])]} />
 );
 
@@ -145,7 +152,7 @@ const StatusDot = ({ state }) => {
 /* ── 近 26 周新增热力图 ── */
 const ActivityHeatmap = ({ activity, loading = false }) => {
   const { weeks, max } = useMemo(() => {
-    const counts = new Map((activity || []).map((a) => [a.day, a.count]));
+    const counts = new Map<string, number>((activity || []).map((a) => [a.day, a.count]));
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     // 以周一为一列的开头，最后一列包含今天
@@ -239,7 +246,7 @@ const LayerBar = ({ byLayer, total, value, onChange }) => (
       })}
     </Box>
     <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2, rowGap: 0.5, mt: 1.25 }}>
-      {[{ id: 'all', label: tr('全部'), count: total }, ...LAYERS.map((l) => ({ ...l, count: byLayer?.[l.id]?.count || 0 }))].map((item) => {
+      {([{ id: 'all', label: tr('全部'), count: total }, ...LAYERS.map((l) => ({ ...l, count: byLayer?.[l.id]?.count || 0 }))] as { id: string; label: string; count: number; shade?: number }[]).map((item) => {
         const active = value === item.id;
         return (
           <ButtonBase

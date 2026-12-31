@@ -48,6 +48,7 @@ import PluginDetailDrawer from './PluginDetailDrawer'
 import WidgetStoreSection from '../widgets/WidgetStoreSection'
 import { useWidgetStore } from '../../store/useWidgetStore'
 import { createSoftGlassCardSx, emptyStateSx } from '../../styles/commonStyles'
+import type { AlertColor } from '@mui/material'
 
 const PluginStore = () => {
 	const pluginStoreFilters = useStore((state) => state.pluginStoreFilters)
@@ -63,7 +64,7 @@ const PluginStore = () => {
 	const [localLoading, setLocalLoading] = useState(false)
 	const [error, setError] = useState(null)
 	const [pendingActions, setPendingActions] = useState({})
-	const [snackbar, setSnackbar] = useState({ open: false, severity: 'success', message: '' })
+	const [snackbar, setSnackbar] = useState<{ open: boolean; severity: AlertColor; message: string }>({ open: false, severity: 'success', message: '' })
 	const [commandPending, setCommandPending] = useState(null)
 	const isWidgetType = pluginStoreFilters.type === 'widget'
 

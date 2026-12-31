@@ -25,10 +25,10 @@ const CLOCK_TIME = new RegExp(`(${PERIOD})?\\s*(?<!\\d)([01]?\\d|2[0-3])[:：]([
 const WEEKDAY_INDEX = { 一: 0, 二: 1, 三: 2, 四: 3, 五: 4, 六: 5, 末: 5, 日: 6, 天: 6 }
 const DIGITS = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }
 
-const pad = (value) => String(value).padStart(2, '0')
-export const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
-export const dayDiff = (from, to) => Math.round((addDays(to, 0) - addDays(from, 0)) / 86400000)
+const pad = (value: number) => String(value).padStart(2, '0')
+export const dateKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+export const dayDiff = (from: Date, to: Date) => Math.round(((addDays(to, 0) as any) - (addDays(from, 0) as any)) / 86400000)
 
 const dateOf = (year, month, day) => {
   const date = new Date(year, month - 1, day)

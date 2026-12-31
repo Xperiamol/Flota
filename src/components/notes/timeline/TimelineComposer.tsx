@@ -36,7 +36,7 @@ const isImageFile = (file) => Boolean(
 )
 
 // 从剪贴板中取出文件（截图、Finder 复制的文件等）
-const getClipboardFiles = (clipboardData) => {
+const getClipboardFiles = (clipboardData: DataTransfer | null | undefined) => {
   if (!clipboardData) return []
   const files = Array.from(clipboardData.files || [])
   if (files.length) return files
@@ -52,7 +52,7 @@ const toAttachment = (result, fallbackName) => ({
   url: `app://${result.data.relativePath}`,
 })
 
-const AttachmentQueue = ({ attachments, onRemove }) => {
+const AttachmentQueue = ({ attachments, onRemove }: { attachments: any[]; onRemove: (id: any) => void }) => {
   const theme = useTheme()
   if (!attachments.length) return null
   return (
@@ -90,7 +90,17 @@ const AttachmentQueue = ({ attachments, onRemove }) => {
   )
 }
 
-const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
+export interface TimelineComposerHandle {
+  importFiles: (files?: File[]) => Promise<void> | void
+  focus: () => void
+}
+
+interface TimelineComposerProps {
+  onSubmit: (request: { kind: any; content: any }) => Promise<void> | void
+  onHeightChange?: (height: number) => void
+}
+
+const TimelineComposer = forwardRef<TimelineComposerHandle, TimelineComposerProps>(({ onSubmit, onHeightChange }, ref) => {
   const theme = useTheme()
   const [draft, setDraft] = useState('')
   const [attachments, setAttachments] = useState([])
@@ -303,7 +313,7 @@ const TimelineComposer = forwardRef(({ onSubmit, onHeightChange }, ref) => {
           if (!dragActive) setDragActive(true)
         }}
         onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setDragActive(false)
+          if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragActive(false)
         }}
         onDrop={handleDrop}
       >

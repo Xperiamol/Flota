@@ -1,7 +1,7 @@
 import { tr } from '../utils/tr.ts'
 import { imageUploadName } from '../utils/editorImageSource'
 
-const callImageAPI = async (method, args, errorMessage) => {
+const callImageAPI = async (method: string, args: unknown[], errorMessage: string): Promise<any> => {
   try {
     const result = await window.electronAPI.images[method](...args)
     if (!result.success) throw new Error(result.error)
@@ -14,18 +14,18 @@ const callImageAPI = async (method, args, errorMessage) => {
 
 // 图片处理相关API
 export const imageAPI = {
-  saveFromBuffer: (buffer, fileName) => callImageAPI('saveFromBuffer', [buffer, fileName], tr('保存图片失败')),
-  saveFromPath: (sourcePath, fileName) => callImageAPI('saveFromPath', [sourcePath, fileName], tr('保存图片失败')),
+  saveFromBuffer: (buffer: Uint8Array | ArrayBuffer, fileName: string) => callImageAPI('saveFromBuffer', [buffer, fileName], tr('保存图片失败')),
+  saveFromPath: (sourcePath: string, fileName: string) => callImageAPI('saveFromPath', [sourcePath, fileName], tr('保存图片失败')),
   selectFile: () => callImageAPI('selectFile', [], tr('选择图片失败')),
-  getPath: (relativePath) => callImageAPI('getPath', [relativePath], tr('获取图片路径失败')),
-  getBase64: (relativePath) => callImageAPI('getBase64', [relativePath], tr('获取图片base64失败')),
-  delete: (relativePath) => callImageAPI('delete', [relativePath], tr('删除图片失败')),
+  getPath: (relativePath: string) => callImageAPI('getPath', [relativePath], tr('获取图片路径失败')),
+  getBase64: (relativePath: string) => callImageAPI('getBase64', [relativePath], tr('获取图片base64失败')),
+  delete: (relativePath: string) => callImageAPI('delete', [relativePath], tr('删除图片失败')),
 
   // 从粘贴板保存图片
   async saveFromClipboard() {
     return new Promise((resolve, reject) => {
       // 监听粘贴事件
-      const handlePaste = async (e) => {
+      const handlePaste = async (e: ClipboardEvent) => {
         const items = e.clipboardData?.items
         if (!items) {
           reject(new Error(tr('没有找到剪贴板数据')))
@@ -66,15 +66,15 @@ export const imageAPI = {
   },
 
   // 检查是否为支持的图片格式
-  isSupportedImageType(fileName) {
+  isSupportedImageType(fileName: string) {
     const supportedExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg']
     const ext = fileName.toLowerCase().substring(fileName.lastIndexOf('.'))
     return supportedExtensions.includes(ext)
   },
 
   // 从拖拽事件中提取图片文件
-  async saveFromDragEvent(e) {
-    const files = Array.from(e.dataTransfer.files)
+  async saveFromDragEvent(e: { dataTransfer: DataTransfer }) {
+    const files = Array.from<File>(e.dataTransfer.files)
     const imageFiles = files.filter(file => file.type.startsWith('image/'))
     
     if (imageFiles.length === 0) {

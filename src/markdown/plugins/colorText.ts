@@ -3,6 +3,13 @@
  * 支持语法: {color:red}text{/color} 或 {#FF0000}text{/}
  */
 
+import type MarkdownIt from 'markdown-it'
+
+export interface ColorTextPluginOptions {
+  colors?: Record<string, string>
+  className?: string
+}
+
 /**
  * 彩色文本插件
  * @param {MarkdownIt} md - Markdown-it 实例
@@ -10,7 +17,7 @@
  * @param {Object} options.colors - 预定义颜色映射
  * @param {string} options.className - CSS 类名前缀
  */
-export default function colorTextPlugin(md, options = {}) {
+export default function colorTextPlugin(md: MarkdownIt, options: ColorTextPluginOptions = {}) {
   const {
     colors = {
       red: '#ef4444',
@@ -31,7 +38,7 @@ export default function colorTextPlugin(md, options = {}) {
    * @param {string} colorStr - 颜色字符串
    * @returns {string} CSS 颜色值
    */
-  function parseColor(colorStr) {
+  function parseColor(colorStr: string) {
     // 如果是十六进制颜色
     if (colorStr.startsWith('#')) {
       return colorStr

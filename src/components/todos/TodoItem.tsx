@@ -36,6 +36,7 @@ import { t } from '../../utils/i18n';
 import { isRecurringTodo, isTodoCompleted, isTodoOverdue, isTodoDueToday, isFutureRecurringTodo, shortDueLabel } from '../../utils/todoDisplayUtils';
 import InlineSubtaskList, { SubtaskExpandButton } from './InlineSubtaskList';
 import { rowActionRevealSx } from '../../styles/commonStyles';
+import type { Todo } from '../../types/models'
 
 const COMPLETION_BUTTON_SIZE = 32;
 const COMPLETION_ICON_SIZE = 22;
@@ -106,6 +107,25 @@ const formatTime = (dateString, hasTime) => {
  * 可复用的TodoItem组件
  * 支持不同的显示模式和交互方式
  */
+interface TodoItemProps {
+  todo: Todo
+  onToggleComplete?: (todo: Todo) => void
+  onClick?: (...args: any[]) => void // calendar 变体传 (todo)，其余传 (event, todo)
+  onContextMenu?: (event: React.MouseEvent, todo: Todo) => void
+  pendingComplete?: Set<any>
+  celebratingTodos?: Set<any>
+  isMultiSelectMode?: boolean
+  isSelected?: boolean
+  showSecondaryInfo?: boolean
+  compact?: boolean
+  variant?: 'default' | 'calendar' | 'mydaypanel' | 'quadrant' | (string & {})
+  onDragStart?: (event: React.DragEvent, todo: Todo) => void
+  onDragEnd?: (event: React.DragEvent) => void
+  subtasks?: Todo[]
+  subtaskBusyIds?: Set<any>
+  onToggleSubtask?: (subtask: Todo) => void
+}
+
 const TodoItem = ({
   todo,
   onToggleComplete,
@@ -123,7 +143,7 @@ const TodoItem = ({
   subtasks = [],
   subtaskBusyIds = new Set(),
   onToggleSubtask
-}) => {
+}: TodoItemProps) => {
   const theme = useTheme();
   const [subtasksExpanded, setSubtasksExpanded] = useState(false);
 
@@ -201,7 +221,7 @@ const TodoItem = ({
       );
     }
 
-    const iconProps = {
+    const iconProps: import('@mui/material').IconButtonProps = {
       className: 'row-inline-action',
       size: "small",
       onClick: (e) => {
@@ -381,7 +401,7 @@ const TodoItem = ({
     );
   };
 
-  const renderInlineSubtasks = (inlineSx) => {
+  const renderInlineSubtasks = (inlineSx?: any) => {
     if (!hasInlineSubtasks) return null;
 
     return (

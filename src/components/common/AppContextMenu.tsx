@@ -1,7 +1,25 @@
+import type { ReactNode } from 'react'
 import { Divider, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material'
 
 // 材质和圆角来自主题的 MuiMenu（popover 材质）
 const paperSx = { minWidth: 180 }
+
+export interface AppContextMenuItem {
+  key?: string
+  label?: string
+  icon?: ReactNode
+  onClick?: () => void
+  danger?: boolean
+  disabled?: boolean
+  divider?: boolean
+  hidden?: boolean
+}
+
+interface AppContextMenuProps {
+  anchor: { el?: Element; x?: number; y?: number } | null
+  onClose: () => void
+  items: AppContextMenuItem[]
+}
 
 /**
  * 应用内统一的上下文菜单（右键或“···”按钮）。
@@ -10,7 +28,7 @@ const paperSx = { minWidth: 180 }
  * @param {() => void} props.onClose
  * @param {Array<{ key?: string, label?: string, icon?: React.ReactNode, onClick?: () => void, danger?: boolean, disabled?: boolean, divider?: boolean, hidden?: boolean }>} props.items
  */
-export default function AppContextMenu({ anchor, onClose, items }) {
+export default function AppContextMenu({ anchor, onClose, items }: AppContextMenuProps) {
   const byPosition = anchor && typeof anchor.x === 'number'
   return (
     <Menu

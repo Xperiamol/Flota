@@ -9,6 +9,31 @@ import { rowActionRevealSx } from '../../styles/commonStyles'
 export const NOTE_LIST_GUTTER = '10px'
 const NOTE_ITEM_RADIUS = 1.5
 
+export interface NoteRowActions {
+  onClick: (event: any, note: any) => void
+  onContextMenu: (event: any, note: any) => void
+  onMenuClick: (event: any, note: any) => void
+  onMouseDown?: (event: any, note: any) => void
+  onSelectDown?: (event: any, note: any) => void
+}
+
+export interface NoteRowProps {
+  /** 笔记，回收站与密码箱条目也走这里 */
+  note: { id: number | string; is_pinned?: number | boolean; note_type?: string; [extra: string]: any }
+  title: React.ReactNode
+  preview?: React.ReactNode
+  timeLabel?: React.ReactNode
+  selected?: boolean
+  isCurrent?: boolean
+  menuOpen?: boolean
+  multiSelectMode?: boolean
+  checked?: boolean
+  actions: NoteRowActions
+  muted?: boolean
+  timeColor?: string
+  component?: React.ElementType
+}
+
 /**
  * 笔记列表的一行（笔记列表与回收站共用）。memo：选中别的笔记、搜索框输入、后台刷新时，内容没变的行不重渲染
  * （行里样式多，笔记一多整列表重渲染要几百毫秒）。文案由列表算好传入，事件经 actions 转给列表。
@@ -17,7 +42,7 @@ const NoteRow = memo(function NoteRow({
   note, title, preview, timeLabel, selected, isCurrent, menuOpen, multiSelectMode = false, checked = false, actions,
   // 回收站：文字整体淡一些；时间文案可换颜色（快到期时用警告色）
   muted = false, timeColor, component = 'li'
-}) {
+}: NoteRowProps) {
   const timeNode = (
     <Typography
       component="span"

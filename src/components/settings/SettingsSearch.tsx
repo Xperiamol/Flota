@@ -5,7 +5,11 @@ import { SearchRounded, CloseRounded, ArrowForwardRounded } from '@mui/icons-mat
 import { searchSettings } from './settingsSearchIndex'
 import { glassSx } from '../../styles/materials'
 
-export default function SettingsSearch({ onNavigate }) {
+interface SettingsSearchProps {
+  onNavigate: (...args: any[]) => void
+}
+
+export default function SettingsSearch({ onNavigate }: SettingsSearchProps) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const [focused, setFocused] = useState(false)

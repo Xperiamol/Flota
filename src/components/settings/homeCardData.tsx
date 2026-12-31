@@ -39,7 +39,7 @@ const formatLocalDateKey = (date) => (
  * 内置卡片需要的数据。refreshKey 变化时重新拉取统计（桌面卡片在待办变化、窗口获得焦点时刷新）。
  * @returns {{ loading, error, todoStatsDisplay, refreshTodoStats, installedPlugins, noteStats, heatmapDays, notes }}
  */
-export function useHomeCardData({ refreshKey = 0 } = {}) {
+export function useHomeCardData({ refreshKey = 0 }: { refreshKey?: number } = {}) {
   const notes = useStore((state) => state.notes)
   const trashCount = useStore((state) => state.trashNotes.length)
   const [todoStats, setTodoStats] = useState(null)
@@ -127,7 +127,7 @@ export function useHomeCardData({ refreshKey = 0 } = {}) {
  * 点卡片后去往的页面：{ view, filterBy?, pluginStore? }；没有去处时返回 null。
  * 首页直接切换页面，桌面卡片则让主窗口打开对应页面。
  */
-export const homeCardTarget = (cardId) => {
+export const homeCardTarget = (cardId: string) => {
   switch (cardId) {
     case 'todo-rate':
     case 'todo-today':
@@ -154,7 +154,7 @@ export const homeCardTarget = (cardId) => {
 }
 
 /** 渲染一张内置卡片 */
-export const renderBuiltinHomeCard = (cardId, data, open) => {
+export const renderBuiltinHomeCard = (cardId: string, data: any, open: (...args: any[]) => void) => {
   switch (cardId) {
     case 'todo-rate': return <TodoRateCard stats={data.todoStatsDisplay} onOpen={open} />
     case 'todo-today': return <TodayTodosCard onOpen={open} onChanged={data.refreshTodoStats} refreshKey={data.refreshKey} />

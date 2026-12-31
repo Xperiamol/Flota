@@ -12,11 +12,20 @@ const statusOf = (info, managedByStore) => {
   return { key: 'idle', text: tr('还没有检查过更新'), color: null, Icon: AutorenewRounded }
 }
 
+interface AppUpdateCardProps {
+  version?: string
+  info?: any
+  autoCheck?: boolean
+  onAutoCheckChange?: (...args: any[]) => void
+  onCheck?: () => any
+  managedByStore?: boolean
+}
+
 /**
  * 设置 → 关于：当前版本、更新状态、手动检查，以及「启动时自动检查更新」开关。
  * 商店版（managedByStore）只显示版本，按钮打开商店的「下载和更新」。
  */
-export default function AppUpdateCard({ version, info, autoCheck, onAutoCheckChange, onCheck, managedByStore = false }) {
+export default function AppUpdateCard({ version, info, autoCheck, onAutoCheckChange, onCheck, managedByStore = false }: AppUpdateCardProps) {
   const status = statusOf(info || {}, managedByStore)
   const openDownload = () => window.electronAPI?.system?.openExternal?.(info.downloadUrl)
 

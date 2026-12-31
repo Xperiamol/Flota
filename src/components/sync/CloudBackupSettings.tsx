@@ -23,7 +23,7 @@ export default function CloudBackupSettings() {
     const timer = setInterval(refresh, 5000)
     return () => { active = false; clearInterval(timer) }
   }, [load])
-  const run = async (ids) => {
+  const run = async (ids?: any) => {
     setBusy(true); setMessage(null)
     try {
       const result = await window.electronAPI.backup.runCloud(ids)

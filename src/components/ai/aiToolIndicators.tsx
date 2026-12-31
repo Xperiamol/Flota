@@ -88,12 +88,19 @@ export const TOOL_LABELS = {
   list_memories: { running: tr('查看记忆库中'), done: tr('查看记忆库') },
 }
 
+interface ToolStatusLineProps {
+  toolCalls?: any[]
+  activeTool?: any
+  streaming?: boolean
+  compact?: boolean
+}
+
 /**
  * 工具调用单行状态：
  * - 进行中：显示当前正在跑的那一项（14px 图标 + 进行中文案 + 淡明暗流动）
  * - 全部完成后：收成一行 12px 次要色文字，同名合并，失败项用 error 色单独标出，悬停看 summary
  */
-export function ToolStatusLine({ toolCalls, activeTool, streaming = false, compact = false }) {
+export function ToolStatusLine({ toolCalls, activeTool, streaming = false, compact = false }: ToolStatusLineProps) {
   const running = streaming ? getRunningTool(toolCalls, activeTool) : null
   const rowMinHeight = compact ? 22 : 24
 

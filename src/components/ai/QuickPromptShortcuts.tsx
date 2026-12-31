@@ -4,7 +4,13 @@ import { Box, Button, Chip, IconButton, TextField, Tooltip, Typography } from '@
 import { AddRounded, DeleteOutlineRounded, EditOutlined, TuneRounded, ArrowBackRounded, CloseRounded } from '@mui/icons-material'
 import { usePrefsStore } from '../../store/usePrefsStore'
 
-export default function QuickPromptShortcuts({ defaults, scope = 'general', onSelect }) {
+interface QuickPromptShortcutsProps {
+  defaults?: any[]
+  scope?: string
+  onSelect: (...args: any[]) => void
+}
+
+export default function QuickPromptShortcuts({ defaults, scope = 'general', onSelect }: QuickPromptShortcutsProps) {
   const sets = usePrefsStore(state => state.aiQuickPromptSets)
   const presets = useMemo(() => defaults.map((item, index) => ({ id: item.id || `preset-${index}`, label: item.label, prompt: item.prompt })), [defaults])
   const prompts = sets[scope] ?? presets
@@ -14,7 +20,7 @@ export default function QuickPromptShortcuts({ defaults, scope = 'general', onSe
     const latest = usePrefsStore.getState()
     latest.setPref('aiQuickPromptSets', { ...latest.aiQuickPromptSets, [scope]: next })
   }
-  const edit = item => { setDraft(item ? { ...item } : { id: crypto.randomUUID(), label: '', prompt: '' }); setOpen(true) }
+  const edit = (item?: any) => { setDraft(item ? { ...item } : { id: crypto.randomUUID(), label: '', prompt: '' }); setOpen(true) }
   const submit = () => {
     const item = { ...draft, label: draft.label.trim(), prompt: draft.prompt.trim() }
     save(prompts.some(current => current.id === item.id) ? prompts.map(current => current.id === item.id ? item : current) : [...prompts, item])

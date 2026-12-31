@@ -8,9 +8,17 @@ import { askAIToCreateWidget } from '../../utils/widgets/askAI'
 import { instanceLabel } from '../../utils/widgets/widgetActions'
 import { WidgetGlyph } from '../widgets/widgetIcons'
 import { thinScrollbarSx } from '../../styles/commonStyles'
+import type { ReactNode } from 'react'
+
+interface RowProps {
+  icon?: ReactNode
+  name: ReactNode
+  description?: ReactNode
+  onAdd: () => void
+}
 
 // 整行可点：点一下就加到首页末尾，面板保持打开，可以连续添加
-function Row({ icon, name, description, onAdd }) {
+function Row({ icon, name, description, onAdd }: RowProps) {
   return (
     <ButtonBase onClick={onAdd} aria-label={tr('添加「{0}」', name)}
       sx={{
@@ -27,8 +35,13 @@ function Row({ icon, name, description, onAdd }) {
   )
 }
 
+interface HomeAddPanelProps {
+  anchorEl: HTMLElement | null
+  onClose: () => void
+}
+
 /** 编辑首页时的「添加卡片」弹出面板：内置卡片与组件实例 */
-export default function HomeAddPanel({ anchorEl, onClose }) {
+export default function HomeAddPanel({ anchorEl, onClose }: HomeAddPanelProps) {
   const cards = useHomeStore((state) => state.cards)
   const aiBarHidden = useHomeStore((state) => state.aiBarHidden)
   const addCard = useHomeStore((state) => state.addCard)

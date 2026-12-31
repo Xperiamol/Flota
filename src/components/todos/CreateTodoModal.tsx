@@ -13,7 +13,16 @@ import { todoSchema, extractValidationErrors } from '../../validators/todoValida
 import { getTodoTagSuggestions } from '../../api/todoAPI';
 import { getMessages } from '../../utils/i18n'
 
-const CreateTodoModal = ({ open, onExited, todo, onChange, onSubmit, onCancel }) => {
+interface CreateTodoModalProps {
+  open: boolean
+  onExited?: () => void
+  todo?: any
+  onChange?: (...args: any[]) => void
+  onSubmit?: (...args: any[]) => unknown
+  onCancel?: () => void
+}
+
+const CreateTodoModal = ({ open, onExited, todo, onChange, onSubmit, onCancel }: CreateTodoModalProps) => {
   // 提交成功后父组件会立刻清空草稿，淡出的这一小段继续显示关掉前的内容
   const shownTodo = useRef(todo);
   if (open) shownTodo.current = todo;

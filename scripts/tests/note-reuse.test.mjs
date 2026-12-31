@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-// 与 pending-actions 测试相同：直接加载源文件（无依赖的纯函数）
-const source = await readFile(new URL('../../src/store/noteReuse.ts', import.meta.url), 'utf8')
-const { reuseUnchangedNotes, sameNoteRecord } =
-  await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
+import { reuseUnchangedNotes, sameNoteRecord } from '../../src/store/noteReuse.ts'
 
 const note = (id, extra = {}) => ({ id, title: `t${id}`, content: `c${id}`, tags: ['a'], is_pinned: 0, meta: null, updated_at: '2026-09-28', ...extra })
 const clone = (list) => list.map((item) => ({ ...item, tags: [...item.tags] }))

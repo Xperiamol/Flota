@@ -24,11 +24,18 @@ import {
   CompareArrows as CompareIcon
 } from '../common/AppIcons';
 
+interface ConflictResolutionDialogProps {
+  open: boolean
+  conflict: any
+  onResolve: (...args: any[]) => void
+  onCancel: () => void
+}
+
 /**
  * 冲突解决对话框组件
  * 当同步时检测到冲突（本地和远程都有修改）时显示
  */
-const ConflictResolutionDialog = ({ open, conflict, onResolve, onCancel }) => {
+const ConflictResolutionDialog = ({ open, conflict, onResolve, onCancel }: ConflictResolutionDialogProps) => {
   const [selectedTab, setSelectedTab] = useState(0);
 
   if (!conflict) return null;

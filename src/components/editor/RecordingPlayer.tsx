@@ -1,4 +1,6 @@
 import { tr } from '../../utils/tr.ts'
+import type { CSSProperties } from 'react'
+import type { Editor } from '@tiptap/core'
 import { useTheme } from '@mui/material/styles'
 import { glassSx } from '../../styles/materials'
 import { createTodo } from '../../api/todoAPI'
@@ -7,22 +9,34 @@ import { PlayArrowRounded, PauseRounded, MoreHorizRounded, NotesRounded } from '
 import { urlToWav } from '../../utils/audioCodec'
 import './RecordingPlayer.css'
 
-const clock = t => [Math.floor(t / 60), Math.floor(t % 60)].map(n => String(n).padStart(2, '0')).join(':')
-let playing
-export default function RecordingPlayer({ src, originalSrc, selected, editor, getPos, nodeSize, onContextMenu, showAudioTranscription = true, previewTheme }) {
+const clock = (t: number) => [Math.floor(t / 60), Math.floor(t % 60)].map(n => String(n).padStart(2, '0')).join(':')
+let playing: HTMLAudioElement | null | undefined
+interface RecordingPlayerProps {
+  src: string
+  originalSrc?: string
+  selected?: boolean
+  editor?: Editor | null
+  getPos?: () => number
+  nodeSize?: number
+  onContextMenu?: (event: any) => void
+  showAudioTranscription?: boolean
+  previewTheme?: any
+}
+
+export default function RecordingPlayer({ src, originalSrc, selected, editor, getPos, nodeSize, onContextMenu, showAudioTranscription = true, previewTheme }: RecordingPlayerProps) {
   const theme = useTheme()
   const material = previewTheme || theme
-  const audio = useRef()
+  const audio = useRef<HTMLAudioElement>()
   const [time, setTime] = useState(0)
   const [length, setLength] = useState(0)
   const [active, setActive] = useState(false)
   const [speed, setSpeed] = useState(1)
-  const [doc, setDoc] = useState(null)
+  const [doc, setDoc] = useState<any>(null)
   const [expanded, expand] = useState(false)
   const [busy, setBusy] = useState(false)
   const [menu, setMenu] = useState(false)
   const [tab, choose] = useState(tr('全文'))
-  const [saved, mark] = useState({})
+  const [saved, mark] = useState<Record<number, boolean>>({})
   const groups = useMemo(() => {
     const cues = doc?.segments || []
     return {
@@ -31,7 +45,7 @@ export default function RecordingPlayer({ src, originalSrc, selected, editor, ge
       待办: cues.filter(s => /需要|记得|待办|跟进|提交|安排|截止|提醒|负责|完成|todo|follow up|deadline/i.test(s.text))
     }
   }, [doc])
-  async function addTask(cue) {
+  async function addTask(cue: any) {
     mark(prev => ({...prev,[cue.startMs]:true}))
     try {
       await createTodo({content:cue.text,description:tr('原声 ') + clock(cue.startMs/1000) + tr('\n\n![录音](') + path + ')'})
@@ -64,7 +78,7 @@ export default function RecordingPlayer({ src, originalSrc, selected, editor, ge
       if (playing === a) playing = null
     }
   }, [path, showAudioTranscription])
-  function play(start) {
+  function play(start?: number) {
     const a = audio.current
     if (playing && playing !== a) playing.pause()
     playing = a
@@ -91,13 +105,13 @@ export default function RecordingPlayer({ src, originalSrc, selected, editor, ge
   }
   const insert = () => editor.chain().focus().insertContentAt(getPos() + nodeSize,
     { type: 'paragraph', content: [{ type: 'text', text: doc.text }] }).run()
-  return <div className="fl-recording" style={{...glassSx(material, 'card', {radius:'lg'}), '--accent':material.palette.primary.main}} contentEditable={false} data-selected={!!selected} onContextMenu={onContextMenu}
+  return <div className="fl-recording" style={{...glassSx(material, 'card', {radius:'lg'}), '--accent':material.palette.primary.main} as CSSProperties} contentEditable={false} data-selected={!!selected} onContextMenu={onContextMenu}
     onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
     <audio ref={audio} src={src} preload="metadata" onPlay={() => setActive(true)} onPause={() => setActive(false)}
       onEnded={() => { audio.current.currentTime = 0; setActive(false) }}
-      onTimeUpdate={e => setTime(e.target.currentTime)}
-      onDurationChange={e => { if (Number.isFinite(e.target.duration)) setLength(e.target.duration) }}
-      onLoadedMetadata={({target:a}) => {
+      onTimeUpdate={e => setTime((e.target as HTMLAudioElement).currentTime)}
+      onDurationChange={e => { if (Number.isFinite((e.target as HTMLAudioElement).duration)) setLength((e.target as HTMLAudioElement).duration) }}
+      onLoadedMetadata={({target:a}: { target: any }) => {
         if (!Number.isFinite(a.duration)) {
           a.addEventListener('seeked', () => { a.currentTime = 0 }, { once:true })
           a.currentTime = 1e10
@@ -108,7 +122,7 @@ export default function RecordingPlayer({ src, originalSrc, selected, editor, ge
     </button>
     <div className="fl-track">
       <input aria-label={tr('播放进度')} type="range" min="0" max={length} step="0.01" value={time}
-        style={{'--progress': (length ? time / length * 100 : 0) + '%'}}
+        style={{'--progress': (length ? time / length * 100 : 0) + '%'} as CSSProperties}
         onChange={e => { audio.current.currentTime = Number(e.target.value); setTime(Number(e.target.value)) }}/>
       <span>{clock(time)}</span><span>{length ? clock(length) : '–:––'}</span>
     </div>

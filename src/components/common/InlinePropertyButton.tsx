@@ -1,8 +1,17 @@
 import { forwardRef } from 'react'
+import type { ReactNode } from 'react'
+import type { ButtonBaseProps } from '@mui/material'
 import { Box, ButtonBase } from '@mui/material'
 
 // A quiet property trigger inside a shared row; keeps normal buttons elsewhere unchanged.
-const InlinePropertyButton = forwardRef(({ startIcon, endIcon, children, variant, sx, ...props }, ref) => (
+export interface InlinePropertyButtonProps extends ButtonBaseProps {
+  startIcon?: ReactNode
+  endIcon?: ReactNode
+  // 与 Button 二选一使用，接收 variant 但不下传
+  variant?: string
+}
+
+const InlinePropertyButton = forwardRef<HTMLButtonElement, InlinePropertyButtonProps>(({ startIcon, endIcon, children, variant, sx, ...props }, ref) => (
   <ButtonBase ref={ref} {...props} sx={[...(Array.isArray(sx) ? sx : [sx]), {
     display: 'flex', justifyContent: 'flex-start', gap: 1, width: '100%', minWidth: 0, height: 34,
     border: 0, borderRadius: 1.25, bgcolor: 'transparent', boxShadow: 'none', py: 0, pl: 1, fontSize: 12.5,

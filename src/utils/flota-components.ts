@@ -336,11 +336,11 @@ class FlotaInput extends HTMLElement {
     const input = this.shadowRoot.querySelector('input')
     
     input.addEventListener('input', (e) => {
-      this.setAttribute('value', e.target.value)
+      this.setAttribute('value', (e.target as HTMLInputElement).value)
       this.dispatchEvent(new CustomEvent('fn-input', {
         bubbles: true,
         composed: true,
-        detail: { value: e.target.value }
+        detail: { value: (e.target as HTMLInputElement).value }
       }))
     })
 
@@ -348,7 +348,7 @@ class FlotaInput extends HTMLElement {
       this.dispatchEvent(new CustomEvent('fn-change', {
         bubbles: true,
         composed: true,
-        detail: { value: e.target.value }
+        detail: { value: (e.target as HTMLInputElement).value }
       }))
     })
 
@@ -603,7 +603,7 @@ export function registerFlotaComponents(windowContext = window) {
     return
   }
 
-  const components = [
+  const components: Array<[string, CustomElementConstructor]> = [
     ['fn-button', FlotaButton],
     ['fn-card', FlotaCard],
     ['fn-input', FlotaInput],

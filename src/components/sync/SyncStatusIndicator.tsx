@@ -43,7 +43,6 @@ import { useTranslation } from '../../utils/i18n';
 const SyncStatusIndicator = () => {
   const { t, language } = useTranslation();
   const loadNotes = useStore(state => state.loadNotes);
-  const loadTodos = useStore(state => state.loadTodos);
   
   // 四个模块的同步状态
   const [modules, setModules] = useState({
@@ -88,7 +87,6 @@ const SyncStatusIndicator = () => {
 
       if (result.downloaded > 0 || result.deleted > 0) {
         loadNotes?.();
-        loadTodos?.();
       }
     });
 
@@ -168,7 +166,7 @@ const SyncStatusIndicator = () => {
       removeErrorListener?.();
       clearInterval(interval);
     };
-  }, [loadNotes, loadTodos]);
+  }, [loadNotes]);
 
   const loadSyncStatus = async () => {
     try {

@@ -25,6 +25,26 @@ import {
 import { getDisplayCategories, isBuiltinPlugin, pluginDisplayName } from './pluginUtils'
 import AppContextMenu from '../common/AppContextMenu'
 import { createSoftGlassCardSx } from '../../styles/commonStyles'
+import type { ReactNode } from 'react'
+
+interface PluginCardProps {
+  plugin: any
+  isInstalled?: boolean
+  isEnabled?: boolean
+  hasUpdate?: boolean
+  pendingAction?: any
+  onInstall?: (pluginId: any) => void
+  onEnableToggle?: (pluginId: any, enable: boolean) => void
+  onUninstall?: (pluginId: any) => void
+  onSelect?: (pluginId: any) => void
+  compact?: boolean
+  avatarContent?: ReactNode
+  statusChip?: ReactNode
+  actions?: ReactNode
+  detailLabel?: ReactNode
+  metaLabel?: ReactNode
+  hideCategories?: boolean
+}
 
 const PluginCard = ({
   plugin,
@@ -44,7 +64,7 @@ const PluginCard = ({
   detailLabel = tr('查看详情'), // null：不显示（整张卡片可点）
   metaLabel, // null：不显示版本
   hideCategories = false
-}) => {
+}: PluginCardProps) => {
   const [menuAnchor, setMenuAnchor] = useState(null)
   if (!plugin) return null
 

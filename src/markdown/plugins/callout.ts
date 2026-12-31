@@ -11,13 +11,19 @@
  */
 
 import { CALLOUT_TYPES } from '../calloutConfig.ts'
+import type MarkdownIt from 'markdown-it'
+
+export interface CalloutPluginOptions {
+  className?: string
+  customTypes?: Record<string, { icon: string; color: string; label?: string }>
+}
 
 /**
  * Callout 插件
  * @param {MarkdownIt} md - Markdown-it 实例
  * @param {Object} options - 插件选项
  */
-export default function calloutPlugin(md, options = {}) {
+export default function calloutPlugin(md: MarkdownIt, options: CalloutPluginOptions = {}) {
   const { className = 'markdown-callout', customTypes, ...rest } = options
   const allTypes = { ...CALLOUT_TYPES, ...customTypes }
 

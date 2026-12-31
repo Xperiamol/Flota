@@ -178,7 +178,7 @@ export const registerDataPrimitives = (register) => {
       let cy = y
       if (c.title) { out.push(makeText({ x, y: cy, text: c.title.wrapped, fontSize: 16, color: DIAGRAM_THEME.text, align: 'left', metrics: c.title.m })); cy += c.title.m.height + 14 }
       // 单组柱/线默认同一种颜色（逐项 tone/color 可单独强调）；环形图按切片轮换；多组按系列轮换。
-      const colorOf = (si, i) => c.series[si].colors?.[i] || c.series[si].color || SERIES[(c.kind === 'donut' ? i : si) % SERIES.length].stroke
+      const colorOf = (si: number, i?: number) => c.series[si].colors?.[i] || c.series[si].color || SERIES[(c.kind === 'donut' ? i : si) % SERIES.length].stroke
 
       if (c.kind === 'donut') {
         const values = c.series[0].values
@@ -197,7 +197,7 @@ export const registerDataPrimitives = (register) => {
           const pts = [...arc(r, s, e), ...arc(r - ring, e, s)]
           pts.push(pts[0])
           const col = colorOf(0, i)
-          const sector = makeLine({ x: pts[0][0], y: pts[0][1], points: pts.map(([px, py]) => [px - pts[0][0], py - pts[0][1]]), stroke: col, strokeWidth: 1 })
+          const sector: ReturnType<typeof makeLine> & { polygon?: boolean } = makeLine({ x: pts[0][0], y: pts[0][1], points: pts.map(([px, py]) => [px - pts[0][0], py - pts[0][1]]), stroke: col, strokeWidth: 1 })
           sector.backgroundColor = col
           sector.fillStyle = 'solid'
           sector.roundness = null

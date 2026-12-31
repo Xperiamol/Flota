@@ -21,6 +21,16 @@ const buildMonthCells = (month) => {
   return Array.from({ length: 42 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index))
 }
 
+interface TimelineDayPickerProps {
+  anchorEl: Element | null
+  onClose: () => void
+  dayCounts: any
+  activeTime?: any
+  onPick: (...args: any[]) => void
+  mergeCount?: number
+  onMerge?: (...args: any[]) => void
+}
+
 /**
  * @param {object} props
  * @param {HTMLElement|null} props.anchorEl
@@ -30,7 +40,7 @@ const buildMonthCells = (month) => {
  * @param {number} [props.mergeCount] 当天可合并的记录数（≥2 时显示合并按钮）
  * @param {() => void} [props.onMerge]
  */
-export default function TimelineDayPicker({ anchorEl, onClose, dayCounts, activeTime, onPick, mergeCount = 0, onMerge }) {
+export default function TimelineDayPicker({ anchorEl, onClose, dayCounts, activeTime, onPick, mergeCount = 0, onMerge }: TimelineDayPickerProps) {
   const theme = useTheme()
   const [month, setMonth] = useState(() => startOfMonth(activeTime || Date.now()))
   useEffect(() => { if (anchorEl) setMonth(startOfMonth(activeTime || Date.now())) }, [anchorEl, activeTime])

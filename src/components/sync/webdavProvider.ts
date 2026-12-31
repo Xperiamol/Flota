@@ -4,7 +4,7 @@ import { tr } from '../../utils/tr.ts'
 
 export const NUTSTORE_BASE_URL = 'https://dav.jianguoyun.com/dav';
 
-export const isNutstoreUrl = (url) => {
+export const isNutstoreUrl = (url: string) => {
   try {
     return /(^|\.)jianguoyun\.com$/.test(new URL(url).hostname.toLowerCase());
   } catch {
@@ -12,10 +12,10 @@ export const isNutstoreUrl = (url) => {
   }
 };
 
-export const getWebdavProviderName = (url) => (isNutstoreUrl(url) ? tr('坚果云') : 'WebDAV');
+export const getWebdavProviderName = (url: string) => (isNutstoreUrl(url) ? tr('坚果云') : 'WebDAV');
 
 // 账户卡片上显示的服务器：坚果云显示名称，其他显示主机名
-export const getWebdavServerLabel = (url) => {
+export const getWebdavServerLabel = (url: string) => {
   if (isNutstoreUrl(url)) return tr('坚果云');
   try {
     return new URL(url).host;

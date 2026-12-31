@@ -1,7 +1,7 @@
-export function createLazyLibrary(load) {
-  let value = null
-  let loadingPromise = null
-  const listeners = new Set()
+export function createLazyLibrary<T>(load: () => T | PromiseLike<T>) {
+  let value: T | null = null
+  let loadingPromise: Promise<T> | null = null
+  const listeners = new Set<() => void>()
 
   const notify = () => {
     for (const listener of [...listeners]) {
@@ -31,7 +31,7 @@ export function createLazyLibrary(load) {
 
       return loadingPromise
     },
-    subscribe(listener) {
+    subscribe(listener: () => void) {
       listeners.add(listener)
       return () => listeners.delete(listener)
     }

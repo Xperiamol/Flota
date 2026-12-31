@@ -124,6 +124,9 @@ export function useFlotaTheme() {
   return theme
 }
 
+// 插件沙箱里由宿主注入的全局对象
+declare const runtime: any
+
 /**
  * React Hook: 使用 Flota Runtime API
  * 提供对插件 Runtime API 的访问

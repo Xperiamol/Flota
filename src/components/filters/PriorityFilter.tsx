@@ -10,11 +10,17 @@ import { getAllPriorities } from '../../utils/priorityUtils';
  * 优先级筛选组件
  * 浮窗筛选器中的「优先级」分组。
  */
+interface PriorityFilterProps {
+  selectedPriorities?: string[];
+  onPrioritiesChange?: (priorities: string[]) => void;
+  sx?: object;
+}
+
 const PriorityFilter = ({
   selectedPriorities = [],
   onPrioritiesChange,
   sx = {}
-}) => {
+}: PriorityFilterProps) => {
   const [priorities, setPriorities] = useState([]);
   const [, setIsLoading] = useState(false);
 
@@ -55,7 +61,7 @@ const PriorityFilter = ({
   }, []);
 
   // 切换优先级选择状态
-  const togglePriority = (priorityKey) => {
+  const togglePriority = (priorityKey: string) => {
     const newSelectedPriorities = selectedPriorities.includes(priorityKey)
       ? selectedPriorities.filter(p => p !== priorityKey)
       : [...selectedPriorities, priorityKey];

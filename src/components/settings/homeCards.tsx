@@ -19,10 +19,11 @@ import { notifyError } from '../../utils/notify'
 import { formatRelativeNoteTime, parseNoteDate } from '../../utils/noteDateUtils'
 import { dateLocale } from '../../utils/dateLocale'
 import { pluginDisplayName } from '../plugins/pluginUtils'
+import type { ElementType, ReactNode } from 'react'
 
 // ---------- 卡片外壳：细边框、无投影；标题是小号灰字，数字才是主角 ----------
 
-export const homeCardSx = (clickable) => (theme) => ({
+export const homeCardSx = (clickable?: any) => (theme) => ({
   height: '100%',
   boxSizing: 'border-box',
   p: '16px 18px 16px',
@@ -45,7 +46,14 @@ export const homeCardSx = (clickable) => (theme) => ({
  */
 export const HomeCardMenuContext = createContext(null)
 
-function HomeCardMoreButton({ items, overlay, open, onOpenChange }) {
+interface HomeCardMoreButtonProps {
+  items?: any
+  overlay?: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+function HomeCardMoreButton({ items, overlay, open, onOpenChange }: HomeCardMoreButtonProps) {
   const [anchor, setAnchor] = useState(null)
   const setMenu = (value) => { setAnchor(value); onOpenChange?.(Boolean(value)) }
   return (
@@ -71,7 +79,14 @@ function HomeCardMoreButton({ items, overlay, open, onOpenChange }) {
   )
 }
 
-export function HomeCardHeader({ icon: Icon, title, meta, action }) {
+interface HomeCardHeaderProps {
+  icon: ElementType
+  title: ReactNode
+  meta?: ReactNode
+  action?: ReactNode
+}
+
+export function HomeCardHeader({ icon: Icon, title, meta, action }: HomeCardHeaderProps) {
   const menu = useContext(HomeCardMenuContext)
   const [menuOpen, setMenuOpen] = useState(false)
   const hasMenu = menu?.items?.length > 0
@@ -100,7 +115,13 @@ export function HomeCardHeader({ icon: Icon, title, meta, action }) {
   )
 }
 
-export function HomeCard({ icon, title, meta, action, onOpen, children, sx }) {
+interface HomeCardProps extends HomeCardHeaderProps {
+  onOpen?: () => void
+  children?: ReactNode
+  sx?: any
+}
+
+export function HomeCard({ icon, title, meta, action, onOpen, children, sx }: HomeCardProps) {
   return (
     <Box onClick={onOpen} sx={[homeCardSx(Boolean(onOpen)), ...(Array.isArray(sx) ? sx : [sx])]}>
       <HomeCardHeader icon={icon} title={title} meta={meta} action={action} />
@@ -146,7 +167,7 @@ const formatDuration = (seconds = 0) => {
 }
 
 /** 进入待办的专注模式；传入待办时直接开始计时 */
-export const startFocus = (todo) => {
+export const startFocus = (todo: any) => {
   const state = useStore.getState()
   state.setTodoNavigationRequest({ viewMode: 'focus', filterBy: 'all', todoId: todo?.id || null, autoStart: Boolean(todo) })
   state.setCurrentView('todo')
@@ -154,8 +175,13 @@ export const startFocus = (todo) => {
 
 // ---------- 待办 ----------
 
+interface TodoRateCardProps {
+  stats: any
+  onOpen?: () => void
+}
+
 /** 待办完成率：水波球显示今天的完成度（与设置里「本地使用量」同一个组件），右侧是具体数字 */
-export function TodoRateCard({ stats, onOpen }) {
+export function TodoRateCard({ stats, onOpen }: TodoRateCardProps) {
   const rate = Number.isFinite(stats.todayCompletionRate) ? stats.todayCompletionRate : null
   const workload = stats.todayWorkload || 0
   const done = stats.todayCompleted || 0
@@ -180,7 +206,12 @@ export function TodoRateCard({ stats, onOpen }) {
   )
 }
 
-export function OverdueCard({ stats, onOpen }) {
+interface OverdueCardProps {
+  stats: any
+  onOpen?: () => void
+}
+
+export function OverdueCard({ stats, onOpen }: OverdueCardProps) {
   const overdue = stats.overdue || 0
   return (
     <HomeCard icon={Warning} title={tr('逾期待办')} onOpen={onOpen}>
@@ -202,8 +233,14 @@ const dueLabel = (todo, overdue) => {
 
 const MAX_TODOS = 6
 
+interface TodayTodosCardProps {
+  onOpen?: () => void
+  onChanged?: () => void
+  refreshKey?: number
+}
+
 /** 今日待办：逾期 + 今天到期，可直接勾选完成、开始专注、添加今天的待办 */
-export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }) {
+export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }: TodayTodosCardProps) {
   const [items, setItems] = useState(null)
   const [done, setDone] = useState([])
   const [draft, setDraft] = useState('')
@@ -304,7 +341,12 @@ export function TodayTodosCard({ onOpen, onChanged, refreshKey = 0 }) {
   )
 }
 
-export function FocusCard({ stats, onOpen }) {
+interface FocusCardProps {
+  stats: any
+  onOpen?: () => void
+}
+
+export function FocusCard({ stats, onOpen }: FocusCardProps) {
   const begin = async (event) => {
     stop(event)
     // 优先专注逾期或今天的第一项待办
@@ -339,7 +381,12 @@ const openNote = (note) => {
   state.setSelectedNoteId(note.id)
 }
 
-const NoteLink = ({ note, meta }) => (
+interface NoteLinkProps {
+  note: any
+  meta?: ReactNode
+}
+
+const NoteLink = ({ note, meta }: NoteLinkProps) => (
   <ButtonBase onClick={(event) => { stop(event); openNote(note) }}
     sx={{ width: '100%', justifyContent: 'flex-start', gap: 1, py: 0.75, px: 1, borderRadius: 1, textAlign: 'left', '&:hover': { bgcolor: 'action.hover' } }}>
     <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: 14 }}>{getNoteDisplayTitle(note)}</Typography>
@@ -347,8 +394,12 @@ const NoteLink = ({ note, meta }) => (
   </ButtonBase>
 )
 
+interface RecentNotesCardProps {
+  onOpen?: () => void
+}
+
 /** 最近笔记：最近编辑的几篇，点击直接打开 */
-export function RecentNotesCard({ onOpen }) {
+export function RecentNotesCard({ onOpen }: RecentNotesCardProps) {
   const notes = useStore((state) => state.notes)
   const recent = useMemo(() => notes
     .filter((note) => !note.is_deleted)
@@ -366,7 +417,12 @@ export function RecentNotesCard({ onOpen }) {
   )
 }
 
-export function NotesOverviewCard({ noteStats, onOpen }) {
+interface NotesOverviewCardProps {
+  noteStats: any
+  onOpen?: () => void
+}
+
+export function NotesOverviewCard({ noteStats, onOpen }: NotesOverviewCardProps) {
   return (
     <HomeCard icon={Notes} title={tr('笔记概览')} onOpen={onOpen}>
       <BigNumber value={noteStats.active} unit={tr('篇笔记')} />
@@ -383,8 +439,14 @@ const WEEKDAYS = [tr('日'), tr('一'), tr('二'), tr('三'), tr('四'), tr('五
 const HEAT_CELL = 14
 const HEAT_GAP = 3
 
+interface HeatmapCardProps {
+  days: any
+  notes?: any
+  onOpen?: () => void
+}
+
 /** 热力图：列 = 周、行 = 星期，格子大小固定，卡片多宽就显示多少周；点某一天看当天编辑过的笔记 */
-export function HeatmapCard({ days, notes, onOpen }) {
+export function HeatmapCard({ days, notes, onOpen }: HeatmapCardProps) {
   const [picked, setPicked] = useState(null) // { el, day }
   const [width, setWidth] = useState(0)
   const gridRef = useRef(null)
@@ -452,8 +514,12 @@ export function HeatmapCard({ days, notes, onOpen }) {
   )
 }
 
+interface TopWordsCardProps {
+  onOpen?: () => void
+}
+
 /** 高频词：点一个词搜索相关笔记 */
-export function TopWordsCard({ onOpen }) {
+export function TopWordsCard({ onOpen }: TopWordsCardProps) {
   const notes = useStore((state) => state.notes)
   const [words, setWords] = useState(lastTopWords)
   useEffect(() => scheduleTopWords(notes, setWords), [notes])
@@ -477,7 +543,12 @@ export function TopWordsCard({ onOpen }) {
   )
 }
 
-export function PluginsCard({ plugins, onOpen }) {
+interface PluginsCardProps {
+  plugins?: any[]
+  onOpen?: () => void
+}
+
+export function PluginsCard({ plugins, onOpen }: PluginsCardProps) {
   return (
     <HomeCard icon={Extension} title={tr('插件')} meta={plugins.length || null} onOpen={onOpen}>
       {!plugins.length && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{tr('还没有安装插件')}</Typography>}
@@ -573,8 +644,13 @@ export function QuickNoteCard() {
 
 const WEEKDAY_SHORT = [tr('周日'), tr('周一'), tr('周二'), tr('周三'), tr('周四'), tr('周五'), tr('周六')]
 
+interface UpcomingCardProps {
+  onOpen?: () => void
+  refreshKey?: number
+}
+
 /** 未来 7 天：按天列出即将到期的待办，提前看到这周要做什么 */
-export function UpcomingCard({ onOpen, refreshKey = 0 }) {
+export function UpcomingCard({ onOpen, refreshKey = 0 }: UpcomingCardProps) {
   const [groups, setGroups] = useState(null)
   useEffect(() => {
     let alive = true
@@ -631,8 +707,12 @@ const clipSite = (note) => {
   }
 }
 
+interface RecentClipsCardProps {
+  onOpen?: () => void
+}
+
 /** 最近剪藏：网页剪藏进来的文章，方便回头读 */
-export function RecentClipsCard({ onOpen }) {
+export function RecentClipsCard({ onOpen }: RecentClipsCardProps) {
   const notes = useStore((state) => state.notes)
   const clips = useMemo(() => notes
     .filter((note) => !note.is_deleted && isClipNote(note))
@@ -648,8 +728,12 @@ export function RecentClipsCard({ onOpen }) {
   )
 }
 
+interface PinnedNotesCardProps {
+  onOpen?: () => void
+}
+
 /** 置顶笔记：常用笔记的快捷入口 */
-export function PinnedNotesCard({ onOpen }) {
+export function PinnedNotesCard({ onOpen }: PinnedNotesCardProps) {
   const notes = useStore((state) => state.notes)
   const pinned = useMemo(() => notes.filter((note) => note.is_pinned && !note.is_deleted).slice(0, 6), [notes])
   return (
@@ -723,8 +807,12 @@ const followUpSource = (note, item) => {
   return title.startsWith(item.text) || item.text.startsWith(title) ? tr('随手记') : title
 }
 
+interface FollowUpsCardProps {
+  refreshKey?: number
+}
+
 /** 待跟进：笔记里写了要做、还没建待办的事（本地识别，不改动原笔记） */
-export function FollowUpsCard({ refreshKey = 0 }) {
+export function FollowUpsCard({ refreshKey = 0 }: FollowUpsCardProps) {
   const notes = useStore((state) => state.notes)
   const [todos, setTodos] = useState(null)
   const [handled, setHandled] = useState(readHandled)
@@ -803,8 +891,12 @@ export function FollowUpsCard({ refreshKey = 0 }) {
   )
 }
 
+interface TagsCardProps {
+  onOpen?: () => void
+}
+
 /** 常用标签：点标签在笔记页里搜索 */
-export function TagsCard({ onOpen }) {
+export function TagsCard({ onOpen }: TagsCardProps) {
   const notes = useStore((state) => state.notes)
   // 直接按当前笔记统计，已删除笔记的标签不会出现
   const tags = useMemo(() => {

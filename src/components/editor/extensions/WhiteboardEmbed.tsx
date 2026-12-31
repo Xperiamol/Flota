@@ -2,6 +2,8 @@ import { tr } from '../../../utils/tr.ts'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react'
+import type { NodeViewProps } from '@tiptap/react'
+import type { ReactNode } from 'react'
 import { Alert, Box, Button, ButtonBase, CircularProgress, IconButton, Portal, Tooltip, Typography } from '@mui/material'
 import { Brush, Check, ContentCopy, DeleteOutline, DragIndicator, Edit, ExpandLess, ExpandMore, OpenInNew } from '../../common/AppIcons'
 import { useStore } from '../../../store/useStore'
@@ -13,14 +15,14 @@ const MENU_WIDTH = 210
 const MENU_HEIGHT = 238
 const MENU_MARGIN = 8
 
-const CanvasMenuAction = ({ icon, children, danger = false, onClick }) => (
+const CanvasMenuAction = ({ icon, children, danger = false, onClick }: { icon?: ReactNode; children?: ReactNode; danger?: boolean; onClick: () => void }) => (
   <ButtonBase onClick={onClick} sx={{ width: '100%', minHeight: 38, px: 1.25, borderRadius: 1.5, justifyContent: 'flex-start', gap: 1.25, color: danger ? 'error.main' : 'text.primary', fontSize: 13, fontWeight: 600, '&:hover': { bgcolor: danger ? 'rgba(239,68,68,0.10)' : 'action.hover' } }}>
     <Box sx={{ width: 22, display: 'grid', placeItems: 'center', color: danger ? 'error.main' : 'text.secondary', '& .MuiSvgIcon-root': { fontSize: 18 } }}>{icon}</Box>
     {children}
   </ButtonBase>
 )
 
-function EmbedView({ node, editor, getPos, selected }) {
+function EmbedView({ node, editor, getPos, selected }: NodeViewProps) {
   const note = useStore(state => state.notes.find(n => !n.is_deleted && !n.deleted_at && (String(n.sync_id || n.id) === node.attrs.reference || String(n.id) === node.attrs.reference)))
   const [editing, setEditing] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -107,7 +109,7 @@ function EmbedView({ node, editor, getPos, selected }) {
           onContextMenu={editing ? (event) => event.stopPropagation() : undefined}
           sx={{ height: expanded ? 'max(420px, 72vh)' : 300, position: 'relative', display: 'flex', flexDirection: 'column', contentVisibility: editing ? 'visible' : 'auto', containIntrinsicSize: '300px', cursor: editing ? 'default' : 'grab', '&:active': { cursor: editing ? 'default' : 'grabbing' } }}
           onKeyDown={e => {
-            if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest('[role="dialog"], [role="menu"], input, textarea')) return
+            if (e.key !== 'Escape' || e.defaultPrevented || (e.target as Element).closest('[role="dialog"], [role="menu"], input, textarea')) return
             e.stopPropagation()
             if (expanded) setExpanded(false)
             else if (editing) finish()

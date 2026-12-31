@@ -4,6 +4,7 @@ import { Alert, Box, Button, Checkbox, Paper, Typography } from '@mui/material';
 import { useStore } from '../../store/useStore';
 import { notifyError } from '../../utils/notify';
 import { settingsSectionSx, sectionDescriptionSx, sectionTitleSx } from '../../styles/commonStyles';
+import type { ReactNode } from 'react'
 
 const SHOW_SECONDS = 60;
 const PARTS = [
@@ -12,7 +13,15 @@ const PARTS = [
   { id: 'stt', title: tr('语音转文字'), hint: tr('火山引擎语音识别') },
 ];
 
-function QrBox({ src, revealed, onReveal, size = 220, placeholder }) {
+interface QrBoxProps {
+  src?: string
+  revealed?: boolean
+  onReveal?: () => void
+  size?: number
+  placeholder?: ReactNode
+}
+
+function QrBox({ src, revealed, onReveal, size = 220, placeholder }: QrBoxProps) {
   return (
     <Box
       onClick={onReveal}

@@ -60,15 +60,16 @@ const formatSize = (bytes = 0) => {
 const countChars = (text = '') => text.replace(/\(data:[^)]*\)/g, '').replace(/\s/g, '').length
 
 // 顺序、元素身份和内容都参与比较；版本求和会漏掉重排和等版本替换。
-const sceneSignature = (elements = [], appState = {}) => {
+const sceneSignature = (elements: readonly any[] = [], appState: { viewBackgroundColor?: string } = {}) => {
   const live = elements.filter((el) => !el.isDeleted)
   return JSON.stringify([live, appState.viewBackgroundColor || ''])
 }
 
-const captureBoard = board => {
+// board 是 Excalidraw 的命令式 API
+const captureBoard = (board: any) => {
   if (!board) throw new Error(tr('白板尚未加载完成'))
   const elements = board.getSceneElements()
-  const usedFiles = new Set(elements.map(el => el.fileId).filter(Boolean))
+  const usedFiles = new Set<string>(elements.map(el => el.fileId).filter(Boolean))
   const allFiles = board.getFiles() || {}
   if ([...usedFiles].some(id => !allFiles[id]?.dataURL)) throw new Error(tr('白板图片尚未加载完成，请稍后保存'))
   return {
@@ -84,7 +85,7 @@ const api = () => window.electronAPI?.externalFiles
  * 外部文件独立窗口：系统双击 / 打开方式 / 拖到 Dock / 「打开文件…」打开的每个文件各占一个窗口。
  * 默认预览；切换到编辑模式后可直接改写原文件（保留原编码和换行符），也可导入为笔记。
  */
-export default function ExternalFileWindow({ filePath }) {
+export default function ExternalFileWindow({ filePath }: { filePath: string }) {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const { showError, showSuccess } = useError()

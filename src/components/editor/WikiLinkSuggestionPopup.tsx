@@ -30,7 +30,15 @@ const fuzzyScore = (q, title) => {
   return score
 }
 
-const WikiLinkSuggestionPopup = ({ state, allTitles, onSelect, onClose, avoidRect = null }) => {
+interface WikiLinkSuggestionPopupProps {
+  state?: { open?: boolean; query?: string; [key: string]: any } | null
+  allTitles: string[]
+  onSelect: (title: string) => void
+  onClose?: () => void
+  avoidRect?: { left: number; top: number; right?: number; bottom?: number; width?: number; height?: number } | null
+}
+
+const WikiLinkSuggestionPopup = ({ state, allTitles, onSelect, onClose, avoidRect = null }: WikiLinkSuggestionPopupProps) => {
   const [activeIdx, setActiveIdx] = useState(0)
   const [layoutTick, setLayoutTick] = useState(0)
   const listRef = useRef(null)

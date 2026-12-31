@@ -2,9 +2,19 @@ import { tr } from '../../../utils/tr.ts'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 import { referenceLink } from '../../../utils/todoReferences'
+import type { ComponentType } from 'react'
+
+declare module '@tiptap/core' {
+  interface EditorEvents {
+    'todo-reference-request': { kind: string }
+  }
+  interface Commands<ReturnType> {
+    todoEmbed: { requestTodoReference: (kind?: string) => ReturnType }
+  }
+}
 
 // 嵌入块的公共节点定义（目前只有待办清单用）。单条待办已经改成任务列表里的关联任务（LinkedTaskItem）。
-export const createTodoEmbed = (name, host, View) => Node.create({
+export const createTodoEmbed = (name: string, host: string, View: ComponentType<any>) => Node.create({
   name, priority: 1000, group: 'block', atom: true, draggable: true,
   addCommands() { return { requestTodoReference: (kind = 'single') => ({ editor }) => { editor.emit('todo-reference-request', { kind }); return true } } },
   addStorage() { return { markdown: {

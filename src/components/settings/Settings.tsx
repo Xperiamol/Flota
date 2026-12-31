@@ -87,6 +87,7 @@ import { sectionTitleSx, settingsRowSx, settingsSectionSx, colorPresetSwatchSx }
 import logger from '../../utils/logger';
 import { useHomeStore, STARTUP_VIEWS } from '../../store/useHomeStore';
 import { keepUserChoice } from '../../utils/holiday.ts';
+import type { AlertColor } from '@mui/material'
 
 function TabPanel({ children, value, index, ...other }) {
     return (
@@ -167,7 +168,7 @@ function EditorSettingsPanel({ aiPanelMode, setAiPanelMode, toolbarOrder, setToo
 
     /* ── 区域检测 ── */
     const getZoneAtPoint = React.useCallback((x, y) => {
-        for (const [zone, ref] of [['toolbar', toolbarZoneRef], ['floating', floatingZoneRef], ['recycle', recycleZoneRef]]) {
+        for (const [zone, ref] of [['toolbar', toolbarZoneRef], ['floating', floatingZoneRef], ['recycle', recycleZoneRef]] as const) {
             const el = ref.current
             if (!el) continue
             const r = el.getBoundingClientRect()
@@ -335,7 +336,7 @@ function EditorSettingsPanel({ aiPanelMode, setAiPanelMode, toolbarOrder, setToo
     ]
 
     /* ── 渲染单个 chip ── */
-    const renderChip = (id, source, tbIdx, fpIdx) => {
+    const renderChip = (id, source, tbIdx?: number, fpIdx?: number) => {
         const def = ALL_TOOLBAR_ITEMS[id]
         if (!def) return null
         const Icon = def.icon
@@ -634,7 +635,7 @@ const Settings = () => {
     const [importDialog, setImportDialog] = useState(false);
     const [importProgress, setImportProgress] = useState(0);
     const [importStatus, setImportStatus] = useState('');
-    const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'info' });
+    const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: AlertColor }>({ open: false, message: '', severity: 'info' });
     const [appPlatform, setAppPlatform] = useState('unknown');
     const [selectingWallpaper, setSelectingWallpaper] = useState(false);
     const [localUsage, setLocalUsage] = useState(null);
@@ -914,7 +915,7 @@ const Settings = () => {
 
 
 
-    const showSnackbar = (message, severity = 'info') => {
+    const showSnackbar = (message: string, severity: AlertColor = 'info') => {
         setSnackbar({ open: true, message, severity });
     };
 
@@ -1101,7 +1102,7 @@ const Settings = () => {
     const handleResetAllShortcuts = async () => {
         try {
             const defaultShortcuts = resetShortcutsToDefault();
-            setShortcuts(defaultShortcuts);
+            setShortcuts(defaultShortcuts as typeof shortcuts);
             setShortcutConflicts({});
 
             // 同步前端单例，避免重启前 App.jsx / NoteEditor 仍按旧 currentKey 触发
@@ -1124,7 +1125,7 @@ const Settings = () => {
     };
 
     /** 设置里的单选：统一用小号分段控件 */
-    const ChipSelector = ({ options, value, onChange, getKey = o => o.value, getLabel = o => o.label, getIcon }) => (
+    const ChipSelector = ({ options, value, onChange, getKey = o => o.value, getLabel = o => o.label, getIcon }: { options: any[]; value: any; onChange: (value: any) => void; getKey?: (o: any) => any; getLabel?: (o: any) => any; getIcon?: (o: any) => any }) => (
         <SegmentedControl
             size="small"
             value={value}
@@ -2040,7 +2041,7 @@ const Settings = () => {
                                     type="number"
                                     inputProps={{ min: 0, step: 1, style: { textAlign: 'right', width: 80 } }}
                                     value={Number.isFinite(Number(settings.attachmentMaxSizeMB)) ? Number(settings.attachmentMaxSizeMB) : 50}
-                                    onChange={(e) => setSettings(prev => ({ ...prev, attachmentMaxSizeMB: e.target.value }))}
+                                    onChange={(e) => setSettings(prev => ({ ...prev, attachmentMaxSizeMB: e.target.value as unknown as number }))}
                                     onBlur={(e) => {
                                         const raw = Number(e.target.value)
                                         const value = Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 50

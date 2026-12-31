@@ -9,6 +9,15 @@
  * [[Note|Display#Section]] - 完整语法
  */
 
+import type MarkdownIt from 'markdown-it'
+
+export interface WikiLinkPluginOptions {
+  onClick?: (...args: any[]) => void
+  resolveLink?: (target: string, section?: string) => string
+  className?: string
+  baseUrl?: string
+}
+
 /**
  * Wiki-Link 插件
  * @param {MarkdownIt} md - Markdown-it 实例
@@ -17,7 +26,7 @@
  * @param {Function} options.resolveLink - 自定义链接解析函数
  * @param {string} options.className - CSS 类名
  */
-export default function wikiLinkPlugin(md, options = {}) {
+export default function wikiLinkPlugin(md: MarkdownIt, options: WikiLinkPluginOptions = {}) {
   const {
     onClick,
     resolveLink,
@@ -31,12 +40,12 @@ export default function wikiLinkPlugin(md, options = {}) {
    * @param {string} linkText - 链接文本
    * @returns {Object} 解析结果
    */
-  function parseWikiLink(linkText) {
+  function parseWikiLink(linkText: string) {
     // 移除首尾的 [[ 和 ]]
     const content = linkText.slice(2, -2).trim()
     
     // 分离显示文本和目标
-    let target, display, section
+    let target: string, display: string, section: string | undefined
     
     if (content.includes('|')) {
       const parts = content.split('|')
@@ -71,7 +80,7 @@ export default function wikiLinkPlugin(md, options = {}) {
    * @param {string} section - 章节（可选）
    * @returns {string} URL
    */
-  function generateUrl(target, section) {
+  function generateUrl(target: string, section?: string) {
     if (resolveLink) {
       return resolveLink(target, section)
     }

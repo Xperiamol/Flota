@@ -30,9 +30,13 @@ const speechCardSx = theme => ({
   boxShadow: `inset 0 1px 0 ${alpha(theme.palette.common.white, theme.palette.mode === 'dark' ? 0.05 : 0.8)}`,
 });
 
-const STTSettings = ({ showSnackbar }) => {
+interface STTSettingsProps {
+  showSnackbar: (message: string, severity?: any) => void
+}
+
+const STTSettings = ({ showSnackbar }: STTSettingsProps) => {
   const { t } = useTranslation();
-  const [config, setConfig] = useState({
+  const [config, setConfig] = useState<Record<string, any>>({
     enabled: false,
     provider: 'volcengine',
     language: 'auto',

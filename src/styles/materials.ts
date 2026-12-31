@@ -40,7 +40,22 @@ export const RADIUS = {
   pill: 999,
 }
 
-export const createMaterials = (isDark) => {
+export interface MaterialStyle {
+  backgroundColor: string
+  backgroundImage?: string
+  backdropFilter?: string
+  WebkitBackdropFilter?: string
+  backgroundClip?: string
+  border?: string
+  boxShadow?: string
+  borderRadius?: string
+}
+
+export type MaterialKind = 'popover' | 'floating' | 'window' | 'bar' | 'card' | 'chip' | 'scrim'
+export type Materials = Record<MaterialKind, MaterialStyle> & { menuShadow: string }
+export type RadiusValue = keyof typeof RADIUS | number | (string & {})
+
+export const createMaterials = (isDark: boolean): Materials => {
   const hairline = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(22,22,24,0.08)'
   const highlight = isDark ? 'inset 0 1px 0 rgba(255,255,255,0.06)' : 'inset 0 1px 0 rgba(255,255,255,0.75)'
 
@@ -109,10 +124,14 @@ const fallbackMaterials = { light: createMaterials(false), dark: createMaterials
  * @param {'popover'|'floating'|'window'|'bar'|'card'|'chip'|'scrim'} [kind]
  * @param {{ radius?: 'sm'|'md'|'lg'|'pill'|number, shadow?: 'menu'|'none' }} [options]
  */
-export const glassSx = (theme, kind = 'popover', { radius, shadow } = {}) => {
+export const glassSx = (
+  theme: { custom?: { material?: Materials }; palette?: { mode?: string } } | null | undefined,
+  kind: MaterialKind = 'popover',
+  { radius, shadow }: { radius?: RadiusValue; shadow?: 'menu' | 'none' } = {}
+): MaterialStyle => {
   const materials = theme?.custom?.material || fallbackMaterials[theme?.palette?.mode === 'dark' ? 'dark' : 'light']
   const { backdropFilter, ...rest } = materials[kind] || materials.popover
-  const sx = { ...rest, backdropFilter, WebkitBackdropFilter: backdropFilter }
+  const sx: MaterialStyle = { ...rest, backdropFilter, WebkitBackdropFilter: backdropFilter }
   if (shadow === 'menu') sx.boxShadow = materials.menuShadow
   if (shadow === 'none') sx.boxShadow = 'none'
   if (radius != null) sx.borderRadius = radiusPx(radius)
@@ -120,18 +139,18 @@ export const glassSx = (theme, kind = 'popover', { radius, shadow } = {}) => {
 }
 
 /** 圆角规格名 → px 字符串；数字当作 px，其他字符串（如 '50%'）原样返回 */
-export const radiusPx = (radius) => {
+export const radiusPx = (radius: RadiusValue) => {
   if (typeof radius === 'number') return `${radius}px`
-  return radius in RADIUS ? `${RADIUS[radius]}px` : String(radius)
+  return radius in RADIUS ? `${RADIUS[radius as keyof typeof RADIUS]}px` : String(radius)
 }
 
 /**
  * 不方便拿到 theme 的地方（普通 sx 对象里展开）用这个：每个属性都是 (theme) => 值。
  * 例：sx={{ position: 'fixed', ...glassSxFor('popover', { radius: 'md', shadow: 'menu' }) }}
  */
-export const glassSxFor = (kind = 'popover', options = {}) => {
+export const glassSxFor = (kind: MaterialKind = 'popover', options: Parameters<typeof glassSx>[2] = {}) => {
   const keys = ['backgroundColor', 'backgroundImage', 'backdropFilter', 'WebkitBackdropFilter', 'border', 'boxShadow', 'backgroundClip']
-  const sx = Object.fromEntries(keys.map((key) => [key, (theme) => glassSx(theme, kind, options)[key]]))
+  const sx: Record<string, string | ((theme: Parameters<typeof glassSx>[0]) => string)> = Object.fromEntries(keys.map((key) => [key, (theme: Parameters<typeof glassSx>[0]) => glassSx(theme, kind, options)[key as keyof MaterialStyle]]))
   if (options.radius != null) sx.borderRadius = radiusPx(options.radius)
   return sx
 }

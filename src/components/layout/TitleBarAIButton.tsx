@@ -6,7 +6,7 @@ import FlotaAIIcon from '../common/FlotaAIIcon'
 import shortcutManager from '../../utils/ShortcutManager'
 import { formatShortcutDisplay, isMacPlatform } from '../../utils/shortcutUtils'
 
-export const formatShortcut = (key) => isMacPlatform()
+export const formatShortcut = (key: string) => isMacPlatform()
   ? formatShortcutDisplay(key).split(' + ').join('')
   : String(key || '').replace(/CmdOrCtrl/g, 'Ctrl')
 

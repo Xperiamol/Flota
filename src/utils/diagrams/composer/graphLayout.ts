@@ -21,7 +21,7 @@
  *     其余（同层 / 相邻层）为 null，交由调用方按端口默认走线。
  */
 
-export const layoutGraph = (nodes, edges, opts = {}) => {
+export const layoutGraph = (nodes: any[], edges: any[], opts: { direction?: string; layerGap?: number; nodeGap?: number; laneWidth?: number } = {}) => {
   const dir = opts.direction === 'LR' ? 'LR' : 'TB'
   const layerGap = opts.layerGap ?? 72
   const nodeGap = opts.nodeGap ?? 40

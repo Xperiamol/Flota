@@ -177,7 +177,17 @@ export const measureTextBlock = (text, fontSize = 16) => {
   }
 }
 
-export const makeBase = (type) => ({
+interface ShapeOptions {
+  x: number
+  y: number
+  width: number
+  height: number
+  bg?: string | null
+  stroke?: string | null
+  strokeWidth?: number
+}
+
+export const makeBase = (type: string) => ({
   id: generateId(),
   type,
   angle: 0,
@@ -201,7 +211,19 @@ export const makeBase = (type) => ({
   locked: false,
 })
 
-export const makeText = ({ x, y, text, fontSize = 16, color, align = 'center', verticalAlign = 'middle', metrics, containerId = null, fontFamily = 2, bg = null }) => {
+export const makeText = ({ x, y, text, fontSize = 16, color, align = 'center', verticalAlign = 'middle', metrics, containerId = null, fontFamily = 2, bg = null }: {
+  x: number
+  y: number
+  text: string | number
+  fontSize?: number
+  color?: string | null
+  align?: string
+  verticalAlign?: string
+  metrics?: { width: number; height: number; lines?: number }
+  containerId?: string | null
+  fontFamily?: number
+  bg?: string | null
+}) => {
   const wrapped = String(text || '')
   const m = metrics || measureTextBlock(wrapped, fontSize)
   const safeColor = ensureReadableTextColor(color || DIAGRAM_THEME.text, bg || DIAGRAM_THEME.canvas)
@@ -228,7 +250,7 @@ export const makeText = ({ x, y, text, fontSize = 16, color, align = 'center', v
 }
 
 // radius：圆角像素（Excalidraw 自适应圆角，短边很小时按 25% 收小）；不传沿用 Excalidraw 默认 32
-export const makeRect = ({ x, y, width, height, bg, stroke, strokeWidth = 1, rounded = true, dashed = false, radius }) => ({
+export const makeRect = ({ x, y, width, height, bg, stroke, strokeWidth = 1, rounded = true, dashed = false, radius }: ShapeOptions & { rounded?: boolean; dashed?: boolean; radius?: number }) => ({
   ...makeBase('rectangle'),
   x,
   y,
@@ -242,7 +264,7 @@ export const makeRect = ({ x, y, width, height, bg, stroke, strokeWidth = 1, rou
   roundness: !rounded || radius === 0 ? null : (Number.isFinite(radius) ? { type: 3, value: radius } : { type: 3 }),
 })
 
-export const makeEllipse = ({ x, y, width, height, bg, stroke, strokeWidth = 1 }) => ({
+export const makeEllipse = ({ x, y, width, height, bg, stroke, strokeWidth = 1 }: ShapeOptions) => ({
   ...makeBase('ellipse'),
   x,
   y,
@@ -254,7 +276,7 @@ export const makeEllipse = ({ x, y, width, height, bg, stroke, strokeWidth = 1 }
   roughness: 0,
 })
 
-export const makeLine = ({ x, y, points, stroke, strokeWidth = 1, dashed = false }) => {
+export const makeLine = ({ x, y, points, stroke, strokeWidth = 1, dashed = false }: { x: number; y: number; points: number[][]; stroke?: string | null; strokeWidth?: number; dashed?: boolean }) => {
   const xs = points.map((p) => p[0])
   const ys = points.map((p) => p[1])
   return {
@@ -287,6 +309,17 @@ export const makeArrow = ({
   startBinding = null,
   endBinding = null,
   rounded = true,
+}: {
+  x: number
+  y: number
+  points: number[][]
+  stroke?: string | null
+  strokeWidth?: number
+  dashed?: boolean
+  endArrow?: string | null
+  startBinding?: any
+  endBinding?: any
+  rounded?: boolean
 }) => {
   // 最后一道护栏：任何 NaN/Infinity 坐标都会让 Excalidraw 生成 `<path d="MNaN…">` 直接崩溃。
   // 这里把所有点钳成有限数，保证渲染层永不收到非法坐标。

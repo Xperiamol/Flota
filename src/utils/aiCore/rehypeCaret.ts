@@ -35,7 +35,7 @@ function makeCaretNode(fading) {
   }
 }
 
-export default function rehypeCaret(options = {}) {
+export default function rehypeCaret(options: { fading?: boolean } = {}) {
   const fading = Boolean(options?.fading)
   return (tree) => {
     if (!tree || !Array.isArray(tree.children) || tree.children.length === 0) return

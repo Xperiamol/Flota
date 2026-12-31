@@ -1,16 +1,21 @@
 import { tr } from '../tr.ts'
 // 任务独立于聊天组件生命周期：切换会话不取消；只有卡片上的“停止”取消。
-const tasks = new Map()
-const listeners = new Set()
+interface GenerationTaskHandle {
+  phase: string
+  cancel: () => boolean
+  [key: string]: any
+}
+const tasks = new Map<string, GenerationTaskHandle>()
+const listeners = new Set<() => void>()
 const emit = () => listeners.forEach(listener => listener())
-export const subscribeGenerationTasks = listener => { listeners.add(listener); return () => listeners.delete(listener) }
+export const subscribeGenerationTasks = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener) }
 export const hasRunningGenerationTask = () => tasks.size > 0
-export const getGenerationTaskPhase = id => tasks.get(id)?.phase || null
-export const cancelGenerationTask = id => tasks.get(id)?.cancel() || false
+export const getGenerationTaskPhase = (id: string) => tasks.get(id)?.phase || null
+export const cancelGenerationTask = (id: string) => tasks.get(id)?.cancel() || false
 const abortError = () => Object.assign(new Error(tr('已停止生成')), { name: 'AbortError' })
 
 // onCancel：任务在主进程执行（长文写作等）时，用它通知主进程中止
-export const createGenerationTask = (id, { onCancel } = {}) => {
+export const createGenerationTask = (id: string, { onCancel }: { onCancel?: () => unknown } = {}) => {
   if (tasks.has(id)) throw new Error(tr('该任务正在执行'))
   const controller = new AbortController()
   let requestId = null

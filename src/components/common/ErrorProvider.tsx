@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { NotifyPayload } from '../../utils/notify';
 import {
   Snackbar,
   Alert,
@@ -10,6 +12,7 @@ import {
   DialogTitle,
   TextField
 } from '@mui/material';
+import type { AlertColor } from '@mui/material';
 import { useErrorHandler } from '../../hooks/useErrorHandler';
 import { confirmAction, promptInput, subscribeNotify } from '../../utils/notify';
 
@@ -23,7 +26,7 @@ export function useError() {
   return context;
 }
 
-export function ErrorProvider({ children }) {
+export function ErrorProvider({ children }: { children?: ReactNode }) {
   const {
     snackbar,
     showError,
@@ -35,7 +38,7 @@ export function ErrorProvider({ children }) {
   } = useErrorHandler();
 
   // 确认框队列：同时来多个确认请求时依次弹出，不互相覆盖
-  const [confirmQueue, setConfirmQueue] = useState([]);
+  const [confirmQueue, setConfirmQueue] = useState<NotifyPayload[]>([]);
   const current = confirmQueue[0] || null;
   const isPrompt = current?.type === 'prompt';
   const [inputValue, setInputValue] = useState('');
@@ -44,7 +47,7 @@ export function ErrorProvider({ children }) {
   }, [current]);
   const toastRef = useRef({ showError, showWarning, showSuccess, showInfo });
   // 带操作按钮的提示（撤销等），与普通提示分开显示
-  const [actionToast, setActionToast] = useState(null);
+  const [actionToast, setActionToast] = useState<(NotifyPayload & { key: number }) | null>(null);
   toastRef.current = { showError, showWarning, showSuccess, showInfo };
 
   // 接住组件外（utils/notify）发出的提示与确认请求
@@ -96,7 +99,7 @@ export function ErrorProvider({ children }) {
       >
         <Alert
           onClose={() => setActionToast(null)}
-          severity={actionToast?.severity || 'success'}
+          severity={(actionToast?.severity || 'success') as AlertColor}
           variant="filled"
           sx={{ width: '100%', alignItems: 'center' }}
           action={actionToast?.action ? (
@@ -117,7 +120,7 @@ export function ErrorProvider({ children }) {
       >
         <Alert
           onClose={closeSnackbar}
-          severity={snackbar.severity}
+          severity={snackbar.severity as AlertColor}
           variant="filled"
           sx={{ width: '100%' }}
         >

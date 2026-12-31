@@ -1,4 +1,6 @@
 import { forwardRef } from 'react'
+import type { ReactNode } from 'react'
+import type { IconButtonProps } from '@mui/material'
 import { IconButton, Tooltip, alpha } from '@mui/material'
 
 // 浮动面板 / 弹层头部的统一图标按钮（参考「问 AI」小窗的新建对话、关闭按钮）
@@ -10,7 +12,15 @@ const SIZES = {
   sm: { box: 22, icon: 15 }
 }
 
-const PanelIconButton = forwardRef(function PanelIconButton(
+export interface PanelIconButtonProps extends Omit<IconButtonProps, 'title' | 'size'> {
+  title?: ReactNode
+  size?: keyof typeof SIZES
+  tone?: 'default' | 'danger'
+  /** 按下时阻止冒泡，避免触发面板标题栏拖拽 */
+  stopDrag?: boolean
+}
+
+const PanelIconButton = forwardRef<HTMLButtonElement, PanelIconButtonProps>(function PanelIconButton(
   { title, size = 'md', tone = 'default', children, sx, stopDrag = true, onMouseDown, ...props },
   ref
 ) {

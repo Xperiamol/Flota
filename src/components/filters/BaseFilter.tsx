@@ -1,17 +1,27 @@
 import { tr } from '../../utils/tr.ts'
 import { Box, ButtonBase, Typography } from '@mui/material';
+import type { ReactNode } from 'react';
 
 /**
  * 筛选分组（浮窗内的一段维度，比如「标签」「优先级」「类型」）：
  * 小标题 + 选中后出现的「清除」+ 内容。icon 参数保留兼容，但不再显示，让面板更干净。
  */
+interface BaseFilterProps {
+  title: string;
+  icon?: ReactNode;
+  selectedItems?: unknown[];
+  onClearAll?: () => void;
+  children?: ReactNode;
+  sx?: object;
+}
+
 const BaseFilter = ({
   title,
   selectedItems = [],
   onClearAll,
   children,
   sx = {}
-}) => {
+}: BaseFilterProps) => {
   const hasSelection = selectedItems.length > 0;
 
   return (

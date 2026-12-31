@@ -122,7 +122,7 @@ export const useDebouncedSave = (saveCallback, delay = 2000, maxWait = Math.max(
 
   useEffect(() => registerEditorSaver(async () => {
     if (pendingSaveRef.current || activeSaveRef.current) await saveNow()
-  }, 0, () => pendingSaveRef.current || Boolean(activeSaveRef.current)), [saveNow])
+  }, 0, () => pendingSaveRef.current || Boolean(activeSaveRef.current)) as () => void, [saveNow])
   
   // 防抖保存
   const debouncedSave = useCallback(() => {

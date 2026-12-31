@@ -1,4 +1,5 @@
 import { tr } from '../../utils/tr.ts'
+import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Box,
@@ -37,7 +38,7 @@ const getTodoScore = (todo, query) => {
 }
 
 // 与「反向链接」「未链接的提及」同一种小标题：灰色图标 + 名称 · 数量
-const Section = ({ icon, title, count, children }) => (
+const Section = ({ icon, title, count, children }: { icon?: ReactNode; title: ReactNode; count?: number; children?: ReactNode }) => (
   <Box sx={{ mb: 0.75 }}>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, px: 0.4, pt: 0.35, pb: 0.4, color: 'text.disabled' }}>
       {icon}
@@ -50,10 +51,20 @@ const Section = ({ icon, title, count, children }) => (
 )
 
 // 关联依据改成简短的说明：「同标签：Flota」→「#Flota」，「标题命中：xx」→「标题相关」
-const shortReason = (reason) => {
+const shortReason = (reason: string) => {
   const [kind, value] = String(reason || '').split(tr('：'))
   if (kind === tr('同标签') && value) return `#${value}`
   return kind.replace(tr('命中'), tr('相关'))
+}
+
+interface RelatedContextPanelProps {
+  embedded?: boolean
+  forceExpanded?: boolean
+  notes?: any[]
+  selectedNoteId?: number | string | null
+  onSelectNote?: (noteId: any) => void
+  onOpenTodo?: (todo: any) => void
+  excludeTodos?: any[]
 }
 
 const RelatedContextPanel = ({
@@ -64,7 +75,7 @@ const RelatedContextPanel = ({
   onSelectNote,
   onOpenTodo,
   excludeTodos = [],
-}) => {
+}: RelatedContextPanelProps) => {
   const store = useStore(useShallow((state) => ({
     notes: state.notes,
     selectedNoteId: state.selectedNoteId,

@@ -17,8 +17,18 @@ const formatSeconds = (seconds) => {
   return `${hours > 0 ? `${String(hours).padStart(2, '0')}:` : ''}${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 };
 
-const FocusMiniWindow = ({ initialData = {} }) => {
-  const [session, setSession] = useState(initialData || {});
+interface FocusSession {
+  title?: string
+  dueLabel?: string
+  isFocusing?: boolean
+  isPaused?: boolean
+  elapsedSeconds?: number
+  syncedAt?: number
+  [extra: string]: any
+}
+
+const FocusMiniWindow = ({ initialData = {} }: { initialData?: FocusSession }) => {
+  const [session, setSession] = useState<FocusSession>(initialData || {});
   const [tick, setTick] = useState(Date.now());
   const [actionPending, setActionPending] = useState(false);
 

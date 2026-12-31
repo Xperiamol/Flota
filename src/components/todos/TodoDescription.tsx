@@ -11,10 +11,20 @@ const WYSIWYGEditor = lazy(loadEditor)
 // 空闲时先把编辑器拉下来，第一次打开待办弹窗不闪「加载编辑器」
 if (typeof window !== 'undefined') window.requestIdleCallback?.(() => loadEditor().catch(() => {}), { timeout: 5000 })
 
-const TodoDescription = forwardRef(({ value, onChange, identity }, ref) => {
-  const editorRef = useRef(null)
-  const files = useRef(null)
-  const [editor, setEditor] = useState(null)
+export interface TodoDescriptionHandle {
+  getMarkdown: () => Promise<string | undefined>
+}
+
+interface TodoDescriptionProps {
+  value: string
+  onChange: (markdown: string) => void
+  identity?: string | number
+}
+
+const TodoDescription = forwardRef<TodoDescriptionHandle, TodoDescriptionProps>(({ value, onChange, identity }, ref) => {
+  const editorRef = useRef<any>(null)
+  const files = useRef<HTMLInputElement | null>(null)
+  const [editor, setEditor] = useState<any>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   useImperativeHandle(ref, () => ({ getMarkdown: async () => { await editorRef.current?.flushUploads(); return editorRef.current?.getMarkdown() ?? value } }))
   return <Box sx={{ mb: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden', '&:focus-within': { borderColor: 'primary.main' } }}>

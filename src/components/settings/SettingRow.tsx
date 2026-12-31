@@ -1,8 +1,16 @@
 import { Box, ListItem, ListItemText, Typography } from '@mui/material'
 import { settingsRowSx } from '../../styles/commonStyles'
+import type { ReactNode } from 'react'
+
+interface SettingRowProps {
+  primary?: ReactNode
+  secondary?: ReactNode
+  action?: ReactNode
+  disabled?: boolean
+}
 
 /** 设置里的一行：左边名称和说明，右边控件。所有设置页共用，保证行高、字号、分割线一致 */
-export function SettingRow({ primary, secondary, action, disabled = false }) {
+export function SettingRow({ primary, secondary, action, disabled = false }: SettingRowProps) {
   return (
     <ListItem
       data-setting-label={typeof primary === 'string' ? primary : undefined}
@@ -29,8 +37,14 @@ export function SettingRow({ primary, secondary, action, disabled = false }) {
   )
 }
 
+interface SettingBlockProps {
+  primary?: ReactNode
+  secondary?: ReactNode
+  children?: ReactNode
+}
+
 /** 控件太宽、放不进一行右侧的设置（色板、壁纸）：名称和说明在上，内容在下。字号和间距同 SettingRow */
-export function SettingBlock({ primary, secondary, children }) {
+export function SettingBlock({ primary, secondary, children }: SettingBlockProps) {
   return (
     <ListItem
       data-setting-label={primary}
@@ -43,8 +57,13 @@ export function SettingBlock({ primary, secondary, children }) {
   )
 }
 
+interface SettingGroupLabelProps {
+  children?: ReactNode
+  first?: boolean
+}
+
 /** 设置页里的小分组标题（启动、窗口、笔记列表……） */
-export function SettingGroupLabel({ children, first = false }) {
+export function SettingGroupLabel({ children, first = false }: SettingGroupLabelProps) {
   return (
     <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', letterSpacing: '0.02em', mt: first ? 0.5 : 2.5, mb: 0.75, px: 2 }}>
       {children}

@@ -1,7 +1,13 @@
 import { Box, Button, Typography } from '@mui/material'
 import { tr } from '../../utils/tr.ts'
+import type { RefObject } from 'react'
 
-export default function AIModelSetupHint({ modelReady, buttonRef }) {
+interface AIModelSetupHintProps {
+  modelReady: boolean
+  buttonRef?: RefObject<HTMLButtonElement>
+}
+
+export default function AIModelSetupHint({ modelReady, buttonRef }: AIModelSetupHintProps) {
   if (modelReady !== false) return null
 
   return (

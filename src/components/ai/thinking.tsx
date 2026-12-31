@@ -1,6 +1,7 @@
 import { tr } from '../../utils/tr.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Box, Typography, alpha, useMediaQuery } from '@mui/material'
+import type { Theme } from '@mui/material'
 
 // 思考阶段只用与具体动作无关的短语，避免承诺未实际执行的步骤
 export const THINKING_PHRASES = [
@@ -30,7 +31,7 @@ export const pickThinkingPhrase = (phrases = THINKING_PHRASES) => {
 }
 
 // 很淡的文字明暗流动：起点和终点都落在纯 base 色带内，循环无缝衔接
-export const shimmerTextSx = (theme) => {
+export const shimmerTextSx = (theme: Theme) => {
   const dark = theme.palette.mode === 'dark'
   const base = alpha(theme.palette.text.secondary, dark ? 0.72 : 0.78)
   const highlight = alpha(theme.palette.text.primary, dark ? 0.96 : 0.92)
@@ -60,8 +61,15 @@ export const shimmerTextSx = (theme) => {
 const FADE_OUT_MS = 140
 const FADE_IN_MS = 180
 
+interface ThinkingTextProps {
+  text?: string
+  fontSize?: number
+  shimmer?: boolean
+  sx?: any
+}
+
 /** 切换文案时旧句淡出、新句淡入；默认带轻柔明暗流动 */
-export const ThinkingText = ({ text, fontSize = 12, shimmer = true, sx }) => {
+export const ThinkingText = ({ text, fontSize = 12, shimmer = true, sx }: ThinkingTextProps) => {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [shown, setShown] = useState(text || '')
   const [visible, setVisible] = useState(true)

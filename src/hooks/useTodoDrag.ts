@@ -23,7 +23,7 @@ const parseLocalDate = (value) => {
   return new Date(text);
 };
 
-export const formatDateOnly = (date) => {
+export const formatDateOnly = (date: Date) => {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
@@ -61,7 +61,7 @@ export const buildDateMovePatch = (todo, targetDate, sourceDate = null) => {
   const dayDelta = Math.round((target.getTime() - source.getTime()) / DAY_MS);
   if (dayDelta === 0) return null;
 
-  const patch = { due_date: shiftDateValue(todo.due_date, dayDelta, hasTime), has_time: hasTime ? 1 : 0 };
+  const patch: { due_date: ReturnType<typeof shiftDateValue>; has_time: number; end_date?: ReturnType<typeof shiftDateValue> } = { due_date: shiftDateValue(todo.due_date, dayDelta, hasTime), has_time: hasTime ? 1 : 0 };
   if (todo.end_date) {
     patch.end_date = shiftDateValue(todo.end_date, dayDelta, /T\d{2}:\d{2}|\s\d{2}:\d{2}/.test(String(todo.end_date)));
   }
@@ -76,7 +76,7 @@ export const buildDateMovePatch = (todo, targetDate, sourceDate = null) => {
  * @param {Function} onError - 错误处理回调函数
  * @returns {Object} 拖放相关的状态和处理函数
  */
-const useTodoDrag = (onUpdate, onError) => {
+const useTodoDrag = (onUpdate?: (...args: any[]) => void, onError?: (...args: any[]) => void) => {
   const [draggedTodo, setDraggedTodo] = useState(null);
   const [dragOverTarget, setDragOverTarget] = useState(null);
 

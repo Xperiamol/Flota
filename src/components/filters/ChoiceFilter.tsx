@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import BaseFilter from './BaseFilter';
 import FilterChip from './FilterChip';
@@ -9,6 +10,23 @@ import FilterChip from './FilterChip';
  *
  * options: Array<{ key: string, label: string, color?: string, icon?: ReactNode, count?: number }>
  */
+export interface ChoiceFilterOption {
+  key: string;
+  label: ReactNode;
+  color?: string;
+  icon?: ReactNode;
+  count?: number;
+}
+
+interface ChoiceFilterProps {
+  title: string;
+  icon?: ReactNode;
+  options?: ChoiceFilterOption[];
+  selectedKeys?: string[];
+  onChange?: (keys: string[]) => void;
+  sx?: object;
+}
+
 const ChoiceFilter = ({
   title,
   icon,
@@ -16,8 +34,8 @@ const ChoiceFilter = ({
   selectedKeys = [],
   onChange,
   sx = {}
-}) => {
-  const toggleKey = (key) => {
+}: ChoiceFilterProps) => {
+  const toggleKey = (key: string) => {
     const next = selectedKeys.includes(key)
       ? selectedKeys.filter((k) => k !== key)
       : [...selectedKeys, key];

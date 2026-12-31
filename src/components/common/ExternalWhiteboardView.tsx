@@ -1,10 +1,19 @@
 import { useMemo } from 'react'
+import type { ComponentProps, MutableRefObject } from 'react'
 import { Excalidraw, THEME } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import { canvasBackground } from '../../utils/whiteboardSurfaceTheme'
 
+interface ExternalWhiteboardViewProps {
+  whiteboard?: { elements?: any[]; appState?: { viewBackgroundColor?: string }; files?: Record<string, any> }
+  isDark?: boolean
+  editable?: boolean
+  onChange?: ComponentProps<typeof Excalidraw>['onChange']
+  apiRef?: MutableRefObject<any>
+}
+
 // 外部 .excalidraw 文件：默认只读查看（可平移缩放），editable 时可直接编辑
-const ExternalWhiteboardView = ({ whiteboard, isDark, editable = false, onChange, apiRef }) => {
+const ExternalWhiteboardView = ({ whiteboard, isDark, editable = false, onChange, apiRef }: ExternalWhiteboardViewProps) => {
   const initialData = useMemo(() => ({
     elements: whiteboard?.elements || [],
     appState: {

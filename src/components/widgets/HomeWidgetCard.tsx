@@ -11,8 +11,13 @@ import WidgetHost from './WidgetHost'
 import { WidgetGlyph } from './widgetIcons'
 import { HomeCardHeader, homeCardSx } from '../settings/homeCards'
 
+interface HomeWidgetCardProps {
+  instanceId: any
+  editing?: boolean
+}
+
 /** 首页上的组件卡片：引用一个组件实例，以紧凑尺寸显示 */
-export default function HomeWidgetCard({ instanceId, editing }) {
+export default function HomeWidgetCard({ instanceId, editing }: HomeWidgetCardProps) {
   const [info, setInfo] = useState(null)
   const [menu, setMenu] = useState(null)
   useEffect(() => {

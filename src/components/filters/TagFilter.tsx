@@ -29,13 +29,21 @@ import FilterChip from './FilterChip';
  * - 标签整体走横向「瀑布流」（flex-wrap），不再每个根标签独占一行
  * - 子标签以「父/子」完整名称的小芯片紧跟在所属父标签之后展示
  */
+interface TagFilterProps {
+  selectedTags?: string[];
+  onTagsChange?: (tags: string[]) => void;
+  showDeleted?: boolean;
+  isTodoFilter?: boolean;
+  sx?: object;
+}
+
 const TagFilter = ({
   selectedTags = [],
   onTagsChange,
   showDeleted = false,
   isTodoFilter = false,
   sx = {}
-}) => {
+}: TagFilterProps) => {
   const [allTags, setAllTags] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -69,7 +77,7 @@ const TagFilter = ({
     loadTags();
   }, []);
 
-  const toggleTag = (tagName) => {
+  const toggleTag = (tagName: string) => {
     const newSelectedTags = selectedTags.includes(tagName)
       ? selectedTags.filter(tag => tag !== tagName)
       : [...selectedTags, tagName];

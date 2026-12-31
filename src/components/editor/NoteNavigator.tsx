@@ -1,4 +1,5 @@
 import { tr } from '../../utils/tr.ts'
+import type { RefObject } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Box,
@@ -105,6 +106,16 @@ const makeSnippet = (text, start, len) => {
   }
 }
 
+interface NoteNavigatorProps {
+  open: boolean
+  onClose?: () => void
+  portalContainer?: any
+  noteId?: number | string | null
+  noteContent?: string
+  noteContainerRef?: RefObject<HTMLElement | null>
+  positionPersistKey?: string
+}
+
 const NoteNavigator = ({
   open,
   onClose,
@@ -113,7 +124,7 @@ const NoteNavigator = ({
   noteContent,
   noteContainerRef,
   positionPersistKey = 'flota.noteNavigator.position'
-}) => {
+}: NoteNavigatorProps) => {
   const inputRef = useRef(null)
   const panelRef = useRef(null)
   const [position, setPosition] = useState(null)
@@ -286,7 +297,7 @@ const NoteNavigator = ({
       applyEditableHighlight(ranges, 0)
       if (ranges.length) scrollEditableInto(ranges[0])
     } else {
-      const value = target.el.value || ''
+      const value = (target.el as HTMLTextAreaElement).value || ''
       const lower = value.toLowerCase()
       const offsets = []
       const snippets = []

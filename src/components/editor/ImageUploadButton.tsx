@@ -1,4 +1,5 @@
 import { tr } from '../../utils/tr.ts'
+import type { SxProps, Theme } from '@mui/material'
 import React, { useState } from 'react'
 import {
   Box,
@@ -20,7 +21,15 @@ import {
 } from '../common/AppIcons'
 import { imageAPI } from '../../api/imageAPI'
 
-const ImageUploadDialog = ({ open, onClose, onImageInsert }) => {
+type InsertImage = (before: string, after?: string, placeholder?: string) => void
+
+interface ImageUploadDialogProps {
+  open: boolean
+  onClose: () => void
+  onImageInsert: InsertImage
+}
+
+const ImageUploadDialog = ({ open, onClose, onImageInsert }: ImageUploadDialogProps) => {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
@@ -30,7 +39,7 @@ const ImageUploadDialog = ({ open, onClose, onImageInsert }) => {
       setError('')
       
       const result = await imageAPI.selectFile()
-      const { imagePath, fileName } = result
+      const { imagePath, fileName } = result as { imagePath: string; fileName: string }
       
       // 插入markdown图片语法
       onImageInsert(`![${fileName}](${imagePath})`, '', '')
@@ -48,7 +57,7 @@ const ImageUploadDialog = ({ open, onClose, onImageInsert }) => {
       setError('')
       
       const result = await imageAPI.saveFromClipboard()
-      const { imagePath, fileName } = result
+      const { imagePath, fileName } = result as { imagePath: string; fileName: string }
       
       // 插入markdown图片语法
       onImageInsert(`![${fileName}](${imagePath})`, '', '')
@@ -105,7 +114,13 @@ const ImageUploadDialog = ({ open, onClose, onImageInsert }) => {
   )
 }
 
-const ImageUploadButton = ({ onImageInsert, disabled = false, sx }) => {
+interface ImageUploadButtonProps {
+  onImageInsert: InsertImage
+  disabled?: boolean
+  sx?: SxProps<Theme>
+}
+
+const ImageUploadButton = ({ onImageInsert, disabled = false, sx }: ImageUploadButtonProps) => {
   const [dialogOpen, setDialogOpen] = useState(false)
 
   return (

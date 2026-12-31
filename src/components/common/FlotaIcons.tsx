@@ -1,12 +1,15 @@
 import { forwardRef } from 'react'
+import type { ForwardRefExoticComponent, ReactNode } from 'react'
+import type { SvgIconComponent } from '@mui/icons-material'
+import type { SvgIconProps } from '@mui/material/SvgIcon'
 import SvgIcon from '@mui/material/SvgIcon'
 
 // Shared 24px grid; cutouts stay transparent in every theme.
-const icon = (name, shape) => {
-  const Icon = forwardRef((props, ref) => <SvgIcon ref={ref} {...props}>{shape}</SvgIcon>)
+const icon = (name: string, shape: ReactNode) => {
+  const Icon = forwardRef<SVGSVGElement, SvgIconProps>((props, ref) => <SvgIcon ref={ref} {...props}>{shape}</SvgIcon>) as ForwardRefExoticComponent<SvgIconProps> & { muiName?: string }
   Icon.displayName = name
-  Icon.muiName = SvgIcon.muiName
-  return Icon
+  Icon.muiName = (SvgIcon as unknown as { muiName: string }).muiName
+  return Icon as unknown as SvgIconComponent
 }
 
 export const FlotaNoteIcon = icon('FlotaNoteIcon', <>

@@ -6,7 +6,13 @@ import MarkdownPreview from './MarkdownPreview'
 import { editorScrollbarSx } from '../../styles/commonStyles'
 import { notifySuccess } from '../../utils/notify'
 
-export default function NoteHistoryDialog({ noteId, onClose, onRestored }) {
+interface NoteHistoryDialogProps {
+  noteId?: number | string | null
+  onClose: () => void
+  onRestored?: (note?: any) => any
+}
+
+export default function NoteHistoryDialog({ noteId, onClose, onRestored }: NoteHistoryDialogProps) {
   const [versions, setVersions] = useState([])
   const [policy, setPolicy] = useState({ enabled: false, intervalSeconds: 60, limit: 50 })
   const [selected, setSelected] = useState(null)

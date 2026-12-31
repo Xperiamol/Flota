@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useId } from 'react'
 import { Box } from '@mui/material'
+import type { SxProps, Theme } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 import { BLUR } from '../../styles/materials'
 
@@ -11,7 +12,7 @@ const SPRING = 0.08
 const FRICTION = 0.74
 const MAX_DISTANCE = 90
 
-const FlotaAIOrb = ({ sx }) => {
+const FlotaAIOrb = ({ sx }: { sx?: SxProps<Theme> }) => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
   const primary = theme.palette.primary.main
@@ -116,7 +117,7 @@ const FlotaAIOrb = ({ sx }) => {
       }, 200)
     }
 
-    const dropTimers = new Set()
+    const dropTimers = new Set<number>()
     const spawnDrop = (startX, startY) => {
       const goo = gooeyRef.current
       if (!goo) return

@@ -1,3 +1,5 @@
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+
 /**
  * 按顶层块缓存的 Markdown 序列化。整篇重转时，库会反复扫描越来越长的输出，长笔记每次保存要十几毫秒；
  * 这里只重转改过的块，结果与 serializer.serialize(doc) 逐字节一致（editor-regression 里有随机对照）。
@@ -28,7 +30,7 @@ const settleInlines = (state) => {
   return true
 }
 
-export const serializeByBlock = (serializer, doc) => {
+export const serializeByBlock = (serializer: any, doc: ProseMirrorNode) => {
   for (let index = 0; index < doc.childCount; index += 1) {
     if (blockCache.get(doc.child(index)) === null) return serializer.serialize(doc)
   }

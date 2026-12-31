@@ -1,13 +1,14 @@
 import { tr } from '../../utils/tr.ts'
+import type { Editor } from '@tiptap/core'
 import { useEffect, useState } from 'react'
 import { getMarkRange } from '@tiptap/core'
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
 import { normalizeLinkUrl } from '../../utils/linkUtils'
 import { isImeComposing } from '../../utils/imeUtils'
 
-export const requestLinkEditor = editor => window.dispatchEvent(new CustomEvent('flota-edit-link', { detail: { editor } }))
+export const requestLinkEditor = (editor: Editor) => window.dispatchEvent(new CustomEvent('flota-edit-link', { detail: { editor } }))
 
-export default function LinkEditorDialog({ editor }) {
+export default function LinkEditorDialog({ editor }: { editor: Editor | null }) {
   const [draft, setDraft] = useState(null)
   const [error, setError] = useState('')
   useEffect(() => {

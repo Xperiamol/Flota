@@ -1,5 +1,8 @@
 import { tr } from '../../../utils/tr.ts'
 import TaskItem from '@tiptap/extension-task-item'
+import type { TaskItemOptions } from '@tiptap/extension-task-item'
+import type { Editor } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { createTodo, deleteTodo, fetchTodos, updateTodo } from '../../../api/todoAPI'
 import { findTodoByReference, refreshTodoReferences, retainTodoReferences, todoReferenceStore } from '../../../hooks/useTodoReferences'
 import { getTodoCompletionState, isTodoOverdue, shortDueLabel as dueLabel } from '../../../utils/todoDisplayUtils'
@@ -24,7 +27,21 @@ const QUADRANT_COLORS = { both: '#f44336', important: '#ff9800', urgent: '#2196f
 const SYNC_META = 'linkedTaskSync'
 const RENAME_DELAY = 800
 
-const quadrantColor = (todo) => {
+export interface LinkedTaskItemOptions extends TaskItemOptions {
+  linking: boolean
+  getSourceNote: () => any
+}
+
+declare module '@tiptap/core' {
+  interface EditorEvents {
+    'linked-task-menu': { pos: number; reference: string; todo: any; x: number; y: number }
+  }
+  interface Commands<ReturnType> {
+    linkedTaskItem: { unlinkTask: (pos: number) => ReturnType }
+  }
+}
+
+const quadrantColor = (todo: any) => {
   const important = Boolean(todo?.is_important)
   const urgent = Boolean(todo?.is_urgent)
   if (important && urgent) return QUADRANT_COLORS.both
@@ -33,18 +50,18 @@ const quadrantColor = (todo) => {
   return ''
 }
 
-const firstText = (node) => (node?.firstChild?.textContent || '').replace(/\u200B/g, '').trim()
+const firstText = (node: ProseMirrorNode | null | undefined) => (node?.firstChild?.textContent || '').replace(/\u200B/g, '').trim()
 
 /** 文档里所有关联任务：引用 → { pos, node, text } */
-const collectLinked = (doc) => {
-  const linked = new Map()
+const collectLinked = (doc: ProseMirrorNode) => {
+  const linked = new Map<string, { pos: number; node: ProseMirrorNode; text: string }>()
   doc.descendants((node, pos) => {
     if (node.type.name === 'taskItem' && node.attrs.todoRef) linked.set(node.attrs.todoRef, { pos, node, text: firstText(node) })
   })
   return linked
 }
 
-const setTaskAttrs = (editor, pos, attrs, { history = true } = {}) => editor.chain().command(({ tr }) => {
+const setTaskAttrs = (editor: Editor, pos: number, attrs: Record<string, any>, { history = true } = {}) => editor.chain().command(({ tr }) => {
   const node = tr.doc.nodeAt(pos)
   if (!node || node.type.name !== 'taskItem') return false
   tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs })
@@ -53,7 +70,7 @@ const setTaskAttrs = (editor, pos, attrs, { history = true } = {}) => editor.cha
 }).run()
 
 /** 把一项任务建成待办并关联；返回是否成功 */
-export async function promoteTask(editor, pos, sourceNote) {
+export async function promoteTask(editor: Editor, pos: number, sourceNote?: any) {
   const node = editor.state.doc.nodeAt(pos)
   if (!node || node.type.name !== 'taskItem' || node.attrs.todoRef) return false
   const text = firstText(node)
@@ -74,7 +91,7 @@ export async function promoteTask(editor, pos, sourceNote) {
   return true
 }
 
-export const LinkedTaskItem = TaskItem.extend({
+export const LinkedTaskItem = TaskItem.extend<LinkedTaskItemOptions, any>({
   addOptions() {
     return {
       ...this.parent?.(),
@@ -171,7 +188,7 @@ export const LinkedTaskItem = TaskItem.extend({
       const { editor, getPos } = props
       let node = props.node
       const item = view.dom
-      const checkbox = item.querySelector('input[type="checkbox"]')
+      const checkbox = item.querySelector<HTMLInputElement>('input[type="checkbox"]')
       const meta = document.createElement('span')
       meta.className = 'flota-task-meta'
       meta.contentEditable = 'false'
@@ -185,7 +202,7 @@ export const LinkedTaskItem = TaskItem.extend({
       const position = () => (typeof getPos === 'function' ? getPos() : null)
       const currentTodo = () => (node.attrs.todoRef ? findTodoByReference(todoReferenceStore.getState().todos, node.attrs.todoRef) : null)
 
-      const button = (label, className, onClick, title) => {
+      const button = (label: string, className: string, onClick: (event: any) => void, title?: string) => {
         const element = document.createElement('button')
         element.type = 'button'
         element.className = className
@@ -314,7 +331,7 @@ export const LinkedTaskItem = TaskItem.extend({
       // 行尾标记是不可编辑的装饰，不让 ProseMirror 把对它的改动当成内容变化
       // 勾选框、行尾标记都在 contentDOM 外面，对它们的改动（disabled、按钮重建）不是内容变化
       view.ignoreMutation = (mutation) => mutation.type !== 'selection' && !view.contentDOM.contains(mutation.target)
-      view.stopEvent = (event) => meta.contains(event.target)
+      view.stopEvent = (event) => meta.contains(event.target as globalThis.Node)
       const parentDestroy = view.destroy
       view.destroy = () => {
         parentDestroy?.()
@@ -418,7 +435,7 @@ export const LinkedTaskItem = TaskItem.extend({
     const after = collectLinked(transaction.doc)
     const fromSync = transaction.getMeta(SYNC_META)
     // 整篇替换（切换笔记、云端同步）不算用户删除
-    const wholeDoc = transaction.steps.some((step) => step.from === 0 && step.to >= transaction.before.content.size)
+    const wholeDoc = transaction.steps.some((step) => (step as any).from === 0 && (step as any).to >= transaction.before.content.size)
     if (after.size) this.storage.watch?.()
     if (fromSync || wholeDoc || transaction.getMeta('preventUpdate')) {
       after.forEach((entry, reference) => {
@@ -492,8 +509,8 @@ export const LinkedTaskItem = TaskItem.extend({
 })
 
 /** 把文档里还没关联的未完成任务都建成待办；返回建了几条 */
-export async function promoteAllTasks(editor, sourceNote) {
-  const pending = []
+export async function promoteAllTasks(editor: Editor, sourceNote?: any) {
+  const pending: number[] = []
   editor.state.doc.descendants((node, pos) => {
     if (node.type.name === 'taskItem' && !node.attrs.todoRef && !node.attrs.checked && firstText(node)) pending.push(pos)
   })

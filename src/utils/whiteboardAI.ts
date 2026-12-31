@@ -12,22 +12,22 @@ export const WHITEBOARD_AI_ACTIONS = {
   EDIT: 'edit',
 }
 
-export const isWhiteboardNote = (note) => (note?.note_type || 'markdown') === 'whiteboard'
+export const isWhiteboardNote = (note: { note_type?: string } | null | undefined) => (note?.note_type || 'markdown') === 'whiteboard'
 
-export const resolveNoteById = (notes = [], id) => {
+export const resolveNoteById = (notes: any[] = [], id: string | number | null | undefined) => {
   if (id == null || id === '') return null
   return (Array.isArray(notes) ? notes : []).find((note) => String(note?.id) === String(id)) || null
 }
 
 // 从待确认动作的上下文快照里取出"动作被提出时所在的笔记 id"。
 // 用户确认前可能已经切走，快照比实时 currentNote 更能代表用户当时的真实意图。
-export const resolveContextNoteId = (actionContext) => {
+export const resolveContextNoteId = (actionContext: any) => {
   if (!actionContext || typeof actionContext !== 'object') return null
   const id = actionContext.selectedNoteId ?? actionContext.currentNoteId
   return id == null || id === '' ? null : id
 }
 
-export const normalizeWhiteboardAction = (action, fallback = WHITEBOARD_AI_ACTIONS.APPEND) => {
+export const normalizeWhiteboardAction = (action: unknown, fallback: string = WHITEBOARD_AI_ACTIONS.APPEND) => {
   const value = String(action || '').trim().toLowerCase()
   if (Object.values(WHITEBOARD_AI_ACTIONS).includes(value)) {
     return value
@@ -41,7 +41,7 @@ const trimInline = (text = '', max = 32) => {
   return value.length > max ? `${value.slice(0, max)}...` : value
 }
 
-export const summarizeWhiteboardElementsForAI = (elements = [], fileMap = {}) => {
+export const summarizeWhiteboardElementsForAI = (elements: any[] = [], fileMap: Record<string, any> = {}) => {
   const activeElements = Array.isArray(elements)
     ? elements.filter((item) => item && !item.isDeleted)
     : []
@@ -63,7 +63,7 @@ export const summarizeWhiteboardElementsForAI = (elements = [], fileMap = {}) =>
     .filter(Boolean)
     .slice(0, 18)
 
-  const typeCounts = {}
+  const typeCounts: Record<string, number> = {}
   activeElements.forEach((item) => {
     const type = item?.type || 'unknown'
     typeCounts[type] = (typeCounts[type] || 0) + 1
@@ -92,7 +92,7 @@ export const summarizeWhiteboardContentForAI = (content = '') => {
   return summarizeWhiteboardElementsForAI(parsed.elements, parsed.fileMap)
 }
 
-const normalizeAppState = (appState = {}) => ({
+const normalizeAppState = (appState: Record<string, any> = {}) => ({
   gridModeEnabled: Boolean(appState?.gridModeEnabled),
   scrollX: appState?.scrollX,
   scrollY: appState?.scrollY,
@@ -127,7 +127,7 @@ export const parseWhiteboardContent = (content = '') => {
 }
 
 // Every save path must finish image persistence before returning or writing scene JSON.
-export const saveWhiteboardFiles = async (files = {}) => {
+export const saveWhiteboardFiles = async (files: Record<string, any> = {}) => {
   const ids = Object.keys(files || {})
   if (!ids.length) return {}
   const result = await window.electronAPI.whiteboard.saveImages(files)
@@ -136,7 +136,7 @@ export const saveWhiteboardFiles = async (files = {}) => {
   return result.data
 }
 
-export const buildWhiteboardContent = ({ elements = [], appState = {}, fileMap = {} }) => JSON.stringify({
+export const buildWhiteboardContent = ({ elements = [], appState = {}, fileMap = {} }: { elements?: readonly any[]; appState?: Record<string, any>; fileMap?: Record<string, any> }) => JSON.stringify({
   type: 'excalidraw',
   version: 2,
   source: 'Flota-local',
@@ -151,7 +151,7 @@ export const generateWhiteboardElementsByAction = async ({
   elements = [],
   appState = {},
   task,
-}) => {
+}: { action?: string; spec?: any; elements?: any[]; appState?: Record<string, any>; task?: any }) => {
   const activeElements = elements.filter(element => element && !element.isDeleted)
   const normalizedAction = normalizeWhiteboardAction(action)
 
@@ -188,10 +188,10 @@ const normalizeWhiteboardGenerationError = (error) => {
   return error instanceof Error ? error : new Error(message || tr('画布生成失败'))
 }
 
-export const requestActiveWhiteboardGeneration = ({ noteId, spec = null, action = WHITEBOARD_AI_ACTIONS.APPEND, task }) => {
+export const requestActiveWhiteboardGeneration = ({ noteId, spec = null, action = WHITEBOARD_AI_ACTIONS.APPEND, task }: { noteId: string | number; spec?: any; action?: string; task?: any }) => {
   if (typeof window === 'undefined') return Promise.resolve(null)
 
-  return new Promise((resolve, reject) => {
+  return new Promise<any>((resolve, reject) => {
     const detail = {
       noteId: String(noteId),
       spec,
@@ -209,7 +209,7 @@ export const requestActiveWhiteboardGeneration = ({ noteId, spec = null, action 
   })
 }
 
-export const applyWhiteboardGenerationToNote = async ({ note, spec = null, action = WHITEBOARD_AI_ACTIONS.APPEND, updateNote, task }) => {
+export const applyWhiteboardGenerationToNote = async ({ note, spec = null, action = WHITEBOARD_AI_ACTIONS.APPEND, updateNote, task }: { note: any; spec?: any; action?: string; updateNote: (id: any, updates: any) => any; task?: any }) => {
   if (isLockedNote(note)) throw new Error(tr('笔记已上锁'))
   if (!isWhiteboardNote(note)) {
     throw new Error(tr('当前笔记不是画布'))
@@ -254,7 +254,7 @@ export const applyWhiteboardGenerationToNote = async ({ note, spec = null, actio
   return { ...nextData, fileMap: persistedFileMap }
 }
 
-const buildWhiteboardActionMessage = (result = {}) => {
+const buildWhiteboardActionMessage = (result: Record<string, any> = {}) => {
   const action = normalizeWhiteboardAction(result.action)
   const warningText = Array.isArray(result.warnings) && result.warnings.length > 0
     ? tr(' 提示：{0}{1}', result.warnings.slice(0, 2).join('；'), result.warnings.length > 2 ? '；...' : '')
@@ -269,13 +269,23 @@ const buildWhiteboardActionMessage = (result = {}) => {
 }
 
 // 数据已保存后的列表刷新失败不能把操作标成失败，否则用户重试会重复创建。
-const refreshWhiteboardNotes = async (loadNotes, result) => {
+const refreshWhiteboardNotes = async (loadNotes: (() => any) | undefined, result: any) => {
   try {
     await loadNotes?.()
   } catch (error) {
     logger.warn('[whiteboardAI] 画布已保存，但列表刷新失败:', error)
     result.warnings = [...(result.warnings || []), tr('画布已保存，但列表刷新失败，请重新打开笔记列表')]
   }
+}
+
+interface WhiteboardToolParams {
+  args?: Record<string, any>
+  currentNote?: any
+  notes?: any[]
+  actionContext?: any
+  updateNote?: (id: any, updates: any) => any
+  loadNotes?: () => any
+  task?: any
 }
 
 export const executeCreateWhiteboardToolAction = async ({
@@ -288,7 +298,7 @@ export const executeCreateWhiteboardToolAction = async ({
   updateNote,
   loadNotes,
   task,
-}) => {
+}: WhiteboardToolParams & { createNote?: (note: any) => any; deleteNote?: (id: any) => any }) => {
   if (typeof createNote !== 'function' || typeof updateNote !== 'function') {
     throw new Error(tr('缺少画布创建能力'))
   }
@@ -350,7 +360,7 @@ export const executeUpdateWhiteboardToolAction = async ({
   loadNotes,
   setSelectedNoteId,
   task,
-}) => {
+}: WhiteboardToolParams & { setSelectedNoteId?: (id: any) => void }) => {
   if (typeof updateNote !== 'function') {
     throw new Error(tr('缺少画布更新能力'))
   }

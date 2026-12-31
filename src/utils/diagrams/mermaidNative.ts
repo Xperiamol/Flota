@@ -45,7 +45,7 @@ const MERMAID_CONTAINER_ID_RE = /^mermaid-to-excalidraw-\d+-container$/
 
 // The converter creates an offscreen container before assigning the rendered SVG.
 // Adapt only that container; Mermaid's API is frozen and DOM prototypes stay untouched.
-let conversionQueue = Promise.resolve()
+let conversionQueue: Promise<unknown> = Promise.resolve()
 const parseCompatibleMermaid = (code, options) => {
   const run = async () => {
     const body = document.body
@@ -508,7 +508,7 @@ export const sanitizeMermaidCode = (code = '') => {
  * 关键：canvas 像素缓冲 = 逻辑显示尺寸 × scale，最终图片在画布里仍然按逻辑尺寸显示，
  * 但因为像素密度更高，缩放后依然清晰。
  */
-const svgDataURLToPng = ({ dataURL, width = 1200, height = 800 }) => new Promise((resolve, reject) => {
+const svgDataURLToPng = ({ dataURL, width = 1200, height = 800 }: { dataURL: string; width?: number; height?: number }) => new Promise<{ dataURL: string; [key: string]: any }>((resolve, reject) => {
   const logicalW = Math.max(1, Math.ceil(width || 1200))
   const logicalH = Math.max(1, Math.ceil(height || 800))
   const scale = computeRenderScale(logicalW, logicalH)
@@ -568,7 +568,7 @@ const createFallbackPng = ({ width = 1200, height = 800, message = 'Mermaid imag
   return canvas.toDataURL('image/png')
 }
 
-const normalizeMermaidFiles = async (files = {}, elements = []) => {
+const normalizeMermaidFiles = async (files: Record<string, any> = {}, elements: any[] = []) => {
   const now = Date.now()
   const elementByFileId = new Map(
     elements

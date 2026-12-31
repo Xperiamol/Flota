@@ -66,6 +66,8 @@ import { partitionAssistantItems, sourceKeyOf } from '../../utils/timelineAssist
 import TimelineAudioPlayers from './timeline/TimelineAudioPlayers'
 import TimelineBubble from './timeline/TimelineBubble'
 import TimelineComposer from './timeline/TimelineComposer'
+import type { TimelineComposerHandle } from './timeline/TimelineComposer'
+import type { PopperPlacementType } from '@mui/material'
 import TimelineDayPicker from './timeline/TimelineDayPicker'
 import useTimelineItemActions from './timeline/useTimelineItemActions'
 import { IMAGE_EXT, TIMELINE_TAG, splitEditableContent } from './timeline/timelineContent'
@@ -497,7 +499,11 @@ const canEditInline = (item) => item?.type === 'note'
   && item.raw.content.length <= INLINE_EDIT_MAX_LENGTH
 const editableTextOf = (item) => splitEditableContent(item?.raw?.content).text
 
-const TimelineView = ({ onTodoUpdated }) => {
+interface TimelineViewProps {
+  onTodoUpdated?: (todo?: any) => void
+}
+
+const TimelineView = ({ onTodoUpdated }: TimelineViewProps) => {
   const theme = useTheme()
   const notes = useStore((state) => state.notes)
   const loadNotes = useStore((state) => state.loadNotes)
@@ -522,7 +528,7 @@ const TimelineView = ({ onTodoUpdated }) => {
   const [dayPicker, setDayPicker] = useState(null) // { anchorEl, group }
   const [tagEditor, setTagEditor] = useState(null) // { anchorEl, itemId }
   const scrollRef = useRef(null)
-  const composerRef = useRef(null)
+  const composerRef = useRef<TimelineComposerHandle | null>(null)
   const dayRefs = useRef(new Map())
   const pendingScrollLatestRef = useRef(false)
 
@@ -983,7 +989,7 @@ const TimelineView = ({ onTodoUpdated }) => {
       canvas.width = img.naturalWidth
       canvas.height = img.naturalHeight
       canvas.getContext('2d').drawImage(img, 0, 0)
-      const blob = await canvasToPngBlob(canvas)
+      const blob = await canvasToPngBlob(canvas) as Blob
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
       return true
     }
@@ -1033,7 +1039,7 @@ const TimelineView = ({ onTodoUpdated }) => {
     setEditingTodo(item.raw)
   }, [])
 
-  const handleTodoDialogUpdated = useCallback(async (updatedTodo, options = {}) => {
+  const handleTodoDialogUpdated = useCallback(async (updatedTodo, options: { keepOpen?: boolean } = {}) => {
     if (options.keepOpen && updatedTodo) setEditingTodo(updatedTodo)
     else setEditingTodo(null)
     await refreshTodos()
@@ -1241,7 +1247,7 @@ const TimelineView = ({ onTodoUpdated }) => {
       <Popper
         open={detailOpen}
         anchorEl={detailVirtualAnchor}
-        placement={detailPlacement?.placement}
+        placement={detailPlacement?.placement as PopperPlacementType}
         modifiers={detailModifiers}
         popperRef={detailPopperRef}
         transition
@@ -1278,7 +1284,7 @@ const TimelineView = ({ onTodoUpdated }) => {
             onClickAway={(event) => {
               // 点记录气泡由气泡自己处理（换详情 / 双击打开）；编辑中点外面不丢内容。
               // 点在弹层自己的留白上不算“外面”
-              if (detailPaper?.contains(event.target) || event.target?.closest?.('[data-timeline-bubble]') || detailEdit) return
+              if (detailPaper?.contains(event.target) || (event.target as HTMLElement)?.closest?.('[data-timeline-bubble]') || detailEdit) return
               closeDetail()
             }}
           >

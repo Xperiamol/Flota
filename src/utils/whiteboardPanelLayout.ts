@@ -1,8 +1,19 @@
-const overlapArea = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+interface Rect { left: number; top: number; right: number; bottom: number }
+
+const overlapArea = (a: Rect, b: Rect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
   * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
 
 // Coordinates are relative to the canvas, independent of zoom and window offset.
-export const chooseWhiteboardPanelPosition = ({ width, height, panelWidth, panelHeight, top = 72, selection, previous = 'left-top', rightInset = 0 }) => {
+export const chooseWhiteboardPanelPosition = ({ width, height, panelWidth, panelHeight, top = 72, selection, previous = 'left-top', rightInset = 0 }: {
+  width: number
+  height: number
+  panelWidth: number
+  panelHeight: number
+  top?: number
+  selection?: Rect | null
+  previous?: string
+  rightInset?: number
+}) => {
   const margin = 12
   const bottom = Math.max(top, height - 64 - panelHeight)
   const right = Math.max(margin, width - rightInset - panelWidth - margin)

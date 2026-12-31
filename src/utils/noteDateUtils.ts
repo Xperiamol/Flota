@@ -1,3 +1,4 @@
+import type { Locale } from 'date-fns'
 import { tr } from './tr.ts'
 import { formatDistanceToNow } from 'date-fns'
 
@@ -33,7 +34,7 @@ export const parseNoteDate = (value) => {
   return Number.isNaN(fallbackDate.getTime()) ? null : fallbackDate
 }
 
-export const formatRelativeNoteTime = (value, options = {}) => {
+export const formatRelativeNoteTime = (value: unknown, options: { locale?: Locale; unknownText?: string } = {}) => {
   const { locale, unknownText = '' } = options
   const date = parseNoteDate(value)
   if (!date) return unknownText

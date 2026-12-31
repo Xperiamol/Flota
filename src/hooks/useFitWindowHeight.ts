@@ -15,7 +15,7 @@ export default function useFitWindowHeight(contentRef, chromeHeight, enabled = t
     const element = contentRef.current
     if (!enabled || !element || typeof ResizeObserver === 'undefined') return undefined
     // 用定时器而不是 requestAnimationFrame：桌面卡片通常不在焦点或被别的窗口挡住，Chromium 会暂停这类窗口的动画帧
-    let timer = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
     const fit = () => {
       clearTimeout(timer)
       timer = setTimeout(() => {

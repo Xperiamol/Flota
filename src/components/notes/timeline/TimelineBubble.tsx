@@ -11,10 +11,31 @@ const AUDIO_LIMIT = 2
 const FILE_LIMIT = 2
 
 /** 时间轴里自己记下的一条（笔记、画布或待办）。回调的引用必须稳定，否则 memo 不起作用 */
+type BubbleHandler = (...args: any[]) => any
+
+interface TimelineBubbleProps {
+  /** 时间轴条目：笔记、待办等的归一化结构 */
+  item: any
+  clock?: string
+  selected?: boolean
+  previewFailed?: boolean
+  displayImageSrc: (src: any) => any
+  resolvedAudios: any
+  assistantItems?: any[]
+  assistant: any
+  onShowDetail?: BubbleHandler
+  onOpen?: BubbleHandler
+  onContextMenu?: BubbleHandler
+  onToggleTodo?: BubbleHandler
+  onOpenLink?: BubbleHandler
+  onPreviewImage?: BubbleHandler
+  onPreviewError?: BubbleHandler
+}
+
 function TimelineBubble({
   item, clock, selected, previewFailed, displayImageSrc, resolvedAudios, assistantItems, assistant,
   onShowDetail, onOpen, onContextMenu, onToggleTodo, onOpenLink, onPreviewImage, onPreviewError,
-}) {
+}: TimelineBubbleProps) {
   const theme = useTheme()
   const isTodo = item.type === 'todo'
   const showWhiteboardPreview = item.noteKind === 'whiteboard' && item.whiteboardPreviewUrl && !previewFailed

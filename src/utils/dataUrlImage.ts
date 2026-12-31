@@ -53,7 +53,7 @@ export const replaceDataImagesInHtml = async (html) => {
   if (!html || typeof html !== 'string') return html || ''
   if (!/(?:data:image\/|blob:)/i.test(html)) return html
 
-  let doc
+  let doc: Document
   try {
     doc = new DOMParser().parseFromString(`<div id="__flota_root__">${html}</div>`, 'text/html')
   } catch (_) {

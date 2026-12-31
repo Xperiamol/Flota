@@ -1,5 +1,6 @@
 import { tr } from '../../utils/tr.ts'
 import { Box, Popover, Typography } from '@mui/material'
+import type { PopoverOrigin } from '@mui/material'
 import { Close as CloseIcon } from './AppIcons'
 import PanelIconButton from './PanelIconButton'
 import TagInput from './TagInput'
@@ -10,6 +11,20 @@ import TagInput from './TagInput'
 // 由调用方决定立即保存还是延后保存。
 
 export const NOTE_MAX_TAGS = 5
+
+interface TagEditorPopoverProps {
+  anchorEl: Element | null
+  onClose?: () => void
+  value?: string
+  onChange?: (value: string) => void
+  placeholder?: string
+  maxTags?: number
+  getSuggestions?: (query: string) => unknown
+  noteContent?: string
+  noteId?: string | number | null
+  anchorOrigin?: PopoverOrigin
+  transformOrigin?: PopoverOrigin
+}
 
 export default function TagEditorPopover({
   anchorEl,
@@ -23,7 +38,7 @@ export default function TagEditorPopover({
   noteId,
   anchorOrigin = { vertical: 'bottom', horizontal: 'center' },
   transformOrigin = { vertical: 'top', horizontal: 'center' },
-}) {
+}: TagEditorPopoverProps) {
   return (
     <Popover
       open={Boolean(anchorEl)}

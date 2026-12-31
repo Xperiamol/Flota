@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 
 /**
  * 通用搜索Hook
@@ -11,7 +11,14 @@ import { useState, useCallback } from 'react';
  * @param {number} options.debounceDelay - 防抖延迟时间，默认300ms
  * @returns {Object} 搜索状态和方法
  */
-export const useSearch = (options = {}) => {
+export interface UseSearchOptions {
+  searchAPI?: (query: string) => Promise<any>
+  onSearchResult?: (results: any[], query: string) => void
+  onError?: (error: any) => void
+  debounceDelay?: number
+}
+
+export const useSearch = (options: UseSearchOptions = {}) => {
   const {
     searchAPI,
     onSearchResult,
@@ -21,11 +28,11 @@ export const useSearch = (options = {}) => {
 
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
+  const [searchResults, setSearchResults] = useState<any[]>([]);
   const [searchError, setSearchError] = useState(null);
 
   // 执行搜索
-  const performSearch = useCallback(async (query) => {
+  const performSearch = useCallback(async (query: string) => {
     if (!searchAPI) {
       console.warn('searchAPI not provided to useSearch hook');
       return;
@@ -55,14 +62,13 @@ export const useSearch = (options = {}) => {
     }
   }, [searchAPI, onSearchResult, onError]);
 
-  // 带防抖的搜索
-  const debouncedSearch = useCallback((query) => {
+  // 带防抖的搜索。计时器放在 ref 里：回调重建后也要能清掉上一次的
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const debouncedSearch = useCallback((query: string) => {
     setSearchQuery(query);
     
     // 清除之前的定时器
-    if (debouncedSearch.timeoutId) {
-      clearTimeout(debouncedSearch.timeoutId);
-    }
+    clearTimeout(timerRef.current);
 
     // 如果查询为空，清空结果
     if (!query.trim()) {
@@ -73,7 +79,7 @@ export const useSearch = (options = {}) => {
     }
 
     // 设置新的防抖定时器
-    debouncedSearch.timeoutId = setTimeout(() => {
+    timerRef.current = setTimeout(() => {
       performSearch(query);
     }, debounceDelay);
   }, [performSearch, debounceDelay, onSearchResult]);
@@ -84,15 +90,13 @@ export const useSearch = (options = {}) => {
     setSearchResults([]);
     setSearchError(null);
     
-    if (debouncedSearch.timeoutId) {
-      clearTimeout(debouncedSearch.timeoutId);
-    }
+    clearTimeout(timerRef.current);
     
     onSearchResult?.([], '');
   }, [onSearchResult]);
 
   // 立即搜索（不防抖）
-  const immediateSearch = useCallback((query) => {
+  const immediateSearch = useCallback((query: string) => {
     setSearchQuery(query);
     if (query.trim()) {
       performSearch(query);

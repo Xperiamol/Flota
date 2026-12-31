@@ -15,6 +15,17 @@ import { WidgetGlyph } from './widgetIcons'
 const SIZE_LABEL = { compact: tr('卡片'), medium: tr('嵌入'), full: tr('全屏') }
 
 
+interface InstancePickerProps {
+  open: boolean
+  onClose: () => void
+  onSelect: (...args: any[]) => void
+  title?: string
+  confirmText?: string
+  requireSize?: string
+  initialWidgetId?: any
+  onSelectTodo?: (...args: any[]) => void
+}
+
 /**
  * 两步选择：先选组件，再选实例（或当场新建实例）。
  * @param {object} props
@@ -22,7 +33,7 @@ const SIZE_LABEL = { compact: tr('卡片'), medium: tr('嵌入'), full: tr('全�
  * @param {'compact'|'medium'|'full'} [props.requireSize] 只允许支持该尺寸的组件（首页卡片需要 compact）
  * @param {string} [props.initialWidgetId] 直接从某个组件的实例列表开始
  */
-export default function InstancePicker({ open, onClose, onSelect, title = tr('插入组件'), confirmText = tr('插入'), requireSize, initialWidgetId, onSelectTodo }) {
+export default function InstancePicker({ open, onClose, onSelect, title = tr('插入组件'), confirmText = tr('插入'), requireSize, initialWidgetId, onSelectTodo }: InstancePickerProps) {
   const widgets = useWidgetStore((state) => state.widgets)
   const [query, setQuery] = useState('')
   const [widgetId, setWidgetId] = useState(null)

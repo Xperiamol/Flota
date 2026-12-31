@@ -15,12 +15,14 @@
 import { tr } from '../../utils/tr.ts'
 import markdownItContainer from 'markdown-it-container'
 import { CALLOUT_TYPES } from '../calloutConfig.ts'
+import type MarkdownIt from 'markdown-it'
+import type { CalloutPluginOptions } from './callout.ts'
 
 /**
  * 自定义容器插件（:::type 语法）
  * 样式复用 markdown-callout CSS 类
  */
-export default function customContainerPlugin(md, options = {}) {
+export default function customContainerPlugin(md: MarkdownIt, options: CalloutPluginOptions = {}) {
   const { className = 'markdown-callout', customTypes, ...rest } = options
   const allTypes = { ...CALLOUT_TYPES, ...customTypes }
 

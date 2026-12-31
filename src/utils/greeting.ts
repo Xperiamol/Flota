@@ -76,7 +76,15 @@ export function greetingTitle({ now, name, christmas }) {
   return name?.trim() ? tr('{0}，{1}', salutation, name.trim()) : salutation
 }
 
-export function buildGreetingDetails({ now = new Date(), name, notes = [], todos = [], handled, christmas, hasHistory }) {
+export function buildGreetingDetails({ now = new Date(), name, notes = [], todos = [], handled, christmas, hasHistory }: {
+  now?: Date
+  name?: string
+  notes?: any[]
+  todos?: any[]
+  handled?: any
+  christmas?: boolean
+  hasHistory?: boolean
+}) {
   const title = greetingTitle({ now, name, christmas })
   const facts = collectGreetingFacts({ now, notes, todos })
   const { today, overdue, imminent, recentNotes, visibleTodos, hasEntries } = facts

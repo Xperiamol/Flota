@@ -5,20 +5,36 @@ import { tr } from './tr.ts'
 // 应用风格的 Snackbar / 确认对话框，替代系统原生 alert() / confirm()。
 // 没有 Provider 挂载时（极早期或异常场景）退回原生弹框，保证提示不会丢。
 
-const listeners = new Set()
+export interface NotifyPayload {
+  type: 'toast' | 'confirm' | 'prompt'
+  severity?: string
+  message?: string
+  action?: { label: string; onClick: () => void }
+  title?: string
+  label?: string
+  placeholder?: string
+  defaultValue?: string
+  confirmText?: string
+  cancelText?: string
+  danger?: boolean
+  resolve?: (value: any) => void
+}
+type NotifyListener = (payload: NotifyPayload) => void
 
-export const subscribeNotify = (listener) => {
+const listeners = new Set<NotifyListener>()
+
+export const subscribeNotify = (listener: NotifyListener): (() => void) => {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
-const emit = (payload) => {
+const emit = (payload: NotifyPayload) => {
   if (listeners.size === 0) return false
   listeners.forEach((listener) => listener(payload))
   return true
 }
 
-const notify = (severity) => (message) => {
+const notify = (severity: string) => (message: unknown) => {
   const text = String(message || '')
   if (!text) return
   if (!emit({ type: 'toast', severity, message: text })) {
@@ -34,7 +50,7 @@ export const notifyError = notify('error')
  * @param {{ success?: boolean, error?: string }|undefined} result
  * @param {string} action 例如「删除笔记」
  */
-export const reportResult = (result, action) => {
+export const reportResult = (result: { success?: boolean; error?: string } | null | undefined, action: string) => {
   if (result && result.success !== false) return true
   notifyError(tr('{0}失败：{1}', action, result?.error || tr('未知原因')))
   return false
@@ -48,7 +64,7 @@ export const notifyInfo = notify('info')
  * @param {string} message
  * @param {{ label: string, onClick: () => void }} action
  */
-export const notifyWithAction = (message, action, severity = 'success') => {
+export const notifyWithAction = (message: unknown, action: { label: string; onClick: () => void }, severity = 'success') => {
   const text = String(message || '')
   if (!text) return
   emit({ type: 'toast', severity, message: text, action })
@@ -64,7 +80,7 @@ export const confirmAction = ({
   confirmText = tr('确定'),
   cancelText = tr('取消'),
   danger = false
-} = {}) => new Promise((resolve) => {
+}: { title?: string; message?: string; confirmText?: string; cancelText?: string; danger?: boolean } = {}) => new Promise<boolean>((resolve) => {
   const delivered = emit({ type: 'confirm', title, message, confirmText, cancelText, danger, resolve })
   if (!delivered) {
     try { resolve(window.confirm(message || title)) } catch { resolve(false) }
@@ -83,7 +99,7 @@ export const promptInput = ({
   defaultValue = '',
   confirmText = tr('确定'),
   cancelText = tr('取消')
-} = {}) => new Promise((resolve) => {
+}: { title?: string; message?: string; label?: string; placeholder?: string; defaultValue?: string; confirmText?: string; cancelText?: string } = {}) => new Promise<string | null>((resolve) => {
   const delivered = emit({
     type: 'prompt',
     title,

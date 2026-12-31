@@ -126,7 +126,7 @@ const createEmptyDraft = () => ({
 });
 
 const buildConfigPayload = (draft, hasSavedPassword) => {
-  const payload = {
+  const payload: { username: any; baseUrl: any; rootPath: any; password?: any } = {
     username: draft.username,
     baseUrl: draft.baseUrl,
     rootPath: draft.rootPath,

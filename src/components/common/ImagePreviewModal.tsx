@@ -18,14 +18,14 @@ const getTouchCenter = (touches) => ({
   y: (touches[0].clientY + touches[1].clientY) / 2,
 })
 
-export const canvasToPngBlob = (canvas) => new Promise((resolve, reject) => {
+export const canvasToPngBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) => {
   canvas.toBlob((blob) => {
     if (blob) resolve(blob)
     else reject(new Error(tr('图片转换失败')))
   }, 'image/png')
 })
 
-const ImagePreviewModal = ({ src, alt = tr('预览'), onClose }) => {
+const ImagePreviewModal = ({ src, alt = tr('预览'), onClose }: { src?: string | null; alt?: string; onClose?: () => void }) => {
   const [visible, setVisible] = useState(Boolean(src))
   const [zoom, setZoom] = useState(1)
   const [position, setPosition] = useState({ x: 0, y: 0 })

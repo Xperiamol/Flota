@@ -7,7 +7,18 @@ import { getCleanPreview } from '../../utils/notePreviewCache'
 import { editorScrollbarSx } from '../../styles/commonStyles'
 import { isImeComposing } from '../../utils/imeUtils'
 
-export default function NoteReferencePicker({ open, onClose, onSelect, whiteboards = false, excludeId, allowCreate = false, title, confirmText = tr('插入') }) {
+interface NoteReferencePickerProps {
+  open: boolean
+  onClose: () => void
+  onSelect: (note: any) => any
+  whiteboards?: boolean
+  excludeId?: number | string | null
+  allowCreate?: boolean
+  title?: string
+  confirmText?: string
+}
+
+export default function NoteReferencePicker({ open, onClose, onSelect, whiteboards = false, excludeId, allowCreate = false, title, confirmText = tr('插入') }: NoteReferencePickerProps) {
   const notes = useStore(state => state.notes)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -22,7 +33,7 @@ export default function NoteReferencePicker({ open, onClose, onSelect, whiteboar
   const candidates = useMemo(() => notes.filter(note => !note.is_deleted && !note.deleted_at && String(note.id) !== String(excludeId)
     && (whiteboards ? note.note_type === 'whiteboard' : note.note_type !== 'whiteboard')
     && (note.title || '').toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0)), [notes, excludeId, whiteboards, query])
+    .sort((a, b) => (new Date(b.updated_at || 0) as any) - (new Date(a.updated_at || 0) as any)), [notes, excludeId, whiteboards, query])
   const selected = candidates.find(note => note.id === selectedId)
   const insert = async (note, create = false) => {
     if (submitting.current) return

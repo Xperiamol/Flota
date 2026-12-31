@@ -18,7 +18,7 @@ const scrollerOf = (node) => {
  * 列表多选。order 是当前可见项的 id（按显示顺序），选中集合永远是它的子集。
  * 行元素需带 data-select-id，供划选定位。
  */
-export const useMultiSelect = (order) => {
+export const useMultiSelect = (order: any[]) => {
   const [state, setState] = useState(IDLE)
   const orderRef = useRef(order)
   orderRef.current = order
@@ -91,7 +91,7 @@ export const useMultiSelect = (order) => {
     const paint = () => {
       const box = scroller.getBoundingClientRect()
       const at = Math.min(box.bottom - 2, Math.max(box.top + 2, y))
-      const key = document.elementFromPoint(x, at)?.closest('[data-select-id]')?.dataset.selectId
+      const key = document.elementFromPoint(x, at)?.closest<HTMLElement>('[data-select-id]')?.dataset.selectId
       const target = key == null ? undefined : orderRef.current.find((item) => String(item) === key)
       if (target === undefined) return
       setState({ active: true, ids: range(orderRef.current, id, target, base, on), anchor: id })

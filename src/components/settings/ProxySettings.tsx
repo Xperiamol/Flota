@@ -23,7 +23,11 @@ const DEFAULT_PROXY_CONFIG = {
   protocol: 'http',
 };
 
-const ProxySettings = ({ showSnackbar }) => {
+interface ProxySettingsProps {
+  showSnackbar: (message: string, severity?: any) => void
+}
+
+const ProxySettings = ({ showSnackbar }: ProxySettingsProps) => {
   const { t } = useTranslation();
   const { showError } = useError();
   const [config, setConfig] = useState({

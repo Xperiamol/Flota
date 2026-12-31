@@ -66,7 +66,11 @@ const AutomationList = ({ disabledSx }) => {
   );
 };
 
-const AISettings = ({ showSnackbar }) => {
+interface AISettingsProps {
+  showSnackbar: (message: string, severity?: any) => void
+}
+
+const AISettings = ({ showSnackbar }: AISettingsProps) => {
   const { t } = useTranslation();
   const aiGreeting = usePrefsStore(state => state.aiGreeting);
   const aiBarHidden = useHomeStore((state) => state.aiBarHidden);

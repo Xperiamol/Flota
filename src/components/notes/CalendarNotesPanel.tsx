@@ -11,8 +11,12 @@ import { stripMarkdownToPreviewText } from '../../utils/markdownTextUtils'
 import { buildNoteDayIndex, dayKey, formatClock, noteCreatedDate, useNoteActivity } from '../../utils/noteCalendar'
 import { getNoteDisplayTitle } from '../../utils/notePreviewCache'
 
+interface CalendarNotesPanelProps {
+  selectedDate?: Date | null
+}
+
 /** 日历「笔记视图」的左侧栏：选中那天写的笔记（带时刻）和改过的笔记；点击打开笔记 */
-export default function CalendarNotesPanel({ selectedDate }) {
+export default function CalendarNotesPanel({ selectedDate }: CalendarNotesPanelProps) {
   const notes = useStore((state) => state.notes)
   const activity = useNoteActivity((state) => state.byDay)
   const targetDate = selectedDate || new Date()

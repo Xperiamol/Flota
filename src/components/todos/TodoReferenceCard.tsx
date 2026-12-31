@@ -5,10 +5,19 @@ import { isTodoCompleted, isFutureRecurringTodo, isTodoOverdue, shortDueLabel } 
 import { fetchSubtasks, toggleTodoComplete } from '../../api/todoAPI'
 import { refreshTodoReferences } from '../../hooks/useTodoReferences'
 import { notifyError } from '../../utils/notify'
+import type { Todo } from '../../types/models'
 const TodoEditDialog = lazy(() => import('./TodoEditDialog'))
 
+interface TodoReferenceCardProps {
+  todo?: Todo | null
+  title?: string
+  loading?: boolean
+  error?: string
+  readOnly?: boolean
+}
+
 /** 待办清单里的一行：和笔记里的任务列表长得一样（勾 + 文字 + 行尾截止时间），点文字打开详情 */
-export default function TodoReferenceCard({ todo, title = tr('待办'), loading = false, error = '', readOnly = false }) {
+export default function TodoReferenceCard({ todo, title = tr('待办'), loading = false, error = '', readOnly = false }: TodoReferenceCardProps) {
   const [editingTodo, setEditingTodo] = useState(null)
   const [busy, setBusy] = useState(false)
   const completed = todo ? isTodoCompleted(todo) : false

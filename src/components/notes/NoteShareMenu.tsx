@@ -15,7 +15,14 @@ const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform
  * 分享笔记的菜单，编辑器（后面接导出项）和列表共用。
  * loadNote 返回当前最新内容；上锁笔记由调用方禁用入口，这里再拦一次。
  */
-export default function NoteShareMenu({ anchorEl, onClose, loadNote, children }) {
+interface NoteShareMenuProps {
+  anchorEl: Element | null | undefined
+  onClose: () => void
+  loadNote: () => Promise<any>
+  children?: React.ReactNode
+}
+
+export default function NoteShareMenu({ anchorEl, onClose, loadNote, children }: NoteShareMenuProps) {
   const [heading, setHeading] = useState(() => localStorage.getItem(HEADING_KEY) !== 'false')
 
   // 超长笔记复制不了时，留着排好版的内容给「系统分享 / 导出图片」用

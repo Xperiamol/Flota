@@ -39,8 +39,12 @@ function useActiveInstance(widgetId) {
 
 const closeInstance = (widgetId) => useWidgetStore.getState().setActiveInstance(widgetId, null)
 
+interface WidgetToolbarLeftProps {
+  widgetId: any
+}
+
 /** 工具栏左侧：主页是「新建实例」，实例页是返回 + 实例名 */
-export function WidgetToolbarLeft({ widgetId }) {
+export function WidgetToolbarLeft({ widgetId }: WidgetToolbarLeftProps) {
   const widget = useWidgetStore((state) => state.widgets.find((item) => item.id === widgetId))
   const instance = useActiveInstance(widgetId)
   if (!widget) return null
@@ -62,7 +66,7 @@ export function WidgetToolbarLeft({ widgetId }) {
 }
 
 /** 工具栏右侧：帮助、AI 修改、更多 */
-export function WidgetToolbarRight({ widgetId }) {
+export function WidgetToolbarRight({ widgetId }: WidgetToolbarLeftProps) {
   const widget = useWidgetStore((state) => state.widgets.find((item) => item.id === widgetId))
   const introDismissed = useWidgetStore((state) => state.dismissedIntros.includes(widgetId))
   const homeCards = useHomeStore((state) => state.cards)

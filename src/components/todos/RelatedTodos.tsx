@@ -2,7 +2,7 @@ import { tr } from '../../utils/tr.ts'
 import { Box, Typography } from '@mui/material'
 import TodoReferenceCard from './TodoReferenceCard'
 
-export default function RelatedTodos({ references, loading = false, error = '' }) {
+export default function RelatedTodos({ references, loading = false, error = '' }: { references: any; loading?: boolean; error?: string }) {
   const { tasks, hasReferences, missingCount } = references
   if (!hasReferences) return null
   return <Box sx={{ px: 2, py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>

@@ -1,3 +1,4 @@
+import type { Theme } from '@mui/material';
 import { BLUR } from './materials';
 
 /**
@@ -144,7 +145,7 @@ export const heroCardSx = (muiTheme) => ({
  * 以柔和边框、玻璃背景和 hover 阴影表达层次，不额外添加装饰色条。
  * @returns {Function} sx 工厂函数（接收 muiTheme，返回 sx 对象）
  */
-export const createSoftGlassCardSx = () => (muiTheme) => ({
+export const createSoftGlassCardSx = (_primaryColor?: string) => (muiTheme: Theme) => ({
   position: 'relative',
   overflow: 'hidden',
   borderRadius: '14px',
@@ -193,7 +194,7 @@ export const emptyStateSx = (muiTheme) => ({
 });
 
 // 设置分组：直接放在主内容面板上，不再套一层卡片
-export const settingsSectionSx = () => ({
+export const settingsSectionSx = (_muiTheme?: Theme) => ({
   px: 1,
   pt: 1,
   pb: 2,

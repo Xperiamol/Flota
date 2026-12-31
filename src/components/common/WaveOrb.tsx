@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { alpha, lighten, useTheme } from '@mui/material/styles'
 
-const clampPercent = (value) => (Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : null)
+const clampPercent = (value: number | null) => (Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : null)
 
 /**
  * 水波球：三层转动的波浪按百分比填充一个玻璃圆。
@@ -11,7 +11,15 @@ const clampPercent = (value) => (Number.isFinite(value) ? Math.max(0, Math.min(1
  * - 玻璃质感：内阴影 + 左上高光 + 细描边，不加外投影
  * - 系统开启「减少动态效果」时波浪不转动
  */
-export default function WaveOrb({ percent = null, label, size = 120, accentColor, sx }) {
+interface WaveOrbProps {
+  percent?: number | null
+  label?: string
+  size?: number
+  accentColor?: string
+  sx?: object
+}
+
+export default function WaveOrb({ percent = null, label, size = 120, accentColor, sx }: WaveOrbProps) {
   const theme = useTheme()
   const dark = theme.palette.mode === 'dark'
   const accent = accentColor || theme.palette.primary.main

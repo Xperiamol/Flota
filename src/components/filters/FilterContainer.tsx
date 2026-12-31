@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import TagFilter from './TagFilter';
 import PriorityFilter from './PriorityFilter';
@@ -7,6 +8,19 @@ import PriorityFilter from './PriorityFilter';
  * 筛选容器组件
  * 浮窗内的多分组筛选承载（标签 / 优先级 / 通过 extraGroups 注入的自定义分组）。
  */
+interface FilterContainerProps {
+  showTagFilter?: boolean;
+  showPriorityFilter?: boolean;
+  selectedTags?: string[];
+  onTagsChange?: (tags: string[]) => void;
+  showDeleted?: boolean;
+  isTodoFilter?: boolean;
+  selectedPriorities?: string[];
+  onPrioritiesChange?: (priorities: string[]) => void;
+  extraGroups?: ReactNode[];
+  sx?: object;
+}
+
 const FilterContainer = ({
   showTagFilter = false,
   showPriorityFilter = false,
@@ -23,7 +37,7 @@ const FilterContainer = ({
   extraGroups = [],
 
   sx = {}
-}) => {
+}: FilterContainerProps) => {
   const groups = [];
   if (showTagFilter) {
     groups.push(

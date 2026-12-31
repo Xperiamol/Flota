@@ -1,4 +1,7 @@
 import { tr } from '../../utils/tr.ts'
+import type { ComponentType, ReactNode } from 'react'
+import type { SvgIconProps } from '@mui/material'
+import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useMemo, useState } from 'react'
 import {
   Box,
@@ -25,7 +28,7 @@ import {
 } from '../common/AppIcons'
 import { createWhiteboardSurfaceTokens } from '../../utils/whiteboardSurfaceTheme'
 
-const StrokeIcon = ({ children, ...props }) => (
+const StrokeIcon = ({ children, ...props }: SvgIconProps) => (
   <SvgIcon viewBox="0 0 24 24" {...props}>
     <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       {children}
@@ -75,13 +78,20 @@ const EXTRA_TOOLS = [
 
 const EXTRA_TYPES = new Set(EXTRA_TOOLS.map(tool => tool.type))
 
-const Shortcut = ({ children }) => children ? (
+const Shortcut = ({ children }: { children?: ReactNode }) => children ? (
   <Box component="span" sx={{ ml: 'auto', pl: 2, color: 'text.disabled', fontSize: 11, fontWeight: 500 }}>
     {children}
   </Box>
 ) : null
 
-const ToolButton = ({ active, open = false, label, shortcut, Icon, onClick }) => (
+const ToolButton = ({ active, open = false, label, shortcut, Icon, onClick }: {
+  active?: boolean
+  open?: boolean
+  label: string
+  shortcut?: string
+  Icon: ComponentType<any>
+  onClick: (event: React.MouseEvent<HTMLElement>) => void
+}) => (
   <Tooltip title={`${label}${shortcut ? ` · ${shortcut}` : ''}`} placement="bottom" enterDelay={450}>
     <IconButton
       type="button"
@@ -105,6 +115,15 @@ export default function WhiteboardToolbar({
   onMermaidCreate,
   onSvgCreate,
   onNoteReference,
+}: {
+  api?: ExcalidrawImperativeAPI | null
+  activeTool?: string
+  locked?: boolean
+  isDark?: boolean
+  primaryColor?: string
+  onMermaidCreate?: () => void
+  onSvgCreate?: () => void
+  onNoteReference?: () => void
 }) {
   const [menuAnchor, setMenuAnchor] = useState(null)
   const menuOpen = Boolean(menuAnchor)
@@ -137,7 +156,7 @@ export default function WhiteboardToolbar({
     if (!api) return
     api.setActiveTool(locked
       ? { type: 'selection', locked: false }
-      : { type: activeTool, locked: true })
+      : { type: activeTool as 'selection', locked: true })
     releaseToolbarFocus(event?.currentTarget)
   }
 

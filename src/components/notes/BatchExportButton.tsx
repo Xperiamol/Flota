@@ -4,7 +4,12 @@ import { Alert, Button, Snackbar } from '@mui/material'
 import { FileDownload } from '../common/AppIcons'
 import { fetchNoteById } from '../../api/noteAPI'
 
-export default function BatchExportButton({ ids, sx }) {
+interface BatchExportButtonProps {
+  ids: Array<number | string>
+  sx?: any
+}
+
+export default function BatchExportButton({ ids, sx }: BatchExportButtonProps) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(null)
   const run = async () => {

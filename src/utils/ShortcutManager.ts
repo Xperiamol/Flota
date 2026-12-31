@@ -4,8 +4,15 @@
  */
 
 import logger from './logger';
+import type { ShortcutConfig, ShortcutMap } from './shortcutUtils';
+
+export type ShortcutHandlers = Record<string, (event: KeyboardEvent) => void>
 
 class ShortcutManager {
+  declare shortcuts: ShortcutMap;
+  declare listeners: Map<HTMLElement | Document, (event: KeyboardEvent) => void>;
+  declare isInitialized: boolean;
+
   constructor() {
     this.shortcuts = {};
     this.listeners = new Map();
@@ -16,7 +23,7 @@ class ShortcutManager {
    * 初始化快捷键管理器
    * @param {Object} shortcutConfig 快捷键配置
    */
-  async initialize(shortcutConfig = null) {
+  async initialize(shortcutConfig: ShortcutMap | null = null) {
     try {
       // 加载快捷键配置
       if (shortcutConfig) {
@@ -49,7 +56,7 @@ class ShortcutManager {
           const sanitizedShortcuts = Object.fromEntries(
             Object.entries(result.data).filter(([shortcutId]) => Reflect.has(DEFAULT_SHORTCUTS, shortcutId))
           );
-          this.shortcuts = { ...DEFAULT_SHORTCUTS, ...sanitizedShortcuts };
+          this.shortcuts = { ...DEFAULT_SHORTCUTS, ...sanitizedShortcuts } as ShortcutMap;
           logger.log('快捷键配置加载成功:', this.shortcuts);
           return;
         } else {
@@ -72,13 +79,13 @@ class ShortcutManager {
    * @param {HTMLElement} element 要监听的元素
    * @param {Object} handlers 快捷键处理函数映射
    */
-  registerListener(element, handlers) {
+  registerListener(element: HTMLElement | Document, handlers: ShortcutHandlers) {
     if (!element || !handlers) {
       console.error('注册快捷键监听器失败：缺少必要参数');
       return;
     }
 
-    const handleKeyDown = (event) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       this.handleKeyEvent(event, handlers);
     };
 
@@ -87,14 +94,14 @@ class ShortcutManager {
     // 存储监听器以便后续清理
     this.listeners.set(element, handleKeyDown);
     
-    logger.log('快捷键监听器已注册到元素:', element.tagName);
+    logger.log('快捷键监听器已注册到元素:', (element as HTMLElement).tagName);
   }
 
   /**
    * 移除快捷键监听器
    * @param {HTMLElement} element 要移除监听的元素
    */
-  unregisterListener(element) {
+  unregisterListener(element: HTMLElement | Document) {
     if (this.listeners.has(element)) {
       const handler = this.listeners.get(element);
       element.removeEventListener('keydown', handler);
@@ -108,7 +115,7 @@ class ShortcutManager {
    * @param {KeyboardEvent} event 键盘事件
    * @param {Object} handlers 处理函数映射
    */
-  handleKeyEvent(event, handlers) {
+  handleKeyEvent(event: KeyboardEvent, handlers: ShortcutHandlers) {
     if (!this.isInitialized) {
       console.warn('快捷键管理器未初始化');
       return;
@@ -170,7 +177,7 @@ class ShortcutManager {
    * @param {KeyboardEvent} event 键盘事件
    * @returns {string} 按键字符串
    */
-  getKeyFromEvent(event) {
+  getKeyFromEvent(event: KeyboardEvent) {
     const parts = [];
     
     if (event.ctrlKey) parts.push('Ctrl');
@@ -195,7 +202,7 @@ class ShortcutManager {
    * @param {string} shortcutKey 快捷键字符串
    * @returns {boolean} 是否匹配
    */
-  isShortcutMatch(event, shortcutKey) {
+  isShortcutMatch(event: KeyboardEvent, shortcutKey: string) {
     if (!shortcutKey) return false;
     
     // 解析快捷键字符串
@@ -230,8 +237,8 @@ class ShortcutManager {
    * @param {string} excludeId 要排除的快捷键ID（用于更新现有快捷键时）
    * @returns {Object} 冲突检测结果
    */
-  detectConflict(newShortcut, excludeId = null) {
-    const conflicts = [];
+  detectConflict(newShortcut: string, excludeId: string | null = null): { hasConflict: boolean; conflicts: Array<{ id: string; name: string; key: string; type: string }>; error?: string } {
+    const conflicts: Array<{ id: string; name: string; key: string; type: string }> = [];
     
     if (!newShortcut) {
       return { hasConflict: false, conflicts: [] };
@@ -273,7 +280,7 @@ class ShortcutManager {
    * @param {string} shortcut 快捷键字符串
    * @returns {string} 标准化后的快捷键字符串
    */
-  normalizeShortcut(shortcut) {
+  normalizeShortcut(shortcut: string) {
     if (!shortcut) return '';
     
     return shortcut
@@ -311,13 +318,13 @@ class ShortcutManager {
    * @param {boolean} checkConflicts 是否检查冲突
    * @returns {Object} 更新结果
    */
-  updateShortcuts(newShortcuts, checkConflicts = true) {
+  updateShortcuts(newShortcuts: Partial<ShortcutMap>, checkConflicts = true) {
     try {
-      const conflicts = [];
+      const conflicts: Array<{ shortcutId: string; conflicts: ReturnType<ShortcutManager['detectConflict']>['conflicts'] }> = [];
       
       if (checkConflicts) {
         // 检查新配置中的冲突
-        for (const [shortcutId, config] of Object.entries(newShortcuts)) {
+        for (const [shortcutId, config] of Object.entries(newShortcuts) as Array<[string, ShortcutConfig]>) {
           if (config && config.currentKey) {
             const conflictResult = this.detectConflict(config.currentKey, shortcutId);
             if (conflictResult.hasConflict) {
@@ -353,7 +360,7 @@ class ShortcutManager {
    * @param {string} type 快捷键类型 ('global' 或 'local')
    * @returns {Object} 过滤后的快捷键配置
    */
-  getShortcutsByType(type) {
+  getShortcutsByType(type: string): ShortcutMap {
     return Object.fromEntries(
       Object.entries(this.shortcuts).filter(([_, config]) => config.type === type)
     );
@@ -364,7 +371,7 @@ class ShortcutManager {
    * @param {string} shortcutId 快捷键ID
    * @returns {Object|null} 快捷键配置
    */
-  getShortcut(shortcutId) {
+  getShortcut(shortcutId: string): ShortcutConfig | null {
     return this.shortcuts[shortcutId] || null;
   }
 

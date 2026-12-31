@@ -1,10 +1,18 @@
-export const getWhiteboardPreviewKey = (noteLike) => {
+interface PreviewNoteLike {
+  id?: string | number
+  sync_id?: string
+  syncId?: string
+  updated_at?: string | number
+  updatedAt?: string | number
+}
+
+export const getWhiteboardPreviewKey = (noteLike: PreviewNoteLike | null | undefined) => {
   const raw = noteLike?.sync_id || noteLike?.syncId || noteLike?.id || ''
   const key = String(raw).trim()
   return key || ''
 }
 
-export const getWhiteboardPreviewUrl = (noteLike, fallbackTime) => {
+export const getWhiteboardPreviewUrl = (noteLike: PreviewNoteLike | null | undefined, fallbackTime?: string | number) => {
   const previewKey = getWhiteboardPreviewKey(noteLike)
   if (!previewKey) return ''
   const stamp = encodeURIComponent(String(

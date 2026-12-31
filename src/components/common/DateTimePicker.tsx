@@ -22,8 +22,15 @@ import { FlotaCalendarIcon as CalendarIcon } from './FlotaIcons';
 import { format, parseISO, isValid, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek } from 'date-fns';
 import { dateLocale } from '../../utils/dateLocale'
 
+interface PickerPopoverProps {
+  value?: string;
+  onChange: (value: string) => void;
+  onClose: () => void;
+  anchorEl: Element | null;
+}
+
 // 自定义日期选择器组件
-const CustomDatePicker = ({ value, onChange, onClose, anchorEl }) => {
+const CustomDatePicker = ({ value, onChange, onClose, anchorEl }: PickerPopoverProps) => {
   const theme = useTheme();
   const [currentMonth, setCurrentMonth] = useState(() => {
     if (value) {
@@ -220,7 +227,7 @@ const CustomDatePicker = ({ value, onChange, onClose, anchorEl }) => {
 };
 
 // 自定义时间选择器组件
-const CustomTimePicker = ({ value, onChange, onClose, anchorEl }) => {
+const CustomTimePicker = ({ value, onChange, onClose, anchorEl }: PickerPopoverProps) => {
   const theme = useTheme();
   const [hours, setHours] = useState(() => {
     if (value) {
@@ -388,6 +395,20 @@ const CustomTimePicker = ({ value, onChange, onClose, anchorEl }) => {
 };
 
 // 主要的日期时间选择器组件
+interface DateTimePickerProps {
+  dateValue?: string;
+  timeValue?: string;
+  onDateChange: (value: string) => void;
+  onTimeChange: (value: string) => void;
+  dateLabel?: string;
+  timeLabel?: string;
+  disableDate?: boolean;
+  dense?: boolean;
+  compact?: boolean;
+  clearable?: boolean;
+  sx?: object;
+}
+
 const DateTimePicker = ({ 
   dateValue, 
   timeValue, 
@@ -401,7 +422,7 @@ const DateTimePicker = ({
   compact = false,
   clearable = true,
   sx = {} 
-}) => {
+}: DateTimePickerProps) => {
   const theme = useTheme();
   const PropertyButton = compact ? InlinePropertyButton : Button;
   const [dateAnchorEl, setDateAnchorEl] = useState(null);

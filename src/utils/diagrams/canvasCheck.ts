@@ -5,7 +5,7 @@ import { isAiCanvasSvgAllowed } from './canvasSvgPolicy'
 import { parseWhiteboardContent, resolveContextNoteId } from '../whiteboardAI'
 import { isLockedNote } from '../../../electron/utils/notePrivacy.mjs'
 
-const loadTargetElements = async (args, actionContext) => {
+const loadTargetElements = async (args: Record<string, any>, actionContext: any) => {
   const id = args.target_note_id ?? resolveContextNoteId(actionContext) ?? window.__flotaVisibleNoteId
   if (id == null || id === '') throw new Error('没有指定要修改的画布（target_note_id），当前也没有打开画布')
   const res = await window.electronAPI.notes.getById(Number(id))
@@ -15,7 +15,7 @@ const loadTargetElements = async (args, actionContext) => {
   return { elements: data.elements || [], files: data.fileMap || {} }
 }
 
-export const checkCanvasProposal = async ({ name, args = {}, actionContext = null, wantImage = false } = {}) => {
+export const checkCanvasProposal = async ({ name, args = {}, actionContext = null, wantImage = false }: { name?: string; args?: Record<string, any>; actionContext?: any; wantImage?: boolean } = {}) => {
   try {
     const spec = readCanvasSpec(args)
     if (!spec) return { ok: false, error: '缺少画布内容：请提供 canvas（原语树）、mermaid 或 patch 其中一种' }

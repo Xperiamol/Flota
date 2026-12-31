@@ -9,13 +9,21 @@ import { WidgetGlyph } from './widgetIcons'
 import WidgetHost from './WidgetHost'
 import { instanceLabel } from '../../utils/widgets/widgetActions'
 
+interface WidgetWindowProps {
+  instanceId: any
+  size?: string
+  desktop?: boolean
+  desktopKey?: any
+  layer?: string
+}
+
 /**
  * 桌面组件：无边框小窗口里运行一个实例，标题栏可拖动。
  * 固定在桌面（desktop）时可以在卡片（compact，和首页卡片一样）与展开（medium）之间切换；
  * 位置、大小、置顶由主进程记住，下次启动按设置恢复；× 是从桌面移除。
  * 桌面上的窗口是半透明卡片（不透明度、背后模糊、大小在「外观」里调，所有桌面卡片共用）。
  */
-export default function WidgetWindow({ instanceId, size = 'medium', desktop = false, desktopKey = instanceId, layer: initialLayer = 'desktop' }) {
+export default function WidgetWindow({ instanceId, size = 'medium', desktop = false, desktopKey = instanceId, layer: initialLayer = 'desktop' }: WidgetWindowProps) {
   const [title, setTitle] = useState('')
   const [icon, setIcon] = useState('')
   const [sizes, setSizes] = useState([])

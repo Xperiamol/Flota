@@ -22,7 +22,7 @@ const buildLazyComponent = (pluginId, viewModule) => {
 }
 
 const collectViews = (plugins) => {
-  const views = {}
+  const views: Record<string, PluginViewDef> = {}
   for (const plugin of plugins || []) {
     if (!plugin || !plugin.enabled) continue
     const declared = plugin.manifest?.capabilities?.views
@@ -45,8 +45,20 @@ const collectViews = (plugins) => {
   return views
 }
 
+export interface PluginViewDef {
+  viewId: string
+  pluginId: string
+  title: string
+  tooltip: string
+  icon: string | null
+  surface: string
+  navId: string
+  modulePath: string
+  lazyComponent: React.LazyExoticComponent<any>
+}
+
 export interface PluginViewsState {
-  views: Record<string, any>
+  views: Record<string, PluginViewDef>
   initialized: boolean
   refresh: () => Promise<any>
 }
@@ -59,7 +71,7 @@ const usePluginViewsStore = create<PluginViewsState>()((set, get) => ({
       const list = await fetchInstalledPlugins()
       const next = collectViews(list)
       const prev = get().views
-      const reused = {}
+      const reused: Record<string, PluginViewDef> = {}
       let changed = false
       for (const [viewId, def] of Object.entries(next)) {
         const old = prev[viewId]
@@ -92,9 +104,9 @@ const ensureSubscription = () => {
   })
 }
 
-const selectViews = (state) => state.views
+const selectViews = (state: PluginViewsState) => state.views
 
-export const usePluginViewsBySurface = (surface) => {
+export const usePluginViewsBySurface = (surface: string) => {
   useEffect(() => { ensureSubscription() }, [])
   const views = usePluginViewsStore(selectViews)
   return useMemo(
@@ -103,7 +115,7 @@ export const usePluginViewsBySurface = (surface) => {
   )
 }
 
-export const usePluginViewByNavId = (navId) => {
+export const usePluginViewByNavId = (navId: string) => {
   useEffect(() => { ensureSubscription() }, [])
   const views = usePluginViewsStore(selectViews)
   return useMemo(

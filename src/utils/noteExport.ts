@@ -25,8 +25,8 @@ const isManagedLocalFile = (value) => /^(?:app:\/\/)?(?:attachments|audio)\//i.t
 
 // PDF/HTML 无法可靠携带 Flota 私有目录里的附件。先保留和编辑器一致的文件卡片外观，
 // 明确标为本地附件；不要写入不可移植、还会泄露用户目录结构的 file:// 绝对路径。
-const renderLocalFileCards = (rootEl, { linkAttachments = false } = {}) => {
-  const attachments = []
+const renderLocalFileCards = (rootEl: Element, { linkAttachments = false }: { linkAttachments?: boolean } = {}) => {
+  const attachments: Array<{ id: number; ref: string; name: string }> = []
   const candidates = Array.from(rootEl.querySelectorAll('img, a'))
   for (const node of candidates) {
     const ref = node.getAttribute('data-original-src')
@@ -70,7 +70,7 @@ const renderLocalFileCards = (rootEl, { linkAttachments = false } = {}) => {
 }
 
 // 把 markdown 里的相对 / app:// 图片解析为 base64 data URL
-const inlineImages = async (rootEl) => {
+const inlineImages = async (rootEl: Element) => {
   const imgs = Array.from(rootEl.querySelectorAll('img'))
   await Promise.all(imgs.map(async (img) => {
     const src = img.getAttribute('src') || img.getAttribute('data-original-src') || ''
@@ -240,11 +240,14 @@ ${cardCss}</style>
  * @param {'md'|'html'|'pdf'|'png'|'bundle'} format
  * @param {{ title?: string, content?: string, tags?: string, theme?: 'light'|'dark' }} note
  */
-export const exportNoteAs = async (format, note = {}) => {
+export const exportNoteAs = async (
+  format: 'md' | 'html' | 'pdf' | 'png' | 'bundle',
+  note: { title?: string; content?: string; tags?: string; theme?: 'light' | 'dark' } = {}
+) => {
   if (!window.electronAPI?.notes?.exportDocument) {
     throw new Error(tr('导出功能不可用'))
   }
-  const payload = { format, title: note.title || tr('未命名笔记') }
+  const payload: { format: typeof format; title: string; markdown?: string; html?: string; attachments?: unknown[] } = { format, title: note.title || tr('未命名笔记') }
   if (format === 'md') {
     payload.markdown = note.content || ''
   } else {

@@ -5,12 +5,12 @@ import { routeConnector, placeEdgeLabel } from './composer'
 const NUMERIC = new Set(['x', 'y', 'width', 'height', 'fontSize', 'opacity', 'strokeWidth', 'angle'])
 const COLORS = new Set(['strokeColor', 'backgroundColor'])
 const SHAPES = new Set(['rectangle', 'diamond', 'ellipse'])
-const box = el => ({ x: el.x, y: el.y, w: el.width, h: el.height })
-const validColor = value => typeof value === 'string' && /^(#[0-9a-f]{3}|#[0-9a-f]{6}|transparent)$/i.test(value)
+const box = (el: any) => ({ x: el.x, y: el.y, w: el.width, h: el.height })
+const validColor = (value: unknown) => typeof value === 'string' && /^(#[0-9a-f]{3}|#[0-9a-f]{6}|transparent)$/i.test(value)
 const FIELDS = new Set([...NUMERIC, ...COLORS, 'text', 'type'])
 
 // Patch existing identities; never turn a small edit into whole-scene regeneration.
-export const applyScenePatch = (elements, patch, selectedIds = [], { allowSvg = true } = {}) => {
+export const applyScenePatch = (elements: any[], patch: any, selectedIds: string[] = [], { allowSvg = true }: { allowSvg?: boolean } = {}) => {
   // updates / remove / add / reroute 都可省略，但至少要有一项修改
   patch = { ...patch, updates: patch?.updates ?? [], remove: patch?.remove ?? [] }
   if (!Array.isArray(patch.updates) || !Array.isArray(patch.remove)) throw new Error('updates 和 remove 必须为数组')
@@ -24,12 +24,12 @@ export const applyScenePatch = (elements, patch, selectedIds = [], { allowSvg = 
     touched.add(id)
     return byId.get(id)
   }
-  const replacements = new Map(), files = {}
+  const replacements = new Map<any, any>(), files: Record<string, any> = {}
   for (const update of patch.updates) {
     const old = claim(update.id)
     const next = { ...old }
     const changes = update.changes || {}
-    for (const [key, value] of Object.entries(changes)) {
+    for (const [key, value] of Object.entries<any>(changes)) {
       if (!FIELDS.has(key)) throw new Error(`不支持修改字段：${key}`)
       if (NUMERIC.has(key) && (!Number.isFinite(value) || Math.abs(value) > 100000)) throw new Error(`无效数值：${key}`)
       if (['width', 'height'].includes(key) && value <= 0) throw new Error('尺寸必须为正数')

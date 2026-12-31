@@ -18,7 +18,20 @@ import { usePageTitle } from '../../utils/pageTitle';
 
 const STANDALONE_TITLES = { todo: tr('待办'), widget: tr('组件') };
 
-const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false, sidebarToggle = null, left, center, right, hidePageTitle = false, onWallpaper = false }) => {
+interface TitleBarProps {
+  isStandalone?: boolean
+  windowType?: string | null
+  onMinibarClick?: () => unknown
+  isMinibarMode?: boolean
+  sidebarToggle?: { open: boolean; onToggle: () => void } | null
+  left?: React.ReactNode
+  center?: React.ReactNode
+  right?: React.ReactNode
+  hidePageTitle?: boolean
+  onWallpaper?: boolean
+}
+
+const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isMinibarMode = false, sidebarToggle = null, left, center, right, hidePageTitle = false, onWallpaper = false }: TitleBarProps) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const { titleBarStyle } = useStore(useShallow((state) => ({
@@ -415,7 +428,7 @@ function MainTitleBar({ isMac, windowControls, windowTools, left, center, right,
   );
 }
 
-export const windowToolSx = (theme, active = false) => ({
+export const windowToolSx = (theme: any, active = false) => ({
   width: 28,
   height: 28,
   flexShrink: 0,
@@ -426,7 +439,7 @@ export const windowToolSx = (theme, active = false) => ({
   '&:hover': { opacity: 1, bgcolor: active ? alpha(theme.palette.primary.main, 0.16) : 'action.hover' },
 });
 
-const AlwaysOnTopButton = ({ active, onClick, label }) => (
+const AlwaysOnTopButton = ({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) => (
   <PanelIconButton title={label} onClick={onClick} aria-pressed={active} sx={(theme) => windowToolSx(theme, active)}>
     <PushPinOutlinedIcon sx={{
       fontSize: '14px !important',

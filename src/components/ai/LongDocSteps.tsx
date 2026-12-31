@@ -9,11 +9,18 @@ import {
   ErrorOutline as ErrorIcon,
   Article as ArticleIcon,
 } from '../common/AppIcons'
+import type { ReactNode } from 'react'
+
+interface LongDocStepsProps {
+  steps?: any[]
+  renderContent: (content: any) => ReactNode
+  onOpenNote?: (...args: any[]) => void
+}
 
 // 步骤树：根节点（长文档生成）下挂规划/各章节/归并子节点
 // steps 为扁平节点数组：{ id, parentId, title, status, stepType, content, meta }
 // status: 'running' | 'done' | 'failed'
-export default function LongDocSteps({ steps, renderContent, onOpenNote }) {
+export default function LongDocSteps({ steps, renderContent, onOpenNote }: LongDocStepsProps) {
   const theme = useTheme()
   const root = steps.find(s => s.stepType === 'root') || steps.find(s => s.parentId === 0)
   if (!root) return null

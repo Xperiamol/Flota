@@ -76,7 +76,7 @@ export const usePrefsStore = create<PrefsState>()(
 )
 
 /** 打开时取默认值（设成 'last' 就取上次的值），之后每次改动都记下来 */
-export function useRememberedState(defaultKey, lastKey) {
+export function useRememberedState(defaultKey: string, lastKey: string) {
   const [value, setValue] = useState(() => {
     const prefs = usePrefsStore.getState()
     return prefs[defaultKey] === 'last' ? prefs[lastKey] : prefs[defaultKey]

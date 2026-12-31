@@ -79,10 +79,24 @@ const Text = styled('span')(({ theme }) => ({
   '&[data-done]': { textDecoration: 'line-through', opacity: 0.6 },
 }))
 
+interface CalendarTodoChipProps {
+  content: React.ReactNode
+  color?: string
+  done?: boolean
+  future?: boolean
+  pending?: boolean
+  celebrating?: boolean
+  tooltip?: React.ReactNode
+  onToggle?: (...args: any[]) => void
+  onSelect?: (...args: any[]) => void
+  onDragStart?: (event: React.DragEvent) => void
+  onDragEnd?: (event: React.DragEvent) => void
+}
+
 export default function CalendarTodoChip({
   content, color, done, future, pending, celebrating, tooltip,
   onToggle, onSelect, onDragStart, onDragEnd,
-}) {
+}: CalendarTodoChipProps) {
   return (
     <Tooltip title={tooltip} placement="top">
       <Chip
@@ -90,7 +104,7 @@ export default function CalendarTodoChip({
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
         data-celebrating={celebrating || undefined}
-        style={{ '--chip': color }}
+        style={{ '--chip': color } as React.CSSProperties}
       >
         {future && !done ? (
           <ScheduleIcon sx={{ color: 'text.disabled', fontSize: 16, mr: 0.5, opacity: 0.35 }} />

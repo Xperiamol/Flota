@@ -52,9 +52,9 @@ const collectTables = (doc) => {
 }
 
 /** 先找表头相同的（重名时取位置最近的），再找同一位置、列数相同的（表头被改过） */
-export const matchTableWidths = (tables, saved) => {
+export const matchTableWidths = <T extends { key: string; index: number; widths: number[] }>(tables: T[], saved: any[]) => {
   const left = saved.filter((item) => item && Array.isArray(item.widths))
-  const result = new Map()
+  const result = new Map<T, number[]>()
   const take = (table, fits) => {
     const found = left
       .filter((item) => item.widths.length === table.widths.length && fits(item))

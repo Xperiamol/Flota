@@ -11,7 +11,7 @@ const isDocumentHidden = () => typeof document !== 'undefined' && Boolean(docume
  * - active 从 true 变为 false 时在 200ms 内放完剩余字素
  * - 一开始就不处于 active 的历史消息、reduced-motion 或窗口隐藏时直接显示全文
  */
-export default function useSmoothText(target, active) {
+export default function useSmoothText(target: string, active: boolean) {
   const text = String(target || '')
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const wasActiveRef = useRef(Boolean(active))

@@ -335,7 +335,7 @@ export interface ElectronAPI {
     getConfig: Invoke
     saveConfig: Invoke
     testConnection: Invoke
-    transcribe: (audioFile: any, options: any) => Promise<any>
+    transcribe: (audioFile: any, options?: any) => Promise<any>
     prepareOffline: Invoke
     onModelProgress: Subscribe
   }

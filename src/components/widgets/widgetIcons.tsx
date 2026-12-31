@@ -1,4 +1,6 @@
 import { forwardRef } from 'react'
+import type { ForwardRefExoticComponent } from 'react'
+import type { SvgIconProps } from '@mui/material/SvgIcon'
 import SvgIcon from '@mui/material/SvgIcon'
 import {
   FlotaCalendarIcon, FlotaGraphIcon, FlotaNoteIcon, FlotaTagIcon, FlotaTimelineIcon, FlotaTodoIcon,
@@ -6,7 +8,7 @@ import {
 
 // 组件图标：与 FlotaIcons 同一套 24px 网格、实心 + 半透明双色、跟随文字颜色
 const icon = (name, shape) => {
-  const Icon = forwardRef((props, ref) => <SvgIcon ref={ref} {...props}>{shape}</SvgIcon>)
+  const Icon = forwardRef<SVGSVGElement, SvgIconProps>((props, ref) => <SvgIcon ref={ref} {...props}>{shape}</SvgIcon>) as ForwardRefExoticComponent<SvgIconProps> & { muiName?: string }
   Icon.displayName = name
   Icon.muiName = SvgIcon.muiName
   return Icon
@@ -159,15 +161,19 @@ const EMOJI_ALIASES = {
   '😊': 'mood', '🙂': 'mood', '🔖': 'bookmark', '📅': 'calendar', '🗓': 'calendar', '🏷': 'tag',
 }
 
-export const resolveWidgetIcon = (value) => {
+export const resolveWidgetIcon = (value: any) => {
   const key = String(value || '').trim()
   if (WIDGET_ICONS[key]) return WIDGET_ICONS[key]
   const alias = EMOJI_ALIASES[key] || EMOJI_ALIASES[key.replace(/️/g, '')]
   return WIDGET_ICONS[alias] || WidgetIcon
 }
 
+interface WidgetGlyphProps extends SvgIconProps {
+  icon?: string
+}
+
 /** 组件图标：按 manifest.icon 取图，未知或缺省时用通用组件图标 */
-export function WidgetGlyph({ icon: name, ...props }) {
+export function WidgetGlyph({ icon: name, ...props }: WidgetGlyphProps) {
   const Icon = resolveWidgetIcon(name)
   return <Icon {...props} />
 }

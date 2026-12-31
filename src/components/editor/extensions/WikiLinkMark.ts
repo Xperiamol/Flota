@@ -1,10 +1,12 @@
 import { Mark, mergeAttributes, markPasteRule } from '@tiptap/core'
+import type { Editor, InputRule } from '@tiptap/core'
+import type { MarkType } from '@tiptap/pm/model'
 
 const WIKI_LINK_REGEX = /\[\[([^\]\n]+?)\]\]/g
 
 // 解析 `[[target|alias]]` / `[[target#section]]` / `[[target|alias#section]]` 等形态
 // 返回 { target, alias, section }；任一字段缺失为 ''
-const parseWikiInner = (raw) => {
+const parseWikiInner = (raw: unknown) => {
   const s = String(raw || '').trim()
   if (!s) return { target: '', alias: '', section: '' }
   let target = s
@@ -146,7 +148,7 @@ export const WikiLinkMark = Mark.create({
           return tr
         },
       },
-    ]
+    ] as unknown as InputRule[]
   },
 
   onCreate() {
@@ -159,17 +161,17 @@ export const WikiLinkMark = Mark.create({
     // 把它当成用户编辑回写到上层，造成切笔记串内容。
     const editor = this.editor
     if (!editor || editor.isDestroyed) return
-    if (this._rescanScheduled) return
-    this._rescanScheduled = true
+    if ((this as { _rescanScheduled?: boolean })._rescanScheduled) return
+    ;(this as { _rescanScheduled?: boolean })._rescanScheduled = true
     queueMicrotask(() => {
-      this._rescanScheduled = false
+      ;(this as { _rescanScheduled?: boolean })._rescanScheduled = false
       rescanWikiLinks(editor, this.type)
     })
   },
 })
 
 // 给所有未被 mark 的 `[[xxx]]` 文本套 wikiLink mark
-const rescanWikiLinks = (editor, type) => {
+const rescanWikiLinks = (editor: Editor, type: MarkType) => {
   if (!editor || editor.isDestroyed) return
   let view
   try { view = editor.view } catch { return }

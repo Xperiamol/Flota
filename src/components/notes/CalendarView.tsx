@@ -45,9 +45,15 @@ import { parseNoteDate } from '../../utils/noteDateUtils';
 import { withFullContent } from '../../utils/noteContent';
 import { canvasBackground } from '../../utils/whiteboardSurfaceTheme';
 import { buildNoteDayIndex, dayKey, formatClock, moveNoteToDay, noteCreatedDate, useNoteActivity } from '../../utils/noteCalendar'
+import type { Note } from '../../types/models'
+
+interface WhiteboardPreviewProps {
+  note: Note
+  theme: any
+}
 
 // 画布预览组件 - 只读模式
-const WhiteboardPreview = ({ note, theme }) => {
+const WhiteboardPreview = ({ note, theme }: WhiteboardPreviewProps) => {
   const previewBg = '#ffffff';
   const [whiteboardData, setWhiteboardData] = useState({
     elements: [],
@@ -78,13 +84,13 @@ const WhiteboardPreview = ({ note, theme }) => {
         // 处理图片文件
         if (parsed.fileMap && Object.keys(parsed.fileMap).length > 0) {
           // 检查是否有内联 dataURL（从 Markdown 转换来的）
-          const hasInlineDataURL = Object.values(parsed.fileMap).some(
+          const hasInlineDataURL = (Object.values(parsed.fileMap) as any[]).some(
             f => f.dataURL && f.dataURL.startsWith('data:')
           );
 
           if (hasInlineDataURL) {
             // 使用内联 dataURL
-            for (const [fileId, fileData] of Object.entries(parsed.fileMap)) {
+            for (const [fileId, fileData] of Object.entries(parsed.fileMap as Record<string, any>)) {
               if (fileData.dataURL && fileData.dataURL.startsWith('data:')) {
                 files[fileId] = {
                   mimeType: fileData.mimeType || 'image/png',
@@ -145,7 +151,20 @@ const WhiteboardPreview = ({ note, theme }) => {
   );
 };
 
-const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, onSelectedDateChange, refreshToken = 0, showCompleted = false, onTodoUpdated, viewMode = 'todos' }) => {
+interface CalendarViewProps {
+  currentDate?: Date
+  onDateChange?: (date: Date) => void
+  onTodoSelect?: (todo: any) => void
+  selectedDate?: Date | null
+  onSelectedDateChange?: (date: Date | null) => void
+  refreshToken?: number
+  showCompleted?: boolean
+  onShowCompletedChange?: (value: boolean) => void
+  onTodoUpdated?: (todo?: any) => void
+  viewMode?: string
+}
+
+const CalendarView = ({ currentDate, onDateChange, onTodoSelect, selectedDate, onSelectedDateChange, refreshToken = 0, showCompleted = false, onTodoUpdated, viewMode = 'todos' }: CalendarViewProps) => {
   const { t } = useTranslation();
   const { showError, showSuccess } = useError();
   const theme = useTheme();

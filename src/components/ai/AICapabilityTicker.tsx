@@ -24,7 +24,13 @@ export const AI_CAPABILITY_EXAMPLES = [
 
 const ROTATE_MS = 3500
 
-export default function AICapabilityTicker({ onSelect, paused = false, sx }) {
+interface AICapabilityTickerProps {
+  onSelect: (...args: any[]) => void
+  paused?: boolean
+  sx?: any
+}
+
+export default function AICapabilityTicker({ onSelect, paused = false, sx }: AICapabilityTickerProps) {
   const [index, setIndex] = useState(0)
   const [visible, setVisible] = useState(!document.hidden)
   const item = AI_CAPABILITY_EXAMPLES[index]

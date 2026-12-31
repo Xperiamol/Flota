@@ -38,11 +38,15 @@ function InstanceCard({ instance, onOpen, onMenu }) {
   )
 }
 
+interface WidgetHomeViewProps {
+  widgetId: any
+}
+
 /**
  * 组件主页（侧边栏入口）：使用说明 + 全部实例；点进实例以全屏尺寸使用。
  * 新建实例、帮助、AI 修改等操作在顶部工具栏（WidgetToolbar）。
  */
-export default function WidgetHomeView({ widgetId }) {
+export default function WidgetHomeView({ widgetId }: WidgetHomeViewProps) {
   const widget = useWidgetStore((state) => state.widgets.find((item) => item.id === widgetId))
   const activeInstanceId = useWidgetStore((state) => state.activeInstance[widgetId] || null)
   const introDismissed = useWidgetStore((state) => state.dismissedIntros.includes(widgetId))

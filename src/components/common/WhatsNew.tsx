@@ -22,7 +22,7 @@ const SECTIONS = [
   ]],
 ]
 
-export default function WhatsNew({ ready }) {
+export default function WhatsNew({ ready }: { ready?: boolean }) {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {

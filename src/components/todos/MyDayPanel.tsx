@@ -11,6 +11,16 @@ import { fetchTodos } from '../../api/todoAPI';
 import { isTodoCompletedOnDate, isTodoInDateInstance } from '../../utils/todoDisplayUtils';
 import { compactGlassPanelSx } from '../../styles/commonStyles';
 
+interface MyDayPanelProps {
+  selectedDate?: Date | null
+  onTodoSelect?: (todo: any) => void
+  refreshToken?: number
+  onTodoUpdated?: (todo?: any) => void
+  showCompleted?: boolean
+  onMultiSelectChange?: (value: any) => void
+  onMultiSelectRefChange?: (ref: any) => void
+}
+
 const MyDayPanel = ({
   selectedDate,
   onTodoSelect,
@@ -19,7 +29,7 @@ const MyDayPanel = ({
   showCompleted = false,
   onMultiSelectChange,
   onMultiSelectRefChange
-}) => {
+}: MyDayPanelProps) => {
   const [todayTodos, setTodayTodos] = useState([]);
   const [stats, setStats] = useState({ total: 0, completed: 0 });
 

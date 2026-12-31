@@ -54,7 +54,7 @@ const auroraSx = (theme, paper, { fill, edge }) => {
   }
 }
 
-export default function AssistantBubble({ items, clock, actions }) {
+export default function AssistantBubble({ items, clock, actions }: { items: any[]; clock?: string; actions: any }) {
   const paper = useStore((state) => state.backgroundPattern === 'paper')
   if (items[0].kind !== 'followup') return <Message item={items[0]} clock={clock} actions={actions} paper={paper} />
   const isolate = (event) => event.stopPropagation()
@@ -74,7 +74,7 @@ const easing = 'cubic-bezier(0.2, 0, 0, 1)'
 const FRESH_MS = 4000
 
 /** 左边的一条消息。想的时候只有一张脸，想好了卡片从脸那里长出来；没话说就收走。 */
-function Message({ item, clock, actions, paper }) {
+function Message({ item, clock, actions, paper }: { item: any; clock?: string; actions: any; paper: any }) {
   const rowRef = useRef(null)
   const cardRef = useRef(null)
   const contentRef = useRef(null)
@@ -144,7 +144,7 @@ function Message({ item, clock, actions, paper }) {
   )
 }
 
-const Sweep = ({ onEnd }) => (
+const Sweep = ({ onEnd }: { onEnd: () => void }) => (
   <Box aria-hidden onAnimationEnd={onEnd} sx={{
     pointerEvents: 'none', position: 'absolute', inset: 0, zIndex: -1,
     display: 'none', background: 'linear-gradient(105deg, transparent 25%, rgba(185,155,234,.22), transparent 75%)',
@@ -152,7 +152,7 @@ const Sweep = ({ onEnd }) => (
   }} />
 )
 
-const AddMark = ({ checked }) => (
+const AddMark = ({ checked }: { checked?: boolean }) => (
   <Box sx={{ ...iconSx, color: checked ? 'success.main' : 'primary.main' }}>
     <Box sx={{ width: 18, height: 18, border: '1px dashed currentColor', borderRadius: '50%', display: 'grid', placeItems: 'center' }}>
       {checked ? <Check sx={{ fontSize: 13 }} /> : <Add sx={{ fontSize: 13 }} />}
@@ -160,7 +160,7 @@ const AddMark = ({ checked }) => (
   </Box>
 )
 
-function Hint({ item, clock, actions }) {
+function Hint({ item, clock, actions }: { item: any; clock?: string; actions: any }) {
   const heading = item.kind === 'due' ? tr('今天要处理的') : item.kind === 'week' ? tr('上周小结')
     : item.kind === 'evening' ? tr('今晚聊两句') : item.kind === 'finding' ? tr('最近的一个发现') : INSIGHT_LABELS[item.insight] || null
   const speaks = item.kind === 'reply' || item.kind === 'evening' || item.kind === 'finding'
@@ -262,7 +262,7 @@ function Hint({ item, clock, actions }) {
         if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 8) cancelPress()
       }}
       onPointerUp={cancelPress} onPointerCancel={cancelPress}
-      onClickCapture={(event) => { if (menu && !event.target.closest('[role=menu]')) event.stopPropagation() }} sx={{ '--lead': `${lead}px`, position: 'relative', isolation: 'isolate', '& + &': { mt: 0.75 } }}>
+      onClickCapture={(event) => { if (menu && !(event.target as HTMLElement).closest('[role=menu]')) event.stopPropagation() }} sx={{ '--lead': `${lead}px`, position: 'relative', isolation: 'isolate', '& + &': { mt: 0.75 } }}>
       <Box sx={gridSx}>
         <Box sx={iconSx}><FlotaFace size={lead} mood={cheering ? 'cheer' : assistantMood(item)} playful sx={{ my: '-3px' }} /></Box>
         <Box data-reveal="" sx={{ minWidth: 0 }}>

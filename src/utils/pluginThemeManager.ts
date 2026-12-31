@@ -9,7 +9,16 @@
  */
 import logger from './logger';
 
+interface PluginStyle {
+  css: string
+  priority: number
+  element: HTMLStyleElement
+}
+
 class PluginThemeManager {
+  declare pluginStyles: Map<string, Map<string, PluginStyle>>
+  declare containerElement: HTMLElement | null
+
   constructor() {
     // 存储插件样式: Map<pluginId, Map<styleId, {css, priority, element}>>
     this.pluginStyles = new Map()
@@ -46,7 +55,7 @@ class PluginThemeManager {
    * @param {number} priority - 优先级（数字越大优先级越高）
    * @returns {boolean} 是否成功注册
    */
-  registerStyle(pluginId, styleId, css, priority = 0) {
+  registerStyle(pluginId: string, styleId: string, css: string, priority = 0): boolean {
     if (!pluginId || !styleId || !css) {
       console.error('[PluginThemeManager] 参数不完整', { pluginId, styleId })
       return false
@@ -91,7 +100,7 @@ class PluginThemeManager {
    * @param {HTMLStyleElement} newElement - 新样式元素
    * @param {number} priority - 优先级
    */
-  insertStyleByPriority(newElement, priority) {
+  insertStyleByPriority(newElement: HTMLStyleElement, priority: number) {
     const existingStyles = Array.from(this.containerElement.children)
 
     // 找到第一个优先级更低的位置
@@ -117,7 +126,7 @@ class PluginThemeManager {
    * @param {string} styleId - 样式ID
    * @returns {boolean} 是否成功注销
    */
-  unregisterStyle(pluginId, styleId) {
+  unregisterStyle(pluginId: string, styleId: string): boolean {
     if (!pluginId || !styleId) {
       console.warn('[PluginThemeManager] unregisterStyle: 参数不完整', { pluginId, styleId })
       return false
@@ -165,7 +174,7 @@ class PluginThemeManager {
    * @param {number|null} priority - 新的优先级（null表示不改变）
    * @returns {boolean} 是否成功更新
    */
-  updateStyle(pluginId, styleId, css, priority = null) {
+  updateStyle(pluginId: string, styleId: string, css: string, priority: number | null = null): boolean {
     if (!pluginId || !styleId || !css) {
       return false
     }
@@ -199,7 +208,7 @@ class PluginThemeManager {
    * @param {string} pluginId - 插件ID
    * @returns {number} 移除的样式数量
    */
-  unregisterAllStyles(pluginId) {
+  unregisterAllStyles(pluginId: string) {
     if (!pluginId) {
       return 0
     }
@@ -234,7 +243,7 @@ class PluginThemeManager {
    * @param {string} pluginId - 插件ID
    * @returns {Array} 样式信息数组
    */
-  getPluginStyles(pluginId) {
+  getPluginStyles(pluginId: string) {
     const pluginStylesMap = this.pluginStyles.get(pluginId)
     if (!pluginStylesMap) {
       return []
@@ -255,7 +264,7 @@ class PluginThemeManager {
     const stats = {
       totalPlugins: this.pluginStyles.size,
       totalStyles: 0,
-      byPlugin: {}
+      byPlugin: {} as Record<string, number>
     }
 
     for (const [pluginId, stylesMap] of this.pluginStyles.entries()) {

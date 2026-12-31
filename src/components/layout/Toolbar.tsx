@@ -67,6 +67,28 @@ const TOOLBAR_PILL_SX = {
   fontSize: '0.8125rem',
 }
 
+interface ToolbarProps {
+  showDeleted?: boolean
+  onToggleDeleted?: () => void
+  currentView: string
+  todoViewMode?: string
+  onTodoViewModeChange?: (mode: any) => void
+  todoShowCompleted?: boolean
+  onTodoShowCompletedChange?: (value: boolean) => void
+  onCreateTodo?: (initialData?: { due_date?: string }) => void
+  sidebarToggle?: { open: boolean; onToggle: () => void } | null
+  multiSelectToolbar?: React.ReactNode
+  // 日历相关的props
+  calendarCurrentDate?: Date
+  onCalendarDateChange?: (date: Date) => void
+  calendarShowCompleted?: boolean
+  onCalendarShowCompletedChange?: (value: boolean) => void
+  onSelectedDateChange?: (date: Date | null) => void
+  selectedDate?: Date | null
+  calendarViewMode?: string
+  onCalendarViewModeChange?: (mode: any) => void
+}
+
 const Toolbar = ({
   showDeleted,
   onToggleDeleted,
@@ -87,7 +109,7 @@ const Toolbar = ({
   selectedDate,
   calendarViewMode,
   onCalendarViewModeChange
-}) => {
+}: ToolbarProps) => {
   const {
     createNote,
     setSelectedNoteId,
@@ -182,7 +204,7 @@ const Toolbar = ({
 
   const handleCreateEvent = useCallback(async () => {
     // 创建日历事件，预设选中的日期
-    const initialData = {}
+    const initialData: { due_date?: string } = {}
 
     // 如果有选中的日期，预设截止日期
     if (selectedDate) {

@@ -1,5 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
+interface SearchManagerOptions {
+  searchFunction: (query: string) => any
+  loadFunction: (condition?: any) => any
+  searchCondition?: any
+  debounceDelay?: number
+  loadOnMount?: boolean
+}
+
 /**
  * 搜索管理Hook
  * 遵循SOLID原则中的单一职责原则，专门管理搜索状态和防抖逻辑
@@ -13,7 +21,7 @@ export const useSearchManager = ({
   debounceDelay = 300,
   // false：挂载时搜索框为空不触发 loadFunction（数据已由别处加载，避免进页面就重复加载一遍）
   loadOnMount = true
-}) => {
+}: SearchManagerOptions) => {
   const [localSearchQuery, setLocalSearchQuery] = useState('');
   const debounceTimerRef = useRef(null);
   // 上次处理过的搜索词；不在挂载时加载时视为已处理过空串

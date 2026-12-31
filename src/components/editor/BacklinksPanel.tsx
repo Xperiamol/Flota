@@ -33,7 +33,13 @@ const findContextSnippet = (content, targetTitle) => {
   return ''
 }
 
-const BacklinksPanel = ({ noteTitle, currentNoteId, embedded = false }) => {
+interface BacklinksPanelProps {
+  noteTitle?: string
+  currentNoteId?: number | string | null
+  embedded?: boolean
+}
+
+const BacklinksPanel = ({ noteTitle, currentNoteId, embedded = false }: BacklinksPanelProps) => {
   const notes = useStore((s) => s.notes)
   const setSelectedNoteId = useStore((s) => s.setSelectedNoteId)
   // 订阅 incoming Map 的变化（rebuild / indexNote / removeNote 都会换引用）

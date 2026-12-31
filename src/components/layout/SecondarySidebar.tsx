@@ -112,7 +112,29 @@ const clampSidebarWidth = (value, fallback) => {
   return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(n)));
 };
 
-const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, onViewModeChange, onShowCompletedChange, viewMode, showCompleted, onMultiSelectChange, onMultiSelectRefChange, todoRefreshTrigger, todoSortBy, onTodoSortByChange, showDeleted, selectedDate, calendarRefreshTrigger, onTodoUpdated, calendarViewMode = 'todos' }) => {
+interface SecondarySidebarProps {
+  open: boolean
+  overlay?: boolean
+  width?: number
+  onClose?: () => void
+  onTodoSelect?: (todo: any) => void
+  onViewModeChange?: (mode: any) => void
+  onShowCompletedChange?: (value: any) => void
+  viewMode?: string
+  showCompleted?: boolean
+  onMultiSelectChange?: (value: any) => void
+  onMultiSelectRefChange?: (ref: any) => void
+  todoRefreshTrigger?: any
+  todoSortBy?: string
+  onTodoSortByChange?: (sortBy: any) => void
+  showDeleted?: boolean
+  selectedDate?: Date | null
+  calendarRefreshTrigger?: any
+  onTodoUpdated?: (todo?: any) => void
+  calendarViewMode?: string
+}
+
+const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, onViewModeChange, onShowCompletedChange, viewMode, showCompleted, onMultiSelectChange, onMultiSelectRefChange, todoRefreshTrigger, todoSortBy, onTodoSortByChange, showDeleted, selectedDate, calendarRefreshTrigger, onTodoUpdated, calendarViewMode = 'todos' }: SecondarySidebarProps) => {
   const theme = useTheme();
   const [timelineTagSearch, setTimelineTagSearch] = useState('');
   const [sidebarWidth, setSidebarWidth] = useState(() => {
@@ -702,7 +724,7 @@ const SecondarySidebar = ({ open, overlay = false, width = 304, onTodoSelect, on
         const formatTime = (ts) => {
           const d = new Date(ts)
           const now = new Date()
-          const diffDays = Math.floor((now - d) / 86400000)
+          const diffDays = Math.floor(((now as unknown as number) - (d as unknown as number)) / 86400000)
           if (diffDays === 0) return d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
           if (diffDays === 1) return tr('昨天')
           if (diffDays < 7) return tr('{0}天前', diffDays)

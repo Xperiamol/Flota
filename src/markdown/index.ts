@@ -30,6 +30,11 @@ import customContainerPlugin from './plugins/customContainer.ts'
 import mathPlugin, { transformOutsideMath } from './plugins/math.ts'
 import { expandFlotaTableBlocks } from '../utils/flotaTableFormat.ts'
 import taskListPlugin from './plugins/taskList.ts'
+import type { ColorTextPluginOptions } from './plugins/colorText.ts'
+import type { CalloutPluginOptions } from './plugins/callout.ts'
+import type { HighlightPluginOptions } from './plugins/highlight.ts'
+import type { TagPluginOptions } from './plugins/tag.ts'
+import type { WikiLinkPluginOptions } from './plugins/wikiLink.ts'
 
 // common 只含 36 种语言；这些在笔记里也常见，逐个补上，避免引入全量包
 for (const [name, language] of Object.entries({
@@ -43,7 +48,7 @@ const RICH_TEXT_SPACE_SENTINEL_RE = new RegExp(RICH_TEXT_SPACE_SENTINEL, 'g')
 const LOCAL_APP_ASSET_RE = /^(?:images|audio|attachments)\//i
 const isLocalAppAsset = (url) => LOCAL_APP_ASSET_RE.test(String(url || '').trim().replace(/^\/+/, ''))
 
-const formatMarkdownDestination = (href) => {
+const formatMarkdownDestination = (href: unknown) => {
   const normalized = String(href || '').trim()
   if (!normalized) return ''
   return /^file:\/\//i.test(normalized) || /[\s()]/.test(normalized)
@@ -51,9 +56,9 @@ const formatMarkdownDestination = (href) => {
     : normalized
 }
 
-const normalizeResourceHref = (href) => String(href || '').trim().replace(/^app:\/\/\/+/i, 'app://')
+const normalizeResourceHref = (href: unknown) => String(href || '').trim().replace(/^app:\/\/\/+/i, 'app://')
 
-const normalizeLocalResourceMarkdown = (markdown) => {
+const normalizeLocalResourceMarkdown = (markdown: string) => {
   const source = String(markdown)
   const opening = /(!?\[(?:\\.|[^\]\\\n])*\])(?:[ \t]*\n[ \t]*)?\(/g
   let match
@@ -95,7 +100,7 @@ const normalizeLocalResourceMarkdown = (markdown) => {
   return output + source.slice(offset)
 }
 
-const preserveExtraBlankLines = (markdown) => {
+const preserveExtraBlankLines = (markdown: string) => {
   const lines = String(markdown).split('\n')
   const output = []
 
@@ -142,7 +147,7 @@ const preserveExtraBlankLines = (markdown) => {
   return output.join('\n')
 }
 
-const decodeRichTextBlankLines = (markdown) => String(markdown)
+const decodeRichTextBlankLines = (markdown: string) => String(markdown)
   .split('\n')
   .map(line => (line === RICH_TEXT_EMPTY_LINE_SENTINEL ? null : line.replaceAll(RICH_TEXT_EMPTY_LINE_SENTINEL, '')))
   .filter(line => line !== null)
@@ -153,7 +158,7 @@ const decodeRichTextBlankLines = (markdown) => String(markdown)
 // - 行内连续 2+ 个空格：首个保留为普通空格，其余转 NBSP（保留断词位的同时让浏览器渲染出多空格）
 // - 行尾空格：全部转 NBSP（避免被 markdown 解析器 / 序列化器丢弃）
 // - 跳过围栏代码块（``` ... ```）和缩进代码块行（行首 4 空格或 tab）
-const encodeRichTextSpaces = (markdown) => {
+const encodeRichTextSpaces = (markdown: string) => {
   const lines = String(markdown).split('\n')
   let inFence = false
   // 列表里缩进的续行（`- 项目` 下一行的 `  续行`）是列表结构，行首空格不能冻结成文字，
@@ -190,19 +195,19 @@ const encodeRichTextSpaces = (markdown) => {
   return lines.join('\n')
 }
 
-const decodeRichTextSpaces = (markdown) => String(markdown).replace(RICH_TEXT_SPACE_SENTINEL_RE, ' ')
+const decodeRichTextSpaces = (markdown: string) => String(markdown).replace(RICH_TEXT_SPACE_SENTINEL_RE, ' ')
 
-export const normalizeMarkdownForRender = (markdown) => {
+export const normalizeMarkdownForRender = (markdown: string) => {
   if (!markdown || typeof markdown !== 'string') return markdown || ''
   return normalizeLocalResourceMarkdown(markdown)
 }
 
-export const prepareMarkdownForDisplay = (markdown) => {
+export const prepareMarkdownForDisplay = (markdown: string) => {
   if (!markdown || typeof markdown !== 'string') return markdown || ''
   return transformOutsideMath(markdown, text => encodeRichTextSpaces(preserveExtraBlankLines(expandFlotaTableBlocks(normalizeMarkdownForRender(text)))))
 }
 
-export const finalizeMarkdownForStorage = (markdown) => {
+export const finalizeMarkdownForStorage = (markdown: string) => {
   if (!markdown || typeof markdown !== 'string') return markdown || ''
   return normalizeMarkdownForRender(decodeRichTextSpaces(decodeRichTextBlankLines(markdown)))
 }
@@ -215,7 +220,23 @@ export const finalizeMarkdownForStorage = (markdown) => {
  * @param {Object} options.pluginOptions - 插件配置选项
  * @returns {MarkdownIt} Markdown 渲染器实例
  */
-export function createMarkdownRenderer(options = {}) {
+export interface MarkdownRendererOptions {
+  onWikiLinkClick?: (...args: any[]) => void
+  onTagClick?: (...args: any[]) => void
+  html?: boolean
+  baseFileUrl?: string
+  pluginOptions?: {
+    colorText?: ColorTextPluginOptions
+    callout?: CalloutPluginOptions
+    customContainer?: CalloutPluginOptions
+    highlight?: HighlightPluginOptions
+    tag?: TagPluginOptions
+    wikiLink?: WikiLinkPluginOptions
+    [key: string]: any
+  }
+}
+
+export function createMarkdownRenderer(options: MarkdownRendererOptions = {}) {
   const {
     onWikiLinkClick,
     onTagClick,

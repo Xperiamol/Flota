@@ -9,7 +9,7 @@ import { notifyError } from '../utils/notify'
 //   runPendingAction：在渲染层执行（画布、组件等需要渲染层能力）
 //   finishAction：写回结果，成功时追加结果消息并记进完整记录
 // 返回 { execute, dismiss, restore }。
-export default function usePendingActionExecution({ conversationIdRef, deps, onTodoUpdated }) {
+export default function usePendingActionExecution({ conversationIdRef, deps, onTodoUpdated }: { conversationIdRef: { current: any }; deps?: any; onTodoUpdated?: (...args: any[]) => void }) {
   const execute = useCallback(async (action, overrides = null) => {
     const session = window.electronAPI?.ai?.session
     const conversationId = conversationIdRef.current

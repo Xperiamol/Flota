@@ -809,6 +809,11 @@ function App() {
 
     loadNotes()
 
+    const refreshTodoViews = () => {
+      setTodoRefreshTrigger(prev => prev + 1)
+      setCalendarRefreshTrigger(prev => prev + 1)
+    }
+
     // 监听来自托盘菜单的事件
     const handleTrayEvents = () => {
       if (window.electronAPI && window.electronAPI.ipcRenderer) {
@@ -854,14 +859,15 @@ function App() {
           }
         })
 
-        window.electronAPI.ipcRenderer.on('todo:changed', () => {
-          setTodoRefreshTrigger(prev => prev + 1)
-          setCalendarRefreshTrigger(prev => prev + 1)
-        })
+        window.electronAPI.ipcRenderer.on('todo:changed', refreshTodoViews)
       }
     }
 
     handleTrayEvents()
+    // 云同步直接写库，不经过待办服务的事件
+    const stopSyncListener = window.electronAPI?.sync?.onSyncComplete?.((result) => {
+      if (result?.downloaded > 0 || result?.deleted > 0) refreshTodoViews()
+    })
 
     // 监听插件更新笔记事件，刷新笔记数据
     const handlePluginNoteUpdate = async (event) => {
@@ -877,6 +883,7 @@ function App() {
 
     // 清理事件监听器
     return () => {
+      stopSyncListener?.()
       window.removeEventListener('plugin-note-updated', handlePluginNoteUpdate);
       if (window.electronAPI && window.electronAPI.ipcRenderer) {
         window.electronAPI.ipcRenderer.removeAllListeners('create-new-note')
@@ -1051,7 +1058,7 @@ function App() {
 
     // 尝试多次注入,确保成功
     const tryInject = () => {
-      const iframe = document.querySelector('iframe[title="' + pluginWindow.title + '"]')
+      const iframe = document.querySelector<HTMLIFrameElement & { contentWindow: any }>('iframe[title="' + pluginWindow.title + '"]')
       if (iframe && iframe.contentWindow && iframe.contentDocument) {
         try {
           // 注入 UI Bridge
@@ -1417,7 +1424,7 @@ function App() {
                     {currentPluginView && (
                       <Suspense fallback={<LoadingFallback />}>
                         {(() => {
-                          const Comp = currentPluginView.lazyComponent
+                          const Comp = (currentPluginView as any).lazyComponent
                           return <Comp />
                         })()}
                       </Suspense>
@@ -1544,7 +1551,7 @@ function App() {
                 sandbox="allow-scripts allow-same-origin"
                 onLoad={(e) => {
                   // iframe 加载完成后立即注入依赖
-                  const iframe = e.target
+                  const iframe = e.target as HTMLIFrameElement & { contentWindow: any }
                   if (iframe && iframe.contentWindow) {
                     try {
                       logger.log('[Plugin Window] iframe onLoad 触发')

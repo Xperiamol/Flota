@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { getCommonBounds } from '@excalidraw/excalidraw'
 import { chooseWhiteboardPanelPosition } from '../utils/whiteboardPanelLayout'
 
-export default function useWhiteboardProperties(api, container, collapsed) {
+export default function useWhiteboardProperties(api: any, container: HTMLElement | null, collapsed: boolean) {
   useEffect(() => {
     if (!container || !api || collapsed) return
     let frame = 0
@@ -22,7 +22,7 @@ export default function useWhiteboardProperties(api, container, collapsed) {
       const canvas = container.getBoundingClientRect()
       // Radix checks the window boundary; an embedded whiteboard can be much
       // narrower. Keep color/font popovers inside this canvas as well.
-      container.querySelectorAll('[data-radix-popper-content-wrapper]').forEach(popover => {
+      container.querySelectorAll<HTMLElement>('[data-radix-popper-content-wrapper]').forEach(popover => {
         const previous = popoverOffsets.get(popover) || { x: 0, y: 0 }
         const rect = popover.getBoundingClientRect()
         if (!rect.width || !rect.height) return

@@ -22,7 +22,7 @@ export const noteToCanvasRequest = ({ title = '', content = '' } = {}) => {
  * @returns {Promise<{ title?: string, elements: Array, files: object, content: string }>}
  *   content 是可以直接保存为画布笔记的 JSON 字符串（files 未落盘，保存前需 saveWhiteboardFiles）
  */
-export const composeCanvas = async (request, { signal } = {}) => {
+export const composeCanvas = async (request: string, { signal }: { signal?: AbortSignal } = {}) => {
   const requestId = `compose_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
   const cancel = () => { window.electronAPI?.ai?.cancelChat?.(requestId) }
   signal?.addEventListener('abort', cancel, { once: true })

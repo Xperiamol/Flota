@@ -199,6 +199,16 @@ const PREVIEW_SX = {
   },
 }
 
+interface MarkdownPreviewProps {
+  content?: string
+  sx?: Record<string, any>
+  onWikiLinkClick?: (...args: any[]) => any
+  onTagClick?: (...args: any[]) => any
+  baseFileUrl?: string
+  showAudioTranscription?: boolean
+  onContainerChange?: (node: any) => void
+}
+
 const MarkdownPreview = ({
   content,
   sx,
@@ -207,7 +217,7 @@ const MarkdownPreview = ({
   baseFileUrl,
   showAudioTranscription = true,
   onContainerChange
-}) => {
+}: MarkdownPreviewProps) => {
   const { showSuccess, showError } = useError()
   const [renderedHTML, setRenderedHTML] = useState('')
   const previewTheme = useTheme()
@@ -217,7 +227,7 @@ const MarkdownPreview = ({
   useFloatingTableScrollbar(tableRootRef, { selector: 'table' })
   useEffect(() => { onContainerChange?.(previewNode) }, [previewNode, onContainerChange])
   // 回调放进 ref：调用方每次传新函数也不会重建渲染器、重新解析全文
-  const handlersRef = useRef({})
+  const handlersRef = useRef<{ onWikiLinkClick?: (...args: any[]) => any; onTagClick?: (...args: any[]) => any }>({})
   handlersRef.current = { onWikiLinkClick, onTagClick }
   const hasWikiHandler = Boolean(onWikiLinkClick)
   const hasTagHandler = Boolean(onTagClick)
@@ -518,7 +528,7 @@ const MarkdownPreview = ({
 
   // 录音播放器：节点还在预览里就一直保留（打字时播放不中断）
   const playersRef = useRef(new Map())
-  const playerPropsRef = useRef({})
+  const playerPropsRef = useRef<{ previewTheme?: any; showAudioTranscription?: boolean }>({})
   playerPropsRef.current = { previewTheme, showAudioTranscription }
   useEffect(() => {
     const players = playersRef.current
@@ -725,7 +735,7 @@ const MarkdownPreview = ({
     const root = previewNode
     if (!root || !hasLinkedTasks) return undefined
     const onChange = async (event) => {
-      const input = event.target
+      const input = event.target as HTMLInputElement
       const item = input.closest?.('.task-list-item[data-todo-ref]')
       if (!item || !input.matches('.task-list-checkbox input')) return
       const todo = findTodoByReference(referencedTodos, item.getAttribute('data-todo-ref'))

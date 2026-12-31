@@ -43,6 +43,25 @@ const NAV_EASING = EASING.standard;
 const NAV_DURATION = DURATION_MS.normal;
 const NAV_DURATION_FAST = DURATION_MS.fast;
 
+interface NavItemProps {
+  active?: boolean
+  tooltip?: string
+  onClick?: (event: React.MouseEvent) => void
+  children: React.ReactNode
+  draggable?: boolean
+  isDragging?: boolean
+  isDragOver?: boolean
+  dragOverAfter?: boolean
+  onDragStart?: (event: React.DragEvent) => void
+  onDragOver?: (event: React.DragEvent) => void
+  onDragLeave?: (event: React.DragEvent) => void
+  onDrop?: (event: React.DragEvent) => void
+  onDragEnd?: (event: React.DragEvent) => void
+  onContextMenu?: (event: React.MouseEvent) => void
+  tourId?: string
+  sliding?: boolean
+}
+
 // 单个导航按钮：选中时浅色圆角底 + 主色图标，无 scale/rotate
 const NavItem = React.memo(function NavItem({
   active,
@@ -61,7 +80,7 @@ const NavItem = React.memo(function NavItem({
   onContextMenu,
   tourId,
   sliding = false,
-}) {
+}: NavItemProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
@@ -287,7 +306,7 @@ const Sidebar = () => {
   };
 
   // 拖动排序处理
-  const handleNavDragStart = (itemId) => (e) => {
+  const handleNavDragStart = (itemId: string) => (e: React.DragEvent) => {
     setDraggingId(itemId);
     if (e.dataTransfer) {
       e.dataTransfer.effectAllowed = 'move';
@@ -299,7 +318,7 @@ const Sidebar = () => {
     }
   };
 
-  const handleNavDragOver = (itemId) => (e) => {
+  const handleNavDragOver = (itemId: string) => (e: React.DragEvent) => {
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
     if (itemId === draggingId) {
@@ -317,7 +336,7 @@ const Sidebar = () => {
     setDragOverId((prev) => (prev === itemId ? null : prev));
   };
 
-  const handleNavDrop = (itemId) => (e) => {
+  const handleNavDrop = (itemId: string) => (e: React.DragEvent) => {
     e.preventDefault();
     const sourceId = draggingId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
     if (sourceId && sourceId !== itemId) {

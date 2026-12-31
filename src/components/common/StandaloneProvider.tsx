@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { tr } from '../../utils/tr.ts'
 import { notifyAINoteIdsUpdated } from '../../utils/aiCore/noteRefresh'
 import React, { createContext, useContext, useEffect } from 'react'
@@ -15,7 +16,13 @@ export const useStandaloneContext = () => {
   return context
 }
 
-export const StandaloneProvider = ({ children, windowType, windowData }) => {
+interface StandaloneProviderProps {
+  children?: ReactNode
+  windowType?: string
+  windowData?: any
+}
+
+export const StandaloneProvider = ({ children, windowType, windowData }: StandaloneProviderProps) => {
   const store = useStandaloneStore()
   useEffect(() => { if (windowType === 'note') useStore.getState().loadNotes() }, [windowType])
   const defaultMinibarMode = useStore((state) => state.defaultMinibarMode)

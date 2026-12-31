@@ -31,6 +31,20 @@ const openNoteByRef = (ref) => {
   return true
 }
 
+interface WidgetHostProps {
+  instanceId: any
+  size?: string
+  surface?: string
+  reloadKey?: number | string
+  minHeight?: number
+  maxHeight?: number
+  onEvent?: (event: any) => void
+  onFixRequest?: (errors: any[]) => void
+  showErrors?: boolean
+  translucent?: boolean
+  sx?: any
+}
+
 /**
  * 组件宿主：在沙箱 iframe（无 same-origin）中运行组件的一个实例，并把 SDK 调用转发给主进程。
  * 运行身份（实例 / 草稿）由宿主决定，组件自身无法伪造。
@@ -55,7 +69,7 @@ export default function WidgetHost({
   showErrors = true,
   translucent = false,
   sx,
-}) {
+}: WidgetHostProps) {
   const theme = useTheme()
   const primaryColor = useStore((state) => state.primaryColor) || '#1976d2'
   const isDraft = String(instanceId).startsWith('__draft__')

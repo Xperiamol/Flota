@@ -38,7 +38,7 @@ const PALETTE_TOP_OFFSET = 84
 const IS_MAC =
   typeof navigator !== 'undefined' &&
   String(
-    navigator.userAgentData?.platform ||
+    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ||
     Reflect.get(navigator, 'platform') ||
     ''
   ).toLowerCase().includes('mac')
@@ -63,7 +63,7 @@ const formatShortcutDisplay = (shortcut) => {
  * 命令面板组件
  * 快捷键: Ctrl+Shift+P (Windows/Linux) 或 Cmd+Shift+P (Mac)
  */
-const CommandPalette = ({ open, onClose }) => {
+const CommandPalette = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [shortcutMap, setShortcutMap] = useState({})

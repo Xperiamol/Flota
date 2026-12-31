@@ -3,7 +3,7 @@
 import { tr } from '../tr.ts'
 import { probeAllSizes } from './widgetGeneration'
 
-export const checkWidgetDraft = async ({ draftId, sizes } = {}) => {
+export const checkWidgetDraft = async ({ draftId, sizes }: { draftId?: string; sizes?: string[] } = {}) => {
   if (!draftId) return [{ message: tr('缺少组件草稿'), fatal: true }]
   return probeAllSizes(draftId, sizes)
 }

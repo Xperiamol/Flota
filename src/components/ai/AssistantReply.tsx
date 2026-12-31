@@ -20,6 +20,7 @@ import useSmoothText from '../../hooks/useSmoothText'
 import { messageText } from '../../utils/aiCore/messageModel'
 import { getMessagePendingActions, stripInternalActionAnnotations } from '../../utils/aiCore/pendingActions'
 import { getRunningTool } from '../../utils/aiCore/toolSummary.ts'
+import type { MouseEventHandler } from 'react'
 
 const MAX_VISIBLE_SOURCES = 3
 const CARET_FADE_MS = 200
@@ -38,7 +39,7 @@ const looksUnfinished = (msg) => Boolean(msg?.stopped) || /回复达到.*(上限
 const looksFailed = (msg) => /^(❌|⚠️[^\n]{0,200}$)/.test(messageText(msg?.content).trim())
 
 // 记录进入会话时已有的消息数，只有之后新增的消息才播入场动画，打开历史对话不逐条播
-export function useAnimatedStartIndex(conversationId, count, loading = false, resetKey = true) {
+export function useAnimatedStartIndex(conversationId: any, count: number, loading = false, resetKey = true) {
   const stateRef = useRef({ convId: conversationId, resetKey, baseline: count })
   if (stateRef.current.resetKey !== resetKey) {
     stateRef.current = { convId: conversationId, resetKey, baseline: count }
@@ -56,8 +57,12 @@ export function useAnimatedStartIndex(conversationId, count, loading = false, re
   return stateRef.current.baseline
 }
 
-function SpeechSources({ calls }) {
-  const player = useRef(null)
+interface SpeechSourcesProps {
+  calls?: any[]
+}
+
+function SpeechSources({ calls }: SpeechSourcesProps) {
+  const player = useRef<HTMLAudioElement | null>(null)
   const [current, select] = useState('')
   const sources = new Map()
   for (const call of calls || []) {
@@ -115,12 +120,19 @@ const quietTextBtnSx = (theme) => ({
   '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
 })
 
+interface UserMessageProps {
+  msg: any
+  compact?: boolean
+  animateEnter?: boolean
+  onContextMenu?: MouseEventHandler<HTMLDivElement>
+}
+
 export const UserMessage = React.memo(function UserMessage({
   msg,
   compact = false,
   animateEnter = false,
   onContextMenu,
-}) {
+}: UserMessageProps) {
   const isArrayContent = Array.isArray(msg.content)
   const rawText = messageText(msg.content)
   const imageParts = isArrayContent ? msg.content.filter((p) => p?.type === 'image_url') : []
@@ -168,6 +180,30 @@ export const UserMessage = React.memo(function UserMessage({
   )
 })
 
+interface AssistantReplyProps {
+  msg: any
+  streaming?: boolean
+  activeTool?: any
+  phase?: any
+  thinkingPhrase?: string
+  compact?: boolean
+  last?: boolean
+  animateEnter?: boolean
+  loading?: boolean
+  executingActionIds?: Set<any>
+  onContextMenu?: MouseEventHandler<HTMLDivElement>
+  onExecuteAction?: (action: any, overrides?: any) => void
+  onDismissAction?: (action: any) => void
+  onRestoreAction?: (action: any) => void
+  onReviseAction?: (action: any) => void
+  onSaveAsNote?: (...args: any[]) => void
+  onAskFollowUp?: (...args: any[]) => void
+  onOpenSource?: (...args: any[]) => void
+  onUndoMemory?: (...args: any[]) => void
+  onRetry?: (...args: any[]) => void
+  onContinue?: (...args: any[]) => void
+}
+
 const AssistantReply = React.memo(function AssistantReply({
   msg,
   streaming = false,
@@ -190,7 +226,7 @@ const AssistantReply = React.memo(function AssistantReply({
   onUndoMemory,
   onRetry,
   onContinue,
-}) {
+}: AssistantReplyProps) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [copied, setCopied] = useState(false)
   const copyTimerRef = useRef(null)

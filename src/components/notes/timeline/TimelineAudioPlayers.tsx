@@ -5,7 +5,7 @@ import MarkdownPreview from '../../editor/MarkdownPreview'
 const AUDIO_PREVIEW_SX = { height: 'auto', overflow: 'visible', p: 0 }
 
 /** 录音播放器：resolved 是「录音地址 → { url, missing }」，还没解析到的显示加载中 */
-export default function TimelineAudioPlayers({ audios = [], resolved: sources, sx }) {
+export default function TimelineAudioPlayers({ audios = [], resolved: sources, sx }: { audios?: any[]; resolved: any; sx?: any }) {
   if (!audios.length) return null
 
   return (

@@ -1,4 +1,6 @@
 import { useState, useCallback, useMemo, useRef } from 'react';
+import type { ReactNode } from 'react';
+import type { BoundaryPosition, CreateWindowData, DragCallbacks, DragEndData, DragHoverTarget, DragStartData, DragStartEvent, DragPoint } from '../../utils/DragManager';
 import { DragAnimationContext } from '../../hooks/useDragAnimation';
 import DragPreview from './DragPreview';
 import dragManager from '../../utils/DragManager';
@@ -14,9 +16,26 @@ const PREVIEW_MAX_WIDTH = 320;
 // 松手后的收尾动画时长（放下缩小淡出 / 取消飞回原位），结束后卸载预览
 const SETTLE_MS = 260;
 
-const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
-const IDLE_STATE = {
+export interface DragAnimationState {
+  isDragging: boolean;
+  phase: 'dragging' | 'dropped' | 'returning' | null;
+  draggedItem: any;
+  draggedItemType: string | null;
+  origin: DragPoint;
+  width: number;
+  grabOffset: DragPoint;
+  isNearBoundary: boolean;
+  boundaryPosition: BoundaryPosition | null;
+  hoverTarget: DragHoverTarget | null;
+}
+
+interface AnimatedDragCallbacks extends DragCallbacks {
+  onCreateWindowError?: (error: unknown, data: CreateWindowData) => void;
+}
+
+const IDLE_STATE: DragAnimationState = {
   isDragging: false,
   // dragging：跟随鼠标；dropped：放到了落点，原地缩小淡出；returning：没放到落点，飞回源行
   phase: null,
@@ -36,17 +55,17 @@ const IDLE_STATE = {
  * 拖拽动画提供者组件
  * 管理全局的拖拽动画状态和视觉反馈：从源行拿起 → 跟随鼠标 → 放下或飞回
  */
-export const DragAnimationProvider = ({ children }) => {
+export const DragAnimationProvider = ({ children }: { children?: ReactNode }) => {
   const [dragState, setDragState] = useState(IDLE_STATE);
 
-  const animationFrameRef = useRef(null);
+  const animationFrameRef = useRef<number | null>(null);
   // 预览元素：拖动中直接改它的 transform，不走 React 状态
-  const previewElementRef = useRef(null);
+  const previewElementRef = useRef<HTMLDivElement | null>(null);
   const grabOffsetRef = useRef({ x: 0, y: 0 });
   const latestPointRef = useRef({ x: 0, y: 0 });
-  const settleTimerRef = useRef(null);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // 被拖的源行：拖动时变淡，结束时恢复原来的内联样式
-  const sourceRef = useRef(null);
+  const sourceRef = useRef<{ element: HTMLElement; opacity: string; transition: string } | null>(null);
 
   const restoreSource = () => {
     const source = sourceRef.current;
@@ -57,10 +76,10 @@ export const DragAnimationProvider = ({ children }) => {
   };
 
   // 配置拖拽管理器的动画回调
-  const configureDragAnimations = useCallback((originalCallbacks = {}) => {
+  const configureDragAnimations = useCallback((originalCallbacks: AnimatedDragCallbacks = {}) => {
     return {
       ...originalCallbacks,
-      onDragStart: (dragData) => {
+      onDragStart: (dragData: DragStartData) => {
         clearTimeout(settleTimerRef.current);
         restoreSource();
 
@@ -153,7 +172,11 @@ export const DragAnimationProvider = ({ children }) => {
   }, []);
 
   // 增强的拖拽处理器创建函数
-  const createAnimatedDragHandler = useCallback((itemType, createWindowCallback, customCallbacks = {}) => {
+  const createAnimatedDragHandler = useCallback((
+    itemType: string,
+    createWindowCallback: (item: any, position: DragPoint) => unknown,
+    customCallbacks: AnimatedDragCallbacks = {}
+  ) => {
     const enhancedCallbacks = configureDragAnimations({
       onDragStart: (dragData) => {
         logger.log(`开始拖拽${itemType}:`, dragData.item);
@@ -190,7 +213,7 @@ export const DragAnimationProvider = ({ children }) => {
     });
 
     return {
-      handleDragStart: (event, item) => {
+      handleDragStart: (event: DragStartEvent, item: any) => {
         dragManager.configure(enhancedCallbacks);
         dragManager.startDrag(event, item, itemType);
       },

@@ -45,6 +45,19 @@ import { isTodoCompleted, isTodoOverdue, isFutureRecurringTodo, quadrantRowWeigh
 import { toggleSubtask } from '../../utils/toggleSubtask';
 import { useStore } from '../../store/useStore';
 import { deleteTodosWithUndo } from '../../utils/undoableDelete';
+import type { Todo } from '../../types/models'
+
+interface QuadrantCardProps {
+  quadrant: any
+  dark?: boolean
+  theme: any
+  dragOver?: any
+  onDragOver?: (...args: any[]) => void
+  onDragLeave?: (...args: any[]) => void
+  onDrop?: (...args: any[]) => void
+  onCreateInQuadrant?: (...args: any[]) => void
+  [extra: string]: any
+}
 
 const QuadrantCard = ({
   quadrant,
@@ -56,7 +69,7 @@ const QuadrantCard = ({
   onDrop,
   onCreateInQuadrant,
   renderTodoItem,
-}) => {
+}: QuadrantCardProps) => {
   const scrollFade = useScrollFade();
 
   return (
@@ -236,15 +249,27 @@ const QuadrantCard = ({
   );
 };
 
-const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedChange, onRefresh, onTodoSelect, onCreateTodo, refreshTrigger = 0 }) => {
+interface TodoViewProps {
+  viewMode?: string
+  showCompleted?: boolean
+  onViewModeChange?: (mode: any) => void
+  onShowCompletedChange?: (value: boolean) => void
+  onRefresh?: () => void
+  onTodoSelect?: (todo: any) => void
+  onCreateTodo?: (initialData?: any) => void
+  refreshTrigger?: number
+}
+
+const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedChange, onRefresh, onTodoSelect, onCreateTodo, refreshTrigger = 0 }: TodoViewProps) => {
   const { t } = useTranslation();
   const { showError, showSuccess } = useError();
   const theme = useTheme();
   const todoNavigationRequest = useStore((state) => state.todoNavigationRequest);
   const consumeTodoNavigationRequest = useStore((state) => state.consumeTodoNavigationRequest);
   const effectiveViewMode = viewMode === 'list' ? 'focus' : viewMode;
-  const [todos, setTodos] = useState([]);
-  const [subtasksByParent, setSubtasksByParent] = useState({});
+  // 按象限分组的对象，个别路径下是数组
+  const [todos, setTodos] = useState<any>([]);
+  const [subtasksByParent, setSubtasksByParent] = useState<Record<string, Todo[]>>({});
   const [subtaskBusyIds, setSubtaskBusyIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [filterBy, setFilterBy] = useState('all'); // 'all', 'pending', 'completed', 'overdue', 'today'
@@ -286,13 +311,13 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
   }, [draggedTodo, handleDragEnd, onViewModeChange]);
 
   const loadTodos = useCallback(async (options = {}) => {
-    const { silent = true } = options;
+    const { silent = true } = options as { silent?: boolean };
     try {
       if (!silent) {
         setLoading(true);
       }
       const data = await fetchTodosByQuadrant(showCompleted);
-      const nextTodos = data || {
+      const nextTodos: Record<string, Todo[]> = data || {
         urgent_important: [],
         not_urgent_important: [],
         urgent_not_important: [],
@@ -307,7 +332,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
         const rows = parentSyncIds.length > 0
           ? await fetchSubtasksForParents(parentSyncIds)
           : [];
-        const grouped = {};
+        const grouped: Record<string, Todo[]> = {};
         (rows || []).forEach((subtask) => {
           if (!grouped[subtask.parent_todo_id]) grouped[subtask.parent_todo_id] = [];
           grouped[subtask.parent_todo_id].push(subtask);
@@ -456,7 +481,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
 
   const handleToggleSubtask = (parentSyncId, subtask) => toggleSubtask({
     parentSyncId, subtask, subtaskBusyIds, setSubtaskBusyIds, setSubtasksByParent, setCelebratingTodos, loadTodos,
-    getParentTodo: (syncId) => (Array.isArray(todos) ? todos : Object.values(todos || {}).flat())
+    getParentTodo: (syncId) => (Array.isArray(todos) ? todos : Object.values((todos || {}) as Record<string, Todo[]>).flat())
       .find((todo) => todo.sync_id === syncId),
     onUpdated: onRefresh,
     onParentError: (error) => {
@@ -477,7 +502,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       }
 
       if (prev && typeof prev === 'object') {
-        const next = {};
+        const next: Record<string, Todo[]> = {};
         Object.keys(prev).forEach((key) => {
           next[key] = prev[key].map((todo) => (todo.id === updatedTodo.id ? { ...todo, ...updatedTodo } : todo));
         });
@@ -509,7 +534,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
   // 删除待办事项
   const handleDeleteTodo = async (id) => {
     try {
-      const label = Object.values(todos || {}).flat().find((todo) => todo.id === id)?.content;
+      const label = Object.values((todos || {}) as Record<string, Todo[]>).flat().find((todo) => todo.id === id)?.content;
       await deleteTodosWithUndo([id], label);
       loadTodos();
       if (onRefresh) {
@@ -624,7 +649,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
     const flattenTodos = Array.isArray(todos)
       ? todos
       : todos && typeof todos === 'object'
-        ? Object.values(todos).flat()
+        ? Object.values(todos as Record<string, Todo[]>).flat()
         : [];
 
     return flattenTodos.filter((todo) => {
@@ -725,7 +750,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
   // 处理多选操作
   const handleMultiSelectComplete = async () => {
     try {
-      const allTodos = Array.isArray(todos) ? todos : Object.values(todos).flat();
+      const allTodos = Array.isArray(todos) ? todos : Object.values(todos as Record<string, Todo[]>).flat();
       for (const todoId of selectedTodos) {
         const todo = allTodos.find(t => t.id === todoId);
         if (todo && isFutureRecurringTodo(todo)) continue;
@@ -764,7 +789,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       return todos.length;
     }
     if (todos && typeof todos === 'object') {
-      return Object.values(todos).flat().length;
+      return Object.values(todos as Record<string, Todo[]>).flat().length;
     }
     return 0;
   };
@@ -775,7 +800,7 @@ const TodoView = ({ viewMode, showCompleted, onViewModeChange, onShowCompletedCh
       return todos.map(todo => todo.id);
     }
     if (todos && typeof todos === 'object') {
-      return Object.values(todos).flat().map(todo => todo.id);
+      return Object.values(todos as Record<string, Todo[]>).flat().map(todo => todo.id);
     }
     return [];
   };

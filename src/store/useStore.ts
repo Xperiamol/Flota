@@ -39,7 +39,7 @@ import { shouldSkipReload } from './notesFreshness.ts'
 
 const IS_MACOS =
     typeof navigator !== 'undefined' &&
-    String(navigator.userAgentData?.platform || Reflect.get(navigator, 'platform') || '')
+    String((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || Reflect.get(navigator, 'platform') || '')
         .toLowerCase()
         .includes('mac')
 
@@ -162,7 +162,7 @@ export interface AppState {
   settingsTarget: any
   appVersion: string
   appDistribution: string
-  appUpdateInfo: { checking: boolean; checked: boolean; latestVersion: string; downloadUrl: string; hasUpdate: boolean; error: string; }
+  appUpdateInfo: { checking: boolean; checked: boolean; latestVersion: string; downloadUrl: string; hasUpdate: boolean; managedByStore?: boolean; error: string; }
   filtersDefaultVisible: boolean
   todoNavigationRequest: any
   noteSearchRequest: any
@@ -812,7 +812,7 @@ const useStore = create<AppState>()(
                         // 只传改过的笔记，画布只带摘要，见 noteLoader
                         const notes = await loadNoteList(() => get().notes, queryOptions)
                         if (version !== noteSearchVersion) return
-                        const patch = {}
+                        const patch: Partial<AppState> = {}
                         if (notes !== get().notes) patch.notes = notes
                         if (get().relatedNoteIds.length) patch.relatedNoteIds = []
                         patch.notesLoadedRevision = hasOptions ? null : currentRevision

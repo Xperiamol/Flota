@@ -23,6 +23,21 @@ import { isImeComposing } from '../../utils/imeUtils'
  * 现代化布局：带边框字段内 chip 自动换行 + 输入框内联生长，下方常驻可点击建议云。
  * 支持自动完成、标签建议、验证、键盘操作、插件扩展。
  */
+interface TagInputProps {
+  value?: string
+  onChange?: (value: string) => void
+  placeholder?: string
+  disabled?: boolean
+  maxTags?: number
+  showSuggestions?: boolean
+  getSuggestions?: (query: string) => unknown
+  noteContent?: string
+  noteId?: string | number | null
+  contextType?: string
+  compact?: boolean
+  sx?: object
+}
+
 const TagInput = ({
   value = '',
   onChange,
@@ -36,16 +51,16 @@ const TagInput = ({
   contextType = 'note',
   compact = false,
   sx = {}
-}) => {
+}: TagInputProps) => {
   const [inputValue, setInputValue] = useState('');
-  const [tags, setTags] = useState([]);
-  const [suggestions, setSuggestions] = useState([]);
+  const [tags, setTags] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [focused, setFocused] = useState(false);
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(-1);
   const [executingExtension, setExecutingExtension] = useState(null);
 
-  const inputRef = useRef(null);
-  const suggestionTimeoutRef = useRef(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const suggestionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { extensions, executeExtension } = usePluginExtensions('tag-input', {
     currentTags: tags,
@@ -58,10 +73,10 @@ const TagInput = ({
     setTags(parseTags(value));
   }, [value]);
 
-  const fetchSuggestions = async (query) => {
+  const fetchSuggestions = async (query: string) => {
     if (!showSuggestions) return;
     try {
-      let next = [];
+      let next: any = [];
       if (getSuggestions) {
         next = await getSuggestions(query);
       } else if (window.electronAPI?.tags) {
@@ -80,12 +95,12 @@ const TagInput = ({
     }
   };
 
-  const debouncedFetchSuggestions = (query) => {
+  const debouncedFetchSuggestions = (query: string) => {
     if (suggestionTimeoutRef.current) clearTimeout(suggestionTimeoutRef.current);
     suggestionTimeoutRef.current = setTimeout(() => fetchSuggestions(query), 250);
   };
 
-  const addTags = (newTags) => {
+  const addTags = (newTags: string[]) => {
     const validation = validateTags(newTags);
     const unique = [...new Set([...tags, ...validation.validTags])];
     if (unique.length > maxTags) return;
@@ -93,7 +108,7 @@ const TagInput = ({
     onChange?.(formatTags(unique));
   };
 
-  const removeTag = (tagToRemove) => {
+  const removeTag = (tagToRemove: string) => {
     const next = tags.filter((tag) => tag !== tagToRemove);
     setTags(next);
     onChange?.(formatTags(next));

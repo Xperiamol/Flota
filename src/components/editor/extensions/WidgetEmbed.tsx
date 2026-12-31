@@ -2,6 +2,7 @@ import { tr } from '../../../utils/tr.ts'
 import { useEffect, useState } from 'react'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react'
+import type { NodeViewProps } from '@tiptap/react'
 import { Box, IconButton, Tooltip, Typography } from '@mui/material'
 import { DeleteOutline, MoreHoriz, OpenInFull, OpenInNew, SwapHoriz } from '../../common/AppIcons'
 import AppContextMenu from '../../common/AppContextMenu'
@@ -27,7 +28,7 @@ function useInstanceInfo(instanceId) {
   return info
 }
 
-function WidgetEmbedView({ node, editor, getPos, selected, updateAttributes }) {
+function WidgetEmbedView({ node, editor, getPos, selected, updateAttributes }: NodeViewProps) {
   const instanceId = node.attrs.reference
   const info = useInstanceInfo(instanceId)
   const [menu, setMenu] = useState(null)

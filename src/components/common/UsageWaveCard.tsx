@@ -7,8 +7,33 @@ import {
   Typography,
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
+import type { ReactNode } from 'react';
 import WaveOrb from './WaveOrb';
 import { Refresh as RefreshIcon } from './AppIcons';
+
+interface UsageSegment {
+  label: ReactNode
+  value: ReactNode
+  color?: string
+  [key: string]: any
+}
+
+interface UsageWaveCardProps {
+  title?: ReactNode
+  subtitle?: ReactNode
+  valueLabel?: ReactNode
+  metaLabel?: ReactNode
+  percent?: number | null
+  percentLabel?: string | null
+  segments?: UsageSegment[]
+  hint?: ReactNode
+  loading?: boolean
+  error?: ReactNode
+  onRefresh?: () => void
+  refreshLabel?: ReactNode
+  compact?: boolean
+  accentColor?: string
+}
 
 const UsageWaveCard = ({
   title,
@@ -25,7 +50,7 @@ const UsageWaveCard = ({
   refreshLabel = tr('刷新'),
   compact = false,
   accentColor,
-}) => {
+}: UsageWaveCardProps) => {
   const theme = useTheme();
   const circleSize = compact ? 124 : 220;
   const sectionGap = compact ? 1.25 : 3;

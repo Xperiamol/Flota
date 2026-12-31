@@ -31,7 +31,7 @@ useStore.subscribe((state, previous) => {
 })
 
 function readHandled() {
-  try { return new Set(JSON.parse(localStorage.getItem(HANDLED_KEY) || '[]')) } catch { return new Set() }
+  try { return new Set<string>(JSON.parse(localStorage.getItem(HANDLED_KEY) || '[]')) } catch { return new Set<string>() }
 }
 
 function readAI() {
@@ -41,7 +41,7 @@ function readAI() {
 // AI 那句可能提到的笔记被删除或上锁后，整句作废
 const notesStillVisible = (ids, notes) => (ids || EMPTY).every(id => isGreetingVisible(notes.find(note => note.id === id)))
 
-export default function useGreeting({ enabled = true } = {}) {
+export default function useGreeting({ enabled = true }: { enabled?: boolean } = {}) {
   const notes = useStore(state => state.searchQuery.trim() || state.notes === lastSearchResults ? lastNotes : state.notes)
   const searching = useStore(state => Boolean(state.searchQuery.trim()) || state.notes === lastSearchResults)
   const name = useStore(state => state.userName)

@@ -104,6 +104,7 @@ import { ANIMATIONS, createAnimationString, createTransitionString, GREEN_SWEEP_
 import { useStore } from '../../store/useStore';
 import { deleteTodosWithUndo } from '../../utils/undoableDelete';
 import { isTodoCompleted, isTodoOverdue, isFutureRecurringTodo, shortDueLabel } from '../../utils/todoDisplayUtils';
+import type { Todo } from '../../types/models';
 import { toggleSubtask } from '../../utils/toggleSubtask';
 import logger from '../../utils/logger';
 
@@ -141,7 +142,24 @@ const playChristmasBell = () => {
   setTimeout(() => { void ctx.close(); }, 1800);
 };
 
-const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSelectRefChange, refreshTrigger, sortBy, onSortByChange, externalTodos, isExternalData = false, onTodoUpdated, dragSourceDate = null }) => {
+interface TodoListProps {
+  onTodoSelect?: (todo: any) => void
+  showCompleted?: boolean
+  onMultiSelectChange?: (value: any) => void
+  onMultiSelectRefChange?: (ref: any) => void
+  refreshTrigger?: any
+  sortBy?: string
+  onSortByChange?: (sortBy: any) => void
+  externalTodos?: Todo[]
+  isExternalData?: boolean
+  onTodoUpdated?: (todo?: any) => void
+  dragSourceDate?: any
+  viewMode?: string
+  onViewModeChange?: (mode: any) => void
+  onShowCompletedChange?: (value: any) => void
+}
+
+const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSelectRefChange, refreshTrigger, sortBy, onSortByChange, externalTodos, isExternalData = false, onTodoUpdated, dragSourceDate = null }: TodoListProps) => {
   const { showError, showSuccess } = useError();
   const christmasMode = useStore((state) => state.christmasMode);
   const setCurrentView = useStore((state) => state.setCurrentView);
@@ -385,9 +403,9 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
             if (!a.due_date && !b.due_date) return 0;
             if (!a.due_date) return 1;
             if (!b.due_date) return -1;
-            return new Date(a.due_date) - new Date(b.due_date);
+            return (new Date(a.due_date) as any) - (new Date(b.due_date) as any);
           case 'createdAt':
-            return new Date(b.created_at) - new Date(a.created_at);
+            return (new Date(b.created_at) as any) - (new Date(a.created_at) as any);
           default:
             return 0;
         }
@@ -817,14 +835,14 @@ const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSel
           // 只在非多选模式下且有待办事项时启用拖拽
           if (!multiSelect.isMultiSelectMode && todos.length > 0 && e.button === 0 && !e.metaKey && !e.ctrlKey) {
             // 检查是否点击在列表项上，而不是在具体的按钮或输入框上
-            const target = e.target;
+            const target = e.target as HTMLElement;
             const isClickOnListArea = target.closest('.MuiList-root') &&
               !target.closest('.MuiIconButton-root') &&
               !target.closest('.MuiCheckbox-root') &&
               !target.closest('.MuiTextField-root');
 
             if (isClickOnListArea) {
-              const row = target.closest('[data-todo-id]')
+              const row = target.closest<HTMLElement>('[data-todo-id]')
               const todo = row && todos.find((item) => String(item.id) === row.dataset.todoId)
               if (todo) dragHandler.handleDragStart(e, todo)
             }

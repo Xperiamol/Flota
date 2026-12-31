@@ -8,7 +8,7 @@ import { useEffect } from 'react'
  * @param {object} [options]
  * @param {string} [options.selector='.tableWrapper'] 滚动容器选择器
  */
-export default function useFloatingTableScrollbar(rootRef, { selector = '.tableWrapper' } = {}) {
+export default function useFloatingTableScrollbar(rootRef: { current: HTMLElement | null } | null | undefined, { selector = '.tableWrapper' }: { selector?: string } = {}) {
   useEffect(() => {
     const root = rootRef?.current
     if (!root) return
@@ -27,10 +27,10 @@ export default function useFloatingTableScrollbar(rootRef, { selector = '.tableW
     document.body.appendChild(host)
 
     // target → { bar, inner, syncing }
-    const map = new WeakMap()
-    const liveTargets = new Set()
+    const map = new WeakMap<HTMLElement, { bar: HTMLDivElement; inner: HTMLDivElement; syncing: boolean; onBarScroll: () => void; onTargetScroll: () => void }>()
+    const liveTargets = new Set<HTMLElement>()
 
-    const makeBar = (target) => {
+    const makeBar = (target: HTMLElement) => {
       const bar = document.createElement('div')
       Object.assign(bar.style, {
         position: 'fixed',
@@ -67,7 +67,7 @@ export default function useFloatingTableScrollbar(rootRef, { selector = '.tableW
       return rec
     }
 
-    const removeBar = (target) => {
+    const removeBar = (target: HTMLElement) => {
       const rec = map.get(target)
       if (!rec) return
       target.removeEventListener('scroll', rec.onTargetScroll)
@@ -78,9 +78,9 @@ export default function useFloatingTableScrollbar(rootRef, { selector = '.tableW
     let rafId = null
     const update = () => {
       rafId = null
-      const targets = Array.from(root.querySelectorAll(selector))
+      const targets = Array.from(root.querySelectorAll<HTMLElement>(selector))
       const vh = window.innerHeight
-      const next = new Set()
+      const next = new Set<HTMLElement>()
 
       for (const target of targets) {
         const overflow = target.scrollWidth > target.clientWidth + 1

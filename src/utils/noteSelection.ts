@@ -1,4 +1,4 @@
-export function selectionAfterRemoval(notes, selectedId, removedIds, preferredId) {
+export function selectionAfterRemoval(notes: any[], selectedId: any, removedIds: any[], preferredId?: any) {
   const removed = new Set(removedIds.map(String))
   if (!removed.has(String(selectedId))) return selectedId
   if (preferredId === null || (preferredId !== undefined && notes.some(note => String(note.id) === String(preferredId) && !removed.has(String(note.id))))) return preferredId

@@ -36,11 +36,11 @@ export const STARTUP_VIEWS = [
   { value: 'last', label: tr('上次离开时的页面') },
 ]
 const RESTORABLE_VIEWS = new Set(STARTUP_VIEWS.map((view) => view.value).filter((value) => value !== 'last'))
-export const isRestorableView = (view) => RESTORABLE_VIEWS.has(view)
+export const isRestorableView = (view: string) => RESTORABLE_VIEWS.has(view)
 
 const WIDGET_PREFIX = 'widget:'
-export const widgetCardId = (instanceId) => `${WIDGET_PREFIX}${instanceId}`
-export const parseWidgetCardId = (cardId) => (String(cardId).startsWith(WIDGET_PREFIX) ? String(cardId).slice(WIDGET_PREFIX.length) : null)
+export const widgetCardId = (instanceId: string) => `${WIDGET_PREFIX}${instanceId}`
+export const parseWidgetCardId = (cardId: string) => (String(cardId).startsWith(WIDGET_PREFIX) ? String(cardId).slice(WIDGET_PREFIX.length) : null)
 
 // 首次使用：沿用个人中心已放的组件卡片，排在内置卡片前面
 const initialCards = () => {
@@ -110,7 +110,7 @@ export const useHomeStore = create<HomeState>()(
       version: 4,
       partialize: (state) => ({ cards: state.cards, wide: state.wide, startupView: state.startupView, lastView: state.lastView, aiBarHidden: state.aiBarHidden }),
       // v1 新增「最近笔记」：放在今日待办后面（用户之后可以移除）
-      migrate: (persisted, version) => {
+      migrate: (persisted: any, version) => {
         const cards = Array.isArray(persisted?.cards) ? [...persisted.cards] : initialCards()
         if (version < 1 && !cards.includes('recent-notes')) {
           const index = cards.indexOf('todo-today')
@@ -148,10 +148,10 @@ try {
   // 无法访问 localStorage 时使用内存中的默认布局
 }
 
-export const isInstanceOnHome = (state, instanceId) => state.cards.includes(widgetCardId(instanceId))
+export const isInstanceOnHome = (state: { cards: string[] }, instanceId: string) => state.cards.includes(widgetCardId(instanceId))
 
 /** 放到首页 / 从首页移除某个组件实例，返回操作后是否在首页 */
-export const toggleInstanceOnHome = (instanceId) => {
+export const toggleInstanceOnHome = (instanceId: string) => {
   const store = useHomeStore.getState()
   const cardId = widgetCardId(instanceId)
   if (store.cards.includes(cardId)) {

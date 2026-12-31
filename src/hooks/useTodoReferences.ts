@@ -42,10 +42,10 @@ export function retainTodoReferences() {
 }
 
 /** 按引用（sync_id 或 id）找待办 */
-export const findTodoByReference = (todos, reference) => todos.find((todo) => String(todo.sync_id || todo.id) === String(reference))
+export const findTodoByReference = (todos: any[], reference: string | number) => todos.find((todo) => String(todo.sync_id || todo.id) === String(reference))
 
 /** @param {{ enabled?: boolean }} [options] enabled=false 时不加载（比如内容里根本没有待办引用） */
-export default function useTodoReferences({ enabled = true } = {}) {
+export default function useTodoReferences({ enabled = true }: { enabled?: boolean } = {}) {
   const state = todoReferenceStore()
   useEffect(() => (enabled ? retainTodoReferences() : undefined), [enabled])
   return state

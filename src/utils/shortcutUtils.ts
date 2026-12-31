@@ -2,7 +2,21 @@ import { tr } from './tr.ts'
 // 快捷键工具函数和配置
 
 // 默认快捷键配置
-export const DEFAULT_SHORTCUTS = {
+export interface ShortcutConfig {
+  id: string
+  name: string
+  description?: string
+  category: string
+  defaultKey: string
+  currentKey: string
+  type: string
+  action?: string
+  readOnly?: boolean
+}
+export type ShortcutMap = Record<string, ShortcutConfig>
+export interface ShortcutConflict { id: string; name: string; category?: string }
+
+export const DEFAULT_SHORTCUTS: ShortcutMap = {
   // ── 全局快捷键 ──
   'global.newNote': {
     id: 'global.newNote', name: tr('新建笔记'), description: tr('创建一个新的笔记'),
@@ -113,8 +127,8 @@ export const SHORTCUT_CATEGORIES = {
   },
 };
 
-const browserPlatform = () => globalThis.navigator?.userAgentData?.platform || globalThis.navigator?.platform || '';
-export const isMacPlatform = (platform = browserPlatform()) => /mac/i.test(platform);
+const browserPlatform = () => (globalThis.navigator as Navigator & { userAgentData?: { platform?: string } })?.userAgentData?.platform || globalThis.navigator?.platform || '';
+export const isMacPlatform = (platform: string = browserPlatform()) => /mac/i.test(platform);
 
 const macModifierSymbols = {
   cmdorctrl: '⌘', cmd: '⌘', command: '⌘', meta: '⌘',
@@ -122,7 +136,7 @@ const macModifierSymbols = {
 };
 
 // 格式化快捷键显示
-export const formatShortcutDisplay = (shortcut, platform, { nativeEditing = false } = {}) => {
+export const formatShortcutDisplay = (shortcut: string, platform?: string, { nativeEditing = false }: { nativeEditing?: boolean } = {}) => {
   if (!shortcut) return '';
 
   if (isMacPlatform(platform)) {
@@ -142,7 +156,7 @@ export const formatShortcutDisplay = (shortcut, platform, { nativeEditing = fals
 };
 
 // 验证快捷键格式
-export const validateShortcut = (shortcut) => {
+export const validateShortcut = (shortcut: string): { valid: boolean; error?: string } => {
   if (!shortcut) return { valid: false, error: tr('快捷键不能为空') };
   
   const validKeys = ['Ctrl', 'Cmd', 'CmdOrCtrl', 'Alt', 'Shift', 'Meta'];
@@ -171,12 +185,12 @@ export const validateShortcut = (shortcut) => {
 
 // 标准化快捷键字符串：将 CmdOrCtrl 拆成 Cmd/Ctrl 两种等价形式，并对修饰键排序，
 // 让 'CmdOrCtrl+N' 与 'Ctrl+N' / 'Cmd+N' 视为冲突。
-const normalizeShortcutForCompare = (shortcut) => {
+const normalizeShortcutForCompare = (shortcut: string): string[] => {
   if (!shortcut || typeof shortcut !== 'string') return [];
   const parts = shortcut.split('+').map((p) => p.trim()).filter(Boolean);
   if (parts.length === 0) return [];
 
-  const sortMods = (segs) => {
+  const sortMods = (segs: string[]) => {
     const mods = [];
     let key = '';
     for (const s of segs) {
@@ -204,8 +218,8 @@ const normalizeShortcutForCompare = (shortcut) => {
 };
 
 // 检查快捷键冲突
-export const checkShortcutConflict = (newShortcut, currentShortcuts, excludeId = null) => {
-  const conflicts = [];
+export const checkShortcutConflict = (newShortcut: string, currentShortcuts: ShortcutMap, excludeId: string | null = null) => {
+  const conflicts: ShortcutConflict[] = [];
   const newKeys = new Set(normalizeShortcutForCompare(newShortcut));
   if (newKeys.size === 0) return conflicts;
 
@@ -227,8 +241,8 @@ export const checkShortcutConflict = (newShortcut, currentShortcuts, excludeId =
 };
 
 // 获取按分类分组的快捷键
-export const getShortcutsByCategory = (shortcuts) => {
-  const grouped = {};
+export const getShortcutsByCategory = (shortcuts: ShortcutMap) => {
+  const grouped: Record<string, ShortcutConfig[]> = {};
   
   for (const category of Object.keys(SHORTCUT_CATEGORIES)) {
     grouped[category] = [];
@@ -245,7 +259,7 @@ export const getShortcutsByCategory = (shortcuts) => {
 
 // 重置快捷键到默认值
 export const resetShortcutsToDefault = () => {
-  const reset = {};
+  const reset: ShortcutMap = {};
   for (const [id, config] of Object.entries(DEFAULT_SHORTCUTS)) {
     reset[id] = {
       ...config,

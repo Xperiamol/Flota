@@ -19,6 +19,21 @@ import { FlotaTagIcon as LabelIcon } from '../common/FlotaIcons';
 import BatchExportButton from '../notes/BatchExportButton';
 import { glassSx } from '../../styles/materials'
 
+interface MultiSelectToolbarProps {
+  visible?: boolean
+  inline?: boolean
+  selectedCount?: number
+  totalCount?: number
+  onSelectAll?: () => void
+  onSelectNone?: () => void
+  onDelete?: () => unknown
+  onSetTags?: () => unknown
+  onClose?: () => void
+  itemType?: string
+  exportNoteIds?: any[]
+  customActions?: Array<{ key?: string; label: React.ReactNode; onClick: () => unknown; icon?: React.ReactNode; [extra: string]: any }>
+}
+
 /**
  * 通用多选工具栏组件
  * 遵循SOLID原则，提供独立的多选操作界面
@@ -47,7 +62,7 @@ const MultiSelectToolbar = ({
   itemType = '项目',
   exportNoteIds,
   customActions = []
-}) => {
+}: MultiSelectToolbarProps) => {
   const isAllSelected = selectedCount === totalCount && totalCount > 0;
 
   const actionButtonSx = {

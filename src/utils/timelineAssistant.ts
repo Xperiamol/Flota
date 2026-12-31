@@ -6,6 +6,8 @@ import { parseNoteDate } from './noteDateUtils.ts'
 import TimeZoneUtils from './timeZoneUtils.ts'
 import { EVENING_HOUR, noteRefOf } from './proactiveAI.ts'
 
+export type AssistantStorage = Pick<Storage, 'getItem' | 'setItem'>
+
 export const PREFS_KEY = 'flota.timeline.assistant'
 export const REPLIES_KEY = 'flota.timeline.replies'
 export const DIGEST_KEY = 'flota.timeline.digest'
@@ -33,7 +35,7 @@ const FAMILY = { due: 'due', week: 'weekly', followup: 'followUps', reply: 'repl
 export const hintFamily = (item) => FAMILY[item.kind]
 
 
-function readObject(storage, key) {
+function readObject(storage: AssistantStorage, key: string): Record<string, any> {
   try {
     const value = JSON.parse(storage.getItem(key))
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
@@ -42,12 +44,12 @@ function readObject(storage, key) {
   }
 }
 
-function writeObject(storage, key, value) {
+function writeObject<T>(storage: AssistantStorage, key: string, value: T): T {
   try { storage.setItem(key, JSON.stringify(value)) } catch { /* Storage may be unavailable. */ }
   return value
 }
 
-export function readPrefs(storage) {
+export function readPrefs(storage: AssistantStorage): Record<string, any> & { replyAsked: boolean; useHistory: boolean } {
   const stored = readObject(storage, PREFS_KEY)
   const prefs = Object.fromEntries(Object.entries(DEFAULT_PREFS).map(([key, fallback]) => {
     const value = stored[key]
@@ -112,7 +114,7 @@ export function setHintPace(storage, family, pace) {
 }
 
 /** 撤销只还原用户刚改的档位，期间新露出的卡片记录要留着 */
-export function undoHintPace(storage, family, previousPrefs, previousState = {}) {
+export function undoHintPace(storage, family, previousPrefs: Record<string, any>, previousState: Record<string, any> = {}) {
   const state = readHintState(storage)
   const { manual, autoLess, hiddenDay } = previousState
   writeHintState(storage, { ...state, [family]: { ...state[family], manual, autoLess, hiddenDay } })
@@ -123,7 +125,7 @@ export function readReplies(storage) {
   return readObject(storage, REPLIES_KEY)
 }
 
-export function saveReply(storage, sourceKey, insight, at) {
+export function saveReply(storage: AssistantStorage, sourceKey: string, insight: Record<string, any> | null | undefined, at?: number) {
   const replies = readReplies(storage)
   delete replies[sourceKey]
   if (insight) replies[sourceKey] = { ...insight, at }
@@ -154,7 +156,7 @@ export function forgetLocked(storage, notes) {
   const locked = new Set(notes.filter((note) => isLockedContent(note.content)).map(noteRefOf))
   if (!locked.size) return false
   let changed = false
-  for (const [key, entries] of [[REPLIES_KEY, readReplies(storage)], [REVIEWS_KEY, readReviews(storage)]]) {
+  for (const [key, entries] of [[REPLIES_KEY, readReplies(storage)], [REVIEWS_KEY, readReviews(storage)]] as Array<[string, Record<string, any>]>) {
     const kept = Object.entries(entries).filter(([id, entry]) => !locked.has(id.replace(/^note:/, '')) && !(entry?.seen || []).some((ref) => locked.has(ref)))
     if (kept.length === Object.keys(entries).length) continue
     writeObject(storage, key, Object.fromEntries(kept))
@@ -257,15 +259,28 @@ const assistantItem = (kind, key, time, fields = {}) => ({
 
 const insightFields = ({ text, kind, refs, todos }) => ({ text, insight: kind || null, refs: refs || [], suggestions: todos || [] })
 
-export function buildAssistantItems({ items, notes, todos, handled, replies, reviews = {}, prefs, now, digestTime, weekTime, aiReady, hintState = {} }) {
+export function buildAssistantItems({ items, notes, todos, handled, replies, reviews = {}, prefs, now, digestTime, weekTime, aiReady, hintState = {} }: {
+  items: any[]
+  notes: any[]
+  todos: any[]
+  handled: Set<any>
+  replies: Record<string, any>
+  reviews?: Record<string, any>
+  prefs: Record<string, any>
+  now: number | Date
+  digestTime?: number
+  weekTime?: number
+  aiReady?: boolean
+  hintState?: Record<string, any>
+}) {
   const date = new Date(now)
   const result = []
   const today = toDateKey(date)
   const pace = (family) => effectivePace(prefs, hintState, family)
   const visible = (family) => pace(family) !== 'off' && hintState[family]?.hiddenDay !== today
-  const sources = new Map(items.map((item) => [sourceKeyOf(item), item]))
+  const sources = new Map<string | null, any>(items.map((item) => [sourceKeyOf(item), item]))
   if (visible('followUps')) {
-    const bySource = new Map()
+    const bySource = new Map<string, any>()
     for (const entry of extractFollowUps(notes, { todos, handled, now: date })) {
       if (pace('followUps') === 'less' && !entry.dueDate) continue
       const sourceKey = `note:${entry.noteRef}`
@@ -293,7 +308,7 @@ export function buildAssistantItems({ items, notes, todos, handled, replies, rev
       const due = TimeZoneUtils.toDate(todo.due_date)
       const day = toDateKey(due)
       return day >= earliest && day <= today ? [{ todo, due }] : []
-    }).sort((a, b) => a.due - b.due).map(({ todo }) => todo)
+    }).sort((a, b) => (a.due as any) - (b.due as any)).map(({ todo }) => todo)
     const urgent = entries.some((todo) => toDateKey(TimeZoneUtils.toDate(todo.due_date)) < today
       || !TimeZoneUtils.isDateOnly(todo.due_date) || todo.is_urgent)
     if (entries.length && !handled.has(`due:${today}`) && canShowDigest(pace('due'), today, hintState.due?.lastDay, urgent)) {

@@ -5,11 +5,17 @@ import { DragIndicator, Tune } from '../common/AppIcons'
 
 const percent = (value) => `${Math.round(value * 100)}%`
 
+interface DesktopAppearanceFieldsProps {
+  appearance: any
+  onPreview: (...args: any[]) => void
+  dense?: boolean
+}
+
 /**
  * 桌面卡片外观：背景不透明度、大小、背后模糊、点击穿透（仅无模糊时）。所有桌面卡片共用。
  * 拖动时先通过 onPreview 预览，松手才保存（保存后主进程推给每张卡片）。
  */
-export function DesktopAppearanceFields({ appearance, onPreview, dense = false }) {
+export function DesktopAppearanceFields({ appearance, onPreview, dense = false }: DesktopAppearanceFieldsProps) {
   const [local, setLocal] = useState(appearance)
   useEffect(() => setLocal(appearance), [appearance])
   const save = (changes) => window.electronAPI?.widgets?.setDesktopAppearance?.(changes)
@@ -62,8 +68,15 @@ export function DesktopAppearanceFields({ appearance, onPreview, dense = false }
   )
 }
 
+interface DesktopAppearanceButtonProps {
+  appearance: any
+  onPreview: (...args: any[]) => void
+  iconSize?: number
+  sx?: any
+}
+
 /** 桌面卡片悬停按钮里的「外观」：点开一个小面板直接调 */
-export default function DesktopAppearanceButton({ appearance, onPreview, iconSize = 14, sx }) {
+export default function DesktopAppearanceButton({ appearance, onPreview, iconSize = 14, sx }: DesktopAppearanceButtonProps) {
   const [anchor, setAnchor] = useState(null)
   return (
     <>
@@ -92,12 +105,17 @@ export default function DesktopAppearanceButton({ appearance, onPreview, iconSiz
   )
 }
 
+interface DesktopDragHandleProps {
+  iconSize?: number
+  sx?: any
+}
+
 /**
  * 拖动把手：按住移动桌面卡片。系统的拖动区域（app-region: drag）不能换鼠标样式，
  * 这里自己跟踪指针、让主进程挪窗口，所以能显示「小手」，点击穿透时也能拖。
  * 位置由主进程在窗口移动后记住。
  */
-export function DesktopDragHandle({ iconSize = 14, sx }) {
+export function DesktopDragHandle({ iconSize = 14, sx }: DesktopDragHandleProps) {
   const drag = useRef(null)
   const [dragging, setDragging] = useState(false)
 

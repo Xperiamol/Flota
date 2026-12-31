@@ -47,6 +47,20 @@ const useStickyActiveTool = (activeTool, clearImmediately = false) => {
   return clearImmediately ? null : shown
 }
 
+interface AIChatSessionOptions {
+  conversationId: string | null
+  noteId?: string | number | null
+  scene: string
+  requestPrefix: string
+  getLocation?: () => any
+  defaultTitle?: string
+  actionDeps?: any
+  onTodoUpdated?: (...args: any[]) => void
+  onConversationSwitched?: (conversationId: any) => void
+  onSendAccepted?: () => void
+  onSendSettled?: () => void
+}
+
 /**
  * @param {object} options
  * @param {string|null} options.conversationId   当前显示的会话
@@ -73,15 +87,15 @@ export default function useAIChatSession({
   onConversationSwitched,
   onSendAccepted,
   onSendSettled,
-}) {
+}: AIChatSessionOptions) {
   const { modelReady, visionEnabled, configureButtonRef, canSendWithModel } = useAIModelConfiguration()
   const conversation = useStore((state) => state.aiConversations.find((item) => item.id === conversationId) || null)
   const streams = useStore((state) => state.aiStreams)
   const savedMessages = conversation?.messages || EMPTY_MESSAGES
   const stream = conversationId ? streams[conversationId] : null
   // 组装上下文期间主进程还不知道这一轮：本地先标记为生成中，界面立即显示「思考中」
-  const [preparing, setPreparing] = useState(() => new Set())
-  const preparingCancelledRef = useRef(new Set())
+  const [preparing, setPreparing] = useState(() => new Set<string>())
+  const preparingCancelledRef = useRef(new Set<string>())
   const loading = Boolean(stream) || preparing.has(conversationId)
   // 同一段时间里主进程也还没存下这句话：先把它显示出来，存好的消息一到（条数变了）就让位
   const [outgoing, setOutgoing] = useState(null)
@@ -96,7 +110,13 @@ export default function useAIChatSession({
   messagesRef.current = messages
   const conversationIdRef = useRef(conversationId)
   conversationIdRef.current = conversationId
-  const callbacksRef = useRef({})
+  const callbacksRef = useRef<{
+    onConversationSwitched?: (conversationId: any) => void
+    onSendAccepted?: () => void
+    onSendSettled?: () => void
+    getLocation?: () => any
+    actionDeps?: any
+  }>({})
   callbacksRef.current = { onConversationSwitched, onSendAccepted, onSendSettled, getLocation, actionDeps }
 
   const noteScope = useMemo(() => (
@@ -203,7 +223,7 @@ export default function useAIChatSession({
    * @param {string|Array} [params.content] 消息内容；带图片 / 附件时传多模态 content，默认等于 text
    * @returns {Promise<boolean>} 消息是否被接受
    */
-  const send = useCallback(async ({ text = '', content } = {}) => {
+  const send = useCallback(async ({ text = '', content }: { text?: string; content?: any } = {}) => {
     const trimmed = String(text || '').trim()
     const messageContent = content ?? trimmed
     const hasContent = Array.isArray(messageContent) ? messageContent.length > 0 : Boolean(String(messageContent).trim())

@@ -50,14 +50,26 @@ const buildPreview = (content, section) => {
   return String(raw).slice(0, 1200)
 }
 
+interface HoverState {
+  open: boolean
+  anchor?: { left: number; right: number; top: number; bottom: number; centerX: number }
+  title?: string
+  section?: string
+  preview?: string
+  noteId?: number
+  notFound?: boolean
+  isWhiteboard?: boolean
+  whiteboardPreviewUrl?: string
+}
+
 const WikiLinkHoverPreview = () => {
   const notes = useStore((s) => s.notes)
   const setSelectedNoteId = useStore((s) => s.setSelectedNoteId)
-  const [state, setState] = useState({ open: false })
+  const [state, setState] = useState<HoverState>({ open: false })
   const [whiteboardPreviewFailed, setWhiteboardPreviewFailed] = useState(false)
-  const openTimerRef = useRef(0)
-  const closeTimerRef = useRef(0)
-  const lastTriggerRef = useRef(null)
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | 0>(0)
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | 0>(0)
+  const lastTriggerRef = useRef<Element | null>(null)
 
   // notes 用 ref，避免 hover handler 因 notes 引用变化反复重挂
   const notesRef = useRef(notes)
@@ -67,7 +79,7 @@ const WikiLinkHoverPreview = () => {
   const cancelClose = () => { if (closeTimerRef.current) { clearTimeout(closeTimerRef.current); closeTimerRef.current = 0 } }
 
   useEffect(() => {
-    const onOver = (e) => {
+    const onOver = (e: any) => {
       const el = e.target?.closest?.('a[data-wiki-target]')
       if (!el) return
       // 与右键菜单 / [[ 自动补全互斥：这两类浮窗已存在时不再弹 hover 预览
@@ -119,7 +131,7 @@ const WikiLinkHoverPreview = () => {
       }, HOVER_OPEN_DELAY)
     }
 
-    const onOut = (e) => {
+    const onOut = (e: any) => {
       const el = e.target?.closest?.('a[data-wiki-target]')
       if (!el) return
       // 鼠标进入预览卡时不要关

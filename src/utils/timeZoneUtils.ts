@@ -143,7 +143,7 @@ class TimeZoneUtils {
    * @param {Object} options - 格式化选项
    * @returns {string} 格式化后的时间字符串
    */
-  static formatForDisplay(utcISOString, options = {}) {
+  static formatForDisplay(utcISOString: string | null | undefined, options: { shortFormat?: boolean; showTime?: boolean } = {}) {
     if (!utcISOString) return '';
     
     try {

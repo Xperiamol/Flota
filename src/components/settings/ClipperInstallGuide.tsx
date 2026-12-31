@@ -4,6 +4,7 @@ import { Box, Button, ButtonBase, Chip, Collapse, Typography } from '@mui/materi
 import { CheckCircle, ContentCopy, ExpandMore, FolderOpenRounded, OpenInNew } from '../common/AppIcons';
 import { notifyError, notifySuccess } from '../../utils/notify';
 import { sectionDescriptionSx, sectionTitleSx } from '../../styles/commonStyles';
+import type { ReactNode } from 'react'
 
 const OPEN_KEY = 'flota.clipper.installGuideOpen';
 const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
@@ -15,7 +16,14 @@ const fileManager = isMac ? tr('访达') : tr('文件夹');
  */
 const STORE_URLS = {};
 
-function Step({ index, done, title, children }) {
+interface StepProps {
+  index: number
+  done?: boolean
+  title: ReactNode
+  children?: ReactNode
+}
+
+function Step({ index, done, title, children }: StepProps) {
   return (
     <Box sx={{ display: 'flex', gap: 1.5, py: 1.25 }}>
       <Box sx={(theme) => ({
@@ -39,11 +47,16 @@ const Hint = ({ children }) => (
   <Typography variant="caption" component="div" color="text.secondary" sx={{ lineHeight: 1.6 }}>{children}</Typography>
 );
 
+interface ClipperInstallGuideProps {
+  status?: any
+  onPairClick?: () => void
+}
+
 /**
  * 设置 → 网页剪藏 → 安装浏览器扩展：可以收起的分步指引。
  * 还没配对时默认展开；配对成功后显示「已连接」并默认收起，需要时可以再展开（在别的浏览器里也装一个）。
  */
-export default function ClipperInstallGuide({ status, onPairClick }) {
+export default function ClipperInstallGuide({ status, onPairClick }: ClipperInstallGuideProps) {
   const paired = (status.clients || []).length > 0;
   const [open, setOpen] = useState(() => {
     const saved = localStorage.getItem(OPEN_KEY);
@@ -77,7 +90,7 @@ export default function ClipperInstallGuide({ status, onPairClick }) {
     if (!result?.success) notifyError(result?.error || tr('打开文件夹失败'));
   };
 
-  const stores = Object.entries(STORE_URLS).filter(([, url]) => url);
+  const stores = Object.entries(STORE_URLS as Record<string, string>).filter(([, url]) => url);
   const pageUrl = opened?.url || browsers?.[0]?.url || 'chrome://extensions';
 
   return (

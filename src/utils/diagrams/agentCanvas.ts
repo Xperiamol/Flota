@@ -9,7 +9,7 @@ import { createSvgAsset } from './svgAsset'
 import { applyScenePatch } from './editScene'
 import { computeOffset } from './shared'
 
-const parseMaybeJson = (value, field) => {
+const parseMaybeJson = (value: unknown, field: string) => {
   if (value == null || value === '') return null
   if (typeof value === 'object') return value
   try {
@@ -20,7 +20,7 @@ const parseMaybeJson = (value, field) => {
 }
 
 /** 从工具参数里取出画布内容；没有任何内容时返回 null（旧版只有 prompt 的确认卡） */
-export const readCanvasSpec = (args = {}) => {
+export const readCanvasSpec = (args: Record<string, any> = {}) => {
   const canvas = parseMaybeJson(args.canvas, 'canvas')
   const patch = parseMaybeJson(args.patch, 'patch')
   const mermaid = typeof args.mermaid === 'string' && args.mermaid.trim() ? args.mermaid.trim() : null
@@ -30,7 +30,7 @@ export const readCanvasSpec = (args = {}) => {
   return { canvas, mermaid, patch }
 }
 
-const collectSvgNodes = (node, list = []) => {
+const collectSvgNodes = (node: any, list: any[] = []) => {
   if (!node || typeof node !== 'object') return list
   if (node.type === 'svg') list.push(node)
   for (const child of Array.isArray(node.children) ? node.children : []) collectSvgNodes(child, list)
@@ -38,7 +38,7 @@ const collectSvgNodes = (node, list = []) => {
 }
 
 // svg 原语：智能体自己写完整 <svg> 源码放在 props.source；这里只做安全校验与转成图片元素
-const hydrateSvgNodes = (tree, allowSvg) => {
+const hydrateSvgNodes = (tree: any, allowSvg: boolean) => {
   const nodes = collectSvgNodes(tree)
   if (nodes.length && !allowSvg) throw new Error('用户已在设置中关闭 AI 绘制 SVG，不能使用 svg 节点；请改用 rect、ellipse、icon 等原生图元')
   nodes.forEach((node, index) => {
@@ -72,7 +72,7 @@ const hydrateSvgNodes = (tree, allowSvg) => {
  * @returns {Promise<{ elements, files, warnings, replacesAll }>}
  *   replacesAll：patch 返回的是整张画布的新元素；canvas / mermaid 返回的是新增元素
  */
-export const renderCanvasSpec = async (spec, { existingElements = [], append = false, allowSvg = true } = {}) => {
+export const renderCanvasSpec = async (spec: any, { existingElements = [], append = false, allowSvg = true }: { existingElements?: any[]; append?: boolean; allowSvg?: boolean } = {}) => {
   const active = existingElements.filter(element => element && !element.isDeleted)
   if (spec.patch) {
     if (!active.length) throw new Error('目标画布是空的，没有可局部修改的元素；请改用 canvas 或 mermaid 生成内容')
@@ -99,18 +99,18 @@ export const renderCanvasSpec = async (spec, { existingElements = [], append = f
 }
 
 /** 渲染结果的尺寸摘要，交给智能体判断版面 */
-export const summarizeRendered = (elements = []) => {
+export const summarizeRendered = (elements: any[] = []) => {
   const live = elements.filter(element => element && !element.isDeleted)
   if (!live.length) return { elements: 0 }
   const minX = Math.min(...live.map(e => e.x)), minY = Math.min(...live.map(e => e.y))
   const maxX = Math.max(...live.map(e => e.x + (e.width || 0))), maxY = Math.max(...live.map(e => e.y + (e.height || 0)))
-  const types = {}
+  const types: Record<string, number> = {}
   for (const element of live) types[element.type] = (types[element.type] || 0) + 1
   return { elements: live.length, width: Math.round(maxX - minX), height: Math.round(maxY - minY), types }
 }
 
 /** 渲染成 PNG（dataURL），开启图片理解时交给智能体自己看效果 */
-export const renderCanvasPreview = async (elements, files = {}, { dark = false, maxSize = 1400 } = {}) => {
+export const renderCanvasPreview = async (elements: any[], files: Record<string, any> = {}, { dark = false, maxSize = 1400 }: { dark?: boolean; maxSize?: number } = {}) => {
   const { exportToBlob } = await import('@excalidraw/excalidraw')
   const blob = await exportToBlob({
     elements,

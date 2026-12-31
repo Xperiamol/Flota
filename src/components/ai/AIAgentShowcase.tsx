@@ -116,7 +116,16 @@ function AgentDemo() {
 
 // ---------- 顶部主视觉 ----------
 
-export function AgentHero({ enabled, ready, providerName, model, onToggle, onConfigure }) {
+interface AgentHeroProps {
+  enabled: boolean
+  ready: boolean
+  providerName?: string
+  model?: string
+  onToggle: (...args: any[]) => void
+  onConfigure: () => void
+}
+
+export function AgentHero({ enabled, ready, providerName, model, onToggle, onConfigure }: AgentHeroProps) {
   const notesCount = useStore((state) => state.notes.filter((note) => !note.is_deleted).length)
   const conversationCount = useStore((state) => state.aiConversations.filter((conversation) => conversation.messages?.length).length)
   const [pendingTodos, setPendingTodos] = useState(null)
@@ -361,7 +370,13 @@ function CapabilityCard({ capability, ready, toggles, onToggle }) {
   )
 }
 
-export function CapabilityGrid({ ready, toggles, onToggle }) {
+interface CapabilityGridProps {
+  ready: boolean
+  toggles: any
+  onToggle: (...args: any[]) => void
+}
+
+export function CapabilityGrid({ ready, toggles, onToggle }: CapabilityGridProps) {
   const list = useMemo(() => CAPABILITIES, [])
   return (
     <Box sx={{ mb: 3 }}>

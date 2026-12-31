@@ -31,7 +31,7 @@ export const parseTodoInput = (content = '') => {
   return match?.[1]?.trim() || null
 }
 
-export const appendDraftText = (current, text) => {
+export const appendDraftText = (current: string, text: string) => {
   if (!text) return current
   const base = current || ''
   if (!base.trim()) return text.trimStart()

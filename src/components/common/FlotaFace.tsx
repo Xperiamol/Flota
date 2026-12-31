@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { Box } from '@mui/material'
 import { keyframes } from '@mui/system'
 
@@ -69,11 +70,11 @@ const HOPS = {
 }
 
 /** 戳一下的反应：每次不同；连着戳几下会转晕，再笑出来 */
-function usePoke(ref) {
+function usePoke(ref: RefObject<Element | null>) {
   const [mood, setMood] = useState(null)
-  const poke = useRef({ count: 0, streak: 0, last: 0, timer: 0 }).current
+  const poke = useRef({ count: 0, streak: 0, last: 0, timer: 0 as unknown as ReturnType<typeof setTimeout> }).current
   useEffect(() => () => clearTimeout(poke.timer), [poke])
-  const settle = (next, delay) => {
+  const settle = (next: () => void, delay: number) => {
     clearTimeout(poke.timer)
     poke.timer = setTimeout(next, delay)
   }
@@ -95,7 +96,14 @@ function usePoke(ref) {
 }
 
 /** Flota 的表情；换表情时线条直接变形过去。playful 时点它会有反应。 */
-export default function FlotaFace({ mood: usual = 'calm', size = 28, playful = false, sx }) {
+interface FlotaFaceProps {
+  mood?: keyof typeof MOODS
+  size?: number
+  playful?: boolean
+  sx?: object
+}
+
+export default function FlotaFace({ mood: usual = 'calm', size = 28, playful = false, sx }: FlotaFaceProps) {
   const ref = useRef(null)
   const [reaction, react] = usePoke(ref)
   const mood = reaction || usual

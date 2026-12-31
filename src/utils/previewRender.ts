@@ -3,10 +3,10 @@
 import { mathMarkup, renderMath } from '../markdown/plugins/math.ts'
 
 const BLOCK_KEY = Symbol('flotaPreviewBlock')
-const keyOf = (node) => (node.nodeType === 1 ? node.outerHTML : `${node.nodeType}:${node.nodeValue}`)
+const keyOf = (node: any) => (node.nodeType === 1 ? node.outerHTML : `${node.nodeType}:${node.nodeValue}`)
 
 /** 预览里把一个顶层节点换成别的（附件卡片、播放器）时调用，下次比对仍认得它 */
-export const transferPreviewBlock = (from, to) => {
+export const transferPreviewBlock = (from: any, to: any) => {
   if (from[BLOCK_KEY] !== undefined) to[BLOCK_KEY] = from[BLOCK_KEY]
 }
 
@@ -15,12 +15,13 @@ export const transferPreviewBlock = (from, to) => {
  * 没变的段落保留原节点：图片不重新加载、录音不中断、折叠与表格横向滚动位置不丢。
  * @returns {{ inserted: Node[], removed: number, kept: number }}
  */
-export function patchPreviewBlocks(container, html, beforeInsert) {
+export function patchPreviewBlocks(container: HTMLElement, html: string, beforeInsert?: (node: any) => void) {
   const template = container.ownerDocument.createElement('template')
   template.innerHTML = html
-  const next = Array.from((template.content || template).childNodes)
+  // 节点上挂着 BLOCK_KEY 这个扩展属性
+  const next: any[] = Array.from((template.content || template).childNodes)
   const nextKeys = next.map(keyOf)
-  const prev = Array.from(container.childNodes)
+  const prev: any[] = Array.from(container.childNodes)
 
   let start = 0
   while (start < prev.length && start < next.length && prev[start][BLOCK_KEY] === nextKeys[start]) start += 1

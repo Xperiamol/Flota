@@ -12,11 +12,17 @@ const summarize = (changes) => {
   return changes.length > 1 ? tr('{0} 等 {1} 条', head, changes.length) : head
 }
 
+interface MemoryUpdateNoticeProps {
+  updates?: any
+  onUndo?: (...args: any[]) => any
+  variant?: string
+}
+
 /**
  * 回复下方的「记忆已更新」提示：可展开看具体变更，可一键撤销。
  * variant: 'chip' 跟主对话页的来源标签一致；'pill' 跟浮窗里的「继续 / 重试」一致。
  */
-export default function MemoryUpdateNotice({ updates, onUndo, variant = 'chip' }) {
+export default function MemoryUpdateNotice({ updates, onUndo, variant = 'chip' }: MemoryUpdateNoticeProps) {
   const [expanded, setExpanded] = useState(false)
   const [undoing, setUndoing] = useState(false)
   const changes = updates?.changes || []

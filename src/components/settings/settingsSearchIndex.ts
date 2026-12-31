@@ -27,7 +27,7 @@ export const SETTINGS_SEARCH_ITEMS = SETTINGS_GROUPS.flatMap(group => group.item
   ...(TOPICS[category.id] || []).map(([label, keywords], index) => ({ id: `${category.id}-${index}`, tab: category.id, label, category: category.name, group: group.label, keywords })),
 ]))
 
-export const searchSettings = query => {
+export const searchSettings = (query: string) => {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return []
   return SETTINGS_SEARCH_ITEMS.map(item => {

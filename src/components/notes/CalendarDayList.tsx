@@ -7,8 +7,14 @@ const GAP = 4
 const MORE_HEIGHT = 18
 const MIN_ITEM_HEIGHT = 22
 
+interface CalendarDayListProps {
+  items: any[]
+  renderItem: (item: any, index?: number) => React.ReactNode
+  onMore?: (...args: any[]) => void
+}
+
 /** 月视图格子里的列表：只显示能完整放下的几条，其余折成「还有 N 项」 */
-export default function CalendarDayList({ items, renderItem, onMore }) {
+export default function CalendarDayList({ items, renderItem, onMore }: CalendarDayListProps) {
   const ref = useRef(null)
   const [size, setSize] = useState(null)
   const [count, setCount] = useState(0)

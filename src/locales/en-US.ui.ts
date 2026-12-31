@@ -2353,7 +2353,6 @@ export default {
   "设置 → 同步 → 扫码连接电脑": "Settings → Sync → Scan to connect",
   "，勾选要带过去的项：": ", and choose what to bring:",
   "正在检查…": "Checking…",
-  "去设置云同步": "Set up cloud sync",
   "至少选择一项": "Select at least one",
   "点击显示二维码": "Click to show QR code",
   "{0} 秒后自动隐藏": "Hides in {0} s",

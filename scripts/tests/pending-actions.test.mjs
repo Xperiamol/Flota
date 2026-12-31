@@ -1,13 +1,9 @@
 // 确认卡：状态迁移由主进程的会话服务负责（所有窗口同步），渲染层只读取和展示。
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 
-// 渲染层是 Vite ESM、仓库默认 CommonJS；用原文件测试纯逻辑，无需引入测试框架。
-const source = await readFile(new URL('../../src/utils/aiCore/pendingActions.ts', import.meta.url), 'utf8')
-const { getDisplayMessages, getLatestConfirmableActions, isExplicitPendingActionConfirmation, stripInternalActionAnnotations } =
-  await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
+import { getDisplayMessages, getLatestConfirmableActions, isExplicitPendingActionConfirmation, stripInternalActionAnnotations } from '../../src/utils/aiCore/pendingActions.ts'
 const require = createRequire(import.meta.url)
 const ConversationSessions = require('../../electron/services/aichat/sessions/ConversationSessions')
 const { supersedeStalePendingActions } = require('../../electron/services/aichat/sessions/messageModel')

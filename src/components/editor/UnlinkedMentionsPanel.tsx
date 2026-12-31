@@ -69,7 +69,12 @@ const convertUnlinkedToLinks = (content, targetTitle) => {
   return { newContent: restored, count }
 }
 
-const UnlinkedMentionsPanel = ({ noteTitle, currentNoteId }) => {
+interface UnlinkedMentionsPanelProps {
+  noteTitle?: string
+  currentNoteId?: number | string | null
+}
+
+const UnlinkedMentionsPanel = ({ noteTitle, currentNoteId }: UnlinkedMentionsPanelProps) => {
   const notes = useStore((s) => s.notes)
   const setSelectedNoteId = useStore((s) => s.setSelectedNoteId)
   const updateNote = useStore((s) => s.updateNote)

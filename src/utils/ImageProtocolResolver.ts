@@ -6,6 +6,9 @@ import { tr } from './tr.ts'
 import logger from './logger';
 
 class ImageProtocolResolver {
+  declare cache: Map<string, string>;
+  declare pendingRequests: Map<string, Promise<string>>;
+
   constructor() {
     this.cache = new Map(); // 图片缓存
     this.pendingRequests = new Map(); // 防止重复请求
@@ -16,7 +19,7 @@ class ImageProtocolResolver {
    * @param {string} src - 原始图片路径
    * @returns {Promise<string>} file:// URL 或其他 URL
    */
-  async resolve(src) {
+  async resolve(src: string): Promise<string | null> {
     if (!src) return null;
 
     // 1. 如果已经是 base64，直接返回
@@ -47,7 +50,7 @@ class ImageProtocolResolver {
    * 解析 app:// 协议
    * @param {string} appUrl - app://images/xxx.png
    */
-  async resolveAppProtocol(appUrl) {
+  async resolveAppProtocol(appUrl: string) {
     const [relativePath] = appUrl.replace('app://', '').split('?');
     
     return this.resolveLocalPath(relativePath);
@@ -56,7 +59,7 @@ class ImageProtocolResolver {
   /**
    * 校验并规范化应用管理的相对图片路径（排除笔记中形如 .../badge.png?project=<x> 的示例占位文本）
    */
-  normalizeManagedImagePath(rawPath) {
+  normalizeManagedImagePath(rawPath: unknown): string | null {
     if (typeof rawPath !== 'string') return null;
     const trimmed = rawPath.trim();
     if (!trimmed) return null;
@@ -78,7 +81,7 @@ class ImageProtocolResolver {
   /**
    * 解析本地路径
    */
-  async resolveLocalPath(relativePath) {
+  async resolveLocalPath(relativePath: string): Promise<string> {
     const normalizedPath = this.normalizeManagedImagePath(relativePath);
     if (!normalizedPath) {
       return this.getPlaceholderImage();
@@ -115,7 +118,7 @@ class ImageProtocolResolver {
    * 获取图片本地文件路径
    * 优先从本地加载，失败则尝试从云端下载
    */
-  async fetchImage(relativePath) {
+  async fetchImage(relativePath: string): Promise<string> {
     logger.log(`[ImageResolver] fetchImage 开始:`, relativePath)
     
     try {
@@ -165,7 +168,7 @@ class ImageProtocolResolver {
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }
 
-  isPlaceholderImage(src) {
+  isPlaceholderImage(src: unknown) {
     return typeof src === 'string' && src.startsWith('data:image/svg+xml');
   }
 
@@ -179,14 +182,14 @@ class ImageProtocolResolver {
   /**
    * 预加载图片
    */
-  async preload(srcList) {
+  async preload(srcList: string[]) {
     const promises = srcList.map(src => this.resolve(src));
     await Promise.allSettled(promises);
   }
 }
 
 // 单例模式
-let instance = null;
+let instance: ImageProtocolResolver | null = null;
 
 export function getImageResolver() {
   if (!instance) {

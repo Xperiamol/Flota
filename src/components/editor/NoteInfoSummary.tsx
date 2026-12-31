@@ -1,4 +1,6 @@
 import { tr } from '../../utils/tr.ts'
+import type { ReactNode } from 'react'
+import type { Note } from '../../types/models'
 import { useState } from 'react'
 import { Box, Button, ButtonBase, Tooltip, Typography } from '@mui/material'
 import { dateLocale } from '../../utils/dateLocale'
@@ -28,7 +30,7 @@ const clipSource = (note) => {
   }
 }
 
-function InfoRow({ label, children, action }) {
+function InfoRow({ label, children, action }: { label: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 32, px: 1.25 }}>
       <Typography sx={{ width: 36, flexShrink: 0, fontSize: 12.5, color: 'text.secondary' }}>{label}</Typography>
@@ -42,7 +44,17 @@ function InfoRow({ label, children, action }) {
  * 笔记详情顶部：类型 · 字数 · 阅读时长，创建时间（可修改，与日历拖动改的是同一个值）、
  * 修改时间、剪藏来源、标签。
  */
-export default function NoteInfoSummary({ note, noteType, wordCount, tags, lastSaved, onEditTags, onClose }) {
+interface NoteInfoSummaryProps {
+  note?: Note | null
+  noteType?: string
+  wordCount?: number
+  tags?: string[]
+  lastSaved?: string | number | Date | null
+  onEditTags?: (event?: any) => void
+  onClose?: () => void
+}
+
+export default function NoteInfoSummary({ note, noteType, wordCount, tags, lastSaved, onEditTags, onClose }: NoteInfoSummaryProps) {
   const [editing, setEditing] = useState(false)
   const created = parseNoteDate(note?.created_at)
   const updated = parseNoteDate(lastSaved || note?.updated_at)

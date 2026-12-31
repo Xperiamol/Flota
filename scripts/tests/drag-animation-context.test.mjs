@@ -4,10 +4,7 @@ import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-const source = await readFile(new URL('../../src/hooks/useDragAnimation.ts', import.meta.url), 'utf8')
-const { DragAnimationContext, useDragAnimation } = await import(
-  `data:text/javascript;base64,${Buffer.from(source.replace("'react'", JSON.stringify(import.meta.resolve('react')))).toString('base64')}`
-)
+import { DragAnimationContext, useDragAnimation } from '../../src/hooks/useDragAnimation.ts'
 const Consumer = ({ expected }) => {
   assert.equal(useDragAnimation(), expected)
   return null

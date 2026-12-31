@@ -19,7 +19,20 @@ import {
   ExpandMore as ExpandMoreIcon
 } from '../common/AppIcons';
 
-const RepeatSettings = ({ value = {}, onChange, compact = false }) => {
+interface RepeatValue {
+  repeat_type?: string
+  repeat_interval?: number | null
+  repeat_days?: string
+  [extra: string]: any
+}
+
+interface RepeatSettingsProps {
+  value?: RepeatValue
+  onChange: (value: RepeatValue) => void
+  compact?: boolean
+}
+
+const RepeatSettings = ({ value = {}, onChange, compact = false }: RepeatSettingsProps) => {
   const PropertyButton = compact ? InlinePropertyButton : Button;
   const [repeatType, setRepeatType] = useState(value.repeat_type || 'none');
   const [repeatInterval, setRepeatInterval] = useState(value.repeat_interval || 1);
@@ -194,7 +207,7 @@ const RepeatSettings = ({ value = {}, onChange, compact = false }) => {
                 { value: 'monthly', label: tr('每月') },
                 { value: 'yearly', label: tr('每年') }
               ].map(option => (
-                <Grid item xs={6} key={option.value}>
+                <Grid size={6} key={option.value}>
                   <Button
                     variant={repeatType === option.value ? 'contained' : 'outlined'}
                     size="small"

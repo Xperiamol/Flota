@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm'
 import { ContentCopy as CopyIcon, Check as CheckIcon } from '../common/AppIcons'
 import PanelIconButton from '../common/PanelIconButton'
 import rehypeCaret from '../../utils/aiCore/rehypeCaret.ts'
+import type { ReactNode } from 'react'
 
 const MONO_FONT = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
 
@@ -14,7 +15,12 @@ const REHYPE_NONE = []
 const REHYPE_CARET_ACTIVE = [[rehypeCaret, { fading: false }]]
 const REHYPE_CARET_FADING = [[rehypeCaret, { fading: true }]]
 
-function CodeBlock({ children, compact }) {
+interface CodeBlockProps {
+  children?: ReactNode
+  compact?: boolean
+}
+
+function CodeBlock({ children, compact }: CodeBlockProps) {
   const preRef = useRef(null)
   const [copied, setCopied] = useState(false)
   const timerRef = useRef(null)
@@ -250,7 +256,13 @@ const createComponents = (compact) => ({
 const MD_COMPONENTS_DEFAULT = createComponents(false)
 const MD_COMPONENTS_COMPACT = createComponents(true)
 
-const ReplyMarkdown = React.memo(function ReplyMarkdown({ content, compact = false, caret = 'hidden' }) {
+interface ReplyMarkdownProps {
+  content: string
+  compact?: boolean
+  caret?: 'hidden' | 'active' | 'fading' | (string & {})
+}
+
+const ReplyMarkdown = React.memo(function ReplyMarkdown({ content, compact = false, caret = 'hidden' }: ReplyMarkdownProps) {
   const rehypePlugins = caret === 'active'
     ? REHYPE_CARET_ACTIVE
     : caret === 'fading'

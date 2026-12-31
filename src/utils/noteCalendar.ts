@@ -23,7 +23,13 @@ export const formatClock = (date) => (date
   : '')
 
 /** 可见日期范围内每天改过的笔记（sync_id 列表） */
-export const useNoteActivity = create((set, get) => ({
+interface NoteActivityState {
+  byDay: Record<string, string[]>
+  rangeKey: string
+  load: (startDay: string, endDay: string, options?: { force?: boolean }) => Promise<void>
+}
+
+export const useNoteActivity = create<NoteActivityState>((set, get) => ({
   byDay: {},
   rangeKey: '',
   load: async (startDay, endDay, { force = false } = {}) => {
@@ -42,8 +48,8 @@ export const useNoteActivity = create((set, get) => ({
  * 把笔记分到每一天：{ [YYYY-MM-DD]: { created: note[], edited: note[] } }
  * created 按时刻排序；edited 排除当天写的那些
  */
-export const buildNoteDayIndex = (notes, activityByDay = {}) => {
-  const index = {}
+export const buildNoteDayIndex = (notes: any[], activityByDay: Record<string, Array<string | number>> = {}) => {
+  const index: Record<string, { created: any[]; edited: any[] }> = {}
   const bucket = (key) => {
     if (!index[key]) index[key] = { created: [], edited: [] }
     return index[key]

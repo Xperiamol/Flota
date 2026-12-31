@@ -6,7 +6,7 @@ import {
 } from '@mui/material'
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify'
 
-export const formatTime = (value) => {
+export const formatTime = (value: any) => {
   if (!value) return ''
   const date = new Date(typeof value === 'number' ? value : String(value).replace(' ', 'T'))
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(locale())
@@ -17,8 +17,14 @@ const formatCell = (value) => {
   return typeof value === 'object' ? JSON.stringify(value) : String(value)
 }
 
-export function DataDialog({ instance, open, onClose }) {
-  const [collections, setCollections] = useState([])
+interface DataDialogProps {
+  instance: any
+  open: boolean
+  onClose: () => void
+}
+
+export function DataDialog({ instance, open, onClose }: DataDialogProps) {
+  const [collections, setCollections] = useState<any[]>([])
   const [active, setActive] = useState(0)
   useEffect(() => {
     if (!open || !instance) return
@@ -29,7 +35,7 @@ export function DataDialog({ instance, open, onClose }) {
   }, [open, instance])
   if (!instance) return null
   const current = collections[active]
-  const columns = current ? [...new Set(current.records.flatMap((record) => Object.keys(record).filter((key) => !key.startsWith('_'))))] : []
+  const columns = current ? [...new Set<string>(current.records.flatMap((record) => Object.keys(record).filter((key) => !key.startsWith('_'))))] : []
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="lg">
       <DialogTitle>{tr('「{0}」的数据', instance.name)}</DialogTitle>
@@ -64,8 +70,14 @@ export function DataDialog({ instance, open, onClose }) {
   )
 }
 
-export function VersionsDialog({ widget, open, onClose }) {
-  const [versions, setVersions] = useState([])
+interface VersionsDialogProps {
+  widget: any
+  open: boolean
+  onClose: () => void
+}
+
+export function VersionsDialog({ widget, open, onClose }: VersionsDialogProps) {
+  const [versions, setVersions] = useState<any[]>([])
   const load = useCallback(() => {
     window.electronAPI.widgets.versions(widget.id).then((result) => setVersions(result?.success ? result.data : []))
   }, [widget.id])

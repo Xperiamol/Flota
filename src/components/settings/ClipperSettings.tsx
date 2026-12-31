@@ -162,7 +162,7 @@ export default function ClipperSettings() {
 export const clipUrlFromApp = async () => {
   const url = await promptInput({ title: tr('剪藏网页链接'), message: tr('粘贴网页链接，Flota 会抓取正文并保存为笔记（公众号等需要登录的页面建议用浏览器扩展）。'), placeholder: 'https://', confirmText: tr('剪藏') });
   if (!url) return null;
-  const result = await window.electronAPI.clipper.clipUrl(url.trim());
+  const result = await window.electronAPI.clipper.clipUrl((url as string).trim());
   if (!result?.success) {
     notifyError(result?.error || tr('剪藏失败'));
     return null;

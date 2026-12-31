@@ -4,6 +4,13 @@
  * 此插件用于自定义高亮样式和行为
  */
 
+import type MarkdownIt from 'markdown-it'
+
+export interface HighlightPluginOptions {
+  className?: string
+  style?: Record<string, string>
+}
+
 /**
  * 高亮插件
  * @param {MarkdownIt} md - Markdown-it 实例
@@ -11,7 +18,7 @@
  * @param {string} options.className - 自定义 CSS 类名
  * @param {Object} options.style - 自定义内联样式
  */
-export default function highlightPlugin(md, options = {}) {
+export default function highlightPlugin(md: MarkdownIt, options: HighlightPluginOptions = {}) {
   const {
     className = 'markdown-highlight',
     style = {}

@@ -8,14 +8,22 @@ import {
   RadioButtonUncheckedRounded as PendingIcon
 } from '../common/AppIcons';
 import { glassSx } from '../../styles/materials'
+import type { Todo } from '../../types/models'
 
+
+interface SubtaskExpandButtonProps {
+  subtasks?: Todo[]
+  expanded?: boolean
+  onToggle?: () => void
+  size?: number
+}
 
 export const SubtaskExpandButton = React.memo(({
   subtasks = [],
   expanded = false,
   onToggle,
   size = 28
-}) => {
+}: SubtaskExpandButtonProps) => {
   if (!subtasks.length) return null;
 
   const completedCount = subtasks.filter((subtask) => Boolean(subtask.is_completed)).length;
@@ -78,13 +86,21 @@ export const SubtaskExpandButton = React.memo(({
   );
 });
 
+interface InlineSubtaskListProps {
+  subtasks?: Todo[]
+  onToggle?: (subtask: Todo) => void
+  busyIds?: Set<any>
+  compact?: boolean
+  sx?: any
+}
+
 const InlineSubtaskList = ({
   subtasks = [],
   onToggle,
   busyIds = new Set(),
   compact = false,
   sx
-}) => {
+}: InlineSubtaskListProps) => {
   const completedCount = subtasks.filter((subtask) => Boolean(subtask.is_completed)).length;
   const progress = subtasks.length > 0
     ? Math.round((completedCount / subtasks.length) * 100)
@@ -100,9 +116,9 @@ const InlineSubtaskList = ({
       return undefined;
     }
 
-    let frameId;
+    let frameId: number;
     const startedAt = performance.now();
-    const tick = (now) => {
+    const tick = (now: number) => {
       const elapsed = Math.min(1, (now - startedAt) / 320);
       const eased = 1 - Math.pow(1 - elapsed, 3);
       setDisplayProgress(Math.round(from + (progress - from) * eased));
@@ -147,7 +163,7 @@ const InlineSubtaskList = ({
               role="listitem"
               tabIndex={0}
               onDoubleClick={(event) => {
-                if (!event.target.closest('button')) onToggle?.(subtask);
+                if (!(event.target as HTMLElement).closest('button')) onToggle?.(subtask);
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {

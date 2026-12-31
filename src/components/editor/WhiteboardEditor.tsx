@@ -32,6 +32,8 @@ import {
 } from '../../utils/whiteboardAI'
 import { canvasToPngBlob } from '../common/ImagePreviewModal'
 import '@excalidraw/excalidraw/index.css'
+import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import type { Theme } from '@mui/material'
 import logger from '../../utils/logger'
 import { renderMermaidNative } from '../../utils/diagrams/mermaidNative'
 import { createSvgAsset, createSvgDataURL } from '../../utils/diagrams/svgAsset'
@@ -48,9 +50,15 @@ import { canvasBackground, createWhiteboardSurfaceSx, createWhiteboardSurfaceTok
 import WhiteboardToolbar from './WhiteboardToolbar'
 import { glassSx, glassSxFor, RADIUS } from '../../styles/materials'
 
+declare global {
+  interface Window {
+    EXCALIDRAW_ASSET_PATH?: string
+  }
+}
+
 window.EXCALIDRAW_ASSET_PATH = new URL('./excalidraw/', document.baseURI).href
 
-const createMermaidDialogSlotProps = ({ isDark, primaryColor }) => {
+const createMermaidDialogSlotProps = ({ isDark, primaryColor }: { isDark: boolean; primaryColor: string }) => {
   const tokens = createWhiteboardSurfaceTokens({ isDark, primaryColor })
   return {
     paper: {
@@ -66,12 +74,12 @@ const createMermaidDialogSlotProps = ({ isDark, primaryColor }) => {
       },
     },
     backdrop: {
-      sx: (theme) => glassSx(theme, 'scrim'),
+      sx: (theme: Theme) => glassSx(theme, 'scrim'),
     },
   }
 }
 
-const SvgSourcePreview = ({ source, emptyText = tr('输入 SVG 源码后在这里预览') }) => {
+const SvgSourcePreview = ({ source, emptyText = tr('输入 SVG 源码后在这里预览') }: { source?: string; emptyText?: string }) => {
   if (!String(source || '').trim()) {
     return <Typography variant="body2" color="text.secondary">{emptyText}</Typography>
   }
@@ -103,6 +111,20 @@ const SvgSourceDialog = ({
   onChange,
   onClose,
   onSubmit,
+}: {
+  open: boolean
+  title: string
+  description?: string
+  source: string
+  error?: string
+  busy?: boolean
+  placeholder?: string
+  submitLabel: string
+  busyLabel: string
+  slotProps?: ReturnType<typeof createMermaidDialogSlotProps>
+  onChange: (value: string) => void
+  onClose: () => void
+  onSubmit: () => void
 }) => (
   <Dialog
     open={open}
@@ -147,7 +169,7 @@ const SvgSourceDialog = ({
   </Dialog>
 )
 
-const getSelectedEditableImage = (elements = [], appState = {}) => {
+const getSelectedEditableImage = (elements: readonly any[] = [], appState: Record<string, any> = {}) => {
   const selectedIds = Object.keys(appState?.selectedElementIds || {})
   if (selectedIds.length !== 1) return null
 
@@ -160,7 +182,13 @@ const getSelectedEditableImage = (elements = [], appState = {}) => {
     : null
 }
 
-const renderPreview = async ({ elements, appState, files }) => {
+interface SceneSnapshot {
+  elements: readonly any[]
+  appState: Record<string, any>
+  files: Record<string, any>
+}
+
+const renderPreview = async ({ elements, appState, files }: SceneSnapshot) => {
   // 清空后的画布也照常导出，用空白图盖掉旧预览
   const blob = await exportToBlob({
     elements: elements.filter(element => !element.isDeleted),
@@ -169,9 +197,9 @@ const renderPreview = async ({ elements, appState, files }) => {
     mimeType: 'image/png',
     getDimensions: previewDimensions,
   })
-  return new Promise((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
-    reader.onloadend = () => resolve(reader.result.split(',')[1])
+    reader.onloadend = () => resolve((reader.result as string).split(',')[1])
     reader.onerror = reject
     reader.readAsDataURL(blob)
   })
@@ -180,7 +208,7 @@ const renderPreview = async ({ elements, appState, files }) => {
 // 放在组件外：离开画布后组件卸载了，排着的预览图仍要导出完
 const previewScheduler = createPreviewScheduler({
   render: renderPreview,
-  save: (key, base64) => window.electronAPI?.whiteboard?.savePreview?.(key, base64),
+  save: (key: string, base64: string) => window.electronAPI?.whiteboard?.savePreview?.(key, base64),
 })
 if (typeof window !== 'undefined') {
   // 切到别的应用时正好补导出；退出前的保存流程里也补一次（排在各编辑器保存之后）
@@ -188,7 +216,7 @@ if (typeof window !== 'undefined') {
   registerEditorSaver(() => previewScheduler.flushAll(), 10)
 }
 
-const getPersistedAppState = (appState = {}) => ({
+const getPersistedAppState = (appState: Record<string, any> = {}) => ({
   viewBackgroundColor: appState.viewBackgroundColor,
   currentItemFontFamily: appState.currentItemFontFamily,
   gridModeEnabled: Boolean(appState.gridModeEnabled),
@@ -198,13 +226,13 @@ const getPersistedAppState = (appState = {}) => ({
   zoom: appState.zoom,
 })
 
-const hasViewportChanged = (previous = {}, next = {}) => (
+const hasViewportChanged = (previous: Record<string, any> = {}, next: Record<string, any> = {}) => (
   previous.scrollX !== next.scrollX
   || previous.scrollY !== next.scrollY
   || previous.zoom?.value !== next.zoom?.value
 )
 
-const hasCanvasSettingsChanged = (previous = {}, next = {}) => (
+const hasCanvasSettingsChanged = (previous: Record<string, any> = {}, next: Record<string, any> = {}) => (
   previous.viewBackgroundColor !== next.viewBackgroundColor
   || previous.currentItemFontFamily !== next.currentItemFontFamily
   || Boolean(previous.gridModeEnabled) !== Boolean(next.gridModeEnabled)
@@ -213,7 +241,7 @@ const hasCanvasSettingsChanged = (previous = {}, next = {}) => (
 
 // Excalidraw 对未修改元素保持对象/版本稳定。这里仅比较轻量元数据，避免在
 // pointermove/onChange 热路径中反复序列化整张画布（尤其是图片 dataURL）。
-const haveElementsChanged = (previous = [], next = []) => {
+const haveElementsChanged = (previous: readonly any[] = [], next: readonly any[] = []) => {
   if (previous === next) return false
   if (previous.length !== next.length) return true
   for (let index = 0; index < next.length; index += 1) {
@@ -230,7 +258,7 @@ const haveElementsChanged = (previous = [], next = []) => {
   return false
 }
 
-const haveFilesChanged = (previous = {}, next = {}) => {
+const haveFilesChanged = (previous: Record<string, any> = {}, next: Record<string, any> = {}) => {
   if (previous === next) return false
   const previousKeys = Object.keys(previous || {})
   const nextKeys = Object.keys(next || {})
@@ -254,8 +282,16 @@ const haveFilesChanged = (previous = {}, next = {}) => {
  * 画布编辑器组件
  * 直接使用 @excalidraw/excalidraw React 组件
  */
-const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onExportPNG, viewOnly = false }) => {
-  const translateElementsTo = useCallback((elements = [], targetX = 0, targetY = 0) => {
+interface WhiteboardEditorProps {
+  noteId?: number | string | null
+  isStandaloneMode?: boolean
+  onGetContent?: (getContent: any) => void
+  onExportPNG?: (exportPng: any) => void
+  viewOnly?: boolean
+}
+
+const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onExportPNG, viewOnly = false }: WhiteboardEditorProps) => {
+  const translateElementsTo = useCallback((elements: readonly any[] = [], targetX = 0, targetY = 0) => {
     const validElements = elements.filter((element) => element && !element.isDeleted)
     if (!validElements.length) return elements
 
@@ -274,7 +310,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
     })
   }, [])
 
-  const centerElementsInViewport = useCallback((elements = [], appState = {}) => {
+  const centerElementsInViewport = useCallback((elements: readonly any[] = [], appState: Record<string, any> = {}) => {
     const active = elements.filter((element) => element && !element.isDeleted)
     if (!active.length) return elements
 
@@ -366,7 +402,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
   }, [])
   const isDark = themePref === 'dark' || (themePref === 'system' && systemIsDark)
 
-  const [excalidrawAPI, setExcalidrawAPI] = useState(null)
+  const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null)
   useEffect(() => {
     if (!excalidrawAPI) return
     excalidrawAPI.setActiveTool({ type: viewOnly ? 'hand' : 'selection' })
@@ -424,11 +460,11 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
   // 标记当前是否正由系统应用远端数据，避免 onChange 误判
   const isApplyingRemoteDataRef = useRef(true)
   // 记录最近一次渲染的完整场景，用于在组件重挂载时仍能保存
-  const latestSceneRef = useRef({ elements: [], appState: {}, files: {} })
+  const latestSceneRef = useRef<SceneSnapshot>({ elements: [], appState: {}, files: {} })
   const viewportOnlyChangeRef = useRef(false)
   const contentChangePendingRef = useRef(false)
   const viewportSaveTimerRef = useRef(null)
-  const savedFileIdsRef = useRef(new Set())
+  const savedFileIdsRef = useRef(new Set<string>())
   const previewKeyRef = useRef(null)
   const sceneRevisionRef = useRef(0)
   const aiGenerationInFlightRef = useRef(false)
@@ -459,7 +495,13 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
     [styleMode],
   )
 
-  const commitWhiteboardScene = useCallback(async ({ elements, appState, files, validate, task }) => {
+  const commitWhiteboardScene = useCallback(async ({ elements, appState, files, validate, task }: {
+    elements: readonly any[]
+    appState?: Record<string, any>
+    files?: Record<string, any>
+    validate?: () => void
+    task?: any
+  }) => {
     validate?.()
     const persistedAppState = getPersistedAppState(appState)
     const fileMap = preserveWhiteboardFileMap(elements, await saveWhiteboardFiles(files), (await withContent(notes?.find(n => String(n.id) === String(noteId))))?.content)
@@ -633,7 +675,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       const note = notesByReference.get(String(reference))
       const text = noteReferenceText(note)
       const label = elements.find(el => el.type === 'text' && el.containerId === card.id)
-      if (label && label.originalText !== text) updates.set(label.id, { ...label, text, originalText: text, version: label.version + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: Date.now() })
+      if (label && (label as { originalText?: string }).originalText !== text) updates.set(label.id, { ...label, text, originalText: text, version: label.version + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: Date.now() })
     })
     if (updates.size) excalidrawAPI.updateScene({ elements: elements.map(el => updates.get(el.id) || el) })
   }, [excalidrawAPI, notesByReference, viewOnly])
@@ -1058,7 +1100,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
               logger.log('[WhiteboardEditor] 切换前保存旧笔记', { prevNoteId })
             }
             
-            const sceneSnapshot = latestSceneRef.current || {}
+            const sceneSnapshot: Partial<SceneSnapshot> = latestSceneRef.current || {}
             const elements = sceneSnapshot.elements || []
             const appState = sceneSnapshot.appState || { viewBackgroundColor: '#ffffff' }
             const files = sceneSnapshot.files || {}
@@ -1466,7 +1508,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
       const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' })
       const svgUrl = URL.createObjectURL(svgBlob)
 
-      await new Promise((resolve, reject) => {
+      await new Promise<void>((resolve, reject) => {
         const img = new Image()
         img.onload = async () => {
           try {
@@ -1664,7 +1706,7 @@ const WhiteboardEditor = ({ noteId, isStandaloneMode = false, onGetContent, onEx
               latestSceneRef.current = { elements, appState: persistedAppState, files }
               return
             }
-            const previousScene = latestSceneRef.current || {}
+            const previousScene: Partial<SceneSnapshot> = latestSceneRef.current || {}
             const previousAppState = previousScene.appState || {}
             const viewportChanged = hasViewportChanged(previousAppState, persistedAppState)
             if (viewOnly) {

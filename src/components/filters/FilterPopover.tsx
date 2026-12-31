@@ -1,9 +1,11 @@
 import { tr } from '../../utils/tr.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { alpha, Box, Button, Divider, Typography } from '@mui/material';
 import { Close as CloseIcon } from '../common/AppIcons';
 import FloatingGlassSurface from '../common/FloatingGlassSurface';
 import SegmentedControl from '../common/SegmentedControl';
+import type { SegmentedOption } from '../common/SegmentedControl';
 import PanelIconButton from '../common/PanelIconButton';
 import useDraggableFloatingPanel from '../../hooks/useDraggableFloatingPanel';
 
@@ -15,7 +17,7 @@ const readDragged = () => {
     return Number.isFinite(value?.x) && Number.isFinite(value?.y) ? value : null;
   } catch { return null; }
 };
-const writeDragged = (value) => {
+const writeDragged = (value: { x: number; y: number } | null) => {
   try {
     if (value) window.localStorage.setItem(DRAG_POSITION_KEY, JSON.stringify(value));
     else window.localStorage.removeItem(DRAG_POSITION_KEY);
@@ -32,7 +34,7 @@ const ESTIMATED_HEIGHT = 380;
  * 面板贴在搜索框正下方、和搜索框左右对齐（搜索框太窄时按最小宽度、右对齐）。
  * anchor 是搜索框里的筛选按钮，向上找到整个输入框作为对齐基准。
  */
-const computeLayout = (anchorRef) => {
+const computeLayout = (anchorRef?: RefObject<HTMLElement | null>) => {
   const node = anchorRef?.current;
   if (!node || typeof node.getBoundingClientRect !== 'function') {
     return { x: window.innerWidth - MIN_WIDTH - VIEWPORT_MARGIN, y: VIEWPORT_MARGIN, width: MIN_WIDTH };
@@ -52,6 +54,23 @@ const computeLayout = (anchorRef) => {
  * 笔记 / 待办共用的筛选面板：标题 + 关闭，中间是各个分组，底部是结果数和「全部清除」。
  * 拖标题栏可以移动（位置会记住），双击标题栏回到搜索框下面；按 Esc 或再点一次筛选按钮收起。
  */
+interface FilterPopoverProps {
+  open?: boolean;
+  anchorRef?: RefObject<HTMLElement | null>;
+  onClose?: () => void;
+  sortOptions?: SegmentedOption[];
+  sortValue?: any;
+  onSortChange?: (value: any) => void;
+  defaultSort?: any;
+  sortDisabled?: boolean;
+  sortHint?: ReactNode;
+  totalSelected?: number;
+  onClearAll?: () => void;
+  resultText?: ReactNode;
+  portalContainer?: Element | null;
+  children?: ReactNode;
+}
+
 const FilterPopover = ({
   open,
   anchorRef,
@@ -67,9 +86,9 @@ const FilterPopover = ({
   resultText,
   portalContainer,
   children
-}) => {
-  const panelRef = useRef(null);
-  const [layout, setLayout] = useState(null);
+}: FilterPopoverProps) => {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [layout, setLayout] = useState<ReturnType<typeof computeLayout> | null>(null);
   const [dragPosition, setDragPosition] = useState(() => readDragged());
 
   const { dragging, handleDragStart, clampPosition } = useDraggableFloatingPanel({
@@ -130,7 +149,7 @@ const FilterPopover = ({
       layer="selectionPanel"
       ariaLabel={tr('排序和筛选')}
       onClickAway={(event) => {
-        if (!anchorRef.current?.contains(event.target)) onClose?.();
+        if (!anchorRef.current?.contains(event.target as Node)) onClose?.();
       }}
       clickAwayDisabled={dragging}
       position={position}

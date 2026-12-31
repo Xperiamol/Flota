@@ -10,11 +10,18 @@ import {
 } from '../common/AppIcons';
 import TimeZoneUtils from '../../utils/timeZoneUtils';
 import { glassSx } from '../../styles/materials'
+import type { Todo } from '../../types/models'
 
-const TodoReminderWindow = ({ initialData = {} }) => {
-  const [data, setData] = useState(initialData || {});
+interface ReminderData {
+  todo?: Partial<Todo>
+  remainingCount?: number
+  [extra: string]: any
+}
+
+const TodoReminderWindow = ({ initialData = {} }: { initialData?: ReminderData }) => {
+  const [data, setData] = useState<ReminderData>(initialData || {});
   const [pendingAction, setPendingAction] = useState(null);
-  const todo = data?.todo || {};
+  const todo: Partial<Todo> = data?.todo || {};
 
   useEffect(() => {
     const previousHtmlBackground = document.documentElement.style.background;

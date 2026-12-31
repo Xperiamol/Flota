@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 const EDGE_TOLERANCE = 1
 
-export function computeScrollFade(scrollTop, clientHeight, scrollHeight) {
+export function computeScrollFade(scrollTop: number, clientHeight: number, scrollHeight: number) {
   if (!clientHeight || scrollHeight <= clientHeight + EDGE_TOLERANCE) {
     return { top: false, bottom: false }
   }

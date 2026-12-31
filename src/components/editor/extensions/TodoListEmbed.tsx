@@ -1,6 +1,7 @@
 import { tr } from '../../../utils/tr.ts'
 import { useState } from 'react'
 import { NodeViewWrapper } from '@tiptap/react'
+import type { NodeViewProps } from '@tiptap/react'
 import { Alert, Box, Checkbox, IconButton, LinearProgress, TextField, Tooltip, Typography } from '@mui/material'
 import { Add, Close } from '../../common/AppIcons'
 import { createTodoEmbed } from './TodoEmbed'
@@ -11,7 +12,15 @@ import { isTodoCompleted } from '../../../utils/todoDisplayUtils'
 import { referenceLink, tasksForScope } from '../../../utils/todoReferences'
 import TodoReferenceCard from '../../todos/TodoReferenceCard'
 
-export function TodoListContent({ reference, title = tr('待办清单'), editable = true, onRemove, selected = false }) {
+interface TodoListContentProps {
+  reference: string
+  title?: string
+  editable?: boolean
+  onRemove?: () => void
+  selected?: boolean
+}
+
+export function TodoListContent({ reference, title = tr('待办清单'), editable = true, onRemove, selected = false }: TodoListContentProps) {
   const { todos, error: loadError } = useTodoReferences()
   const notes = useStore(state => state.notes)
   const [showCompleted, setShowCompleted] = useState(false)
@@ -48,7 +57,7 @@ export function TodoListContent({ reference, title = tr('待办清单'), editabl
       <Box component="label" sx={{ display: 'flex', alignItems: 'center', width: 'fit-content', mt: 0.5, color: 'text.secondary', fontSize: 12 }}><Checkbox size="small" checked={showCompleted} onChange={e => setShowCompleted(e.target.checked)} />{tr('显示已完成')}</Box>
     </Box>
 }
-function TodoListView({ node, editor, getPos, selected }) {
+function TodoListView({ node, editor, getPos, selected }: NodeViewProps) {
   return <NodeViewWrapper contentEditable={false} data-drag-handle=""><TodoListContent reference={node.attrs.reference} title={node.attrs.title} editable={editor.isEditable} selected={selected} onRemove={editor.isEditable ? () => {
     const pos = getPos()
     if (typeof pos === 'number') editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run()

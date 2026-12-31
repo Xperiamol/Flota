@@ -1,4 +1,6 @@
 import { cloneElement, forwardRef, isValidElement } from 'react'
+import type { ElementType, ReactElement } from 'react'
+import type { BoxProps, Theme } from '@mui/material'
 import { Box, ButtonBase, Tooltip } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 import SlidingHighlight from './SlidingHighlight'
@@ -19,7 +21,9 @@ const SIZES = {
 }
 const INNER_RADIUS = RADIUS.sm - 1
 
-const trackSx = (theme, size, fullWidth) => {
+type SegmentSize = keyof typeof SIZES
+
+const trackSx = (theme: Theme, size: SegmentSize, fullWidth: boolean) => {
   const dark = theme.palette.mode === 'dark'
   const { height, pad } = SIZES[size]
   return {
@@ -40,7 +44,7 @@ const trackSx = (theme, size, fullWidth) => {
   }
 }
 
-const segmentSx = (theme, size, active, { fullWidth, iconOnly }) => {
+const segmentSx = (theme: Theme, size: SegmentSize, active: boolean, { fullWidth, iconOnly }: { fullWidth: boolean; iconOnly: boolean }) => {
   const dark = theme.palette.mode === 'dark'
   const { height, pad, fontSize, px } = SIZES[size]
   const segmentHeight = height - pad * 2 - 2
@@ -80,7 +84,25 @@ const segmentSx = (theme, size, active, { fullWidth, iconOnly }) => {
  * @param {boolean} [props.iconOnly] 只显示图标（标签进 tooltip）
  * @param {string} [props.ariaLabel]
  */
-const SegmentedControl = forwardRef(function SegmentedControl({ options, value, onChange, size = 'medium', fullWidth = false, iconOnly = false, ariaLabel, sx, ...rest }, ref) {
+export interface SegmentedOption {
+  value: any
+  label?: string
+  icon?: ElementType | ReactElement<any>
+  disabled?: boolean
+  tooltip?: string
+}
+
+export interface SegmentedControlProps extends Omit<BoxProps, 'onChange'> {
+  options: SegmentedOption[]
+  value: any
+  onChange?: (value: any) => void
+  size?: SegmentSize
+  fullWidth?: boolean
+  iconOnly?: boolean
+  ariaLabel?: string
+}
+
+const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps>(function SegmentedControl({ options, value, onChange, size = 'medium', fullWidth = false, iconOnly = false, ariaLabel, sx, ...rest }, ref) {
   const dark = useTheme().palette.mode === 'dark'
   return (
     <Box
@@ -102,7 +124,7 @@ const SegmentedControl = forwardRef(function SegmentedControl({ options, value, 
         const iconSize = SIZES[size].icon
         // icon 可以是组件（ArticleIcon）也可以是元素（<ArticleIcon />）
         const Icon = option.icon
-        const iconNode = isValidElement(Icon)
+        const iconNode = isValidElement<any>(Icon)
           ? cloneElement(Icon, { sx: { fontSize: iconSize, ...Icon.props.sx } })
           : Icon ? <Icon sx={{ fontSize: iconSize }} /> : null
         const button = (

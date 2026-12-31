@@ -1,4 +1,6 @@
 import { forwardRef } from 'react'
+import type { DragEventHandler, ReactNode } from 'react'
+import type { Theme } from '@mui/material'
 import { Box, ClickAwayListener, Fade, Paper, Portal, useMediaQuery } from '@mui/material'
 import { glassSx } from '../../styles/materials'
 
@@ -9,13 +11,34 @@ export const FLOATING_LAYER_Z_INDEX = {
 }
 
 // solid：与菜单 / 弹出框同一种材质；frosted：更透的浮窗材质（AI 小窗、筛选器等可拖动浮窗）
-const getSurfaceSx = (theme, { density, material }) => ({
+const getSurfaceSx = (theme: Theme, { density, material }: { density: string; material: string }) => ({
   ...glassSx(theme, material === 'frosted' ? 'floating' : 'popover', { radius: density === 'compact' ? 'sm' : 'md' }),
   overflow: 'hidden',
   transformOrigin: 'top left',
 })
 
-const FloatingGlassSurface = forwardRef(function FloatingGlassSurface({
+export interface FloatingGlassSurfaceProps {
+  open?: boolean
+  children?: ReactNode
+  position?: { x?: number; y: number } | null
+  width?: number | string
+  minWidth?: number | string
+  maxWidth?: number | string
+  maxHeight?: number | string
+  layer?: string
+  density?: 'regular' | 'compact'
+  material?: 'solid' | 'frosted'
+  pointerPassthrough?: boolean
+  onClickAway?: (event: MouseEvent | TouchEvent) => void
+  clickAwayDisabled?: boolean
+  ariaLabel?: string
+  onDrop?: DragEventHandler<HTMLDivElement>
+  onDragOver?: DragEventHandler<HTMLDivElement>
+  portalContainer?: Element | null
+  sx?: Record<string, any> | ((theme: Theme) => Record<string, any>)
+}
+
+const FloatingGlassSurface = forwardRef<HTMLDivElement, FloatingGlassSurfaceProps>(function FloatingGlassSurface({
   open = true,
   children,
   position,

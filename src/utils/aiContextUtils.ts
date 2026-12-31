@@ -284,10 +284,17 @@ export const formatNoteContentForAI = (note, max = 0) => {
   }
 }
 
-export const buildContextPackageFromNotes = ({ notes = [], todos = [], memories = [], selectedNoteId, query = '', contextEnabled = {} }) => {
+export const buildContextPackageFromNotes = ({ notes = [], todos = [], memories = [], selectedNoteId, query = '', contextEnabled = {} }: {
+  notes?: any[]
+  todos?: any[]
+  memories?: any[]
+  selectedNoteId?: string | number | null
+  query?: string
+  contextEnabled?: { currentNote?: boolean; relatedNotes?: boolean; todos?: boolean; memories?: boolean }
+}) => {
   const visibleNotes = notes.filter(note => !isLockedNote(note))
   const currentNote = visibleNotes.find(note => String(note.id) === String(selectedNoteId))
-  const contextPackage = {}
+  const contextPackage: Record<string, any> = {}
 
   if (contextEnabled.currentNote && currentNote) {
     const updatedAt = currentNote.updated_at || currentNote.updatedAt

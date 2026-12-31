@@ -22,7 +22,7 @@ export function createVaultSession({ storage, saveDelay = 800, now = Date.now })
   let saveTimer = null
   let queue = Promise.resolve()
   let lastActivity = 0
-  const listeners = new Set()
+  const listeners = new Set<() => void>()
 
   const read = () => storage.getItem(spaceKey) || ''
   const set = patch => { state = { ...state, ...patch }; listeners.forEach(listener => listener()) }

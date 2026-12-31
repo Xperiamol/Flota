@@ -10,6 +10,7 @@ import {
   Alert,
   List,
   ListItem,
+  ListItemButton,
   ListItemText,
   ClickAwayListener,
   CircularProgress,
@@ -34,6 +35,7 @@ import { useStore } from '../../store/useStore';
 import { isTodoCompleted, isFutureRecurringTodo } from '../../utils/todoDisplayUtils';
 import { glassSxFor } from '../../styles/materials'
 import { useReleaseBlocker } from '../../utils/releaseGuard';
+import type { Todo } from '../../types/models'
 
 const LONG_PRESS_DURATION = 1200;
 
@@ -67,6 +69,16 @@ const toArray = (value) => {
   return [];
 };
 
+interface FocusModeViewProps {
+  todos?: Array<Todo & { title?: string }>
+  loading?: boolean
+  focusTodoId?: number | string | null
+  autoStartToken?: number | string | null
+  onToggleComplete?: (todo: any) => unknown
+  onLogFocusTime?: (...args: any[]) => unknown
+  onTodoUpdated?: (todo?: any) => void
+}
+
 const FocusModeView = ({
   todos = [],
   loading = false,
@@ -75,7 +87,7 @@ const FocusModeView = ({
   onToggleComplete,
   onLogFocusTime,
   onTodoUpdated
-}) => {
+}: FocusModeViewProps) => {
   const normalizedTodos = useMemo(() => {
     return todos.map((todo) => {
       const completed = isTodoCompleted(todo);
@@ -128,7 +140,7 @@ const FocusModeView = ({
   const rippleTimeoutRef = useRef(null);
   const buttonRef = useRef(null);
   const focusWindowSessionRef = useRef(false);
-  const focusWindowActionRef = useRef({});
+  const focusWindowActionRef = useRef<{ stop?: () => unknown; pause?: () => unknown; resume?: () => unknown }>({});
   const autoStartTokenRef = useRef(null);
   const savedSessionSecondsRef = useRef(0);
   // 本次专注所属的待办：切换待办时 currentTodo 已经变了，存档必须记到开始时的那一项上
@@ -889,9 +901,8 @@ const FocusModeView = ({
                     focusCandidates.map((todo, index) => {
                       const isActive = currentTodo && todo.id === currentTodo.id;
                       return (
-                        <ListItem
+                        <ListItemButton
                           key={todo.id}
-                          button
                           onClick={() => {
                             setActiveIndex(index);
                             setShowTodoList(false); // 选择后自动收起
@@ -984,7 +995,7 @@ const FocusModeView = ({
                               </Stack>
                             }
                           />
-                        </ListItem>
+                        </ListItemButton>
                       );
                     })
                   )}

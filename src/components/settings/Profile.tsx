@@ -36,16 +36,32 @@ import { HomeCardMenuContext } from './homeCards';
 import { useHomeStore, parseWidgetCardId } from '../../store/useHomeStore';
 import { askAI, openAI } from '../../utils/widgets/askAI';
 import { pinToDesktop, pinHomeCardToDesktop } from '../../utils/widgets/widgetActions';
+import type { ReactNode } from 'react'
 
 // 网格：列宽自适应，卡片按内容高度占行（瀑布流），宽卡片占两列
 const GRID_ROW = 4;
 const GRID_GAP = 16;
 
+interface HomeGridItemProps {
+  wide?: boolean
+  fullWidth?: boolean
+  editing?: boolean
+  dragOver?: boolean
+  onDragStart?: () => void
+  onDragOver?: () => void
+  onDrop?: () => void
+  onDragEnd?: () => void
+  onRemove?: () => void
+  onToggleWide?: () => void
+  onPinToDesktop?: () => void
+  children?: ReactNode
+}
+
 /**
  * 首页网格里的一格：量出内容高度换算成占用的行数；编辑时可拖动、改宽度、移除。
  * 编辑时用一层遮罩盖住卡片内容，避免误触跳转或操作组件。
  */
-const HomeGridItem = ({ wide, fullWidth, editing, dragOver, onDragStart, onDragOver, onDrop, onDragEnd, onRemove, onToggleWide, onPinToDesktop, children }) => {
+const HomeGridItem = ({ wide, fullWidth, editing, dragOver, onDragStart, onDragOver, onDrop, onDragEnd, onRemove, onToggleWide, onPinToDesktop, children }: HomeGridItemProps) => {
   const [menu, setMenu] = useState(null);
   const contentRef = useRef(null);
   const [rows, setRows] = useState(20);

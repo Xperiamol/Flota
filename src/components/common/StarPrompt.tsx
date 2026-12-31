@@ -19,7 +19,7 @@ const isBusy = () => document.hidden ||
   Boolean(document.activeElement?.closest?.('input, textarea, [contenteditable="true"]')) ||
   Boolean(document.querySelector('.MuiModal-root:not([aria-hidden="true"])'))
 
-export default function StarPrompt({ ready }) {
+export default function StarPrompt({ ready }: { ready?: boolean }) {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function StarPrompt({ ready }) {
     const { starPrompt, setPref } = usePrefsStore.getState()
     const state = recordActiveDay(starPrompt, new Date().toLocaleDateString('sv'))
     if (state !== starPrompt) setPref('starPrompt', state)
-    let timer
+    let timer: ReturnType<typeof setTimeout>
     const ask = () => {
       const current = usePrefsStore.getState().starPrompt
       if (!shouldAskForStar(current, { now: Date.now(), noteCount: useStore.getState().notes.length })) return

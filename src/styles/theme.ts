@@ -4,8 +4,23 @@ import { ArrowDropDown, CheckCircle, Error as ErrorIcon, Info, Warning } from '.
 import { choiceChipStyles } from './choiceChipStyles';
 import { EASING, DURATION_MS } from '../utils/animationConfig';
 import { createMaterials, glassSx, RADIUS } from './materials';
+import type { Materials } from './materials';
 import { checkboxParts } from './checkboxStyles';
 import { motionStyles } from './motion';
+
+export interface FlotaThemeCustom {
+    material: Materials;
+    radius: typeof RADIUS;
+    surface: Record<'hover' | 'active' | 'pressed' | 'control' | 'controlHover' | 'inset' | 'insetHover'
+        | 'subtleBorder' | 'strongBorder' | 'shadowSoft' | 'shadowMedium', string>;
+    onWallpaper: boolean;
+    gradients: { primary: string };
+}
+
+declare module '@mui/material/styles' {
+    interface Theme { custom: FlotaThemeCustom }
+    interface ThemeOptions { custom?: FlotaThemeCustom }
+}
 
 const checkboxIcon = React.createElement('span', { className: 'FlotaCheckbox-icon' });
 const checkboxCheckedIcon = React.createElement('span', { className: 'FlotaCheckbox-icon FlotaCheckbox-iconChecked' });

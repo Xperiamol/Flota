@@ -3,7 +3,14 @@ import { DURATION, EASING } from '../../utils/animationConfig'
 
 const reducedMotion = { '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }
 
-export function GreetingLine({ line, aiLine, onClick, sx }) {
+interface GreetingLineProps {
+  line?: any
+  aiLine?: any
+  onClick?: (...args: any[]) => void
+  sx?: any
+}
+
+export function GreetingLine({ line, aiLine, onClick, sx }: GreetingLineProps) {
   return (
     <Typography component="div" variant="body2" sx={{ color: 'text.secondary', ...sx }}>
       <Box
@@ -26,7 +33,13 @@ export function GreetingLine({ line, aiLine, onClick, sx }) {
   )
 }
 
-export default function GreetingSuggestions({ suggestions, onSelect, sx }) {
+interface GreetingSuggestionsProps {
+  suggestions: any[]
+  onSelect: (...args: any[]) => void
+  sx?: any
+}
+
+export default function GreetingSuggestions({ suggestions, onSelect, sx }: GreetingSuggestionsProps) {
   return (
     // 建议晚一步才到，先占好位置，下面的内容不跳
     <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: .75, minHeight: 28, ...sx }}>

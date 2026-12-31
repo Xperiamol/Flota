@@ -8,7 +8,14 @@ const TRANSITION = ['transform', 'width', 'height'].map((name) => `${name} 280ms
  * 放进 position: relative 的容器里，selector 用来找当前选中的元素；没有选中项时淡出。
  * 直接写 DOM 样式，不触发 React 重渲染。
  */
-export default function SlidingHighlight({ selector, color, radius, shadow = 'none' }) {
+interface SlidingHighlightProps {
+  selector: string
+  color?: string
+  radius?: number | string
+  shadow?: string
+}
+
+export default function SlidingHighlight({ selector, color, radius, shadow = 'none' }: SlidingHighlightProps) {
   const ref = useRef(null)
 
   useLayoutEffect(() => {

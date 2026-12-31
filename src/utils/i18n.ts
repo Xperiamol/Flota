@@ -70,7 +70,7 @@ export function getMessages() {
  * @param {object} params - 可选的参数对象，用于替换占位符或配置选项
  * @returns {string|object|array} 翻译后的文本或对象
  */
-export function t(key, params = {}) {
+export function t(key: string, params: Record<string, any> = {}) {
   if (!key) return '';
   
   // 支持点号分隔的嵌套路径
@@ -153,14 +153,14 @@ export async function getDateFnsLocale(language = currentLanguage) {
 
   if (loader) {
     const mod = await loader();
-    return mod.default || mod[localeKey] || Object.values(mod)[0];
+    return (mod as { default?: any }).default || mod[localeKey] || Object.values(mod)[0];
   }
 
   // 回退到英文
   const fallback = DATE_FNS_LOCALE_MODULES['en-US'];
   if (fallback) {
     const mod = await fallback();
-    return mod.default || mod['en-US'] || Object.values(mod)[0];
+    return (mod as { default?: any }).default || mod['en-US'] || Object.values(mod)[0];
   }
 
   return null;

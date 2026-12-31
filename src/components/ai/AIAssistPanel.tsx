@@ -9,10 +9,18 @@ import useDraggableFloatingPanel from '../../hooks/useDraggableFloatingPanel'
 import { ALL_TOOLBAR_ITEMS, DEFAULT_FLOATING_ORDER, execWYSIWYGCommand } from '../editor/MarkdownToolbar'
 import { hideAIAssistSelection, showAIAssistSelection } from '../editor/extensions/AIAssistSelection'
 import PanelIconButton from '../common/PanelIconButton'
+import type { RefObject } from 'react'
 
 const PANEL_MARGIN = 8
 const PANEL_ESTIMATED_WIDTH = 280
 const PANEL_ESTIMATED_HEIGHT = 52
+
+interface AIAssistPanelProps {
+  editor?: any
+  textareaRef?: RefObject<HTMLTextAreaElement>
+  onInsert?: (...args: any[]) => void
+  onOpenAI?: (...args: any[]) => void
+}
 
 /**
  * 浮动面板 — 右键选中文字后显示在上下文菜单上方，操作统一转入 AI 小窗
@@ -20,7 +28,7 @@ const PANEL_ESTIMATED_HEIGHT = 52
  *   1. WYSIWYG 模式：传入 editor (TipTap)
  *   2. 源码模式：传入 textareaRef + onInsert
  */
-const AIAssistPanel = ({ editor, textareaRef, onInsert, onOpenAI }) => {
+const AIAssistPanel = ({ editor, textareaRef, onInsert, onOpenAI }: AIAssistPanelProps) => {
   const aiPanelMode = useStore((s) => s.aiPanelMode) || 'selection'
   const floatingPanelItems = useStore((s) => s.floatingPanelItems) || DEFAULT_FLOATING_ORDER
   const [visible, setVisible] = useState(false)
@@ -29,7 +37,7 @@ const AIAssistPanel = ({ editor, textareaRef, onInsert, onOpenAI }) => {
   const panelRef = useRef(null)
   const lastSelRef = useRef('')
   const mouseDownRef = useRef(false)
-  const selRangeRef = useRef({ start: 0, end: 0 })
+  const selRangeRef = useRef<any>({ start: 0, end: 0 })
   const isTextareaMode = !editor && !!textareaRef
   const isContextSelectionMode = aiPanelMode === 'selection' || aiPanelMode === 'contextmenu'
   const { dragging, handleDragStart, clampPosition } = useDraggableFloatingPanel({
@@ -75,7 +83,7 @@ const AIAssistPanel = ({ editor, textareaRef, onInsert, onOpenAI }) => {
     })
   }, [clampPosition])
 
-  const updatePosition = useCallback((mouseEvent) => {
+  const updatePosition = useCallback((mouseEvent?: any) => {
     const positionNearPoint = (x, y) => {
       const panelHeight = panelRef.current?.offsetHeight || PANEL_ESTIMATED_HEIGHT
       let nextY = y - panelHeight - 8

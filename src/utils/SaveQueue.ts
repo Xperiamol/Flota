@@ -6,7 +6,22 @@ import { tr } from './tr.ts'
 import logger from './logger';
 import { registerEditorSaver } from './editorSaveRegistry';
 
+export type SaveFunction = () => unknown
+
+interface SaveTask {
+  id: string | number
+  saveFunc: SaveFunction
+  promise: Promise<void> | null
+  resolve: ((value?: void) => void) | null
+  reject: ((reason?: unknown) => void) | null
+}
+
 class SaveQueue {
+  declare queue: SaveTask[];
+  declare pending: Set<Promise<void>>;
+  declare failures: Map<string | number, unknown>;
+  declare isSaving: boolean;
+
   constructor() {
     this.queue = [];
     this.pending = new Set();
@@ -20,11 +35,11 @@ class SaveQueue {
    * @param {Function} saveFunc - 保存函数
    * @returns {Promise} 保存完成的Promise
    */
-  async add(id, saveFunc) {
+  async add(id: string | number, saveFunc: SaveFunction) {
     // 保存屏障依赖每个请求的真实完成结果，不能把被替换的请求提前 resolve。
 
     // 创建新的保存任务
-    const task = {
+    const task: SaveTask = {
       id,
       saveFunc,
       promise: null,
@@ -33,7 +48,7 @@ class SaveQueue {
     };
 
     // 创建Promise
-    task.promise = new Promise((resolve, reject) => {
+    task.promise = new Promise<void>((resolve, reject) => {
       task.resolve = resolve;
       task.reject = reject;
     });
@@ -67,7 +82,7 @@ class SaveQueue {
       try {
         logger.log(`[SaveQueue] 开始保存: ${task.id}`);
         
-        const result = await task.saveFunc();
+        const result = await task.saveFunc() as any;
         if (result === false || result?.success === false || result?.cancelled) throw new Error(result?.error || tr('保存未完成'));
         this.failures.delete(task.id);
         

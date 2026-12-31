@@ -83,6 +83,18 @@ const writeStoredPanelSize = (key, size) => {
   }
 }
 
+interface AICommandCenterProps {
+  open: boolean
+  onClose: () => void
+  portalContainer?: any
+  notesOverride?: any[]
+  selectedNoteIdOverride?: any
+  updateNoteOverride?: (...args: any[]) => any
+  loadNotesOverride?: (...args: any[]) => any
+  onTodoUpdated?: () => void
+  positionPersistKey?: string
+}
+
 const AICommandCenter = ({
   open,
   onClose,
@@ -93,7 +105,7 @@ const AICommandCenter = ({
   loadNotesOverride,
   onTodoUpdated,
   positionPersistKey = 'flota.aiCommandCenter.position'
-}) => {
+}: AICommandCenterProps) => {
   const inputRef = useRef(null)
   const scrollRef = useRef(null)
   const contentRef = useRef(null)
@@ -184,7 +196,7 @@ const AICommandCenter = ({
     ingestAttachments(event.dataTransfer.files)
   }
   const handleAttachmentPaste = event => {
-    const files = Array.from(event.clipboardData?.items || []).filter(item => item.kind === 'file').map(item => item.getAsFile()).filter(Boolean)
+    const files = Array.from<DataTransferItem>(event.clipboardData?.items || []).filter(item => item.kind === 'file').map(item => item.getAsFile()).filter(Boolean)
     if (!files.length) return
     event.preventDefault()
     event.stopPropagation()
@@ -426,7 +438,7 @@ const AICommandCenter = ({
   }, [aiNewChat, currentNote, selectedNoteId])
 
   // 发送：附件拼进消息内容，其余交给共用会话逻辑
-  const handleSend = useCallback((overridePrompt) => {
+  const handleSend = useCallback((overridePrompt?: string) => {
     if (attachmentLoading || attachmentReadingRef.current) return false
     const sentAttachments = overridePrompt != null ? [] : attachments
     const text = (overridePrompt ?? input).trim()

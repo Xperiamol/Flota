@@ -9,12 +9,38 @@ import RepeatSettings from './RepeatSettings';
 import DateTimePicker from '../common/DateTimePicker';
 import TimeZoneUtils from '../../utils/timeZoneUtils';
 import { getMessages } from '../../utils/i18n'
+import type { TodoDescriptionHandle } from './TodoDescription';
 
 const {
   todo: { fields }
 } = getMessages();
 
-const TodoFormFields = forwardRef(({
+export interface TodoFormValue {
+  content?: string
+  description?: string
+  tags?: any
+  is_important?: boolean
+  is_urgent?: boolean
+  due_date?: string | null
+  due_time?: string
+  [extra: string]: any
+}
+
+export interface TodoFormFieldsHandle {
+  getValue: () => Promise<TodoFormValue>
+}
+
+interface TodoFormFieldsProps {
+  value: TodoFormValue
+  onChange?: (nextValue: TodoFormValue, meta: { fields: string[] }) => void
+  mode?: 'create' | 'edit' | (string & {})
+  errors?: Record<string, any>
+  getTagSuggestions?: (query: string) => any
+  identity?: string | number
+  onSubmit?: () => void
+}
+
+const TodoFormFields = forwardRef<TodoFormFieldsHandle, TodoFormFieldsProps>(({
   value,
   onChange,
   mode = 'create',
@@ -23,7 +49,7 @@ const TodoFormFields = forwardRef(({
   identity = 'new',
   onSubmit
 }, ref) => {
-  const descriptionRef = useRef(null);
+  const descriptionRef = useRef<TodoDescriptionHandle | null>(null);
   const latestValue = useRef(value);
   latestValue.current = value;
   useImperativeHandle(ref, () => ({ getValue: async () => { const description = await descriptionRef.current?.getMarkdown(); return { ...latestValue.current, description: description ?? latestValue.current.description }; } }));
@@ -33,7 +59,7 @@ const TodoFormFields = forwardRef(({
     }
   };
 
-  const handleFieldChange = (field, next) => {
+  const handleFieldChange = (field: string, next: any) => {
     const nextValue = { ...value, [field]: next };
 
     if (field === 'due_date' && !next) {

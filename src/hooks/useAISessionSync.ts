@@ -8,7 +8,7 @@ import { useStore } from '../store/useStore'
  * - ai:session-stream：生成中的草稿；draft 为 null 表示这一轮结束
  * 窗口刚打开时先拉一次正在生成的会话，避免错过已经开始的回复。
  */
-export const useAISessionSync = ({ loadConversations = false } = {}) => {
+export const useAISessionSync = ({ loadConversations = false }: { loadConversations?: boolean } = {}) => {
   useEffect(() => {
     const session = window.electronAPI?.ai?.session
     if (!session) return undefined

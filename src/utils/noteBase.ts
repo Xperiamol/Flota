@@ -13,7 +13,7 @@ export const createNoteBase = (note) => ({
 })
 
 export const changesSince = (base, payload) => {
-  const changes = {}
+  const changes: Record<string, any> = {}
   for (const [key, value] of Object.entries(payload)) {
     if (value !== undefined && value !== base[key]) changes[key] = value
   }

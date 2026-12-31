@@ -26,7 +26,12 @@ import mcpAPI from '../../api/mcpAPI';
 import McpHttpSection from './McpHttpSection';
 import { settingsFieldGroupSx, settingsSectionSx, sectionTitleSx } from '../../styles/commonStyles';
 
-export default function MCPSettings({ enabled, onEnabledChange }) {
+interface MCPSettingsProps {
+  enabled: boolean
+  onEnabledChange: (enabled: boolean) => void
+}
+
+export default function MCPSettings({ enabled, onEnabledChange }: MCPSettingsProps) {
     const [installed, setInstalled] = useState(false);
     const [loading, setLoading] = useState(true);
     const [installing, setInstalling] = useState(false);

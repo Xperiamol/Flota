@@ -28,6 +28,24 @@ import {
   FolderOpenRounded
 } from '../common/AppIcons'
 import { getDisplayCategories, formatPermissions, permissionDescriptions, pluginDisplayName } from './pluginUtils'
+import type { ReactNode } from 'react'
+
+interface PluginDetailDrawerProps {
+  plugin: any
+  open: boolean
+  onClose: () => void
+  onInstall?: (pluginId: any) => void
+  onEnableToggle?: (pluginId: any, enable: boolean) => void
+  onUninstall?: (pluginId: any) => void
+  pendingAction?: any
+  onExecuteCommand?: (pluginId: any, command: any) => void
+  commandPending?: any
+  onOpenFolder?: (...args: any[]) => void
+  avatarContent?: ReactNode
+  actions?: ReactNode
+  extra?: ReactNode
+  metaLabel?: ReactNode
+}
 
 const PluginDetailDrawer = ({
   plugin,
@@ -45,7 +63,7 @@ const PluginDetailDrawer = ({
   actions,
   extra,
   metaLabel
-}) => {
+}: PluginDetailDrawerProps) => {
   if (!plugin) return null
 
   const permissions = formatPermissions(plugin.permissions)
