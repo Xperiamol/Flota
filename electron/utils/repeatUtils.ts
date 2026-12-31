@@ -1,5 +1,9 @@
 import dateFnsModule = require('date-fns')
-const { addDays, addWeeks, addMonths, addYears, format, parseISO, isValid } = dateFnsModule;
+const { format, parseISO, isValid } = dateFnsModule;
+import nativeCoreModule = require('../services/nativeCore')
+const { nextRepeatDueDate } = nativeCoreModule;
+
+const DATE_TIME = "yyyy-MM-dd'T'HH:mm:ss";
 
 /**
  * 重复事项工具类
@@ -29,87 +33,13 @@ class RepeatUtils {
         return null;
       }
 
-      switch (repeatType) {
-        case 'daily':
-          return format(addDays(date, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
-
-        case 'weekly':
-          if (repeatDays) {
-            // 自定义周重复
-            return this.calculateNextWeeklyDate(date, repeatDays, repeatInterval);
-          } else {
-            // 简单周重复
-            return format(addWeeks(date, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
-          }
-
-        case 'monthly':
-          return format(addMonths(date, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
-
-        case 'yearly':
-          return format(addYears(date, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
-
-        case 'custom':
-          // 自定义重复逻辑
-          return this.calculateCustomRepeat(date, repeatDays, repeatInterval);
-
-        default:
-          return null;
-      }
+      // 规则在 Rust 里按本地钟点推进；经 Date 转一次，落在夏令时空档里的时间才会顺延
+      const next = nextRepeatDueDate(format(date, DATE_TIME), repeatType, Number(repeatInterval) || 1, repeatDays || '');
+      return next && format(new Date(next), DATE_TIME);
     } catch (error) {
       console.error('计算下次重复日期失败:', error);
       return null;
     }
-  }
-
-  /**
-   * 计算下次周重复日期
-   * @param {Date} currentDate - 当前日期
-   * @param {string} repeatDays - 重复天数 '1,2,3' (1=周一, 2=周二, ..., 7=周日)
-   * @param {number} repeatInterval - 重复间隔（周数）
-   * @returns {string} 下次重复日期
-   */
-  static calculateNextWeeklyDate(currentDate: Date, repeatDays: string, repeatInterval = 1) {
-    const days = repeatDays.split(',').map(d => parseInt(d.trim())).filter(d => d >= 1 && d <= 7);
-    if (days.length === 0) {
-      return format(addWeeks(currentDate, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
-    }
-
-    // 将周日从7转换为0，其他天数保持不变 (JavaScript Date.getDay()格式: 0=周日, 1=周一, ..., 6=周六)
-    const jsDays = days.map(d => d === 7 ? 0 : d);
-    const currentDay = currentDate.getDay();
-    
-    // 查找本周内最近的下一个重复日
-    const sortedDays = [...jsDays].sort((a, b) => a - b);
-    const nextDayInWeek = sortedDays.find(day => day > currentDay);
-    
-    if (nextDayInWeek !== undefined) {
-      // 本周内有下一个重复日
-      const daysToAdd = nextDayInWeek - currentDay;
-      return format(addDays(currentDate, daysToAdd), 'yyyy-MM-dd\'T\'HH:mm:ss');
-    } else {
-      // 本周内没有下一个重复日，找下个重复周期的第一个重复日
-      const firstDayNextCycle = Math.min(...jsDays);
-      // 计算到下一个重复周期第一天的天数
-      let daysToAdd = 7 - currentDay + firstDayNextCycle;
-      // 如果重复间隔大于1，需要额外跳过几周
-      if (repeatInterval > 1) {
-        daysToAdd += (repeatInterval - 1) * 7;
-      }
-      return format(addDays(currentDate, daysToAdd), 'yyyy-MM-dd\'T\'HH:mm:ss');
-    }
-  }
-
-  /**
-   * 计算自定义重复日期
-   * @param {Date} currentDate - 当前日期
-   * @param {string} repeatDays - 自定义重复规则
-   * @param {number} repeatInterval - 重复间隔
-   * @returns {string} 下次重复日期
-   */
-  static calculateCustomRepeat(currentDate: Date, repeatDays: string, repeatInterval: number) {
-    // 这里可以实现更复杂的自定义重复逻辑
-    // 目前简单处理为按天重复
-    return format(addDays(currentDate, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
   }
 
   // ── Schedule model helpers ──────────────────────────────

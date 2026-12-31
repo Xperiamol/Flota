@@ -20,11 +20,31 @@ impl<'a> ZipView<'a> {
         Ok(Self { archive })
     }
 
-    pub fn read(&mut self, name: &str) -> Option<Vec<u8>> {
-        let entry = self.archive.by_name(name).ok()?;
+    pub fn contains(&self, name: &str) -> bool {
+        self.archive.index_for_name(name).is_some()
+    }
+
+    /// 没有这个文件或读不出来返回 None，解压后太大时报错
+    pub fn load(&mut self, name: &str) -> Result<Option<Vec<u8>>, String> {
+        let Ok(entry) = self.archive.by_name(name) else {
+            return Ok(None);
+        };
         let mut buf = Vec::with_capacity(entry.size().min(16 * 1024 * 1024) as usize);
-        entry.take(MAX_ENTRY_BYTES + 1).read_to_end(&mut buf).ok()?;
-        (buf.len() as u64 <= MAX_ENTRY_BYTES).then_some(buf)
+        if entry
+            .take(MAX_ENTRY_BYTES + 1)
+            .read_to_end(&mut buf)
+            .is_err()
+        {
+            return Ok(None);
+        }
+        if buf.len() as u64 > MAX_ENTRY_BYTES {
+            return Err("文件解压后太大，无法打开".to_owned());
+        }
+        Ok(Some(buf))
+    }
+
+    pub fn read(&mut self, name: &str) -> Option<Vec<u8>> {
+        self.load(name).ok().flatten()
     }
 
     pub fn text(&mut self, name: &str) -> Option<String> {

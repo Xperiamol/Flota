@@ -7,5 +7,6 @@ pub mod images;
 pub mod js;
 pub mod memory;
 pub mod obsidian;
+pub mod repeat;
 pub mod retrieval;
 pub mod sync;

@@ -7,6 +7,7 @@ edition = "2021"
 aho-corasick = "1"
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+libm = "0.2"
 ryu-js = "1"
 md-5 = "0.10"
 quick-xml = "0.43"

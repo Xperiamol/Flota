@@ -1,5 +1,6 @@
 pub mod odf;
 pub mod pptx;
+pub mod spreadsheet;
 pub mod text;
 pub mod xml;
 

@@ -1,8 +1,7 @@
 import nativeCoreModule = require('../nativeCore')
-const { assetReferences, decideSync, matchesNoteHash } = nativeCoreModule;
+const { assetReferences, decideSync, matchesNoteHash, mergeTodoLists } = nativeCoreModule;
 import payloadValidationModule = require('./payloadValidation')
 const { validateTodos, validateSettings } = payloadValidationModule;
-import RepeatUtils = require('../../utils/repeatUtils');
 import atomicFileModule = require('../../utils/atomicFile')
 const { writeFileAtomic, writeFileAtomicSync } = atomicFileModule;
 /**
@@ -2094,35 +2093,27 @@ class SyncEngine extends EventEmitter {
    * @returns {{ byId: Map<string, object>, changed: object[] }}
    */
   mergeTodoLists(localTodos, remoteTodos) {
+    // 只把判断要用的字段交给 Rust，结果用原对象拼回，未知字段和数字精度都不经过转换
+    const pick = ({ id, sync_id, updated_at, repeat_type, is_deleted, completions }) =>
+      ({ id, sync_id, updated_at: this.storage.parseTimestamp(updated_at) || 0, repeat_type, is_deleted, completions });
+    const { order, completions } = JSON.parse(mergeTodoLists(JSON.stringify({ local: localTodos.map(pick), remote: remoteTodos.map(pick) })));
+    const united = new Map(completions);
     const byId = new Map();
-    for (const todo of localTodos) {
-      const { db_id, ...syncData } = todo;
-      void db_id;
-      byId.set(syncData.id, syncData);
-    }
-    const locals = new Set(byId.values());
-    for (const remoteTodo of remoteTodos) {
-      const sid = remoteTodo.id || remoteTodo.sync_id;
-      if (!sid) continue;
-      const localOne = byId.get(sid);
-      if (!localOne) {
-        byId.set(sid, remoteTodo);
-        continue;
+    const changed = [];
+    order.forEach((source, position) => {
+      let todo;
+      if (source < 0) todo = remoteTodos[-1 - source];
+      else {
+        const { db_id, ...syncData } = localTodos[source];
+        void db_id;
+        todo = syncData;
       }
-      const lt = this.storage.parseTimestamp(localOne.updated_at) || 0;
-      const rt = this.storage.parseTimestamp(remoteTodo.updated_at) || 0;
-      byId.set(sid, rt > lt ? this.unionCompletions(remoteTodo, localOne) : this.unionCompletions(localOne, remoteTodo));
-    }
-    return { byId, changed: [...byId.values()].filter((todo) => !locals.has(todo)) };
-  }
-
-  // 重复待办的完成记录取并集（与手机端、upsertTodo 一致），只按时间取整条会丢掉另一端勾过的日期
-  unionCompletions(winner, other) {
-    const repeats = (todo) => todo.repeat_type && todo.repeat_type !== 'none';
-    if (winner.is_deleted || !(repeats(winner) || repeats(other))) return winner;
-    const mine = RepeatUtils.parseCompletions(winner.completions);
-    const merged = RepeatUtils.mergeCompletions(mine, RepeatUtils.parseCompletions(other.completions));
-    return merged.length === new Set(mine).size ? winner : { ...winner, completions: JSON.stringify(merged) };
+      // 重复待办的完成记录取并集（与手机端、upsertTodo 一致），只按时间取整条会丢掉另一端勾过的日期
+      if (united.has(position)) todo = { ...todo, completions: united.get(position) };
+      byId.set(source < 0 ? todo.id || todo.sync_id : todo.id, todo);
+      if (source < 0 || united.has(position)) changed.push(todo);
+    });
+    return { byId, changed };
   }
 
   /**
