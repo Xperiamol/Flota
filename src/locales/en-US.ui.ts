@@ -2475,7 +2475,6 @@ export default {
   "连接失败：{0}": "Connection failed: {0}",
   "账户已保存": "Account saved",
   "已切换到 {0}": "Switched to {0}",
-  "同步已恢复": "Sync resumed",
   "{0}失败：{1}": "{0} failed: {1}",
   "连接被拒绝：{0}": "Connection refused: {0}",
   "同步已停用，账户和应用密码仍会保留": "Sync is off; account and app password are kept",

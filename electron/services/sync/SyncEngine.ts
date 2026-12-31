@@ -439,7 +439,8 @@ class SyncEngine extends EventEmitter {
     } catch (error) {
       if (error.response?.status === 404 || /^(?:WebDAV 资源不存在|文件不存在:)/.test(error.message || '')) {
         const pending = this.loadLocalManifest();
-        if (pending?._pendingCommit) {
+        // 整个云端文件夹都不在了（被删除或换了账号）：没有可核对的正文，按首次同步重新上传本机数据
+        if (pending?._pendingCommit && await this.client.exists(this.config.rootPath + 'notes/')) {
           this._bootstrapManifest = await this.restoreMissingManifest(pending);
           return true;
         }
@@ -603,12 +604,15 @@ class SyncEngine extends EventEmitter {
 
     // 4. 上传本地笔记和画布（如果启用）
     // 保护：仅当云端不存在同名文件时才上传，避免初始化把云端已有的更新版本覆盖回去
+    // 一次列出已有文件，不逐篇查询：坚果云半小时只允许 600 次请求
+    const remoteNoteNames = new Set(enabledCategories.includes('notes')
+      ? (await this.client.list(this.config.rootPath + 'notes/', 1)).map(file => decodeURIComponent(file.href.split('/').pop() || ''))
+      : []);
     const noteUploads = enabledCategories.includes('notes')
       ? Object.values(localNotes).map(async (note) => {
           const ext = note.note_type === 'whiteboard' ? '.wb' : '.md';
           const remotePath = this.config.rootPath + 'notes/' + note.id + ext;
-          const exists = await this.client.exists(remotePath);
-          if (exists) {
+          if (remoteNoteNames.has(note.id + ext)) {
             const content = await this.client.downloadText(remotePath);
             if (content !== note.content) throw new Error(`云端索引缺失且笔记内容不同：${note.id}，已保留双方内容`);
             this.log(`[Init] 云端笔记与本地一致: ${note.id}${ext}`);

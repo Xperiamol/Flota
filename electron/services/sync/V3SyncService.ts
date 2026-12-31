@@ -41,7 +41,6 @@ class V3SyncService extends EventEmitter {
   autoSyncTimer: NodeJS.Timeout | null
   autoSyncInterval: number
   autoSyncNextAt: any
-  _imageDirectoriesEnsured: boolean
   syncIPCHandler: any
   configPath: string
   shouldPersistMigratedConfig: boolean
@@ -70,7 +69,6 @@ class V3SyncService extends EventEmitter {
     this.autoSyncNextAt = 0;
 
     // 图片同步标记
-    this._imageDirectoriesEnsured = false;
 
     // 冲突解决处理器
     this.syncIPCHandler = null;
@@ -818,162 +816,26 @@ class V3SyncService extends EventEmitter {
    * 上传图片到云端
    * @param {string} localPath - 本地图片文件路径
    * @param {string} relativePath - 云端相对路径 (例如: "images/whiteboard/hash.png")
-   * @returns {Promise<void>}
    */
   async uploadImage(localPath: string, relativePath: string) {
     if (!this.isEnabled || !this.engine) {
       throw new Error(tr('同步服务未启用'));
     }
-
-    const fs = require('fs').promises;
-    const axios = require('axios');
-
-    const remotePath = this.config.rootPath + relativePath;
-
-    try {
-      // 确保目录结构存在（逐级创建）
-      await this.ensureImageDirectories();
-
-      // 读取本地文件
-      const fileContent = await fs.readFile(localPath);
-
-      // 上传图片
-      await axios({
-        method: 'PUT',
-        url: `${this.config.baseUrl}${remotePath}`,
-        auth: {
-          username: this.config.credentials.username,
-          password: this.config.credentials.password,
-        },
-        data: fileContent,
-        headers: {
-          'Content-Type': 'application/octet-stream',
-        },
-        timeout: 30000,
-      });
-
-      console.log(`[V3图片同步] 上传成功: ${relativePath}`);
-    } catch (error) {
-      console.error(`[V3图片同步] 上传失败: ${relativePath}`, error.message);
-      throw error;
-    }
-  }
-
-  /**
-   * 确保图片目录结构存在
-   * @private
-   */
-  async ensureImageDirectories() {
-    // 使用缓存标记，避免重复检查
-    if (this._imageDirectoriesEnsured) {
-      return;
-    }
-
-    const axios = require('axios');
-
-    // 需要创建的目录（按层级顺序）
-    const directories = [
-      this.config.rootPath,                           // /Flota/
-      this.config.rootPath + 'images/',               // /Flota/images/
-      this.config.rootPath + 'images/whiteboard/',    // /Flota/images/whiteboard/
-      this.config.rootPath + 'images/whiteboard-preview/',  // /Flota/images/whiteboard-preview/
-      this.config.rootPath + 'wallpaper/',            // /Flota/wallpaper/
-    ];
-
-    for (const dir of directories) {
-      try {
-        // 检查目录是否存在
-        try {
-          await axios({
-            method: 'PROPFIND',
-            url: `${this.config.baseUrl}${dir}`,
-            auth: {
-              username: this.config.credentials.username,
-              password: this.config.credentials.password,
-            },
-            headers: {
-              'Depth': '0',
-            },
-            timeout: 5000,
-          });
-          // 目录存在，继续下一个
-          continue;
-        } catch (checkError) {
-          // 404 表示不存在，需要创建
-          if (checkError.response?.status !== 404) {
-            // 其他错误，假定目录存在
-            continue;
-          }
-        }
-
-        // 创建目录
-        await axios({
-          method: 'MKCOL',
-          url: `${this.config.baseUrl}${dir}`,
-          auth: {
-            username: this.config.credentials.username,
-            password: this.config.credentials.password,
-          },
-          timeout: 10000,
-        });
-
-        console.log(`[V3图片同步] 创建目录: ${dir}`);
-      } catch (error) {
-        // 409 通常表示目录已存在，可以忽略
-        if (error.response?.status === 409) {
-          console.log(`[V3图片同步] 目录已存在: ${dir}`);
-        } else {
-          console.error(`[V3图片同步] 创建目录失败: ${dir}`, error.message);
-          throw error;
-        }
-      }
-    }
-
-    this._imageDirectoriesEnsured = true;
-    console.log('[V3图片同步] 图片目录结构已确保');
+    await this.engine.client.uploadBinary(this.config.rootPath + relativePath, await fs.promises.readFile(localPath));
   }
 
   /**
    * 从云端下载图片
    * @param {string} relativePath - 云端相对路径 (例如: "images/whiteboard/hash.png")
    * @param {string} localPath - 本地保存路径
-   * @returns {Promise<void>}
    */
   async downloadImage(relativePath: string, localPath: string) {
     if (!this.isEnabled || !this.engine) {
       throw new Error(tr('同步服务未启用'));
     }
-
-    const fs = require('fs').promises;
-    const axios = require('axios');
-
-    const remotePath = this.config.rootPath + relativePath;
-
-    try {
-      // 从云端下载
-      const response = await axios({
-        method: 'GET',
-        url: `${this.config.baseUrl}${remotePath}`,
-        auth: {
-          username: this.config.credentials.username,
-          password: this.config.credentials.password,
-        },
-        responseType: 'arraybuffer',
-        timeout: 30000,
-      });
-
-      // 确保本地目录存在
-      const localDir = localPath.substring(0, localPath.lastIndexOf(path.sep));
-      await fs.mkdir(localDir, { recursive: true });
-
-      // 保存到本地
-      await fs.writeFile(localPath, response.data);
-
-      console.log(`[V3图片同步] 下载成功: ${relativePath}`);
-    } catch (error) {
-      console.error(`[V3图片同步] 下载失败: ${relativePath}`, error);
-      throw error;
-    }
+    const data = await this.engine.client.downloadBinary(this.config.rootPath + relativePath);
+    await fs.promises.mkdir(path.dirname(localPath), { recursive: true });
+    await fs.promises.writeFile(localPath, data);
   }
 
   /**

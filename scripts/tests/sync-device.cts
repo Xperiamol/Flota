@@ -90,8 +90,29 @@ class FolderDav {
   }
   const expectOk = (result, label) => { if (!result?.success) throw new Error(`${label} 失败: ${result?.error}`) ; return result }
 
-  const engine = new SyncEngine({ username: 'test', password: 'test', rootPath: '/Flota/', syncCategories: ['notes', 'todos', 'settings'] })
-  engine.client = new FolderDav(remoteDir)
+  const engine = new SyncEngine({ username: 'test', password: 'test', rootPath: process.env.SYNC_TEST_ROOT || '/Flota/', syncCategories: ['notes', 'todos', 'settings'] })
+  if (process.env.SYNC_TEST_URL) { // 走真实的网络层，云端是行为与坚果云一致的服务器
+    const Client = require('../../electron/services/sync/webdavClient')
+    const client = new Client({ baseUrl: process.env.SYNC_TEST_URL, username: 'test', password: 'test' })
+    const request = client.request.bind(client)
+    client.request = async (options) => {
+      if (client.failPattern && options.method === 'GET' && options.url.includes(client.failPattern)) throw new Error(`服务器错误 503: ${options.url}`)
+      if (client.failUpload && ['PUT', 'MOVE'].includes(options.method) && options.url.includes(client.failUpload)) throw new Error('模拟上传中断')
+      return request(options)
+    }
+    client.calls = []
+    // 与 FolderDav 记同样的调用；方法内部再调用的不重复记
+    const inside = new (require('node:async_hooks').AsyncLocalStorage)()
+    for (const name of ['exists', 'createDirectory', 'uploadText', 'uploadBinary', 'publishJson', 'downloadText', 'downloadBinary', 'delete', 'list']) {
+      const method = client[name].bind(client)
+      client[name] = (...args) => {
+        if (inside.getStore()) return method(...args)
+        client.calls.push({ method: name === 'publishJson' ? 'uploadText' : name, path: args[0] })
+        return inside.run(true, () => method(...args))
+      }
+    }
+    engine.client = client
+  } else engine.client = new FolderDav(remoteDir)
 
   const outputs = []
   for (const op of ops) {
@@ -351,6 +372,9 @@ class FolderDav {
       }
       case 'dropManifest':
         fs.unlinkSync(path.join(remoteDir, 'Flota', 'manifest.json'))
+        break
+      case 'dropCloud':
+        fs.rmSync(path.join(remoteDir, 'Flota', op.path || ''), { recursive: true })
         break
       case 'readRemoteNote': {
         const note = byTitle(op.title)

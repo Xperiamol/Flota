@@ -999,7 +999,7 @@ const NutcloudSyncSettings = () => {
       await window.electronAPI.sync.switchService('Flota-v3', buildConfigPayload(draft, canReuseSavedPassword));
       setMessage({
         type: 'success',
-        text: switching ? tr('已切换到 {0}', getWebdavServerLabel(draft.baseUrl)) : tr('同步已恢复'),
+        text: switching ? tr('已切换到 {0}', getWebdavServerLabel(draft.baseUrl)) : tr('同步已启用'),
       });
       setViewMode('auto');
       setTestResult(null);
@@ -1209,7 +1209,8 @@ const NutcloudSyncSettings = () => {
         )}
       </Box>
 
-      {message && (
+      {/* 启用成功后首次同步可能失败，这时不再显示绿色提示 */}
+      {message && !(message.type === 'success' && syncStatus?.lastError) && (
         <Alert
           severity={message.type}
           sx={spacing.mb2}

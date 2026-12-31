@@ -3,7 +3,7 @@
 // 运行：npm run test:sync
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -13,14 +13,29 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const electron = path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'electron.cmd' : 'electron')
 const deviceScript = path.join(root, 'scripts/tests/sync-device.cts')
 
+// SYNC_TEST_NUTSTORE=1（见 sync-nutstore.test.mts）：同一套用例改走真实网络层，云端换成行为与坚果云一致的服务器，每页只列 2 项
+const remotes = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'flota-nutstore-')), '云端 盘')
+let serverUrl = ''
+if (process.env.SYNC_TEST_NUTSTORE) {
+  fs.mkdirSync(remotes)
+  const server = spawn(process.execPath, ['--experimental-strip-types', path.join(root, 'scripts/tests/nutstore-server.mts'), remotes, '2'], { stdio: ['ignore', 'pipe', 'inherit'] })
+  serverUrl = await new Promise<string>((resolve) => server.stdout.once('data', (chunk) => resolve(String(chunk).trim())))
+  test.after(() => { server.kill(); fs.rmSync(path.dirname(remotes), { recursive: true, force: true }) })
+}
+let clouds = 0
+
 const createCloud = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flota-sync-e2e-'))
-  fs.mkdirSync(path.join(dir, 'remote'))
+  const remote = `cloud-${++clouds}`
+  if (serverUrl) {
+    fs.mkdirSync(path.join(remotes, remote))
+    fs.symlinkSync(path.join(remotes, remote), path.join(dir, 'remote'))
+  } else fs.mkdirSync(path.join(dir, 'remote'))
   const run = (device, ops) => {
     const home = path.join(dir, device)
     fs.mkdirSync(home, { recursive: true })
     const result = spawnSync(electron, [deviceScript, path.join(dir, 'remote'), JSON.stringify(ops)], {
-      env: { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, ELECTRON_RUN_AS_NODE: '1' },
+      env: { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, ELECTRON_RUN_AS_NODE: '1', ...(serverUrl && { SYNC_TEST_URL: `${serverUrl}/${remote}` }) },
       encoding: 'utf8',
       timeout: 60000,
     })
@@ -564,6 +579,56 @@ test('两端新增待办合并后均保留，删除依赖墓碑传播', () => {
     const [deleted] = cloud.run('A', [{ op: 'dumpTodos' }])
     assert.equal(deleted.todos.find(t => t.content === 'shared').is_deleted, 1)
   } finally { cloud.cleanup() }
+})
+
+test('云端文件夹被整个删掉：重新上传本机数据，另一台设备的内容不丢', () => {
+  const cloud = createCloud()
+  try {
+    cloud.run('A', [{ op: 'create', title: '甲', content: '来自甲' }, { op: 'createTodo', content: '待办甲' }, { op: 'sync' }])
+    cloud.sync('B')
+    cloud.run('B', [{ op: 'create', title: '乙', content: '来自乙' }])
+    cloud.run('A', [{ op: 'dropCloud' }])
+    cloud.sync('A'); cloud.sync('B'); cloud.sync('A')
+    for (const device of ['A', 'B']) {
+      assert.equal(cloud.note(device, '甲').content, '来自甲')
+      assert.equal(cloud.note(device, '乙').content, '来自乙')
+      assert.equal(cloud.notesOf(device).filter(note => !note.is_deleted).length, 2)
+      assert.deepEqual(cloud.run(device, [{ op: 'dumpTodos' }])[0].todos, [{ content: '待办甲', is_deleted: 0 }])
+    }
+  } finally { cloud.cleanup() }
+})
+
+test('提交索引时失败，用户随后删掉云端文件夹：下次同步恢复正常，不会一直报错', () => {
+  const cloud = createCloud()
+  try {
+    cloud.run('A', [{ op: 'create', title: '甲', content: 'v1' }, { op: 'sync' }])
+    const [failure] = cloud.run('A', [{ op: 'edit', title: '甲', content: 'v2' }, { op: 'failUpload', path: 'manifest.json' }, { op: 'trySync' }, { op: 'dropCloud' }])
+    assert.match(failure.error, /模拟上传中断/)
+    cloud.sync('A'); cloud.sync('B')
+    assert.equal(cloud.note('B', '甲').content, 'v2')
+  } finally { cloud.cleanup() }
+})
+
+test('云端只缺一个子文件夹：写入时自动重建', () => {
+  const cloud = createCloud()
+  try {
+    cloud.run('A', [{ op: 'create', title: '甲', content: 'v1' }, { op: 'sync' }, { op: 'dropCloud', path: 'images' }, { op: 'dropCloud', path: 'notes' }])
+    const [result] = cloud.run('A', [{ op: 'categories', value: ['notes', 'images'] }, { op: 'writeAsset', path: 'images/a.png', text: 'png' },
+      { op: 'create', title: '乙', content: '![](images/a.png)' }, { op: 'sync' }])
+    assert.equal(result.errors, 0, JSON.stringify(result.errorDetails))
+    const [, image] = cloud.run('B', [{ op: 'categories', value: ['notes', 'images'] }, { op: 'trySync' }, { op: 'readAsset', path: 'images/a.png' }])
+    assert.equal(image, 'png')
+  } finally { cloud.cleanup() }
+})
+
+test('同步目录有多级时逐级创建', () => {
+  process.env.SYNC_TEST_ROOT = '/我的 资料/备份/Flota/'
+  const cloud = createCloud()
+  try {
+    cloud.run('A', [{ op: 'create', title: '甲', content: 'v1' }, { op: 'sync' }])
+    cloud.sync('B')
+    assert.equal(cloud.note('B', '甲').content, 'v1')
+  } finally { delete process.env.SYNC_TEST_ROOT; cloud.cleanup() }
 })
 
 test('空闲与只下载的同步不写云端，新设备首次同步不重写待办', () => {

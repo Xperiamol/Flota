@@ -237,7 +237,8 @@ class WebDAVClient {
           let rateLimitWaitMs = 0;
           if (error.response && error.response.status === 429) {
             this.consecutive429++;
-            const backoffSec = Math.min(60 * Math.pow(2, this.consecutive429 - 1), 300);
+            const asked = Number(error.response.headers?.['retry-after']);
+            const backoffSec = asked > 0 ? Math.min(asked, 1800) : Math.min(60 * Math.pow(2, this.consecutive429 - 1), 300);
             this.rateLimitedUntil = Date.now() + backoffSec * 1000;
             rateLimitWaitMs = backoffSec * 1000;
             this._saveRateLimitState();
@@ -325,7 +326,9 @@ class WebDAVClient {
       const where = method && pathInfo ? ` [${method} ${pathInfo}]` : '';
       // 提取服务器返回的 body（部分 WebDAV 服务会在 body 里写明原因，比如坚果云的限流文案）
       let serverDetail = '';
-      const data = error.response.data;
+      const body = error.response.data;
+      // 下载图片、附件时响应体是二进制，错误说明也要能读出来
+      const data = Buffer.isBuffer(body) || body instanceof ArrayBuffer ? Buffer.from(body as ArrayBuffer).toString('utf8') : body;
       if (typeof data === 'string' && data.trim()) {
         serverDetail = data.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
       } else if (data && typeof data === 'object' && data.message) {
@@ -347,7 +350,8 @@ class WebDAVClient {
             ? `坚果云常见原因：① 当月免费流量已用完（1GB/3GB）；② 应用密码未开启写权限；③ 同步盘已满或文件被锁定。`
             : `请检查该账号对同步目录是否有读写权限，以及服务器前的防火墙（如宝塔 WAF）是否拦截了 PROPFIND/MKCOL/PUT 等请求。`)
         );
-      } else if (status === 404) {
+      } else if (status === 404 || (status === 409 && serverDetail.includes('AncestorsNotFound') && ['GET', 'HEAD', 'PROPFIND', 'DELETE'].includes(method))) {
+        // 坚果云：上级文件夹不存在时读取返回 409 AncestorsNotFound，含义就是文件不存在
         return new Error(`WebDAV 资源不存在${where}${detailSuffix}`);
       } else if (status === 405) {
         return new Error(`WebDAV 不支持该操作${where}${detailSuffix}`);
@@ -436,41 +440,44 @@ class WebDAVClient {
       });
       return response.status === 207;
     } catch (error) {
-      // 404 或 409 都表示资源不存在（409 通常是父目录不存在）
-      if (error.message.includes('不存在') || error.message.includes('冲突') || error.message.includes('409')) {
-        return false;
-      }
+      if (/^WebDAV (?:资源不存在|资源冲突)/.test(error.message)) return false;
       throw error;
     }
   }
 
   /**
-   * 创建目录
+   * 创建目录，上级目录不存在时一并创建
    * @param {string} remotePath - 远程路径
    * @returns {Promise<void>}
    */
   async createDirectory(remotePath: string) {
+    if (await this.exists(remotePath)) return;
+    const create = () => this.request({ method: 'MKCOL', url: this.getFullPath(remotePath) });
     try {
-      // 先检查目录是否已存在
-      const exists = await this.exists(remotePath);
-      if (exists) {
-        return; // 目录已存在，直接返回
-      }
-
-      await this.request({
-        method: 'MKCOL',
-        url: this.getFullPath(remotePath),
+      await create().catch(async (error) => {
+        const parent = path.posix.dirname(remotePath.replace(/\/+$/, ''));
+        if (!/^WebDAV 资源冲突/.test(error.message) || parent === '/' || parent === '.') throw error;
+        await this.createDirectory(`${parent}/`);
+        await create();
       });
     } catch (error) {
-      // 405 表示目录已存在，409 可能表示父目录不存在或冲突
+      // 405 表示目录已存在，409 可能是另一设备刚刚建好；真的没建成时，后面的写入会报错。
       // 403 必须传播；不能把没有写权限当成目录已成功创建。
-      if (
-        error.message.includes('不支持该操作') ||
-        error.message.includes('冲突')
-      ) {
-        return;
-      }
-      throw error;
+      if (!/^WebDAV (?:不支持该操作|资源冲突)/.test(error.message)) throw error;
+    }
+  }
+
+  /** 写入文件；云端文件夹被删掉时重建后再写一次。 */
+  private async write(remotePath: string, options: Record<string, any>) {
+    const send = () => this.request({ method: 'PUT', url: this.getFullPath(remotePath), ...options });
+    try {
+      return await send();
+    } catch (error) {
+      if (!/^WebDAV (?:资源冲突|资源不存在)/.test(error.message)) throw error;
+      const parent = `${path.posix.dirname(remotePath)}/`;
+      if (await this.exists(parent)) throw error;
+      await this.createDirectory(parent);
+      return send();
     }
   }
 
@@ -487,9 +494,7 @@ class WebDAVClient {
     const expected = this._writeVersions ? (this._writeVersions.get(remotePath) ?? null) : undefined;
     let response;
     try {
-      response = await this.request({
-        method: 'PUT',
-        url: this.getFullPath(remotePath),
+      response = await this.write(remotePath, {
         headers: {
           'Content-Type': contentType,
           // 有强 ETag 仍带 If-Match（支持的服务器多一层保护）；'' 表示没有强 ETag，只靠上面的内容比对
@@ -568,12 +573,11 @@ class WebDAVClient {
    * @param {Object} data
    */
   async publishJson(remotePath: string, data: Record<string, any>) {
+    await this.assertStillAbsent(remotePath);
     if (this._moveSupported === false) return this.uploadJson(remotePath, data);
     const content = JSON.stringify(data);
     const tmpPath = `${remotePath}.${Math.random().toString(36).slice(2, 10)}.tmp`;
-    await this.request({
-      method: 'PUT',
-      url: this.getFullPath(tmpPath),
+    await this.write(tmpPath, {
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
       data: content,
     });
@@ -611,7 +615,10 @@ class WebDAVClient {
     }
   }
 
-  /** 本机以为目标不存在，服务端却说已存在：是另一台设备刚建的，不能盖掉。 */
+  /**
+   * 发布本机以为不存在的索引、待办、设置前再确认一次：另一台设备刚建好的不能盖掉。
+   * 不能只靠 If-None-Match，坚果云会忽略它直接覆盖。
+   */
   async assertStillAbsent(remotePath: string) {
     if (!this._writeVersions || typeof this._writeVersions.get(remotePath) === 'string') return;
     // 不用 downloadText：它会把刚读到的版本记成基线，等于允许之后覆盖
@@ -639,9 +646,7 @@ class WebDAVClient {
    * @returns {Promise<void>}
    */
   async uploadBinary(remotePath: string, buffer: Buffer, contentType = 'application/octet-stream') {
-    await this.request({
-      method: 'PUT',
-      url: this.getFullPath(remotePath),
+    await this.write(remotePath, {
       headers: {
         'Content-Type': contentType,
       },
@@ -732,34 +737,32 @@ class WebDAVClient {
    * @returns {Promise<Array<{href: string, isDirectory: boolean}>>} 文件列表
    */
   async list(remotePath: string, depth = 1) {
-    const response = await this.request({
-      method: 'PROPFIND',
-      url: this.getFullPath(remotePath),
-      headers: {
-        'Depth': String(depth),
-        'Content-Type': 'application/xml',
-      },
-    });
-
-    // 简单解析 WebDAV XML 响应
-    const xmlData = response.data;
-    const files = [];
-
-    // 提取 <D:href> 标签
-    const hrefRegex = /<D:href>([^<]+)<\/D:href>/gi;
-    let match;
-    while ((match = hrefRegex.exec(xmlData)) !== null) {
-      const href = match[1];
-      if (href === remotePath || href === remotePath + '/') {
-        continue; // 跳过当前目录
-      }
-      files.push({
-        href: href,
-        isDirectory: href.endsWith('/'),
+    const files: { href: string, isDirectory: boolean }[] = [];
+    const base = this.getFullPath(remotePath);
+    const self = decodeURIComponent(new URL(base).pathname).replace(/\/+$/, '');
+    const seen = new Set<string>();
+    // 坚果云每页最多 750 项，下一页的位置放在 Link 响应头里
+    for (let query = ''; ;) {
+      const response = await this.request({
+        method: 'PROPFIND',
+        url: base + query,
+        headers: {
+          'Depth': String(depth),
+          'Content-Type': 'application/xml',
+        },
       });
+      for (const [, raw] of String(response.data).matchAll(/<(?:[^:>\s]+:)?href(?:\s[^>]*)?>([^<]+)<\//gi)) {
+        const href = raw.trim().replace(/&amp;/g, '&');
+        const pathname = decodeURIComponent(href.replace(/^https?:\/\/[^/]+/i, ''));
+        if (pathname.replace(/\/+$/, '') !== self) files.push({ href, isDirectory: href.endsWith('/') });
+      }
+      const next = /<([^>]*)>\s*;[^,]*rel="?next"?/i.exec(response.headers?.link || '')?.[1];
+      // 只取查询参数：坚果云给的路径被多转义了一次，含中文或空格时直接用会找不到
+      query = next?.includes('?') ? next.slice(next.indexOf('?')) : '';
+      if (!query) return files;
+      if (seen.has(query)) throw new Error(`WebDAV 目录分页异常：${remotePath}`);
+      seen.add(query);
     }
-
-    return files;
   }
 
   /**
