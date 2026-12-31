@@ -535,18 +535,88 @@ test('标签更新失败和待办批量写到一半失败时整批回滚', () =>
   } finally { cloud.cleanup() }
 })
 
-test('云端索引丢失时不把本地旧正文登记成云端新正文的版本', () => {
+test('云端索引丢失：没改过的一端拿到云端新正文，两边都改过的都保留', () => {
   const cloud = createCloud()
   try {
     startWithSharedNote(cloud, '缺失索引', 'old')
-    cloud.run('A', [{ op: 'edit', title: '缺失索引', content: 'new' }, { op: 'sync' }, { op: 'dropManifest' }])
-    const [result, remote] = cloud.run('B', [{ op: 'trySync' }, { op: 'readRemoteNote', title: '缺失索引' }])
-    assert.ok(result.error, JSON.stringify(result))
+    cloud.run('A', [{ op: 'create', title: '都改过', content: '起点' }, { op: 'sync' }])
+    cloud.sync('B')
+    cloud.run('A', [{ op: 'edit', title: '缺失索引', content: 'new' }, { op: 'edit', title: '都改过', content: '甲改的' }, { op: 'sync' }, { op: 'dropManifest' }])
+    const [result, remote] = cloud.run('B', [{ op: 'edit', title: '都改过', content: '乙改的' }, { op: 'conflictChoice', choice: 'both' }, { op: 'sync' }, { op: 'readRemoteNote', title: '缺失索引' }])
+    assert.equal(result.errors, 0, JSON.stringify(result.errorDetails))
     assert.equal(remote.content, 'new')
-    assert.equal(cloud.note('B', '缺失索引').content, 'old')
+    // 冲突副本是扫描之后才建的，下一轮上传
+    cloud.sync('B'); cloud.sync('A')
+    for (const device of ['A', 'B']) {
+      assert.equal(cloud.note(device, '缺失索引').content, 'new')
+      assert.equal(cloud.note(device, '都改过').content, '乙改的')
+      assert.equal(cloud.note(device, '都改过 · 云端副本').content, '甲改的')
+    }
   } finally { cloud.cleanup() }
 })
 
+test('首次同步传到一半被限流：下次从断点接着传，期间改过的也不会卡住', () => {
+  const cloud = createCloud()
+  try {
+    const notes = Array.from({ length: 130 }, (_, i) => ({ op: 'create', title: `笔记${i}`, content: `正文${i}` }))
+    const [first] = cloud.run('A', [...notes, { op: 'limitAfter', count: 115 }, { op: 'trySync' }])
+    assert.match(first.error, /请求过于频繁/)
+    // 正文已经传上去、索引还没登记的那几篇，本机又改了
+    const edits = Array.from({ length: 130 }, (_, i) => ({ op: 'edit', title: `笔记${i}`, content: `又改${i}` })).filter((_, i) => i % 10 === 0)
+    const [second] = cloud.run('A', [...edits, { op: 'trySync' }])
+    assert.ok(second.result.uploaded <= 130 - 100 + edits.length, `不该重传已登记的：${second.result.uploaded}`)
+    cloud.run('A', [{ op: 'ageUnknownBodies' }])
+    cloud.sync('A'); cloud.sync('B')
+    const got = new Map(cloud.notesOf('B').map(note => [note.title, note.content]))
+    for (let i = 0; i < 130; i++) assert.equal(got.get(`笔记${i}`), i % 10 === 0 ? `又改${i}` : `正文${i}`)
+  } finally { cloud.cleanup() }
+})
+
+test('冲突没人处理：只推迟这一篇，也只问一次，其他笔记照常同步', () => {
+  const cloud = createCloud()
+  try {
+    for (const title of ['冲突一', '冲突二']) startWithSharedNote(cloud, title, '起点')
+    cloud.sync('A'); cloud.sync('B')
+    cloud.run('A', [...['冲突一', '冲突二'].map(title => ({ op: 'edit', title, content: '甲' })), { op: 'sync' }])
+    const [result, asked] = cloud.run('B', [...['冲突一', '冲突二'].map(title => ({ op: 'edit', title, content: '乙' })),
+      { op: 'create', title: '无关', content: '照传' }, { op: 'conflictTimeout' }, { op: 'sync' }, { op: 'asked' }])
+    assert.equal(result.errors, 2)
+    assert.equal(asked, 1)
+    cloud.sync('A')
+    assert.equal(cloud.note('A', '无关').content, '照传')
+    assert.equal(cloud.note('A', '冲突一').content, '甲')
+    assert.equal(cloud.note('B', '冲突一').content, '乙')
+  } finally { cloud.cleanup() }
+})
+
+test('图片找不回来不挡文字；已在云端的附件，改正文时不重传', () => {
+  const cloud = createCloud()
+  try {
+    const categories = { op: 'categories', value: ['notes', 'images', 'attachments'] }
+    const body = '![](images/lost.png) [文件](attachments/a.pdf)'
+    const [first, second] = cloud.run('A', [categories, { op: 'writeAsset', path: 'attachments/a.pdf', text: 'pdf' },
+      { op: 'create', title: '甲', content: body }, { op: 'sync' }, laterSecond, { op: 'edit', title: '甲', content: body + '改' }, { op: 'sync' }])
+    for (const result of [first, second]) {
+      assert.equal(result.errors, 0, JSON.stringify(result.errorDetails))
+      assert.equal(result.warnings.length, 1)
+    }
+    const uploads = result => result.calls.filter(call => call.method === 'uploadBinary' && call.path.includes('attachments')).length
+    assert.equal(uploads(first), 1)
+    assert.equal(uploads(second), 0)
+    cloud.run('B', [{ op: 'sync' }])
+    assert.equal(cloud.note('B', '甲').content, body + '改')
+  } finally { cloud.cleanup() }
+})
+
+test('换服务器后清掉上次同步的记录，同一服务器重新保存则保留', () => {
+  const cloud = createCloud()
+  try {
+    const [{ same, other }] = cloud.run('A', [{ op: 'switchServer' }])
+    assert.equal(same.left.length, 2)
+    assert.equal(same.lastSyncTime, 123)
+    assert.deepEqual(other, { left: [], lastSyncTime: 0 })
+  } finally { cloud.cleanup() }
+})
 
 test('云端索引丢失且待办两端不同：按逐条时间戳合并后重建索引', () => {
   const cloud = createCloud()

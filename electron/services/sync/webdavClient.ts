@@ -235,7 +235,7 @@ class WebDAVClient {
 
           // #N7：命中 429 则进入指数长退避（60s → 120s → 240s，上限 300s）
           let rateLimitWaitMs = 0;
-          if (error.response && error.response.status === 429) {
+          if (this.isRateLimited(error)) {
             this.consecutive429++;
             const asked = Number(error.response.headers?.['retry-after']);
             const backoffSec = asked > 0 ? Math.min(asked, 1800) : Math.min(60 * Math.pow(2, this.consecutive429 - 1), 300);
@@ -273,6 +273,17 @@ class WebDAVClient {
     const bytes = Buffer.isBuffer(data) ? data.length : typeof data === 'string' ? Buffer.byteLength(data) : 0;
     if (!bytes) return this.timeout;
     return Math.min(Math.max(this.timeout, this.timeout + Math.ceil(bytes / 5120) * 1000), 300000);
+  }
+
+  /** 坚果云超出请求次数时，有时不返回 429，而是 503 加 BlockedTemporarily */
+  isRateLimited(error) {
+    const { status, data } = error.response || {};
+    return status === 429 || (status === 503 && this.bodyText(data).includes('BlockedTemporarily'));
+  }
+
+  bodyText(body) {
+    // 下载图片、附件时响应体是二进制，错误说明也要能读出来
+    return Buffer.isBuffer(body) || body instanceof ArrayBuffer ? Buffer.from(body as ArrayBuffer).toString('utf8') : typeof body === 'string' ? body : '';
   }
 
   /**
@@ -327,12 +338,11 @@ class WebDAVClient {
       // 提取服务器返回的 body（部分 WebDAV 服务会在 body 里写明原因，比如坚果云的限流文案）
       let serverDetail = '';
       const body = error.response.data;
-      // 下载图片、附件时响应体是二进制，错误说明也要能读出来
-      const data = Buffer.isBuffer(body) || body instanceof ArrayBuffer ? Buffer.from(body as ArrayBuffer).toString('utf8') : body;
-      if (typeof data === 'string' && data.trim()) {
+      const data = this.bodyText(body);
+      if (data.trim()) {
         serverDetail = data.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
-      } else if (data && typeof data === 'object' && data.message) {
-        serverDetail = String(data.message).slice(0, 160);
+      } else if (body?.message) {
+        serverDetail = String(body.message).slice(0, 160);
       }
       const detailSuffix = serverDetail ? `（${serverDetail}）` : '';
 
@@ -359,10 +369,10 @@ class WebDAVClient {
         return new Error(`WebDAV 资源冲突 (409)${where}：可能父目录不存在或资源已存在${detailSuffix}`);
       } else if (status === 423) {
         return new Error(`WebDAV 资源被锁定 (423)${where}${detailSuffix}`);
-      } else if (status === 429) {
-        return new Error(this.isNutstore
-          ? `WebDAV 请求过于频繁 (429)${where}：已达到坚果云每 30 分钟的请求次数上限${detailSuffix}`
-          : `WebDAV 请求过于频繁 (429)${where}：服务器限制了请求频率${detailSuffix}`);
+      } else if (this.isRateLimited(error)) {
+        return Object.assign(new Error(this.isNutstore
+          ? `WebDAV 请求过于频繁 (${status})${where}：已达到坚果云的请求次数上限，稍后会接着同步${detailSuffix}`
+          : `WebDAV 请求过于频繁 (${status})${where}：服务器限制了请求频率${detailSuffix}`), { code: 'RATE_LIMITED' });
       } else if (status === 507) {
         return new Error(`WebDAV 存储空间不足${where}${detailSuffix}`);
       } else if (status >= 500) {

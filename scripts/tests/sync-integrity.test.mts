@@ -275,11 +275,13 @@ test('真实客户端的 404 文案触发初始化且正常快照只读一次', 
   e.config.rootPath = '/Flota/'
   e.loadLocalManifest = () => null
   e.client = { downloadJson: async () => { throw new Error('WebDAV 资源不存在 /Flota/manifest.json') } }
-  e.initializeCleanSlate = async () => 'initialized'
-  assert.equal(await e.bootstrap(), 'initialized')
+  let initialized = false
+  e.initializeCleanSlate = async () => { initialized = true }
+  await e.bootstrap()
+  assert.equal(initialized, true)
   const manifest = { version: 3, files: {} }
   e.client.downloadJson = async () => manifest
-  assert.equal(await e.bootstrap(), true)
+  await e.bootstrap()
   assert.equal(e._bootstrapManifest, manifest)
 })
 

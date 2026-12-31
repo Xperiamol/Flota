@@ -48,6 +48,8 @@ if (process.argv[2] === '--child') {
   }
   ;(async () => {
     const db = new Database(path.join(dir, 'locks.sqlite')); db.pragma('journal_mode = WAL'); db.close()
+    // 上次异常退出留下的锁：进程号已被别的程序占用（这里用本测试进程）
+    fs.writeFileSync(path.join(dir, 'sync.lock'), JSON.stringify({ pid: process.pid, token: 'old', startedAt: Date.now() - os.uptime() * 1000 - 3600_000 }))
     assert.equal((await spawn('orphan').done).code, 0)
     fs.writeFileSync(path.join(dir, 'sync.lock.recover'), '')
     assert.equal((await spawn('crash').done).code, 73)

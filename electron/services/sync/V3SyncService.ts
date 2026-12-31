@@ -471,17 +471,7 @@ class V3SyncService extends EventEmitter {
       this.config && this.config.rootPath && this.config.rootPath !== nextConfig.rootPath
     );
     if (identityChanged) {
-      // 对新服务器 / 账号来说是首次同步：状态显示「从未同步」，enable() 也会立即跑首轮同步
-      this.lastSyncTime = 0;
-      try {
-        const manifestPath = path.join(getUserDataPath(), 'sync-manifest.json');
-        if (fs.existsSync(manifestPath)) {
-          fs.unlinkSync(manifestPath);
-          console.log('[V3SyncService] 检测到账号/服务器变更，已清理本地 cached manifest');
-        }
-      } catch (e) {
-        console.warn('[V3SyncService] 清理 cached manifest 失败:', e.message);
-      }
+      this.forgetSyncedState();
     }
 
     this.config = {
@@ -839,6 +829,17 @@ class V3SyncService extends EventEmitter {
   }
 
   /**
+   * 换了服务器或账号：上次同步的记录只对旧云端有效，留着会把新云端的内容误判成本机没改过、对方改过。
+   * 之后按首次同步处理，enable() 会立即跑一轮。
+   */
+  forgetSyncedState() {
+    this.lastSyncTime = 0;
+    for (const name of ['sync-manifest.json', 'sync-widgets-v2-manifest.json']) {
+      fs.rmSync(path.join(getUserDataPath(), name), { force: true });
+    }
+  }
+
+  /**
    * 清除所有配置和缓存
    */
   clearAll() {
@@ -852,12 +853,7 @@ class V3SyncService extends EventEmitter {
       fs.unlinkSync(this.configPath);
     }
 
-    // 删除本地 manifest 缓存
-    const manifestPath = path.join(getUserDataPath(), 'sync-manifest.json');
-    if (fs.existsSync(manifestPath)) {
-      fs.unlinkSync(manifestPath);
-    }
-
+    this.forgetSyncedState();
     this.config = this.getDefaultConfig();
     console.log('[V3SyncService] 所有配置和缓存已清除');
   }

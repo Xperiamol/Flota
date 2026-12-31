@@ -16,6 +16,7 @@ import eventsModule = require('events')
 const { EventEmitter } = eventsModule;
 import path = require('path');
 import fs = require('fs');
+import os = require('os');
 import crypto = require('crypto');
 import utilModule = require('util')
 const { isDeepStrictEqual } = utilModule;
@@ -32,6 +33,12 @@ import notePrivacyModule = require('../../utils/notePrivacy.mjs')
 const { isLockedContent } = notePrivacyModule;
 
 const UNKNOWN_BODY_WAIT_MS = 10 * 60 * 1000;
+/** 每传完这么多篇就提交一次索引：中途退出或被限流时，已传的不用重来 */
+const CHECKPOINT_UPLOADS = 100;
+const UPLOAD_CONCURRENCY = 3;
+/** 本进程正持有的锁。锁文件写着本进程号、却不在这里，说明是以前的进程留下的 */
+const heldLocks = new Set<string>();
+const tryDecode = (text: string) => { try { return decodeURIComponent(text); } catch { return text; } };
 const sha256 = content => crypto.createHash('sha256').update(content).digest('hex');
 
 /**
@@ -109,6 +116,8 @@ class SyncEngine extends EventEmitter {
   _unknownBodiesSeen: any
   _previewHashCache: any
   _wbPreviewDirEnsured: boolean
+  /** 本轮列出过的云端资源目录 → 文件名 */
+  _remoteAssets: Map<string, Set<string>> | undefined
   logWarning: any
 
   /**
@@ -202,13 +211,17 @@ class SyncEngine extends EventEmitter {
           let owner;
           try { owner = JSON.parse(fs.readFileSync(this.lockFilePath, 'utf8')); }
           catch { throw new Error(tr('同步锁已损坏，无法安全判断持有者；请关闭其他实例后检查同步锁文件')); }
-          if (alive(owner?.pid)) throw new Error(tr('同步已在进行中，请等待当前任务完成'));
+          // 异常退出后进程号会被别的程序重用，电脑重启后更常见，不能只看进程号是否存在
+          const leftover = owner?.pid === process.pid ? !heldLocks.has(owner.token)
+            : owner?.startedAt < Date.now() - os.uptime() * 1000 - 60_000;
+          if (!leftover && alive(owner?.pid)) throw new Error(tr('同步已在进行中，请等待当前任务完成'));
           fs.unlinkSync(this.lockFilePath);
         }
         // SQLite 在进程退出后自动释放互斥；旧版遗留的 .recover 不再阻止恢复。
         fs.writeFileSync(temporary, JSON.stringify({ pid: process.pid, token, startedAt: Date.now() }), { flag: 'wx' });
         fs.linkSync(temporary, this.lockFilePath);
         this._syncLockToken = token;
+        heldLocks.add(token);
       });
     } catch (error) {
       if (error.code === 'EEXIST' || error.code === 'ENOENT') throw new Error(tr('另一同步任务正在获取锁，请稍后重试'));
@@ -226,6 +239,7 @@ class SyncEngine extends EventEmitter {
         const owner = JSON.parse(fs.readFileSync(this.lockFilePath, 'utf8'));
         if (owner.token === token && owner.pid === process.pid) fs.unlinkSync(this.lockFilePath);
       });
+      heldLocks.delete(token);
       this._syncLockToken = null;
     } catch (error) {
       if (error.code === 'ENOENT') this._syncLockToken = null;
@@ -252,6 +266,7 @@ class SyncEngine extends EventEmitter {
     this._syncStartedAt = Date.now();
     this._manifestCacheActive = true;
     this._manifestCacheValue = undefined;
+    this._remoteAssets = new Map();
     const startTime = Date.now();
 
     try {
@@ -260,29 +275,7 @@ class SyncEngine extends EventEmitter {
       this.log('========== 开始同步 ==========');
 
       // 阶段 1: 初始化
-      const initResult = await this.bootstrap();
-
-      if (initResult !== true) {
-        // 首次初始化完成，返回初始化统计
-        const result: SyncResult = {
-          success: true,
-          uploaded: initResult.uploaded || 0,
-          downloaded: 0,
-          deleted: 0,
-          skipped: 0,
-          errors: 0,
-          errorDetails: [],
-          warnings: [],
-        };
-        await this.syncRecordings(result);
-        await this.syncWidgets(result);
-        result.success = result.errors === 0;
-        result.duration = Date.now() - startTime;
-        result.issues = await this.collectIssues(result);
-        this.emit('syncComplete', result);
-        this.log(`========== 初始化完成 (上传 ${result.uploaded} 个文件) ==========`);
-        return result;
-      }
+      await this.bootstrap();
 
       const assetRetry = await this.retryPendingAssets();
 
@@ -294,7 +287,10 @@ class SyncEngine extends EventEmitter {
 
       // 阶段 3: 执行
       this.emit('syncProgress', { stage: 'execute', progress: 0.4 });
-      const result = await this.executeTasks(tasks);
+      let committed = remoteManifest;
+      const result = await this.executeTasks(tasks, async (partial) => {
+        committed = await this.commit(localManifest, committed, tasks, partial);
+      });
       result.errors += assetRetry.errors.length;
       result.errorDetails.push(...assetRetry.errors);
       result.warnings.push(...assetRetry.warnings);
@@ -303,7 +299,7 @@ class SyncEngine extends EventEmitter {
       this.emit('syncProgress', { stage: 'commit', progress: 0.9 });
       const hasChanges = tasks.some(task => task.operation !== 'skip') || this._purgedNoteIds?.size > 0;
       if (hasChanges) {
-        await this.commit(localManifest, remoteManifest, tasks, result);
+        await this.commit(localManifest, committed, tasks, result);
       } else {
         const cache = this.loadLocalManifest();
         if (!isDeepStrictEqual(cache, remoteManifest)) this.saveLocalManifest(remoteManifest);
@@ -426,25 +422,24 @@ class SyncEngine extends EventEmitter {
    *
    * 逻辑：
    * - 如果云端 manifest 不存在，优先恢复待提交索引，否则触发初始化程序
-   * - 如果云端 manifest 存在，返回 true 继续同步
+   * - 完成后 _bootstrapManifest 就是云端现有的索引，接着按正常流程同步
    *
-   * @returns {Promise<boolean|{uploaded: number}>} true=已初始化，{uploaded}=刚完成初始化
    */
   async bootstrap() {
     // 直接读取索引：避免先检查根目录、再检查文件、最后再下载的三次往返。
     this._bootstrapManifest = undefined;
     try {
       this._bootstrapManifest = await this.client.downloadJson(this.config.rootPath + 'manifest.json');
-      return true;
     } catch (error) {
       if (error.response?.status === 404 || /^(?:WebDAV 资源不存在|文件不存在:)/.test(error.message || '')) {
         const pending = this.loadLocalManifest();
         // 整个云端文件夹都不在了（被删除或换了账号）：没有可核对的正文，按首次同步重新上传本机数据
         if (pending?._pendingCommit && await this.client.exists(this.config.rootPath + 'notes/')) {
           this._bootstrapManifest = await this.restoreMissingManifest(pending);
-          return true;
+          return;
         }
-        return this.initializeCleanSlate();
+        await this.initializeCleanSlate();
+        return;
       }
       // 网络、权限、损坏 JSON 不能被误当成空云端，避免触发初始化写入。
       throw error;
@@ -502,20 +497,12 @@ class SyncEngine extends EventEmitter {
   }
 
   /**
-   * 初始化程序 - Clean Slate
-   *
-   * 步骤：
-   * 1. 创建目录结构
-   * 2. 上传初始空文件
-   * 3. 上传本地数据
-   * 4. 上传本地图片
-   * 5. 生成并上传初始 manifest
-   *
-   * @returns {Promise<{uploaded: number}>} 上传统计
+   * 云端没有索引（首次同步、云端文件夹被删，或上次没传完）：建目录、合并待办和设置，
+   * 再按云端现有的正文建一份索引。本机其余笔记由正常流程上传，中途退出下次接着传。
    */
   async initializeCleanSlate() {
     this.log('[Init] 开始初始化云端...');
-    let uploadCount = 0;
+    const previous = this.loadLocalManifest();
 
     // 1. 创建目录结构（按层级顺序创建，确保父目录存在）
     try {
@@ -549,13 +536,11 @@ class SyncEngine extends EventEmitter {
     const settingsExisted = await this.client.exists(settingsRemotePath);
     if (!todosExisted) {
       await this.client.uploadJson(todosRemotePath, []);
-      uploadCount += 1;
     } else {
       this.log('[Init] 云端 todos.json 已存在，跳过初始空文件上传以保护已有数据');
     }
     if (!settingsExisted) {
       await this.client.uploadJson(settingsRemotePath, {});
-      uploadCount += 1;
     } else {
       this.log('[Init] 云端 settings.json 已存在，跳过初始空文件上传以保护已有数据');
     }
@@ -602,56 +587,7 @@ class SyncEngine extends EventEmitter {
 
     this.log(`[Init] 本地数据 (已启用类别: ${enabledCategories.join(', ')}): ${Object.keys(localNotes).length} 笔记, ${Object.keys(localTodos).length} 待办`);
 
-    // 4. 上传本地笔记和画布（如果启用）
-    // 保护：仅当云端不存在同名文件时才上传，避免初始化把云端已有的更新版本覆盖回去
-    // 一次列出已有文件，不逐篇查询：坚果云半小时只允许 600 次请求
-    const remoteNoteNames = new Set(enabledCategories.includes('notes')
-      ? (await this.client.list(this.config.rootPath + 'notes/', 1)).map(file => decodeURIComponent(file.href.split('/').pop() || ''))
-      : []);
-    const noteUploads = enabledCategories.includes('notes')
-      ? Object.values(localNotes).map(async (note) => {
-          const ext = note.note_type === 'whiteboard' ? '.wb' : '.md';
-          const remotePath = this.config.rootPath + 'notes/' + note.id + ext;
-          if (remoteNoteNames.has(note.id + ext)) {
-            const content = await this.client.downloadText(remotePath);
-            if (content !== note.content) throw new Error(`云端索引缺失且笔记内容不同：${note.id}，已保留双方内容`);
-            this.log(`[Init] 云端笔记与本地一致: ${note.id}${ext}`);
-            return;
-          }
-          await this.uploadNote(note);
-        })
-      : [];
-    const uploadResults = await Promise.allSettled(noteUploads);
-    const failedUpload = uploadResults.find(result => result.status === 'rejected');
-    if (failedUpload) throw failedUpload.reason;
-    uploadCount += noteUploads.length;
-    if (noteUploads.length > 0) {
-      this.log(`[Init] ${noteUploads.length} 个笔记/画布已检查/上传`);
-    }
-
-    // 5. 上传笔记中引用的图片（如果启用images类别）
-    const imageCount = enabledCategories.includes('images') ? await this.uploadAllNoteImages(localNotes) : 0;
-    uploadCount += imageCount;
-    if (imageCount > 0) {
-      this.log(`[Init] ${imageCount} 个图片上传完成`);
-    }
-
-    const attachmentCount = enabledCategories.includes('attachments') ? await this.uploadAllNoteAttachments(localNotes) : 0;
-    uploadCount += attachmentCount;
-    if (attachmentCount > 0) {
-      this.log(`[Init] ${attachmentCount} 个附件上传完成`);
-    }
-
-    // 5.5 上传画布预览图
-    if (enabledCategories.includes('images')) {
-      const previewCount = await this.uploadAllWhiteboardPreviews(localNotes);
-      uploadCount += previewCount;
-      if (previewCount > 0) {
-        this.log(`[Init] ${previewCount} 个画布预览图上传完成`);
-      }
-    }
-
-    // 6. 上传 todos 和 settings（如果有数据且类别已启用，覆盖空文件）
+    // 4. 上传 todos 和 settings（如果有数据且类别已启用，覆盖空文件）
     const todosArray = Object.values(localTodos).map(({ db_id, ...todo }) => todo);
     if (enabledCategories.includes('todos') && todosArray.length > 0) {
       await this.syncTodoAssets(todosArray, true);
@@ -670,130 +606,46 @@ class SyncEngine extends EventEmitter {
       this.log('[Init] settings 上传完成 (kv-ts)');
     }
 
-    // 7. 生成初始 manifest
+    // 5. 按云端现有的正文建索引。云端已有的不覆盖，一次列出文件，不逐篇查询：坚果云半小时只允许 600 次请求
     const manifest = await this.generateManifest(localNotes, localTodos, localSettings);
-
-    // 7.5 补救扫描：把云端已存在但本地没有的笔记文件也加入 manifest
-    // 场景：云端索引丢失时，远端原本可能有笔记是从其他设备同步上来的，本端从未拥有；
-    // 这些笔记不在 localNotes 中，但 .md/.wb 文件实际存在于云端 notes/ 目录。
-    // 必须把它们登记到 manifest，下次 scanAndDiff 才会识别为 "仅远端存在 → 下载"。
-    if (enabledCategories.includes('notes')) {
-      try {
-        const remoteFiles = await this.client.list(this.config.rootPath + 'notes/', 1);
-        for (const f of remoteFiles) {
-          if (f.isDirectory) continue;
-          const baseName = decodeURIComponent(f.href.split('/').pop() || '');
-          const m = baseName.match(/^(.+?)(\.md|\.wb)$/i);
-          if (!m) continue;
-          const fileId = m[1];
-          const ext = m[2].toLowerCase();
-          if (manifest.files[fileId]) continue; // 本端已有，跳过
-          // 用一个保守的旧时间戳作为初值，确保后续 scanAndDiff 识别为远端 t > 本地 (none) → 下载
-          manifest.files[fileId] = {
-            v: 1,
-            t: 1,            // 极旧时间戳，便于识别为 "需下载"
-            c: 1,
-            h: 'unknown',    // hash 未知，scanAndDiff 比对时会触发下载
-            d: 0,
-            ext,
-            meta: {},
-          };
-          this.log(`[Init] 发现云端独有笔记，已登记到 manifest: ${fileId}${ext}`);
-        }
-      } catch (e) {
-        this.logError('[Init] 扫描云端 notes/ 目录失败，停止发布不完整索引', e);
-        throw e;
+    const cache = { ...manifest, files: { global_todos: manifest.files.global_todos, global_settings: manifest.files.global_settings } as SyncManifest['files'] };
+    const files = { ...cache.files };
+    const remoteFiles = enabledCategories.includes('notes') ? await this.client.list(this.config.rootPath + 'notes/', 1) : [];
+    for (const file of remoteFiles) {
+      const match = !file.isDirectory && decodeURIComponent(file.href.split('/').pop() || '').match(/^(.+?)(\.md|\.wb)$/i);
+      if (!match) continue;
+      const id = match[1];
+      const ext = match[2].toLowerCase();
+      const known = previous?.files[id];
+      const note = localNotes[id];
+      const local = manifest.files[id];
+      if (!note || local.ext !== ext) {
+        if (files[id]) continue;
+        // 本机没有的：已知删除过就保持删除；否则登记成待下载，hash 未知时下载方会直接采用正文
+        files[id] = cache.files[id] = known?.d === 1 ? known : { v: 1, t: 1, c: 1, h: 'unknown', d: 0, ext, meta: {} };
+        continue;
+      }
+      const content = await this.client.downloadText(this.getRemotePath(id, ext));
+      if (content === note.content) {
+        files[id] = cache.files[id] = local;
+        continue;
+      }
+      const h = this.storage.calculateNoteHash({ ...note, title: known?.meta?.title ?? note.title, content });
+      if (known?.h === local.h) {
+        // 本机从上次同步后没改过：云端是其他设备的新内容，下载
+        files[id] = { ...known, h, t: Math.max(Date.now(), known.t + 1), dev: '' };
+        cache.files[id] = known;
+      } else {
+        // 云端还是上次同步的版本就上传；否则两边都改过，不写缓存，按冲突处理
+        files[id] = { ...local, h, t: 1, dev: '', ...(known?.meta && { meta: known.meta }) };
+        if (known?.h === h) cache.files[id] = known;
       }
     }
 
-    await this.client.publishJson(this.config.rootPath + 'manifest.json', manifest);
-    uploadCount += 1;
-    this.saveLocalManifest(manifest);
-    this.log('[Init] 初始 manifest 上传完成');
-
-    this.log('[Init] 云端初始化完成！');
-
-    return { uploaded: uploadCount };
-  }
-
-  /**
-   * 上传所有笔记中引用的图片
-   * @private
-   */
-  async uploadAllNoteImages(notes: Record<string, SyncNote>) {
-    const allImageRefs = new Set<string>();
-
-    // 收集所有笔记中的图片引用
-    for (const note of Object.values(notes)) {
-      if (!note.content) continue;
-      const noteType = note.note_type || 'markdown';
-      const refs = await this.extractImageReferences(note.content, noteType);
-      refs.forEach(ref => allImageRefs.add(ref));
-    }
-
-    if (allImageRefs.size === 0) {
-      return 0;
-    }
-
-    this.log(`[Init] 发现 ${allImageRefs.size} 个图片需要上传`);
-
-    let uploadedCount = 0;
-    for (const relativePath of allImageRefs) {
-      try {
-        const localPath = path.join(getUserDataPath(), relativePath);
-        if (!fs.existsSync(localPath)) {
-          if (await this.client.exists(this.config.rootPath + relativePath)) continue;
-          throw new Error(`图片在本地和云端均不存在：${relativePath}`);
-        }
-
-        const remotePath = this.config.rootPath + relativePath;
-        const imageData = fs.readFileSync(localPath);
-        await this.client.uploadBinary(remotePath, imageData);
-        uploadedCount++;
-        this.log(`[Init Images] 上传成功: ${relativePath}`);
-      } catch (error) {
-        this.log(`[Init Images] 上传失败: ${relativePath}, ${error.message}`);
-        throw error;
-      }
-    }
-
-    return uploadedCount;
-  }
-
-  async uploadAllNoteAttachments(notes: Record<string, SyncNote>) {
-    const allRefs = new Set<string>();
-    for (const note of Object.values(notes)) {
-      if (!note.content) continue;
-      const refs = await this.extractAttachmentReferences(note.content, note.note_type || 'markdown');
-      refs.forEach(ref => allRefs.add(ref));
-    }
-
-    let uploadedCount = 0;
-    for (const relativePath of allRefs) {
-      try {
-        const localPath = path.join(getUserDataPath(), relativePath);
-        if (!fs.existsSync(localPath)) {
-          if (await this.client.exists(this.config.rootPath + relativePath)) continue;
-          throw new Error(`附件在本地和云端均不存在：${relativePath}`);
-        }
-        await this.client.uploadBinary(this.config.rootPath + relativePath, fs.readFileSync(localPath));
-        uploadedCount++;
-      } catch (error) {
-        this.log(`[Init Attachments] 上传失败: ${relativePath}, ${error.message}`);
-        throw error;
-      }
-    }
-    return uploadedCount;
-  }
-
-  /**
-   * 上传单个笔记/画布到云端
-   * @private
-   */
-  async uploadNote(note: SyncNote) {
-    const ext = note.note_type === 'whiteboard' ? '.wb' : '.md';
-    const remotePath = this.config.rootPath + 'notes/' + note.id + ext;
-    await this.client.uploadText(remotePath, note.content);
+    this._bootstrapManifest = { ...manifest, files };
+    await this.client.publishJson(this.config.rootPath + 'manifest.json', this._bootstrapManifest);
+    this.saveLocalManifest(cache);
+    this.log('[Init] 云端初始化完成，开始上传笔记');
   }
 
   matchesNoteHash(content, entry) {
@@ -1075,6 +927,7 @@ class SyncEngine extends EventEmitter {
       resetRemoteSettings: Boolean(this._remoteSettingsContainsDeviceLocal),
     })));
     const tasks = [];
+    let unanswered: Error | undefined;
     for (const [i, decision] of decisions.entries()) {
       if (!decision) continue;
       const { id: fileId, remote: remoteEntry, local: localEntry, cached: cachedEntry } = files[i];
@@ -1082,6 +935,7 @@ class SyncEngine extends EventEmitter {
       this.log(`[Decide] ${fileId}: ${reason}`);
       const remotePath = this.getRemotePath(fileId, ext);
       try {
+        if (conflict && unanswered) throw unanswered;
         const resolution = conflict && await this.resolveConflict(fileId, remotePath, localEntry, remoteEntry, localData);
         const operation = resolution?.operation ?? op;
         const task = { operation, fileId, remotePath, ...(resolution ? {} : flags) };
@@ -1106,8 +960,9 @@ class SyncEngine extends EventEmitter {
         }
         tasks.push(task);
       } catch (error) {
-        // 等云端、等用户选冲突版本时，别的笔记可能又被改了：只推迟这一篇，其余照常同步
-        if (error?.code !== 'NOTE_CHANGED_DURING_SYNC') throw error;
+        // 等用户选冲突版本时没人理会、取消，或笔记又被改了：只推迟这一篇，其余照常同步
+        // 没人在电脑前时不逐篇等 5 分钟
+        if (error?.code === 'CONFLICT_TIMEOUT') unanswered = error;
         tasks.push({ operation: 'postpone', fileId, remotePath, error });
       }
     }
@@ -1209,7 +1064,7 @@ class SyncEngine extends EventEmitter {
    * 执行同步任务
    * @private
    */
-  async executeTasks(tasks: any[]) {
+  async executeTasks(tasks: any[], checkpoint?: (partial: SyncResult) => Promise<void>) {
     const result: SyncResult = {
       success: true,
       uploaded: 0,
@@ -1264,7 +1119,7 @@ class SyncEngine extends EventEmitter {
     };
 
     this._unknownBodiesSeen = new Set();
-    for (const task of tasks) {
+    const run = async (task) => {
       try {
         const handler = operationHandlers[task.operation] || operationHandlers.skip;
         const delta = await handler(task);
@@ -1283,8 +1138,10 @@ class SyncEngine extends EventEmitter {
           result.danglingFileIds.push(task.fileId);
           result.skipped++;
           this.log(`[Execution] 检测到悬挂条目，待 commit 清理: ${task.fileId}`);
-          continue;
+          return;
         }
+        // 被限流后继续发只会让限制更久：停下来，下次从这里接着传
+        if (error?.code === 'RATE_LIMITED') throw error;
 
         this.logError(`任务执行失败: ${task.fileId}`, error);
         // 任务级失败按非致命告警处理，不中断整次同步提交。
@@ -1292,6 +1149,21 @@ class SyncEngine extends EventEmitter {
         const detail: { fileId: any; error: any; kind?: unknown } = { fileId: task.fileId, error: error.message };
         if (error.syncKind) detail.kind = error.syncKind;
         result.errorDetails.push(detail);
+      }
+    };
+
+    // 笔记正文互不相关，可以同时上传；其他任务按顺序
+    const parallel = task => task.operation === 'upload' && !task.fileId.startsWith('global_');
+    let uploads = 0;
+    for (let i = 0; i < tasks.length;) {
+      const batch = [tasks[i++]];
+      while (parallel(batch[0]) && i < tasks.length && batch.length < UPLOAD_CONCURRENCY && parallel(tasks[i])) batch.push(tasks[i++]);
+      const failed = (await Promise.allSettled(batch.map(run))).find(item => item.status === 'rejected') as PromiseRejectedResult | undefined;
+      if (failed) throw failed.reason;
+      if (parallel(batch[0])) uploads += batch.length;
+      if (checkpoint && uploads >= CHECKPOINT_UPLOADS && i < tasks.length) {
+        uploads = 0;
+        await checkpoint(result);
       }
     }
 
@@ -1322,17 +1194,18 @@ class SyncEngine extends EventEmitter {
       // 上次可能已写完正文、却在提交 manifest 前退出；同一正文可安全幂等重试。
       // prepareWrite 仍会绑定当前 ETag，检查之后的新写入不会被覆盖。
       if (typeof task.data?.content === 'string' && content === task.data.content) return true;
-      if (!remote) return false;
-      if (!/^[a-f0-9]{32}$/i.test(remote.h || '')) return true;
+      if (remote && !/^[a-f0-9]{32}$/i.test(remote.h || '')) return true;
       if (task.fileId === 'global_todos' || task.fileId === 'global_settings') return true;
-      if (this.matchesNoteHash(content, remote)) return true;
-      if (isWhiteboard && remote.ext === '.wb') {
+      if (remote && this.matchesNoteHash(content, remote)) return true;
+      // 索引里没有它：多半是上次传完正文、没来得及更新索引，本机后来又改过。同样先等，再留副本
+      const remoteExt = remote ? remote.ext : path.extname(task.remotePath);
+      if (isWhiteboard && remoteExt === '.wb') {
         try {
           if (!Array.isArray(JSON.parse(content)?.elements)) return false;
         } catch {
           return false;
         }
-      } else if (!isMarkdown || remote.ext !== '.md' || isLockedContent(task.data?.content) !== isLockedContent(content)) {
+      } else if (!isMarkdown || remoteExt !== '.md' || isLockedContent(task.data?.content) !== isLockedContent(content)) {
         return false;
       }
       const settled = this.isSettledUnknownBody(task.fileId, content, remote);
@@ -1341,7 +1214,7 @@ class SyncEngine extends EventEmitter {
     });
 
     if (unknownBody !== null) {
-      const remoteNote = this.getConflictRemoteNote(remote, unknownBody);
+      const remoteNote = this.getConflictRemoteNote(remote || { ext: path.extname(task.remotePath), meta: { title: task.data.title } }, unknownBody);
       const copyId = unknownBody.trim() ? 'conflict-' + sha256(JSON.stringify([task.fileId, sha256(unknownBody)])) : null;
       await this.storage.noteDAO.protectConflict(task.fileId, task.data, remoteNote, copyId);
     }
@@ -1359,17 +1232,20 @@ class SyncEngine extends EventEmitter {
       if (note) {
         // 类型转换保留旧文件；新正文与索引提交成功前，旧索引仍可能引用它。
         const enabledCategories = this.config.syncCategories || [];
+        const warnings = [];
         try {
           if (enabledCategories.includes('images')) {
-            await this.uploadNoteImages(note.content, note.note_type || 'markdown');
+            warnings.push(await this.uploadNoteImages(note.content, note.note_type || 'markdown'));
           }
           if (enabledCategories.includes('attachments')) {
-            await this.uploadNoteAttachments(note.content, note.note_type || 'markdown');
+            warnings.push(await this.uploadNoteAttachments(note.content, note.note_type || 'markdown'));
           }
         } catch (error) {
           error.syncKind = 'images';
           throw error;
         }
+        // 找不回来的图片不能让文字也一直传不上去
+        if (warnings.some(Boolean)) task.assetWarning = warnings.filter(Boolean).join('\n');
 
         await this.client.uploadText(task.remotePath, note.content);
         if (unknownBody !== null) this.pruneUnknownBodies(fileId => fileId === task.fileId);
@@ -1473,37 +1349,28 @@ class SyncEngine extends EventEmitter {
     this.log(`[Upload Images] 发现 ${imageRefs.length} 个图片引用`);
     const failedImages = [];
 
+    const missing = [];
+
     for (const relativePath of imageRefs) {
+      if (await this.remoteAssetExists(relativePath)) continue;
       const localPath = path.join(getUserDataPath(), relativePath);
       if (!fs.existsSync(localPath)) {
-        if (await this.client.exists(this.config.rootPath + relativePath)) continue;
-        throw new Error(`图片在本地和云端均不存在：${relativePath}`);
+        missing.push(relativePath);
+        continue;
       }
-
       const remotePath = this.config.rootPath + relativePath;
-
-      // 检查云端是否已存在（避免重复上传）
-      try {
-        const remoteExists = await this.client.exists(remotePath);
-        if (remoteExists) {
-          this.log(`[Upload Images] 图片已存在，跳过: ${relativePath}`);
-          continue;
-        }
-      } catch (e) {
-        // 忽略检查失败，继续尝试上传
-      }
 
       // 重试逻辑（最多3次）
       let success = false;
       for (let attempt = 1; attempt <= 3 && !success; attempt++) {
         try {
-          await this.ensureRemoteDirectory(remotePath);
-
           const imageData = fs.readFileSync(localPath);
           await this.client.uploadBinary(remotePath, imageData);
+          this.rememberRemoteAsset(relativePath);
           this.log(`[Upload Images] 图片上传成功: ${relativePath}`);
           success = true;
         } catch (error) {
+          if (error.code === 'RATE_LIMITED') throw error;
           this.log(`[Upload Images] 图片上传失败 (尝试 ${attempt}/3): ${relativePath}, ${error.message}`);
           if (attempt < 3) {
             await new Promise(r => setTimeout(r, 1000 * attempt)); // 递增延迟重试
@@ -1522,6 +1389,7 @@ class SyncEngine extends EventEmitter {
       this.log(`[Upload Images] ${failedImages.length} 个图片上传失败`);
       throw new Error(`图片上传不完整：${failedImages.join(", ")}`);
     }
+    if (missing.length) return tr('图片在本地和云端均不存在：{0}', missing.join(', '));
   }
 
   async uploadNoteAttachments(content, noteType) {
@@ -1529,29 +1397,39 @@ class SyncEngine extends EventEmitter {
     const refs = await this.extractAttachmentReferences(content, noteType);
     if (refs.length === 0) return;
 
+    const missing = [];
     for (const relativePath of refs) {
-      try {
-        const localPath = path.join(getUserDataPath(), relativePath);
-        if (!fs.existsSync(localPath)) {
-          if (await this.client.exists(this.config.rootPath + relativePath)) continue;
-          throw new Error(`附件在本地和云端均不存在：${relativePath}`);
-        }
-        const remotePath = this.config.rootPath + relativePath;
-        await this.ensureRemoteDirectory(remotePath);
-        await this.client.uploadBinary(remotePath, fs.readFileSync(localPath));
-        this.log(`[Upload Attachments] 附件上传成功: ${relativePath}`);
-      } catch (error) {
-        this.log(`[Upload Attachments] 附件上传失败: ${relativePath}, ${error.message}`);
-        throw error;
+      if (await this.remoteAssetExists(relativePath)) continue;
+      const localPath = path.join(getUserDataPath(), relativePath);
+      if (!fs.existsSync(localPath)) {
+        missing.push(relativePath);
+        continue;
       }
+      await this.client.uploadBinary(this.config.rootPath + relativePath, fs.readFileSync(localPath));
+      this.rememberRemoteAsset(relativePath);
+      this.log(`[Upload Attachments] 附件上传成功: ${relativePath}`);
     }
+    if (missing.length) return tr('附件在本地和云端均不存在：{0}', missing.join(', '));
   }
 
-  async ensureRemoteDirectory(remotePath) {
-    const remoteDir = path.dirname(remotePath).replace(/\\/g, '/');
-    if (!await this.client.exists(remoteDir)) {
-      await this.client.createDirectory(remoteDir);
+  /** 图片和附件不会改内容，云端有同名的就不用再传。每个目录每轮只列一次，不逐个查询 */
+  async remoteAssetExists(relativePath) {
+    const dir = path.posix.dirname(relativePath);
+    const known = this._remoteAssets ??= new Map();
+    if (!known.has(dir)) {
+      const files = await this.client.list(`${this.config.rootPath}${dir}/`, 1).catch((error) => {
+        if (/不存在/.test(error.message || '')) return [];
+        throw error;
+      });
+      known.set(dir, new Set(files.map(file => decodeURIComponent(file.href.split('/').pop() || ''))));
     }
+    const name = path.posix.basename(relativePath);
+    const decoded = /%[0-9a-f]{2}/i.test(name) ? tryDecode(name) : name;
+    return known.get(dir).has(name) || known.get(dir).has(decoded);
+  }
+
+  rememberRemoteAsset(relativePath) {
+    this._remoteAssets?.get(path.posix.dirname(relativePath))?.add(path.posix.basename(relativePath));
   }
 
   /**
@@ -1754,7 +1632,7 @@ class SyncEngine extends EventEmitter {
     this._unknownBodiesSeen?.add(fileId);
     const records = this.loadUnknownBodies();
     const body = sha256(content);
-    const index = `${remote.h}|${remote.t}`;
+    const index = remote ? `${remote.h}|${remote.t}` : 'none';
     const previous = records[fileId];
     if (previous?.body === body && previous.index === index && previous.firstSeen <= now) {
       return now - previous.firstSeen >= UNKNOWN_BODY_WAIT_MS;
@@ -1889,32 +1767,6 @@ class SyncEngine extends EventEmitter {
       // 预览图同步失败不阻塞主流程
       this.log(`[WhiteboardPreview] ${upload ? '上传' : '下载'}失败: ${syncId}, ${error.message}`);
     }
-  }
-
-  /**
-   * 批量上传所有画布笔记的预览图 (初始化时使用)
-   * @private
-   */
-  async uploadAllWhiteboardPreviews(notes: Record<string, SyncNote>) {
-    let count = 0;
-    for (const note of Object.values(notes)) {
-      if ((note.note_type || 'markdown') === 'whiteboard') {
-        const previewKey = String(note.sync_id || note.id || '').trim();
-        if (!previewKey) continue;
-        const localPath = path.join(getUserDataPath(), 'images', 'whiteboard-preview', `${previewKey}.png`);
-        if (fs.existsSync(localPath)) {
-          const remotePath = this.config.rootPath + `images/whiteboard-preview/${previewKey}.png`;
-          try {
-            const imageData = fs.readFileSync(localPath);
-            await this.client.uploadBinary(remotePath, imageData);
-            count++;
-          } catch (error) {
-            this.log(`[Init WhiteboardPreview] 上传失败: ${previewKey}, ${error.message}`);
-          }
-        }
-      }
-    }
-    return count;
   }
 
   /**
@@ -2170,7 +2022,7 @@ class SyncEngine extends EventEmitter {
    * 提交同步结果
    * @private
    */
-  async commit(localManifest: SyncManifest, remoteManifest: SyncManifest, tasks: any[], executeResult: SyncResult | null = null) {
+  async commit(localManifest: SyncManifest, remoteManifest: SyncManifest, tasks: any[], executeResult: SyncResult | null = null): Promise<SyncManifest> {
     this.log('[Commit] 生成新 manifest...');
     const previousCache = this.loadLocalManifest();
 
@@ -2294,7 +2146,8 @@ class SyncEngine extends EventEmitter {
     // GC：清理 manifest 中已"软删除超过 N 天"的笔记条目，避免索引无限膨胀
     // 仅清理笔记条目（global_todos / global_settings 不参与）；保留对应远端 .md/.wb 文件清理由 commit 阶段保证
     try {
-      const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 天
+      // 比最久没开的设备还要长：删除标记先清掉的话，那台设备会把删过的笔记又传上来
+      const TOMBSTONE_TTL_MS = 180 * 24 * 60 * 60 * 1000;
       const now = Date.now();
       let purgedCount = 0;
       for (const fileId of Object.keys(newManifest.files)) {
@@ -2351,7 +2204,7 @@ class SyncEngine extends EventEmitter {
       && isDeepStrictEqual(newManifest.previewHashes || {}, remoteManifestPreviewHashes)) {
       this.saveLocalManifest(localCache);
       this.log('[Commit] 云端索引无变化，跳过上传');
-      return;
+      return remoteManifest;
     }
     const pendingMarker = {
       ...newManifest, _pendingCommit: true,
@@ -2389,6 +2242,7 @@ class SyncEngine extends EventEmitter {
     });
 
     this.log('[Commit] 新 manifest 已提交');
+    return newManifest;
   }
 
   /**

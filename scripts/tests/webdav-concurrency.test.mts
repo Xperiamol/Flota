@@ -275,3 +275,19 @@ test('MOVE 不肯覆盖已有文件的服务器（坚果云返回 409 DuplicateN
     assert.equal(new Client({ baseUrl: 'https://dav.jianguoyun.com/dav' })._moveSupported, false)
   } finally { await new Promise(resolve => server.close(resolve)) }
 })
+
+test('坚果云用 503 BlockedTemporarily 表示限流：按限流处理，普通 503 不算', async () => {
+  let block = true
+  const server = http.createServer((_req, res) => {
+    res.writeHead(503); res.end(block ? '<s:exception>BlockedTemporarily</s:exception><s:message>Too many requests are received recently.</s:message>' : 'busy')
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const make = () => new Client({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, retryAttempts: 1 })
+    const limited = make()
+    await assert.rejects(limited.downloadBinary('/a.png'), (error: any) => error.code === 'RATE_LIMITED')
+    assert.ok(limited.rateLimitedUntil > Date.now() + 50_000)
+    block = false
+    await assert.rejects(make().downloadText('/a.md'), (error: any) => error.code !== 'RATE_LIMITED' && /503/.test(error.message))
+  } finally { await new Promise(resolve => server.close(resolve)) }
+})

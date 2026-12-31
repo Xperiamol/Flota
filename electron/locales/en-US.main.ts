@@ -165,6 +165,8 @@ export = {
   '非法的图片相对路径': 'Invalid relative image path',
   '不支持同步的图片路径': 'Unsupported image path for sync',
   '冲突解决超时': 'Conflict resolution timed out',
+  '图片在本地和云端均不存在：{0}': 'Images missing both on this device and in the cloud: {0}',
+  '附件在本地和云端均不存在：{0}': 'Attachments missing both on this device and in the cloud: {0}',
   '请填写用户名': 'Please enter a username',
   '请填写应用密码': 'Please enter an app password',
   'WebDAV 地址格式不正确': 'Invalid WebDAV URL format',

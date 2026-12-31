@@ -401,6 +401,41 @@ class FolderDav {
       case 'failUpload':
         engine.client.failUpload = op.path
         break
+      case 'limitAfter': { // 传完 count 篇正文后被限流，之后的请求全部失败
+        const upload = engine.client.uploadText
+        let left = op.count
+        engine.client.uploadText = async (file, ...rest) => {
+          if (file.includes('/notes/') && left-- <= 0) throw Object.assign(new Error('请求过于频繁'), { code: 'RATE_LIMITED' })
+          return upload(file, ...rest)
+        }
+        break
+      }
+      case 'conflictTimeout':
+        engine.asked = 0
+        engine.syncIPCHandler = { requestConflictResolution: async () => {
+          engine.asked++
+          throw Object.assign(new Error('冲突解决超时'), { code: 'CONFLICT_TIMEOUT' })
+        } }
+        break
+      case 'asked':
+        outputs.push(engine.asked)
+        break
+      case 'switchServer': {
+        const { getUserDataPath } = require('../../electron/utils/userDataPath')
+        const { V3SyncService } = require('../../electron/services/sync/V3SyncService')
+        const service = new V3SyncService()
+        const connect = baseUrl => service.saveConnectionConfig({ baseUrl, username: 'u', password: 'p', rootPath: '/Flota/' })
+        const names = ['sync-manifest.json', 'sync-widgets-v2-manifest.json']
+        const left = () => names.filter(name => fs.existsSync(path.join(getUserDataPath(), name)))
+        await connect('https://a.example/dav')
+        service.lastSyncTime = 123
+        for (const name of names) fs.writeFileSync(path.join(getUserDataPath(), name), '{}')
+        await connect('https://a.example/dav')
+        const same = { left: left(), lastSyncTime: service.lastSyncTime }
+        await connect('https://b.example/dav')
+        outputs.push({ same, other: { left: left(), lastSyncTime: service.lastSyncTime } })
+        break
+      }
       case 'conflictChoice':
         engine.syncIPCHandler = { requestConflictResolution: async () => {
           if (op.choice === 'cancel') throw new Error('用户取消同步')

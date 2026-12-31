@@ -301,7 +301,7 @@ class SyncIPCHandler {
       setTimeout(() => {
         if (this.pendingConflicts.has(conflictId)) {
           this.pendingConflicts.delete(conflictId);
-          reject(new Error(tr('冲突解决超时')));
+          reject(Object.assign(new Error(tr('冲突解决超时')), { code: 'CONFLICT_TIMEOUT' }));
         }
       }, 5 * 60 * 1000);
     });
