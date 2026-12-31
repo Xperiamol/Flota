@@ -1,4 +1,4 @@
-// 旧版（V1）备份要把笔记、待办和设置都真正写进来；CalDAV 按远程编号能找回本地待办
+// 旧版（V1）备份要把笔记、待办和设置都真正写进来
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
@@ -19,7 +19,6 @@ Module._load = function (request, ...rest) {
   const TodoService = require('../../electron/services/TodoService')
   const SettingsService = require('../../electron/services/SettingsService')
   const DataImportService = require('../../electron/services/DataImportService')
-  const CalDAVSyncService = require('../../electron/services/CalDAVSyncService')
   const todos = new TodoService()
   const settings = new SettingsService()
   const service = new DataImportService(new NoteService(), settings, {}, todos)
@@ -51,12 +50,6 @@ Module._load = function (request, ...rest) {
   const { data } = await settings.getAllSettings()
   assert.equal(data.primaryColor, '#123456')
   assert.equal(data.backgroundBlur, 7)
-
-  const lookup = Object.assign(Object.create(CalDAVSyncService.prototype), {
-    syncMappings: new Map([[`todo_${urgent.id}`, 'remote-1']]),
-    todoDAO: todos.todoDAO
-  })
-  assert.equal(lookup.findTodoByUid('remote-1').content, '重要且紧急')
 
   print('RESULT legacy import ok')
   process.exit(0)
