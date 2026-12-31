@@ -26,7 +26,7 @@ const getSearchTokens = (text, limit = 36) => {
     .filter(token => /^[a-z0-9_]+$/i.test(token) && token.length > 1 && !STOP_WORDS.has(token))
 
   const cjkTokens = []
-  const cjkMatches = value.match(/[\u4e00-\u9fa5]{2,}/g) || []
+  const cjkMatches: string[] = value.match(/[\u4e00-\u9fa5]{2,}/g) || []
   cjkMatches.forEach((segment) => {
     if (segment.length <= 6) {
       cjkTokens.push(segment)
