@@ -38,7 +38,7 @@ const extractVersionFromReleaseUrl = (url) => {
   return matched ? normalizeVersion(matched[1]) : ''
 }
 
-const resolveLatestReleaseRedirect = (url, headers = {}) => new Promise((resolve, reject) => {
+const resolveLatestReleaseRedirect = (url, headers: Record<string, any> = {}) => new Promise((resolve, reject) => {
   const request = https.request(url, { method: 'HEAD', headers }, (response) => {
     const location = response.headers.location
     if (response.statusCode >= 300 && response.statusCode < 400 && location) {

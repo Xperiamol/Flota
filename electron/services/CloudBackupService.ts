@@ -18,6 +18,13 @@ const { tr } = mainTrModule;
 
 // 主网盘仍负责双向同步；额外网盘只接收独立的完整备份，不参与冲突仲裁。
 class CloudBackupService {
+  backupService: any
+  filePath: string
+  targets: any
+  busy: boolean
+  prefix: string
+  timer: NodeJS.Timeout
+
   constructor(backupService) {
     this.backupService = backupService;
     this.filePath = path.join(getUserDataPath(), 'cloud-backups.json');

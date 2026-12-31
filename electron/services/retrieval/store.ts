@@ -27,7 +27,7 @@ const displaced = 'SELECT id FROM notes WHERE sync_id = new.sync_id AND id IS NO
 const HAN = /^\p{Script=Han}+$/u
 const triggerNames = ['insert', 'update', 'delete', 'sync_conflict', 'update_conflict', 'chunk_delete']
 
-function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
+function createRetrievalStore(db, { loadTranscripts = () => [] }: { loadTranscripts?: any[] } = {}) {
   let removed = false
   let cached
   function install() {
@@ -151,7 +151,7 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
   }
 
   // 读和写之间要等后台计算；期间改过的笔记 revision 对不上，留在队列里下次再做
-  async function drain({ limit = 20 } = {}) {
+  async function drain({ limit = 20 }: { limit?: any } = {}) {
     const rows = db.prepare(`
       SELECT q.note_id, q.revision, n.id, n.sync_id, n.note_type, n.title, n.content
       FROM retrieval_queue q LEFT JOIN notes n ON n.id = q.note_id AND ${eligible('n')}
@@ -262,7 +262,7 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
     return index
   }
 
-  function semantic(model, vector, { limit = 20, floor = 0.33 } = {}) {
+  function semantic(model, vector, { limit = 20, floor = 0.33 }: { limit?: any; floor?: any } = {}) {
     if (removed || !vector.length || limit <= 0) return []
     const index = loadVectorIndex(model, vector.length)
     const verify = db.prepare(`
@@ -292,7 +292,7 @@ function createRetrievalStore(db, { loadTranscripts = () => [] } = {}) {
     return [...candidates.values()]
   }
 
-  function search(query, { limit = 20, vector = [] } = {}) {
+  function search(query, { limit = 20, vector = [] }: { limit?: any; vector?: any[] } = {}) {
     const { match, literal, exact, fallback, phrases, looseTerms } = buildQuery(query)
     const lexicalFirst = exact.length > 0 || phrases.length > 0
     const minimum = Math.max(1, Math.ceil(looseTerms.length * 0.2))

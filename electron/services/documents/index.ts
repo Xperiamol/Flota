@@ -23,7 +23,7 @@ const localizeResult = (result) => (result && result.sourceLabel ? { ...result, 
  * 在工作线程里转换文档；超时则终止线程。线程无法启动时（极少数打包环境）退回当前进程转换。
  * @param {{ buffer: Buffer|Uint8Array, name: string, baseDir?: string }} input
  */
-const convertDocumentIsolated = (input, { timeoutMs = TIMEOUT_MS } = {}) => {
+const convertDocumentIsolated = (input, { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {}) => {
   if (input.buffer?.length > MAX_DOCUMENT_BYTES) {
     return Promise.reject(new Error(tr('文件过大，最多支持 {0} MB', MAX_DOCUMENT_BYTES / 1024 / 1024)))
   }

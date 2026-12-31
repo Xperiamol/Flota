@@ -16,6 +16,13 @@ import ObsidianImporter = require('./importers/ObsidianImporter');
 import ObsidianExporter = require('./exporters/ObsidianExporter');
 
 class DataImportService extends EventEmitter {
+  noteService: any
+  settingsService: any
+  imageStorageService: any
+  importers: Record<string, any>
+  exporters: Record<string, any>
+  supportedFormats: Record<string, any>
+
   constructor(noteService, settingsService, imageStorageService) {
     super();
     this.noteService = noteService;
@@ -57,7 +64,7 @@ class DataImportService extends EventEmitter {
   /**
    * 导出笔记数据
    */
-  async exportNotes(options = {}) {
+  async exportNotes(options: Record<string, any> = {}) {
     try {
       const {
         format = 'json',
@@ -153,7 +160,7 @@ class DataImportService extends EventEmitter {
   /**
    * 导入笔记数据
    */
-  async importNotes(options = {}) {
+  async importNotes(options: Record<string, any> = {}) {
     try {
       const { filePath = null, format = null } = options;
 
@@ -839,7 +846,7 @@ class DataImportService extends EventEmitter {
     processor.on('warning', (data) => this.emit(`${prefix}-warning`, data));
   }
 
-  async importObsidianVault(options = {}) {
+  async importObsidianVault(options: Record<string, any> = {}) {
     const { folderPath = null, ...importOptions } = options;
 
     let vaultPath = folderPath;
@@ -862,7 +869,7 @@ class DataImportService extends EventEmitter {
     return importer.import({ folderPath: vaultPath, ...importOptions });
   }
 
-  async exportToObsidian(options = {}) {
+  async exportToObsidian(options: Record<string, any> = {}) {
     const { exportPath = null, gitSnapshot = false, ...exportOptions } = options;
 
     let outputPath = exportPath;
@@ -904,7 +911,7 @@ class DataImportService extends EventEmitter {
    * @param {string} importerName - 导入器名称
    * @returns {object} 配置对象
    */
-  getImporterConfig(importerName) {
+  getImporterConfig(importerName: string) {
     return this.importers[importerName]?.getConfig?.() || null;
   }
 

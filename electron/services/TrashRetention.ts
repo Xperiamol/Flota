@@ -16,6 +16,10 @@ const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 const sqliteNow = () => new Date().toISOString().replace('T', ' ').slice(0, 19)
 
 class TrashRetention {
+  settingDAO: any
+  noteService: any
+  timer: NodeJS.Timeout | null
+
   constructor({ settingDAO, noteService }) {
     this.settingDAO = settingDAO
     this.noteService = noteService

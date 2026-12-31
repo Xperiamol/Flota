@@ -39,7 +39,7 @@ const clip = (text, max = PREVIEW_MAX) => (text.length > max ? `${text.slice(0, 
  * @param {{ edits?: Array<{ find: string, replace: string }>, append?: string }} request
  * @returns {{ content: string, changes: Array<{ before: string, after: string, contextBefore: string, contextAfter: string }> }}
  */
-const applyNoteEdits = (content, { edits = [], append } = {}) => {
+const applyNoteEdits = (content: string, { edits = [], append }: { edits?: any[]; append?: any } = {}) => {
   if (!Array.isArray(edits)) throw new Error('edits 必须是数组');
   if (edits.length > MAX_EDITS) throw new Error(`一次最多 ${MAX_EDITS} 处修改`);
   let result = String(content ?? '');

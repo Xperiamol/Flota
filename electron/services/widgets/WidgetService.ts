@@ -44,6 +44,8 @@ const PREVIEW_BLOCKED = new Set([
 ]);
 
 class WidgetError extends Error {
+  code: any
+
   constructor(code, message) {
     super(message);
     this.code = code;
@@ -108,6 +110,20 @@ const pickNote = (note) => {
  * 笔记、首页、桌面小窗只引用实例。组件运行时一律以实例 id（或草稿 id）定位。
  */
 class WidgetService extends EventEmitter {
+  noteService: any
+  noteDAO: any
+  todoService: any
+  aiService: any
+  broadcast: any
+  getStoreDir: any
+  dao: any
+  drafts: Map<any, any>
+  showNotification: any
+  dialog: any
+  clipboard: any
+  net: any
+  scheduler: any
+
   /**
    * @param {object} deps
    * @param {object} deps.noteService
@@ -173,7 +189,7 @@ class WidgetService extends EventEmitter {
 
   // ==================== 组件 ====================
 
-  describeWidget(widget, { withCode = false } = {}) {
+  describeWidget(widget, { withCode = false }: { withCode?: boolean } = {}) {
     const { manifest, error } = parseManifest(widget.code);
     const { code, ...rest } = widget;
     return {
@@ -226,7 +242,7 @@ class WidgetService extends EventEmitter {
     return widget;
   }
 
-  getWidget(id, { withCode = true } = {}) {
+  getWidget(id, { withCode = true }: { withCode?: boolean } = {}) {
     return this.describeWidget(this.requireWidget(id), { withCode });
   }
 
@@ -314,7 +330,7 @@ class WidgetService extends EventEmitter {
     };
   }
 
-  listInstances(widgetId, { deleted = false } = {}) {
+  listInstances(widgetId, { deleted = false }: { deleted?: boolean } = {}) {
     this.requireWidget(widgetId);
     this.purgeExpiredInstances();
     return this.dao.listInstances(widgetId, { deleted }).map((instance) => this.describeInstance(instance));
@@ -391,7 +407,7 @@ class WidgetService extends EventEmitter {
    * @param {string} [options.widgetId] 修改哪个组件（用于权限与保存）
    * @param {string} [options.cloneDataFrom] 预览用哪个实例的数据副本（预览中的改动不影响原数据）
    */
-  createDraft(code, { widgetId = null, cloneDataFrom, baseVersion } = {}) {
+  createDraft(code: string, { widgetId = null, cloneDataFrom, baseVersion }: { widgetId?: any; cloneDataFrom?: any; baseVersion?: any } = {}) {
     this.validateCode(code);
     this.pruneDrafts();
     const id = `${DRAFT_PREFIX}${crypto.randomUUID()}`;
@@ -429,7 +445,7 @@ class WidgetService extends EventEmitter {
   /**
    * 保存草稿：修改已有组件时更新代码（预览数据副本丢弃）；否则新建组件与第一个实例（预览数据转为实例数据）。
    */
-  saveDraft(draftId, { instanceName, versionNote } = {}) {
+  saveDraft(draftId, { instanceName, versionNote }: { instanceName?: any; versionNote?: any } = {}) {
     const draft = this.getDraft(draftId);
     if (!draft) throw new WidgetError('NOT_FOUND', tr('组件草稿已过期，请重新生成'));
     if (draft.widgetId) {
@@ -572,7 +588,7 @@ class WidgetService extends EventEmitter {
     this.broadcast('widget:data-changed', { instanceId: scopeId, collection, at: Date.now() });
   }
 
-  async handleRpc(ref, method, params = {}, context = {}) {
+  async handleRpc(ref, method, params: Record<string, any> = {}, context: Record<string, any> = {}) {
     const ctx = this.resolveContext(ref);
     if (ctx.draft && PREVIEW_BLOCKED.has(method)) {
       throw new WidgetError('PREVIEW_ONLY', '预览期间不会真正执行这个操作（修改笔记待办、调用 AI、联网、通知、文件、剪贴板）；请放到用户点击事件中，并处理失败');

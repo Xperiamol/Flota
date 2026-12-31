@@ -42,6 +42,14 @@ const nextOccurrence = (at, repeat, now, dayOfMonth = new Date(at).getDate()) =>
 };
 
 class AutomationScheduler {
+  settingDAO: any
+  runTask: any
+  notify: any
+  logger: any
+  now: any
+  timer: NodeJS.Timeout | null
+  running: Set<any>
+
   /**
    * @param {object} deps
    * @param {{ get: Function, set: Function }} deps.settingDAO
@@ -78,7 +86,7 @@ class AutomationScheduler {
   }
 
   /** @returns 新任务；参数不合法时抛错，错误信息直接给模型看 */
-  add({ title, prompt, at, repeat = 'once' } = {}) {
+  add({ title, prompt, at, repeat = 'once' }: { title?: any; prompt?: any; at?: any; repeat?: string } = {}) {
     const name = String(title || '').trim().slice(0, 40);
     const instruction = String(prompt || '').trim();
     if (!name) throw new Error('需要 title（简短的任务名）');

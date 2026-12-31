@@ -17,6 +17,8 @@ const BLOCKED_HEADERS = /^(cookie|cookie2|host|origin|referer|connection|content
 const EXPOSED_RESPONSE_HEADERS = ['content-type', 'content-language', 'last-modified', 'etag', 'cache-control', 'date', 'retry-after'];
 
 class WidgetNetError extends Error {
+  code: any
+
   constructor(code, message) {
     super(message);
     this.code = code;
@@ -75,13 +77,18 @@ const decodeBody = (buffer, contentType, responseType) => {
 };
 
 class WidgetNet {
+  fetchImpl: any
+  lookup: any
+  now: any
+  usage: Map<any, any>
+
   /**
    * @param {object} [deps]
    * @param {Function} [deps.fetchImpl] 默认用 Electron net.fetch（遵守代理设置）
    * @param {Function} [deps.lookup] 默认 dns.promises.lookup
    * @param {() => number} [deps.now]
    */
-  constructor({ fetchImpl, lookup, now } = {}) {
+  constructor({ fetchImpl, lookup, now }: { fetchImpl?: any; lookup?: any; now?: any } = {}) {
     this.fetchImpl = fetchImpl || null;
     this.lookup = lookup || ((host) => dns.promises.lookup(host, { all: true, verbatim: true }));
     this.now = now || Date.now;
@@ -114,7 +121,7 @@ class WidgetNet {
    * @param {object} params { url, method, headers, body, responseType: 'auto'|'json'|'text'|'base64' }
    * @param {object} policy { owner, hosts }
    */
-  async fetch(params = {}, { owner, hosts }) {
+  async fetch(params: Record<string, any> = {}, { owner, hosts }) {
     this.checkRate(owner);
     let method = String(params.method || 'GET').toUpperCase();
     if (!METHODS.has(method)) throw new WidgetNetError('NET_INVALID', tr('不支持的请求方法 {0}', method));

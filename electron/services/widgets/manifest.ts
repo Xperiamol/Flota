@@ -21,7 +21,7 @@ const SDK_VERSION = 1;
 
 const asStringArray = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim()) : []);
 
-const normalizeManifest = (raw = {}) => {
+const normalizeManifest = (raw: Record<string, any> = {}) => {
   const manifest = raw && typeof raw === 'object' ? raw : {};
   const sizes = asStringArray(manifest.sizes).filter((size) => SIZES.includes(size));
   return {

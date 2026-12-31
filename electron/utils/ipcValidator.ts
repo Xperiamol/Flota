@@ -27,7 +27,7 @@ function getAllowedRoots() {
 /**
  * 校验文件路径安全性：禁止路径遍历、只允许白名单目录
  */
-function validatePath(inputPath, { allowedRoots } = {}) {
+function validatePath(inputPath, { allowedRoots }: { allowedRoots?: any } = {}) {
   if (typeof inputPath !== 'string' || !inputPath.trim()) {
     throw new Error('路径不能为空')
   }
@@ -47,7 +47,7 @@ function validatePath(inputPath, { allowedRoots } = {}) {
  * 2. 扩展名在允许范围内
  * 3. 文件大小不能异常大
  */
-function validateImagePath(inputPath, { maxSizeBytes = 10 * 1024 * 1024 } = {}) {
+function validateImagePath(inputPath, { maxSizeBytes = 10 * 1024 * 1024 }: { maxSizeBytes?: number } = {}) {
   if (typeof inputPath !== 'string' || !inputPath.trim()) {
     throw new Error('路径不能为空')
   }
@@ -98,7 +98,7 @@ function validateRelativePath(relPath) {
 /**
  * 校验字符串类型参数
  */
-function validateString(value, name, { maxLength = 10000, allowEmpty = false } = {}) {
+function validateString(value, name, { maxLength = 10000, allowEmpty = false }: { maxLength?: any; allowEmpty?: boolean } = {}) {
   if (typeof value !== 'string') {
     throw new Error(`${name} 必须是字符串`)
   }
@@ -152,7 +152,7 @@ function validateUrl(url) {
 /**
  * 校验数组（如批量操作的 IDs）
  */
-function validateArray(value, name, { maxLength = 1000, itemValidator } = {}) {
+function validateArray(value, name, { maxLength = 1000, itemValidator }: { maxLength?: any; itemValidator?: any } = {}) {
   if (!Array.isArray(value)) {
     throw new Error(`${name} 必须是数组`)
   }

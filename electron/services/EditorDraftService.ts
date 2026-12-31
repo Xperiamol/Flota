@@ -2,6 +2,9 @@ import NoteDAO = require('../dao/NoteDAO');
 
 // 草稿与正式笔记独立，崩溃恢复生成副本，绝不覆盖同步或另一窗口的新版本。
 class EditorDraftService {
+  db: any
+  notes: any
+
   constructor(dbManager) {
     this.db = dbManager.getDatabase();
     this.notes = new NoteDAO(dbManager);

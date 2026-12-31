@@ -18,6 +18,12 @@ const { existsSync } = fsModule;
  * - 支持标签和元数据
  */
 class ObsidianExporter extends BaseExporter {
+  config: any
+  usedFileNames: Set<any>
+  stats: any
+  notePaths: Map<any, any>
+  linkTargets: Map<any, any>
+
   constructor(noteService, imageStorageService) {
     super(noteService, imageStorageService);
     
@@ -48,7 +54,7 @@ class ObsidianExporter extends BaseExporter {
    * @param {object} options - 导出选项
    * @returns {Promise<object>} 导出结果
    */
-  async export(options) {
+  async export(options: Record<string, any>) {
     const {
       exportPath,
       filters = {},
@@ -139,7 +145,7 @@ class ObsidianExporter extends BaseExporter {
    * @param {string} attachmentPath - 附件路径
    * @returns {Promise<object>} 导出结果
    */
-  async exportNote(note, exportPath, attachmentPath) {
+  async exportNote(note: Record<string, any>, exportPath: string, attachmentPath: string) {
     try {
       // 如果是画布笔记且启用了画布导出
       if (note.note_type === 'whiteboard' && this.config.exportWhiteboards) {
@@ -283,7 +289,7 @@ class ObsidianExporter extends BaseExporter {
    * @param {string} exportPath - 导出根路径
    * @returns {string} 笔记文件路径
    */
-  getNoteExportPath(note, exportPath) {
+  getNoteExportPath(note: Record<string, any>, exportPath: string) {
     let baseFileName = this.sanitizeFileName(note.title || `note-${note.id}`);
     
     // 确定目录路径
@@ -315,7 +321,7 @@ class ObsidianExporter extends BaseExporter {
    * @param {object} note - 笔记数据
    * @returns {string} Front-matter 内容
    */
-  generateFrontMatter(note) {
+  generateFrontMatter(note: Record<string, any>) {
     const fm = {};
     
     // 基本信息
@@ -376,7 +382,7 @@ class ObsidianExporter extends BaseExporter {
    * @param {object} obj - 对象
    * @returns {string} YAML 字符串
    */
-  objectToYaml(obj) {
+  objectToYaml(obj: Record<string, any>) {
     const lines = [];
     
     for (const [key, value] of Object.entries(obj)) {
@@ -432,7 +438,7 @@ class ObsidianExporter extends BaseExporter {
    * @param {string} attachmentPath - 附件路径
    * @returns {Promise<string>} 处理后的内容
    */
-  async processImages(content, noteId, attachmentPath) {
+  async processImages(content: string, noteId: string, attachmentPath: string) {
     // 图片，以及应用里的录音（可能写成普通链接）
     const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]*)\]\((app:\/\/audio\/[^)]+)\)/g;
     let match;
@@ -488,7 +494,7 @@ class ObsidianExporter extends BaseExporter {
    * @param {string} noteId - 笔记ID
    * @returns {Promise<string|null>} 新图片路径
    */
-  async exportImage(imagePath, attachmentPath, noteId) {
+  async exportImage(imagePath: string, attachmentPath: string, noteId: string) {
     try {
       const fs = require('fs');
       
@@ -548,7 +554,7 @@ class ObsidianExporter extends BaseExporter {
    * @param {string} content - 内容
    * @returns {string} 转换后的内容
    */
-  convertToWikiLinks(content) {
+  convertToWikiLinks(content: string) {
     // 将 [text](link) 转换为 [[link|text]]
     // 但保持图片链接不变（已经在 processImages 中处理）
     return content.replace(/(?<!!)\[([^\]]+)\]\(([^)]+)\)/g, (match, text, link) => {
@@ -598,7 +604,7 @@ class ObsidianExporter extends BaseExporter {
    * 创建 Obsidian 配置文件夹
    * @param {string} exportPath - 导出路径
    */
-  async createObsidianConfig(exportPath) {
+  async createObsidianConfig(exportPath: string) {
     try {
       const obsidianPath = path.join(exportPath, '.obsidian');
       // 导出到已有的库：不碰用户自己的 Obsidian 配置
@@ -645,7 +651,7 @@ class ObsidianExporter extends BaseExporter {
    * 更新配置
    * @param {object} newConfig - 新配置
    */
-  updateConfig(newConfig) {
+  updateConfig(newConfig: Record<string, any>) {
     this.config = { ...this.config, ...newConfig };
   }
 

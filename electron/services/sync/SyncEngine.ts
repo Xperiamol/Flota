@@ -41,6 +41,30 @@ const sha256 = content => crypto.createHash('sha256').update(content).digest('he
  * 生命周期：Bootstrap -> Scan & Diff -> Execution -> Commit
  */
 class SyncEngine extends EventEmitter {
+  config: Record<string, any>
+  client: any
+  storage: any
+  deviceId: any
+  localManifestPath: string
+  lockFilePath: string
+  isSyncing: boolean
+  lastSyncTime: any
+  syncIPCHandler: any
+  logFile: string
+  _syncLockToken: any
+  _syncStartedAt: number
+  _manifestCacheActive: boolean
+  _manifestCacheValue: any
+  _purgedNoteIds: any
+  _bootstrapManifest: any
+  _lastRemoteManifest: any
+  _lastRemoteSettingsIsKvTs: boolean
+  _remoteSettingsContainsDeviceLocal: boolean
+  _unknownBodiesSeen: any
+  _previewHashCache: any
+  _wbPreviewDirEnsured: boolean
+  logWarning: any
+
   /**
    * 创建同步引擎实例
    * @param {import('./types').SyncConfig} config - 同步配置
@@ -169,7 +193,7 @@ class SyncEngine extends EventEmitter {
    * @param {{ lockAlreadyAcquired?: boolean }} [options] - 内部选项
    * @returns {Promise<import('./types').SyncResult>} 同步结果
    */
-  async performSync(_forceFullSync = false, options = {}) {
+  async performSync(_forceFullSync = false, options: Record<string, any> = {}) {
     if (this.isSyncing) throw new Error(tr('同步已在进行中'));
 
     let lockAcquired = false;
@@ -1153,7 +1177,7 @@ class SyncEngine extends EventEmitter {
       result.successfulTaskKeys.push(`${task.fileId}:${task.operation}`);
     };
 
-    const addCounters = (delta = {}) => {
+    const addCounters = (delta: Record<string, any> = {}) => {
       result.uploaded += delta.uploaded || 0;
       result.downloaded += delta.downloaded || 0;
       result.deleted += delta.deleted || 0;
@@ -1762,7 +1786,7 @@ class SyncEngine extends EventEmitter {
    * @param {string} syncId - 笔记的 sync_id
    * @param {boolean} upload - true=上传, false=下载
    */
-  async syncWhiteboardPreview(syncId, upload) {
+  async syncWhiteboardPreview(syncId: string, upload: boolean) {
     const localPath = path.join(getUserDataPath(), 'images', 'whiteboard-preview', `${syncId}.png`);
     const remotePath = this.config.rootPath + `images/whiteboard-preview/${syncId}.png`;
 

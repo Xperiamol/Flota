@@ -9,6 +9,9 @@ import crypto = require('crypto');
  * 为每个设备生成并持久化唯一标识符，用于多设备同步
  */
 class DeviceIdManager {
+  deviceId: string | null
+  deviceIdPath: string | null
+
   constructor() {
     this.deviceId = null;
     this.deviceIdPath = null;
@@ -84,7 +87,7 @@ class DeviceIdManager {
    * @param {string} filename - 变更文件名
    * @returns {boolean}
    */
-  isOwnFile(filename) {
+  isOwnFile(filename: string) {
     const deviceId = this.getShortDeviceId();
     return filename.includes(`_${deviceId}_`) || filename.includes(`-${deviceId}-`);
   }

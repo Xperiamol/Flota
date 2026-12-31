@@ -62,7 +62,7 @@ class BackupService {
   }
 
 
-  async writeArchive(filePath, { portable = false } = {}) {
+  async writeArchive(filePath, { portable = false }: { portable?: boolean } = {}) {
     const userDataPath = getUserDataPath();
     const dbManager = DatabaseManager.getInstance();
     let snapshotDir;

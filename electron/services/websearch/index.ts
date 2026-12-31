@@ -33,12 +33,15 @@ const {
 const isEnabledSetting = (value) => value === true || value === 'true' || value === 1 || value === '1';
 
 class WebSearchService {
+  aiService: any
+  logger: any
+
   constructor(aiService) {
     this.aiService = aiService;
     this.logger = getLogger();
   }
 
-  _normalizeConfig(config = {}) {
+  _normalizeConfig(config: Record<string, any> = {}) {
     return {
       webSearchEnabled: config.webSearchEnabled,
       webSearchProvider: config.webSearchProvider || DEFAULT_PROVIDER,
@@ -113,7 +116,7 @@ class WebSearchService {
    * @param {{ count?: number, abortSignal?: AbortSignal, configOverride?: object }} [opts]
    * @returns {Promise<{ success: boolean, results?: {title:string,url:string,snippet:string}[], error?: string }>}
    */
-  async search(query, opts = {}) {
+  async search(query: string, opts: Record<string, any> = {}) {
     const q = String(query || '').trim();
     if (!q) return { success: false, error: tr('搜索关键词为空') };
 

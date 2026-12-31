@@ -13,7 +13,7 @@ const { redactTodoDescription } = todoPrivacyModule;
 
 const REPEAT_TYPES = new Set(['none', 'daily', 'weekly', 'monthly', 'yearly']);
 
-const normalizeRepeat = (todo = {}) => {
+const normalizeRepeat = (todo: Record<string, any> = {}) => {
   const repeatType = REPEAT_TYPES.has(todo.repeat_type) ? todo.repeat_type : 'none';
   const interval = Number.parseInt(todo.repeat_interval, 10);
   const repeatInterval = Number.isFinite(interval) ? Math.min(Math.max(interval, 1), 365) : 1;

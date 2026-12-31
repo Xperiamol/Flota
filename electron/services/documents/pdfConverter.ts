@@ -15,7 +15,9 @@ const normalizeRadicals = (text) => text.replace(/[\u2e80-\u2fdf]/g, (char) => c
 // 真正读文件时再换回本机路径（app.asar 里的文件也要用本机路径才能读到）。
 const toDirUrl = (dir) => `${dir.split(path.sep).join('/')}/`
 class NativeBinaryDataFactory {
-  constructor({ cMapUrl = null, standardFontDataUrl = null, wasmUrl = null } = {}) {
+  urls: Record<string, any>
+
+  constructor({ cMapUrl = null, standardFontDataUrl = null, wasmUrl = null }: { cMapUrl?: any; standardFontDataUrl?: any; wasmUrl?: any } = {}) {
     this.urls = { cMapUrl, standardFontDataUrl, wasmUrl }
   }
 

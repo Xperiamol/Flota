@@ -12,7 +12,7 @@ const fail = (error) => ({ success: false, error: error?.message || String(error
  * 组件相关 IPC。组件（小应用）以 widgetId 定位；运行、数据、放置一律以实例 id（或草稿 id）定位。
  */
 const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWidgets = () => null) => {
-  const handle = (channel, fn, { withEvent = false } = {}) => {
+  const handle = (channel, fn, { withEvent = false }: { withEvent?: boolean } = {}) => {
     ipcMain.handle(channel, async (event, ...args) => {
       const service = getWidgetService();
       if (!service) return { success: false, error: tr('组件服务尚未就绪'), code: 'NOT_READY' };
@@ -82,7 +82,7 @@ const registerWidgetHandlers = (getWidgetService, getPluginManager, getDesktopWi
     getDesktopWidgets()?.setMouseCapture(BrowserWindow.fromWebContents(event.sender), Boolean(capture));
   });
   // 对话智能体写好的组件代码：确认时草稿还在就直接用，过期（超过 6 小时或应用重启）就用卡片里的代码重建
-  handle('widget:draft-ensure', (service, payload = {}) => {
+  handle('widget:draft-ensure', (service, payload: Record<string, any> = {}) => {
     const draft = payload.draftId ? service.getDraft(payload.draftId) : null;
     const sizes = require('../services/widgets/manifest').parseManifest(payload.code).manifest?.sizes || null;
     if (draft && draft.code === payload.code) return { draftId: payload.draftId, reused: true, sizes };

@@ -6,6 +6,8 @@ const { getInstance } = databaseManagerModule;
  * 遵循SOLID原则中的单一职责原则，专门处理标签相关的数据库操作
  */
 class TagDAO {
+  dbManager: any
+
   constructor() {
     this.dbManager = getInstance();
   }
@@ -21,7 +23,7 @@ class TagDAO {
    * 创建或更新标签使用次数
    * @param {string[]} tagNames - 标签名称数组
    */
-  updateTagsUsage(tagNames) {
+  updateTagsUsage(tagNames: string[]) {
     if (!tagNames || tagNames.length === 0) return;
     
     const db = this.getDB();
@@ -53,7 +55,7 @@ class TagDAO {
    * 减少标签使用次数
    * @param {string[]} tagNames - 标签名称数组
    */
-  decreaseTagsUsage(tagNames) {
+  decreaseTagsUsage(tagNames: string[]) {
     if (!tagNames || tagNames.length === 0) return;
     
     const db = this.getDB();
@@ -89,7 +91,7 @@ class TagDAO {
    * @param {string} options.order - 排序顺序 ('ASC' | 'DESC')
    * @returns {Array} 标签列表
    */
-  findAll(options = {}) {
+  findAll(options: Record<string, any> = {}) {
     const { limit = 100, orderBy = 'usage_count', order = 'DESC' } = options;
     
     const validOrderBy = ['usage_count', 'name', 'updated_at'].includes(orderBy) ? orderBy : 'usage_count';
@@ -111,7 +113,7 @@ class TagDAO {
    * @param {number} limit - 限制数量
    * @returns {Array} 匹配的标签列表
    */
-  searchByName(query, limit = 20) {
+  searchByName(query: string, limit = 20) {
     if (!query || !query.trim()) {
       return this.findAll({ limit });
     }
@@ -166,7 +168,7 @@ class TagDAO {
    * @param {string} tagName - 标签名称
    * @returns {boolean} 是否删除成功
    */
-  deleteByName(tagName) {
+  deleteByName(tagName: string) {
     if (!tagName || !tagName.trim()) return false;
     
     const db = this.getDB();

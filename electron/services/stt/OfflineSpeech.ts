@@ -16,6 +16,9 @@ const translateWorkerError = (message) => {
 };
 
 class OfflineSpeech {
+  cacheDir: string
+  worker: any
+
   constructor() {
     this.cacheDir = path.join(getUserDataPath(), 'models', 'speech');
     this.worker = null;

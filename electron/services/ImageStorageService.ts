@@ -23,6 +23,10 @@ const IMAGE_MIME_TYPES = {
  * 将base64图片数据存储到文件系统，而非数据库
  */
 class ImageStorageService {
+  storageDir: string
+  whiteboardDir: string
+  initialized: boolean
+
   constructor() {
     // 图片存储目录
     this.storageDir = path.join(getUserDataPath(), 'images');
@@ -58,7 +62,7 @@ class ImageStorageService {
    * @param {string} base64Data - base64编码的图片数据
    * @returns {Promise<string>} 文件名（内容的指纹）
    */
-  async saveWhiteboardImage(fileId, base64Data) {
+  async saveWhiteboardImage(fileId: string, base64Data: string) {
     await this.initialize();
     return storeDataUrl(this.whiteboardDir, base64Data);
   }
@@ -68,7 +72,7 @@ class ImageStorageService {
    * @param {Object} files - Excalidraw的files对象
    * @returns {Promise<Object>} 返回文件ID到文件路径的映射
    */
-  async saveWhiteboardImages(files) {
+  async saveWhiteboardImages(files: Record<string, any>) {
     await this.initialize();
 
     const fileMap = {};
@@ -108,7 +112,7 @@ class ImageStorageService {
    * @param {string} fileName - 图片文件名
    * @returns {Promise<string>} 返回base64编码的图片数据
    */
-  async loadWhiteboardImage(fileName) {
+  async loadWhiteboardImage(fileName: string) {
     await this.initialize();
 
     try {
@@ -136,7 +140,7 @@ class ImageStorageService {
    * @param {Object} fileMap - 文件ID到文件路径的映射
    * @returns {Promise<Object>} 返回Excalidraw的files对象
    */
-  async loadWhiteboardImages(fileMap) {
+  async loadWhiteboardImages(fileMap: Record<string, any>) {
     await this.initialize();
 
     const files = {};
@@ -180,7 +184,7 @@ class ImageStorageService {
    * 删除画布图片
    * @param {string} fileName - 图片文件名
    */
-  async deleteWhiteboardImage(fileName) {
+  async deleteWhiteboardImage(fileName: string) {
     await this.initialize();
 
     try {
@@ -198,7 +202,7 @@ class ImageStorageService {
    * 批量删除画布图片
    * @param {Object} fileMap - 文件ID到文件路径的映射
    */
-  async deleteWhiteboardImages(fileMap) {
+  async deleteWhiteboardImages(fileMap: Record<string, any>) {
     await this.initialize();
 
     const promises = [];

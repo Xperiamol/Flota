@@ -5,7 +5,7 @@ const { loadPipeline } = loadPipelineModule;
 const WORKER_PATH = path.join(__dirname, 'embedderWorker.js');
 const REQUEST_TIMEOUT_MS = 120_000;
 
-function createEmbedder(options, deps = {}) {
+function createEmbedder(options, deps: Record<string, any> = {}) {
   const fork = deps.fork ?? (process.type === 'browser' ? require('electron').utilityProcess?.fork : undefined);
   const idleMs = deps.idleMs ?? 3 * 60 * 1000;
   // 启动时只是确认模型能加载，没人接着用就很快退出，不让它白占内存
@@ -64,7 +64,7 @@ function createEmbedder(options, deps = {}) {
     }
   }
 
-  function request(type, text, pipelineOptions, { background = false } = {}) {
+  function request(type, text, pipelineOptions, { background = false }: { background?: boolean } = {}) {
     return new Promise((resolve, reject) => {
       if (disposed) {
         reject(new Error('Embedder disposed'));

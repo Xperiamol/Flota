@@ -1,6 +1,6 @@
 function createIndexer(store, {
   delayMs = 500, batch = 20, setTimer = setTimeout, clearTimer = clearTimeout
-} = {}) {
+}: { delayMs?: any; batch?: any; setTimer?: any; clearTimer?: Record<string, any> } = {}) {
   let timer = null
   let running = false
   let rerun = false

@@ -22,6 +22,9 @@ const DUE_ON_DAY_SQL = '((length(due_date) = 10 AND due_date = ?) OR (length(due
 const MAIN_TODO_WHERE = "is_deleted = 0 AND (parent_todo_id IS NULL OR parent_todo_id NOT LIKE '%-%-%-%-%')";
 
 class TodoDAO {
+  dbManager: any
+  changeLog: any
+
   constructor() {
     this.dbManager = getInstance();
     this.changeLog = new ChangeLogDAO();
@@ -40,7 +43,7 @@ class TodoDAO {
    * @returns {number} 1=有时间, 0=无时间/全天
    * @private
    */
-  _hasTimeInfo(dateStr) {
+  _hasTimeInfo(dateStr: string) {
     if (!dateStr) return 0;
     
     // 格式示例：
@@ -59,7 +62,7 @@ class TodoDAO {
    * @param {object} options - 选项
    * @param {boolean} options.skipChangeLog - 是否跳过变更日志（同步时使用，防止无限循环）
    */
-  create(todoData, options = {}) {
+  create(todoData: Record<string, any>, options: Record<string, any> = {}) {
     const { skipChangeLog = false } = options;
     const db = this.getDB();
     const { 
@@ -176,7 +179,7 @@ class TodoDAO {
    * 根据 sync_id 查找待办事项
    * @param {string} syncId - 同步 ID
    */
-  findBySyncId(syncId) {
+  findBySyncId(syncId: string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM todos WHERE sync_id = ? AND is_deleted = 0');
     return stmt.get(syncId);
@@ -186,7 +189,7 @@ class TodoDAO {
    * 根据 sync_id 查找待办事项（包括已删除）
    * @param {string} syncId - 同步 ID
    */
-  findBySyncIdIncludeDeleted(syncId) {
+  findBySyncIdIncludeDeleted(syncId: string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM todos WHERE sync_id = ?');
     return stmt.get(syncId);
@@ -196,7 +199,7 @@ class TodoDAO {
    * 获取子任务列表
    * @param {string} parentSyncId - 父待办的 sync_id
    */
-  getSubtasks(parentSyncId) {
+  getSubtasks(parentSyncId: string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM todos WHERE parent_todo_id = ? AND is_deleted = 0 ORDER BY created_at ASC');
     return stmt.all(parentSyncId);
@@ -242,7 +245,7 @@ class TodoDAO {
    * @param {object} options - 选项
    * @param {boolean} options.skipChangeLog - 是否跳过变更日志（同步时使用，防止无限循环）
    */
-  update(id, todoData, options = {}) {
+  update(id: number | string, todoData: Record<string, any>, options: Record<string, any> = {}) {
     const { skipChangeLog = false } = options;
     const db = this.getDB();
     const {
@@ -463,7 +466,7 @@ class TodoDAO {
    * @param {object} options - 选项
    * @param {boolean} options.skipChangeLog - 是否跳过变更日志（同步时使用，防止无限循环）
    */
-  softDelete(id, options = {}) {
+  softDelete(id: number | string, options: Record<string, any> = {}) {
     const { skipChangeLog = false } = options;
     const db = this.getDB();
     
@@ -492,7 +495,7 @@ class TodoDAO {
    * @param {object} options - 选项
    * @param {boolean} options.skipChangeLog - 是否跳过变更日志（同步时使用，防止无限循环）
    */
-  restore(id, options = {}) {
+  restore(id: number | string, options: Record<string, any> = {}) {
     const { skipChangeLog = false } = options;
     const db = this.getDB();
     const stmt = db.prepare(`
@@ -539,7 +542,7 @@ class TodoDAO {
   /**
    * 获取所有待办事项
    */
-  findAll(options = {}) {
+  findAll(options: Record<string, any> = {}) {
     const db = this.getDB();
     const VALID_SORT_COLUMNS = ['quadrant', 'due_date', 'created_at', 'updated_at'];
     const VALID_SORT_ORDERS = ['ASC', 'DESC'];
@@ -1112,7 +1115,7 @@ class TodoDAO {
   /**
    * 获取已删除的待办事项
    */
-  findDeleted(options = {}) {
+  findDeleted(options: Record<string, any> = {}) {
     const { page = 1, limit = 50 } = options;
     const offset = (page - 1) * limit;
     

@@ -69,7 +69,7 @@ ${imageReadingLine}
 ${profileSection}`;
 };
 
-const buildContextSection = (contextPackage = {}) => {
+const buildContextSection = (contextPackage: Record<string, any> = {}) => {
   contextPackage = filterNoteContext(contextPackage);
   const sections = [];
   const truncate = (text, max = 1800) => {

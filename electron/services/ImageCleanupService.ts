@@ -27,6 +27,8 @@ const SOURCES = [
 ];
 
 class ImageCleanupService {
+  db: any
+
   /** @param {import('better-sqlite3').Database} db */
   constructor(db) {
     this.db = db;

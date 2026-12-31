@@ -19,6 +19,8 @@ const IMAGE_EXT = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jp
 const DEFAULT_TAGS = ['剪藏'];
 
 class ClipError extends Error {
+  code: any
+
   constructor(code, message) {
     super(message);
     this.code = code;
@@ -115,6 +117,15 @@ const escapeMdText = (text) => String(text || '').replace(/[[\]]/g, '').replace(
  * 入口：IngressService（浏览器扩展、MCP）与应用内“剪藏网页链接”。
  */
 class ClipService extends EventEmitter {
+  getDefaults: any
+  noteService: any
+  noteDAO: any
+  imageService: any
+  todoService: any
+  getChatService: any
+  aiService: any
+  broadcast: any
+
   /**
    * @param {object} deps
    * @param {import('../NoteService')} deps.noteService
@@ -273,7 +284,7 @@ class ClipService extends EventEmitter {
    * @param {object} [clip.target] { tags }（旧版扩展还会带 category，已忽略：用标签归类）
    * @param {object} [options] { aiSummary, aiTags, createTodo, allowDuplicate, source }
    */
-  async saveClip(clip = {}, rawOptions = {}, { trusted = false } = {}) {
+  async saveClip(clip: Record<string, any> = {}, rawOptions: Record<string, any> = {}, { trusted = false }: { trusted?: boolean } = {}) {
     // 未显式指定的选项使用“设置 → 网页剪藏”中的默认值
     const defaults = this.getDefaults() || {};
     const options = {
@@ -354,7 +365,7 @@ class ClipService extends EventEmitter {
     return { noteId: note.id, syncId: note.sync_id, title: note.title, tags, images: imageStats };
   }
 
-  async clipUrl(url, options = {}, { trusted = false } = {}) {
+  async clipUrl(url, options: Record<string, any> = {}, { trusted = false }: { trusted?: boolean } = {}) {
     const urlKey = this.normalizeUrl(url);
     if (!options.allowDuplicate) {
       const existing = this.findByUrl(urlKey);

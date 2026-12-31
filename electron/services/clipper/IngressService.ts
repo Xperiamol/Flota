@@ -18,6 +18,9 @@ const EXTENSION_ORIGIN = /^(chrome|moz|safari-web)-extension:\/\/[\w.-]+$/i;
 const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 
 class HttpError extends Error {
+  status: any
+  code: any
+
   constructor(status, message, code) {
     super(message);
     this.status = status;
@@ -36,6 +39,15 @@ class HttpError extends Error {
  *   POST /v1/<kind>            交给对应 handler，如 /v1/clip（需 token）
  */
 class IngressService extends EventEmitter {
+  createMcpServer: any
+  version: any
+  resolveHandler: any
+  getTargets: any
+  server: any
+  port: number | null
+  pairing: Record<string, any> | null
+  pairAttempts: any
+
   /**
    * @param {object} options
    * @param {string} options.version 应用版本

@@ -8,7 +8,7 @@ function createDesktopWidgetGlass({
   loadGlass = () => require('electron-liquid-glass'),
   logger = console,
   setCorners = require('./nativeDesktopLayer').setDesktopGlassCorners,
-} = {}) {
+}: { platform?: any; release?: any; nativeTheme?: any; loadGlass?: any; logger?: any; setCorners?: any } = {}) {
   let glass;
   let loaded = false;
   const wantsBlur = (appearance) => appearance?.blur === true && appearance?.blurSupported !== false;
@@ -30,7 +30,7 @@ function createDesktopWidgetGlass({
   };
 
   return {
-    options(appearance = {}) {
+    options(appearance: Record<string, any> = {}) {
       const transparent = { transparent: true, backgroundColor: '#00000000' };
       if (platform === 'darwin') {
         return {
@@ -47,7 +47,7 @@ function createDesktopWidgetGlass({
       return transparent;
     },
 
-    attach(win, appearance = {}) {
+    attach(win, appearance: Record<string, any> = {}) {
       if (!wantsBlur(appearance)) return;
       const material = liquidGlass();
       if (!material) return;

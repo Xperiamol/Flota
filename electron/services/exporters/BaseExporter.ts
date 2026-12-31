@@ -1,6 +1,8 @@
 import BaseProcessor = require('../importers/BaseProcessor');
 
 class BaseExporter extends BaseProcessor {
+  noteService: any
+
   async export(options) {
     throw new Error('子类必须实现 export 方法');
   }
@@ -9,7 +11,7 @@ class BaseExporter extends BaseProcessor {
     throw new Error('子类必须实现 formatNote 方法');
   }
 
-  async getNotes(filters = {}) {
+  async getNotes(filters: Record<string, any> = {}) {
     // 列表查询默认只给一页（50 条）；导出要全部
     const options = { limit: -1, ...filters };
     const result = await this.noteService.getNotes(options);

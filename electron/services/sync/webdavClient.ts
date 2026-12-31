@@ -24,12 +24,34 @@ function getRateLimitStatePath() {
  * WebDAV 客户端类
  */
 class WebDAVClient {
+  baseUrl: any
+  username: any
+  password: any
+  timeout: any
+  retryAttempts: any
+  _moveSupported: any
+  host: string
+  isNutstore: boolean
+  limiter: any
+  requestCount: any
+  requestWindowStart: any
+  maxRequestsPer30Min: number
+  requestDelay: any
+  cooldownEvery: any
+  lastRequestTime: any
+  rateLimitedUntil: any
+  consecutive429: any
+  _writeVersions: Map<any, any>
+  _writtenBodies: Map<any, any>
+  _readBodies: Map<any, any>
+  _justVerified: Set<any>
+
   /**
    * 取 WebDAV 地址的主机名（小写），解析失败返回空串
    * @param {string} baseUrl
    * @returns {string}
    */
-  static getHost(baseUrl) {
+  static getHost(baseUrl: string) {
     try {
       return new URL(baseUrl).hostname.toLowerCase();
     } catch (_) {
@@ -42,7 +64,7 @@ class WebDAVClient {
    * @param {string} baseUrl
    * @returns {boolean}
    */
-  static isNutstoreUrl(baseUrl) {
+  static isNutstoreUrl(baseUrl: string) {
     return /(^|\.)jianguoyun\.com$/.test(WebDAVClient.getHost(baseUrl));
   }
 
@@ -143,7 +165,7 @@ class WebDAVClient {
    * @param {Object} options - axios 请求选项
    * @returns {Promise<any>} 响应数据
    */
-  async request(options) {
+  async request(options: Record<string, any>) {
     return this.limiter.run(async () => {
       // #N7：检查 429 长退避（指数退避，避免持续触发 429）
       const nowCheck = Date.now();
@@ -402,7 +424,7 @@ class WebDAVClient {
    * @param {string} remotePath - 远程路径
    * @returns {Promise<boolean>} 是否存在
    */
-  async exists(remotePath) {
+  async exists(remotePath: string) {
     try {
       const response = await this.request({
         method: 'PROPFIND',
@@ -426,7 +448,7 @@ class WebDAVClient {
    * @param {string} remotePath - 远程路径
    * @returns {Promise<void>}
    */
-  async createDirectory(remotePath) {
+  async createDirectory(remotePath: string) {
     try {
       // 先检查目录是否已存在
       const exists = await this.exists(remotePath);
@@ -458,7 +480,7 @@ class WebDAVClient {
    * @param {string} [contentType='text/plain; charset=utf-8'] - Content-Type
    * @returns {Promise<void>}
    */
-  async uploadText(remotePath, content, contentType = 'text/plain; charset=utf-8') {
+  async uploadText(remotePath: string, content: string, contentType = 'text/plain; charset=utf-8') {
     // 未读过的路径只允许创建；初始化时 HEAD 与 PUT 之间也可能有另一设备写入。
     await this.verifyUnchangedBeforeOverwrite(remotePath);
     const expected = this._writeVersions ? (this._writeVersions.get(remotePath) ?? null) : undefined;
@@ -528,7 +550,7 @@ class WebDAVClient {
    * @param {Object} data - JSON 数据
    * @returns {Promise<void>}
    */
-  async uploadJson(remotePath, data) {
+  async uploadJson(remotePath: string, data: Record<string, any>) {
     const content = JSON.stringify(data);
     await this.uploadText(remotePath, content, 'application/json; charset=utf-8');
   }
@@ -544,7 +566,7 @@ class WebDAVClient {
    * @param {string} remotePath
    * @param {Object} data
    */
-  async publishJson(remotePath, data) {
+  async publishJson(remotePath: string, data: Record<string, any>) {
     if (this._moveSupported === false) return this.uploadJson(remotePath, data);
     const content = JSON.stringify(data);
     const tmpPath = `${remotePath}.${Math.random().toString(36).slice(2, 10)}.tmp`;
@@ -599,7 +621,7 @@ class WebDAVClient {
    * @param {string} [contentType='application/octet-stream'] - Content-Type
    * @returns {Promise<void>}
    */
-  async uploadBinary(remotePath, buffer, contentType = 'application/octet-stream') {
+  async uploadBinary(remotePath: string, buffer: Buffer, contentType = 'application/octet-stream') {
     await this.request({
       method: 'PUT',
       url: this.getFullPath(remotePath),
@@ -615,7 +637,7 @@ class WebDAVClient {
    * @param {string} remotePath - 远程路径
    * @returns {Promise<string>} 文件内容
    */
-  async downloadText(remotePath) {
+  async downloadText(remotePath: string) {
     let response;
     try { response = await this.request({
       method: 'GET',
@@ -640,7 +662,7 @@ class WebDAVClient {
    * @param {string} remotePath - 远程路径
    * @returns {Promise<any>} 解析后的 JSON 数据
    */
-  async downloadJson(remotePath) {
+  async downloadJson(remotePath: string) {
     const content = await this.downloadText(remotePath);
     try {
       return JSON.parse(content);
@@ -654,7 +676,7 @@ class WebDAVClient {
    * @param {string} remotePath - 远程路径
    * @returns {Promise<Buffer>} 文件内容
    */
-  async downloadBinary(remotePath) {
+  async downloadBinary(remotePath: string) {
     const response = await this.request({
       method: 'GET',
       url: this.getFullPath(remotePath),
@@ -668,7 +690,7 @@ class WebDAVClient {
    * @param {string} remotePath - 远程路径
    * @returns {Promise<void>}
    */
-  async delete(remotePath) {
+  async delete(remotePath: string) {
     await this.verifyUnchangedBeforeOverwrite(remotePath);
     const expected = this._writeVersions?.get(remotePath);
     try {
@@ -692,7 +714,7 @@ class WebDAVClient {
    * @param {number} [depth=1] - 深度 (1=当前目录, Infinity=递归)
    * @returns {Promise<Array<{href: string, isDirectory: boolean}>>} 文件列表
    */
-  async list(remotePath, depth = 1) {
+  async list(remotePath: string, depth = 1) {
     const response = await this.request({
       method: 'PROPFIND',
       url: this.getFullPath(remotePath),

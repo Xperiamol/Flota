@@ -12,6 +12,9 @@ const mimeOfName = (name) => IMAGE_MIME[String(name || '').split('.').pop().toLo
 
 // 统一控制单个文档内联图片的体积，超出的图片跳过并计数
 class ImageBudget {
+  total: any
+  skipped: any
+
   constructor() { this.total = 0; this.skipped = 0 }
   dataUrl(buffer, mime) {
     if (!mime || !buffer?.length) return null

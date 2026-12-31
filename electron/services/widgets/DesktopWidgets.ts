@@ -52,6 +52,19 @@ const layerOf = (entry) => (LAYERS.includes(entry.layer) ? entry.layer : entry.a
 const DEFAULT_BOUNDS = { compact: { width: 280, height: 220 }, medium: { width: 340, height: 460 } };
 
 class DesktopWidgets {
+  settingDAO: any
+  nativeLayer: any
+  platform: any
+  reopenDelayMs: number
+  windowManager: any
+  widgetService: any
+  screen: any
+  logger: any
+  quitting: boolean
+  saveTimers: Map<any, any>
+  pointerTimer: NodeJS.Timeout | null
+  pointerState: Map<any, any>
+
   /**
    * @param {object} deps
    * @param {{ get: Function, set: Function }} deps.settingDAO
@@ -216,7 +229,7 @@ class DesktopWidgets {
   }
 
   /** 改外观：不透明度和缩放即时推给每张卡片；开关模糊要重建窗口（透明 / 材质只能在创建时设定） */
-  async setAppearance(changes = {}) {
+  async setAppearance(changes: Record<string, any> = {}) {
     const before = this.getAppearance();
     const next = { ...before, ...changes };
     const { blurSupported: _ignored, ...stored } = next;
@@ -291,7 +304,7 @@ class DesktopWidgets {
 
   // ---- 打开、固定、移除 ----
 
-  async _open(entry, { inactive = false } = {}) {
+  async _open(entry, { inactive = false }: { inactive?: boolean } = {}) {
     const key = keyOf(entry);
     const layer = layerOf(entry);
     const bounds = this._visibleBounds(entry.bounds, entry.size);
@@ -389,7 +402,7 @@ class DesktopWidgets {
    * 固定到桌面：已经在桌面上就把它找出来；否则打开并记住。
    * @param {string|{cardId: string}} target  组件实例 id，或 { cardId } 表示首页内置卡片
    */
-  async pin(target, { size = 'compact' } = {}) {
+  async pin(target, { size = 'compact' }: { size?: string } = {}) {
     const entryBase = typeof target === 'object' && target?.cardId
       ? { cardId: String(target.cardId) }
       : { instanceId: String(target || '') };

@@ -19,6 +19,10 @@ function dbLog(...args) {
 }
 
 class DatabaseManager {
+  db: any
+  dbPath: any
+  repairInProgress: Promise<any> | null
+
   constructor() {
     this.db = null;
     this.dbPath = null;

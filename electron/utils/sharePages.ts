@@ -7,7 +7,7 @@
  * @param {[number, number][]} solids 不能切开的区域：每一行字、图片
  * @returns {[number, number][]} 每张图对应的正文区间
  */
-const sharePages = (total, capacity, blocks, solids) => {
+const sharePages = (total: number, capacity: number, blocks, solids) => {
   const pages = []
   let start = 0
   while (total - start > capacity) {

@@ -12,6 +12,14 @@ const { tr, getMainLanguage } = mainTrModule;
  * 负责管理待办事项到期提醒
  */
 class NotificationService extends EventEmitter {
+  isEnabled: any
+  checkInterval: any
+  intervalId: NodeJS.Timeout | null
+  notifiedTodos: Set<any>
+  snoozedTodos: Map<any, any>
+  windowManager: any
+  pendingTodos: any[]
+
   constructor() {
     super();
     this.isEnabled = true;
@@ -64,7 +72,7 @@ class NotificationService extends EventEmitter {
    * 设置检查间隔
    * @param {number} interval - 检查间隔（毫秒）
    */
-  setCheckInterval(interval) {
+  setCheckInterval(interval: number) {
     this.checkInterval = interval;
     if (this.intervalId) {
       this.stop();
@@ -76,7 +84,7 @@ class NotificationService extends EventEmitter {
    * 启用/禁用通知
    * @param {boolean} enabled - 是否启用
    */
-  setEnabled(enabled) {
+  setEnabled(enabled: boolean) {
     this.isEnabled = enabled;
     if (!enabled && this.intervalId) {
       this.stop();
@@ -108,7 +116,7 @@ class NotificationService extends EventEmitter {
    * 处理到期的待办事项列表
    * @param {Array} dueTodos - 到期的待办事项列表
    */
-  handleDueTodos(dueTodos) {
+  handleDueTodos(dueTodos: any[]) {
     if (!this.isEnabled || !Array.isArray(dueTodos)) {
       return;
     }
@@ -136,7 +144,7 @@ class NotificationService extends EventEmitter {
    * 显示待办事项通知
    * @param {Object} todo - 待办事项对象
    */
-  showTodoNotification(todo) {
+  showTodoNotification(todo: Record<string, any>) {
     if (!this.isEnabled) {
       console.log('通知功能未启用，跳过通知显示');
       return;
@@ -167,7 +175,7 @@ class NotificationService extends EventEmitter {
    * @param {Object} todo - 待办事项对象
    * @returns {string} 格式化后的通知内容
    */
-  formatNotificationBody(todo) {
+  formatNotificationBody(todo: Record<string, any>) {
     let body = todo.content;
     
     if (todo.due_date) {
@@ -198,7 +206,7 @@ class NotificationService extends EventEmitter {
    * @param {Date} date - 日期对象
    * @returns {string} 格式化后的日期时间字符串
    */
-  formatDateTime(date) {
+  formatDateTime(date: Date) {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const todoDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -229,7 +237,7 @@ class NotificationService extends EventEmitter {
    * 清理已通知的待办事项记录
    * @param {Array} currentDueTodos - 当前到期的待办事项列表
    */
-  cleanupNotifiedTodos(currentDueTodos) {
+  cleanupNotifiedTodos(currentDueTodos: any[]) {
     const currentTodoIds = new Set(currentDueTodos.map(todo => todo.id));
     
     // 移除不再到期的待办事项的通知记录

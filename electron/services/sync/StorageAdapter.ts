@@ -84,6 +84,13 @@ const isSyncableSetting = (key, rawValue = '') =>
  * 负责桥接数据库 DAO 层和同步引擎
  */
 class StorageAdapter {
+  dbManager: any
+  db: any
+  noteDAO: any
+  todoDAO: any
+  _notesCache: Map<any, any>
+  _entries: any
+
   constructor() {
     this.dbManager = DatabaseManager.getInstance();
     this.db = this.dbManager.getDatabase();
@@ -169,7 +176,7 @@ class StorageAdapter {
    *   默认按需读；拿到之后还要长时间等网络的流程（首次初始化）要整份快照，不受期间编辑影响
    * @returns {Promise<Record<string, import('./types').NoteItem>>} sync_id -> NoteItem 映射
    */
-  async getAllNotes(includeDeleted = true, { withContent = false } = {}) {
+  async getAllNotes(includeDeleted = true, { withContent = false }: { withContent?: boolean } = {}) {
     await this.warmNoteCache();
     // 元数据与变化正文必须来自同一事务快照。
     return this.db.transaction(() => {
@@ -208,7 +215,7 @@ class StorageAdapter {
    * @param {boolean} [includeDeleted=true] - 是否包含已删除的项
    * @returns {Promise<import('./types').NoteItem|null>} 笔记数据
    */
-  getNoteById(syncId, includeDeleted = true) {
+  getNoteById(syncId: string, includeDeleted = true) {
     // 先尝试通过 sync_id 查找
     let query = includeDeleted
       ? `SELECT * FROM notes WHERE sync_id = ?`
@@ -256,7 +263,7 @@ class StorageAdapter {
    * @param {boolean} [includeDeleted=true] - 是否包含已删除的项
    * @returns {Promise<import('./types').TodoItem|null>} 待办数据
    */
-  getTodoById(syncId, includeDeleted = true) {
+  getTodoById(syncId: string, includeDeleted = true) {
     const query = includeDeleted
       ? `SELECT * FROM todos WHERE sync_id = ?`
       : `SELECT * FROM todos WHERE sync_id = ? AND is_deleted = 0`;
@@ -355,7 +362,7 @@ class StorageAdapter {
    * @param {{title?: string, tags?: string, category?: string, is_pinned?: number, is_favorite?: number}} meta
    * @returns {Promise<void>}
    */
-  async updateNoteMeta(syncId, meta) {
+  async updateNoteMeta(syncId: string, meta) {
     const existing = await this.getNoteById(syncId, true);
     if (!existing) return;
     await this.noteDAO.update(existing.db_id || existing.id, meta, { skipChangeLog: true });
@@ -512,7 +519,7 @@ class StorageAdapter {
    * @param {object} [expectedLocal] - 扫描时的本地版本；之后又改过就不删，留给下一轮重新判断
    * @returns {Promise<void>}
    */
-  async softDeleteNote(syncId, skipChangeLog = true, expectedLocal = undefined) {
+  async softDeleteNote(syncId: string, skipChangeLog = true, expectedLocal = undefined) {
     const existing = this.getNoteById(syncId, true);
     if (expectedLocal !== undefined && !isDeepStrictEqual(existing, expectedLocal)) {
       throw new Error(tr('下载期间本地笔记已修改，保留本地内容并在下次同步重新合并'));
@@ -529,7 +536,7 @@ class StorageAdapter {
    * @param {boolean} [skipChangeLog=true] - 是否跳过变更日志
    * @returns {Promise<void>}
    */
-  softDeleteTodo(syncId, skipChangeLog = true) {
+  softDeleteTodo(syncId: string, skipChangeLog = true) {
     const existing = this.getTodoById(syncId, true);
     if (existing) {
       this.todoDAO.softDelete(existing.db_id || existing.id, { skipChangeLog });
@@ -595,7 +602,7 @@ class StorageAdapter {
    * @param {Object<string, number>} cloudTimestamps
    * @returns {Promise<{updated: number, skipped: number}>}
    */
-  async mergeSettingsByKey(cloudValues, cloudTimestamps) {
+  async mergeSettingsByKey(cloudValues: Record<string, any>, cloudTimestamps) {
     const localRows = this.db.prepare(`SELECT key, updated_at FROM settings`).all();
     const localTsMap = new Map();
     for (const row of localRows) {

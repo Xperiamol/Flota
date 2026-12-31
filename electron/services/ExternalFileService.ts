@@ -238,7 +238,13 @@ const encodeText = (text, { encoding, eol }) => {
 }
 
 class ExternalFileService {
-  constructor({ draftDirectory } = {}) {
+  drafts: any
+  allowedPaths: Set<any>
+  pendingPaths: any[]
+  deliver: any
+  ready: boolean
+
+  constructor({ draftDirectory }: { draftDirectory?: any } = {}) {
     this.drafts = new ExternalFileDraftStore(draftDirectory)
     this.allowedPaths = new Set()
     this.pendingPaths = []
@@ -395,7 +401,7 @@ class ExternalFileService {
   }
 
   // 写盘前检查：可写、且没有在外部被改过（expectedMtime 为打开 / 上次保存时的修改时间）
-  checkWritable(resolved, { expectedMtime, expectedRevision, force } = {}, previous) {
+  checkWritable(resolved, { expectedMtime, expectedRevision, force }: { expectedMtime?: any; expectedRevision?: any; force?: any } = {}, previous) {
     try {
       fs.accessSync(resolved, fs.constants.W_OK)
     } catch {
@@ -430,7 +436,7 @@ class ExternalFileService {
     return { modifiedAt: stat.mtimeMs, size: stat.size, revision: fileRevision(buffer) }
   }
 
-  write(filePath, text, options = {}) {
+  write(filePath, text, options: Record<string, any> = {}) {
     const resolved = this.resolveAllowed(filePath)
     const format = getFormat(resolved)
     if (!format || format === 'whiteboard' || format === 'document') throw new Error(tr('不支持的文件格式'))
@@ -451,7 +457,7 @@ class ExternalFileService {
   }
 
   // 白板：只替换 elements / files / 背景色，文件里其他字段（appState 其余项、source 等）原样保留
-  writeWhiteboard(filePath, scene = {}, options = {}) {
+  writeWhiteboard(filePath, scene: Record<string, any> = {}, options: Record<string, any> = {}) {
     const resolved = this.resolveAllowed(filePath)
     if (getFormat(resolved) !== 'whiteboard') throw new Error(tr('不是白板文件'))
     const previous = fs.readFileSync(resolved)

@@ -38,7 +38,7 @@ const readManifestVersion = (dir) => {
  * @param {string} userDataDir
  * @param {string} appVersion 应用版本：开发时扩展改了但 manifest 版本没变，也会随应用版本更新
  */
-const prepareExtensionDir = (userDataDir, appVersion = '') => {
+const prepareExtensionDir = (userDataDir: string, appVersion = '') => {
   const source = getBundledExtensionDir();
   const target = path.join(userDataDir, 'browser-extension', 'flota-clipper');
   try {

@@ -9,6 +9,9 @@ const { ACTION_LABELS } = constantsModule;
 const PENDING_ACTION_TTL_MS = 10 * 60 * 1000;
 
 class PendingActionStore {
+  mem0Service: any
+  _pendingActions: Map<any, any>
+
   constructor({ mem0Service }) {
     this.mem0Service = mem0Service;
     this._pendingActions = new Map();
@@ -22,7 +25,7 @@ class PendingActionStore {
   }
 
   /** @param {object} [extra] { preview }：确认卡上展示的修改前后对比 */
-  async create(name, args, context = null, extra = {}) {
+  async create(name, args, context = null, extra: Record<string, any> = {}) {
     const now = Date.now();
     this._sweepExpired(now);
     const actionId = `${now.toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -74,7 +77,7 @@ class PendingActionStore {
     return action;
   }
 
-  async _getMemoryReview(name, args = {}) {
+  async _getMemoryReview(name, args: Record<string, any> = {}) {
     if (!['add_memory', 'update_memory'].includes(name)) return null;
     if (!this.mem0Service?.isAvailable() || !args.content?.trim()) return null;
 
@@ -105,8 +108,8 @@ class PendingActionStore {
     }
   }
 
-  _summarizeAction(name, args = {}, preview = null) {
-    const repeatLabel = (todo = {}) => {
+  _summarizeAction(name, args: Record<string, any> = {}, preview = null) {
+    const repeatLabel = (todo: Record<string, any> = {}) => {
       if (!todo.repeat_type || todo.repeat_type === 'none') return '';
       const interval = Number(todo.repeat_interval) > 1 ? Number(todo.repeat_interval) : 1;
       const unit = {

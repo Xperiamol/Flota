@@ -3,6 +3,10 @@ const fs = require('fs').promises;
 import path = require('path');
 
 class BaseImporter extends BaseProcessor {
+  stats: any
+  noteService: any
+  imageStorageService: any
+
   async import(options) {
     throw new Error('子类必须实现 import 方法');
   }
@@ -16,7 +20,7 @@ class BaseImporter extends BaseProcessor {
     throw new Error('子类必须实现 parseFile 方法');
   }
 
-  async importFolder(folderPath, options = {}) {
+  async importFolder(folderPath, options: Record<string, any> = {}) {
     const { recursive = true, filter = null } = options;
     const files = await this.scanFolder(folderPath, recursive, filter);
     

@@ -63,7 +63,7 @@ function createActionJournal({ getDb, noteService, todoDAO, now = Date.now }) {
       || db.prepare('SELECT * FROM notes WHERE id = ? AND is_deleted = 0').get(id);
   }
 
-  function begin(name, args = {}) {
+  function begin(name, args: Record<string, any> = {}) {
     if (!NOTE_CREATES.has(name) && !NOTE_EDITS.has(name) && !TODO_CREATES.has(name)) return null;
     const db = getDb();
     if (installedDb !== db) install();

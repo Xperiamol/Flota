@@ -7,6 +7,9 @@ import EventEmitter = require('events')
  * 监控在线/离线状态，通知渲染进程
  */
 class NetworkService extends EventEmitter {
+  _online: boolean
+  _checkTimer: NodeJS.Timeout | null
+
   constructor() {
     super()
     this._online = net.isOnline()

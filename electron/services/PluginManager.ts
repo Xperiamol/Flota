@@ -85,7 +85,34 @@ const compareVersions = (a, b) => {
 }
 
 class PluginManager extends EventEmitter {
-	constructor(options = {}) {
+  app: any
+  services: any
+  shortcutService: any
+  dbManager: any
+  windowAccessor: any
+  mainWindowAccessor: any
+  logger: any
+  isPackaged: any
+  pluginsDir: any
+  storageDir: string
+  stateFile: string
+  registryPath: any
+  installedPlugins: Map<any, any>
+  pluginStates: Map<any, any>
+  pluginWorkers: Map<any, any>
+  commandRegistry: Map<any, any>
+  pendingCommandRequests: Map<any, any>
+  pluginRestartAttempts: Map<any, any>
+  MAX_RESTART_ATTEMPTS: any
+  INITIAL_BACKOFF_DELAY: any
+  MAX_BACKOFF_DELAY: any
+  RESTART_RESET_INTERVAL: any
+  saveStateTimer: NodeJS.Timeout | null
+  SAVE_STATE_DEBOUNCE_DELAY: any
+  isDirty: boolean
+  pluginEventListeners: Map<any, any>
+
+	constructor(options: Record<string, any> = {}) {
 		super()
 
 		this.app = options.app
@@ -276,7 +303,7 @@ class PluginManager extends EventEmitter {
 	 * @param {string} iconPath 图标相对路径
 	 * @returns {Promise<string|null>} data URI 或 null
 	 */
-	async loadPluginIcon(pluginDir, iconPath) {
+	async loadPluginIcon(pluginDir: string, iconPath: string) {
 		if (!iconPath) return null
 		
 		try {
@@ -387,7 +414,7 @@ class PluginManager extends EventEmitter {
 		await this.saveState()
 	}
 
-	normalizePermissions(permissions = {}) {
+	normalizePermissions(permissions: Record<string, any> = {}) {
 		const normalized = {}
 
 		if (Array.isArray(permissions)) {
@@ -872,7 +899,7 @@ class PluginManager extends EventEmitter {
 		}
 	}
 
-	createDefaultState(manifest, overrides = {}) {
+	createDefaultState(manifest, overrides: Record<string, any> = {}) {
 		return {
 			enabled: false,
 			installedVersion: manifest.version,
@@ -1994,7 +2021,7 @@ class PluginManager extends EventEmitter {
 		return response.data !== undefined ? response.data : response
 	}
 
-	async handleStorageRpc(pluginId, action, payload = {}) {
+	async handleStorageRpc(pluginId, action, payload: Record<string, any> = {}) {
 		const storage = await this.loadPluginStorage(pluginId)
 
 		switch (action) {
@@ -2200,7 +2227,7 @@ class PluginManager extends EventEmitter {
 		return null
 	}
 
-	async executeCommand(pluginId, commandId, payload, options = {}) {
+	async executeCommand(pluginId, commandId, payload, options: Record<string, any> = {}) {
 		if (!this.pluginWorkers.has(pluginId)) {
 			throw new Error(tr('插件未运行或已禁用'))
 		}

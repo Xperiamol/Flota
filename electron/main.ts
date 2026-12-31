@@ -1690,7 +1690,7 @@ ipcMain.handle('sync:connect-options', async () => {
     return { success: false, error: error?.message || String(error) }
   }
 })
-ipcMain.handle('sync:connect-qr', async (_event, options = {}) => {
+ipcMain.handle('sync:connect-qr', async (_event, options: Record<string, any> = {}) => {
   try {
     const parts = await connectPhoneParts()
     const { buildConnectLink } = require('./services/sync/connectPayload')

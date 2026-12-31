@@ -107,7 +107,7 @@ const csvToMarkdown = (buffer, ext) => {
 
 // ── 演示：PowerPoint / WPS 演示 ──
 
-const pptxToMarkdown = async (buffer, { budget } = {}) => {
+const pptxToMarkdown = async (buffer, { budget }: { budget?: any } = {}) => {
   const { markdown, skippedImages } = await require('../nativeCore').pptxToMarkdown(Buffer.from(buffer))
   if (budget && skippedImages) budget.skipped += skippedImages
   return { markdown }
@@ -202,7 +202,7 @@ const binaryPptToMarkdown = (buffer) => {
 
 // ── OpenDocument：odt / odp（ods 走表格） ──
 
-const odfToMarkdown = async (buffer, { budget } = {}) => {
+const odfToMarkdown = async (buffer, { budget }: { budget?: any } = {}) => {
   const { markdown, skippedImages } = await require('../nativeCore').odfToMarkdown(Buffer.from(buffer))
   if (budget && skippedImages) budget.skipped += skippedImages
   return { markdown }

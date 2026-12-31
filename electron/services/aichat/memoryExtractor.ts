@@ -65,6 +65,12 @@ const parseOperations = (raw) => {
 };
 
 class MemoryExtractor {
+  mem0Service: any
+  generate: any
+  logger: any
+  _queues: Map<any, any>
+  _lastAutoAttempt: number
+
   /**
    * @param {object} deps
    * @param {object} deps.mem0Service

@@ -11,6 +11,8 @@ const REPEATS = { hourly: 60 * 60 * 1000, daily: 24 * 60 * 60 * 1000, weekly: 7 
 const ID_RE = /^[\w-]{1,64}$/;
 
 class WidgetScheduleError extends Error {
+  code: any
+
   constructor(code, message) {
     super(message);
     this.code = code;
@@ -32,7 +34,7 @@ const nextOccurrence = (at, repeat, now) => {
   return next;
 };
 
-const normalizeItem = (input = {}, now) => {
+const normalizeItem = (input: Record<string, any> = {}, now) => {
   const id = String(input.id || '');
   if (!ID_RE.test(id)) throw new WidgetScheduleError('INVALID_PARAMS', tr('提醒 id 只能包含字母、数字、下划线和短横线，最长 64 个字符'));
   const at = typeof input.at === 'number' ? input.at : Date.parse(input.at);
@@ -53,6 +55,11 @@ const normalizeItem = (input = {}, now) => {
 };
 
 class WidgetScheduler {
+  store: any
+  onFire: any
+  now: any
+  timer: NodeJS.Timeout | null
+
   /**
    * @param {object} deps
    * @param {{ load: () => Array<{ widgetId: string, instanceId: string, items: object[] }>, read: (widgetId: string, instanceId: string) => object[], write: (widgetId: string, instanceId: string, items: object[]) => void }} deps.store

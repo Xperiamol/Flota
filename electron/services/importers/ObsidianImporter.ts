@@ -21,6 +21,12 @@ const BATCH_SIZE = 32;
  * - 附件路径重映射
  */
 class ObsidianImporter extends BaseImporter {
+  config: any
+  linkMap: Map<any, any>
+  stats: any
+  imageIndex: Map<any, any>
+  importedImages: Map<any, any>
+
   constructor(noteService, imageStorageService) {
     super(noteService, imageStorageService);
     
@@ -47,7 +53,7 @@ class ObsidianImporter extends BaseImporter {
    * @param {object} options - 导入选项
    * @returns {Promise<object>} 导入结果
    */
-  async import(options) {
+  async import(options: Record<string, any>) {
     const { 
       folderPath, 
       config = {},
@@ -223,7 +229,7 @@ class ObsidianImporter extends BaseImporter {
    * @param {string} vaultPath - Vault 根路径
    * @returns {Promise<string>} 改写后的内容
    */
-  async importNoteImages(content, images, notePath, vaultPath) {
+  async importNoteImages(content: string, images, notePath: string, vaultPath: string) {
     let result = content;
     for (const imageRef of images) {
       const source = this.resolveImagePath(imageRef.path, notePath, vaultPath);
@@ -247,7 +253,7 @@ class ObsidianImporter extends BaseImporter {
    * @param {string} vaultPath - Vault 根路径
    * @returns {Promise<Map<string, string>>}
    */
-  async buildImageIndex(vaultPath) {
+  async buildImageIndex(vaultPath: string) {
     const index = new Map();
     const walk = async (dir) => {
       let entries;
@@ -273,7 +279,7 @@ class ObsidianImporter extends BaseImporter {
    * @param {string} vaultPath - Vault 根路径
    * @returns {string|null} 解析后的绝对路径
    */
-  resolveImagePath(imagePath, notePath, vaultPath) {
+  resolveImagePath(imagePath: string, notePath: string, vaultPath: string) {
     // 如果是绝对路径，直接返回
     if (path.isAbsolute(imagePath)) {
       return imagePath;
@@ -322,7 +328,7 @@ class ObsidianImporter extends BaseImporter {
    * @param {string} vaultPath - Vault 路径
    * @returns {string} 分类名称
    */
-  extractCategory(filePath, vaultPath) {
+  extractCategory(filePath: string, vaultPath: string) {
     const relativePath = path.relative(vaultPath, path.dirname(filePath));
     
     // 如果在根目录，返回 default
@@ -368,7 +374,7 @@ class ObsidianImporter extends BaseImporter {
    * 更新配置
    * @param {object} newConfig - 新配置
    */
-  updateConfig(newConfig) {
+  updateConfig(newConfig: Record<string, any>) {
     this.config = { ...this.config, ...newConfig };
   }
 

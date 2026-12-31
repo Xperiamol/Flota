@@ -9,6 +9,9 @@ import mainTrModule = require('../utils/mainTr')
 const { tr } = mainTrModule
 
 class ImageService {
+  imagesDir: string
+  whiteboardDir: string
+
   constructor() {
     this.imagesDir = path.join(getUserDataPath(), 'images')
     this.whiteboardDir = path.join(this.imagesDir, 'whiteboard')

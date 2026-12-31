@@ -12,6 +12,8 @@ const { tr } = mainTrModule;
  * 遵循DRY原则，统一管理标签的解析、格式化和操作
  */
 class TagService extends EventEmitter {
+  tagDAO: any
+
   constructor() {
     super();
     this.tagDAO = new TagDAO();
@@ -39,7 +41,7 @@ class TagService extends EventEmitter {
    * @param {Array} tags - 标签数组
    * @returns {string} 标签字符串
    */
-  static formatTags(tags) {
+  static formatTags(tags: any[]) {
     if (!Array.isArray(tags)) {
       return '';
     }
@@ -74,7 +76,7 @@ class TagService extends EventEmitter {
    * @param {string} tagName - 标签名称
    * @returns {Object} 验证结果
    */
-  static validateTagName(tagName) {
+  static validateTagName(tagName: string) {
     if (!tagName || typeof tagName !== 'string') {
       return { valid: false, error: tr('标签名称不能为空') };
     }
@@ -100,7 +102,7 @@ class TagService extends EventEmitter {
    * @param {Array} tags - 标签数组
    * @returns {Object} 验证结果
    */
-  static validateTags(tags) {
+  static validateTags(tags: any[]) {
     const parsedTags = TagService.parseTags(tags);
     const validTags = [];
     const errors = [];
@@ -160,7 +162,7 @@ class TagService extends EventEmitter {
    * @param {Object} options - 查询选项
    * @returns {Promise<Object>} 标签列表
    */
-  async getAllTags(options = {}) {
+  async getAllTags(options: Record<string, any> = {}) {
     try {
       const tags = await this.tagDAO.findAll(options);
       const hidden = options.includeLocked === false ? TagService.getLockedOnlyTags(this.tagDAO.getDB()) : null;
@@ -206,7 +208,7 @@ class TagService extends EventEmitter {
    * @param {number} limit - 限制数量
    * @returns {Promise<Object>} 搜索结果
    */
-  async searchTags(query, limit = 20) {
+  async searchTags(query: string, limit = 20) {
     try {
       const tags = this.tagDAO.searchByName(query, limit);
       return {
@@ -228,7 +230,7 @@ class TagService extends EventEmitter {
    * @param {number} limit - 限制数量
    * @returns {Promise<Object>} 建议列表
    */
-  async getTagSuggestions(input, limit = 10) {
+  async getTagSuggestions(input: string, limit = 10) {
     try {
       // 如果输入为空，返回最常用的标签
       if (!input || !input.trim()) {
@@ -322,7 +324,7 @@ class TagService extends EventEmitter {
    * @param {string} tagName - 标签名称
    * @returns {Promise<Object>} 删除结果
    */
-  async deleteTag(tagName) {
+  async deleteTag(tagName: string) {
     try {
       const validation = TagService.validateTagName(tagName);
       if (!validation.valid) {

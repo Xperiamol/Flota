@@ -10,7 +10,7 @@ const { tr } = mainTrModule
 
 const REPO_URL = 'https://github.com/Xperiamol/Flota'
 
-const buildAppMenuTemplate = ({ showMainWindow, isDev = false } = {}) => {
+const buildAppMenuTemplate = ({ showMainWindow, isDev = false }: { showMainWindow?: any; isDev?: boolean } = {}) => {
   const send = (command, payload) => {
     showMainWindow?.((win) => win.webContents.send('app-menu:command', { command, payload }))
   }

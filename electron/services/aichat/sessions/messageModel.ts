@@ -6,7 +6,7 @@
  *   - toolCalls：只作工具执行标记，不带动作
  */
 
-const buildMessageMetadata = ({ conversationId, noteId, source, requestId } = {}) => {
+const buildMessageMetadata = ({ conversationId, noteId, source, requestId }: { conversationId?: any; noteId?: any; source?: any; requestId?: any } = {}) => {
   const metadata = {};
   if (conversationId != null) metadata.conversationId = conversationId;
   if (noteId != null) metadata.noteId = noteId;
@@ -15,13 +15,13 @@ const buildMessageMetadata = ({ conversationId, noteId, source, requestId } = {}
   return metadata;
 };
 
-const createUserMessage = ({ content, metadata } = {}) => ({
+const createUserMessage = ({ content, metadata }: { content?: any; metadata?: any } = {}) => ({
   role: 'user',
   content,
   ...(metadata && Object.keys(metadata).length ? { metadata } : {}),
 });
 
-const createAssistantMessage = ({ content, actions, toolCalls, steps, contextSources, stopped, metadata } = {}) => {
+const createAssistantMessage = ({ content, actions, toolCalls, steps, contextSources, stopped, metadata }: { content?: any; actions?: any; toolCalls?: any; steps?: any; contextSources?: any; stopped?: any; metadata?: any } = {}) => {
   const message = { role: 'assistant', content: String(content || '') };
   if (actions?.length) message.actions = actions;
   if (toolCalls?.length) message.toolCalls = toolCalls.map(({ action, ...rest }) => rest);
@@ -57,7 +57,7 @@ const truncate = (text, max) => {
 };
 
 /** 回复里引用了哪些上下文（界面上显示成来源标签） */
-const getContextSources = (contextPackage = {}) => [
+const getContextSources = (contextPackage: Record<string, any> = {}) => [
   ...(contextPackage.currentNote ? [{ type: 'currentNote', id: contextPackage.currentNote.id, label: `当前：${contextPackage.currentNote.title || '未命名'}` }] : []),
   ...(contextPackage.relatedNotes || []).map((note) => ({ type: 'relatedNote', id: note.id, label: `相关：${note.title || '未命名'}` })),
   ...(contextPackage.memories || []).map((memory) => ({ type: 'memory', id: memory.id, label: `记忆：${truncate(memory.content, 18)}` })),

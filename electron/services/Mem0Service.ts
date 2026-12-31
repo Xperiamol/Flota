@@ -129,18 +129,33 @@ const visibleMemorySql = `NOT EXISTS (
     AND (notes.is_deleted = 1 OR NOT (${unlockedNoteSql}))
 )`;
 
-const safeParse = (json, fallback = {}) => {
+const safeParse = (json, fallback: Record<string, any> = {}) => {
   try { return JSON.parse(json || ''); } catch (_) { return fallback; }
 };
 
 class Mem0Service extends EventEmitter {
+  databasePath: any
+  appDataPath: any
+  autoReindex: boolean
+  db: any
+  embedder: Record<string, any> | null
+  activeModel: any
+  initialized: boolean
+  initializing: boolean
+  state: any
+  lastError: any
+  _reindex: Record<string, any> | null
+  _download: Record<string, any> | null
+  _metrics: Record<string, any>
+  _reindexRunning: boolean
+
   /**
    * @param {string} databasePath
    * @param {string} appDataPath
    * @param {{ autoReindex?: boolean }} [options] autoReindex：换模型后是否在本进程后台重算向量
    *   （主进程开启；独立 MCP 进程不开，避免两个进程同时重算）
    */
-  constructor(databasePath, appDataPath, options = {}) {
+  constructor(databasePath: string, appDataPath: string, options: Record<string, any> = {}) {
     super();
     this.databasePath = databasePath;
     this.appDataPath = appDataPath;
@@ -425,7 +440,7 @@ class Mem0Service extends EventEmitter {
     if (!this.initialized || !embedder || !EMBEDDING_MODELS[model]?.cjkReliable) return null;
     return {
       model,
-      async embed(text, { background = false } = {}) {
+      async embed(text, { background = false }: { background?: boolean } = {}) {
         const { data } = await embedder(text, { pooling: 'mean', normalize: true }, { background });
         return new Float32Array(data);
       }
@@ -711,7 +726,7 @@ class Mem0Service extends EventEmitter {
    * 添加记忆 - 主入口（经过守门器）
    * 近似重复时新内容替代旧内容（最新的说法为准），旧条目保留在替代链里可撤销。
    */
-  async addMemory(userId, content, options = {}) {
+  async addMemory(userId, content, options: Record<string, any> = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
 
     const category = options.category || 'general';
@@ -752,7 +767,7 @@ class Mem0Service extends EventEmitter {
   }
 
   /** @private */
-  _insertMemory(userId, content, embedding, category, layer, source, options = {}) {
+  _insertMemory(userId, content, embedding, category, layer, source, options: Record<string, any> = {}) {
     const now = Date.now();
     const importance = this._getLayerConfig(layer).importance;
     const result = this.db.prepare(`
@@ -782,7 +797,7 @@ class Mem0Service extends EventEmitter {
    * 来源对象的记忆：一个 source_key 只保留一条，原文变了就原地更新。
    * 不做语义去重——两篇内容相近的笔记仍是两条记忆。
    */
-  async upsertSourceMemory(userId, sourceKey, content, options = {}) {
+  async upsertSourceMemory(userId, sourceKey, content, options: Record<string, any> = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
     const lockedSource = () => sourceKey.startsWith('note:') && this.db.prepare(
       `SELECT 1 FROM notes WHERE id = ? AND NOT (${unlockedNoteSql})`
@@ -860,7 +875,7 @@ class Mem0Service extends EventEmitter {
    *   limit / category / layers(string[]) / threshold(最低相关度 0~1) / maxTokens /
    *   touch(是否计入访问次数，默认 true；设置页和内部检查传 false)
    */
-  async searchMemories(userId, query, options = {}) {
+  async searchMemories(userId, query, options: Record<string, any> = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
 
     const topK = options.limit || 5;
@@ -975,7 +990,7 @@ class Mem0Service extends EventEmitter {
   //  基础 CRUD
   // ═══════════════════════════════════════════════════
 
-  async getMemories(userId, options = {}) {
+  async getMemories(userId, options: Record<string, any> = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
     const limit = options.limit || 50;
     let sql = `SELECT * FROM mem0_memories WHERE user_id = ? AND superseded_by IS NULL AND ${visibleMemorySql}`;
@@ -1014,7 +1029,7 @@ class Mem0Service extends EventEmitter {
       : row.content;
   }
 
-  async updateMemory(memoryId, content, options = {}) {
+  async updateMemory(memoryId, content, options: Record<string, any> = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
     const old = this.db.prepare(`
       SELECT user_id, category, memory_layer, metadata, source_key FROM mem0_memories
@@ -1053,7 +1068,7 @@ class Mem0Service extends EventEmitter {
   /**
    * 用新内容替代一条记忆：旧条目进替代链（30 天内可撤销），返回新条目 ID。
    */
-  async supersedeMemory(userId, oldId, content, options = {}) {
+  async supersedeMemory(userId, oldId, content, options: Record<string, any> = {}) {
     if (!this.initialized) throw new Error('Mem0 service not initialized');
     const selectOld = this.db.prepare(`
       SELECT category, memory_layer, memory_type, source_key, content,

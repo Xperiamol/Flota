@@ -16,7 +16,7 @@ class TimeZoneUtils {
    * @param {string} localDateTimeString - 本地时间字符串，格式如 '2024-01-15T14:30:00'
    * @returns {string} UTC ISO字符串
    */
-  static localToUTC(localDateTimeString) {
+  static localToUTC(localDateTimeString: string) {
     if (!localDateTimeString) return null;
     
     try {
@@ -42,7 +42,7 @@ class TimeZoneUtils {
    * @param {string} utcISOString - UTC ISO字符串
    * @returns {string} 本地时间字符串，格式如 '2024-01-15T14:30:00'
    */
-  static utcToLocal(utcISOString) {
+  static utcToLocal(utcISOString: string) {
     if (!utcISOString) return '';
     
     try {
@@ -102,7 +102,7 @@ class TimeZoneUtils {
    * @param {number} minutes - 分钟数
    * @returns {string} 指定分钟后的UTC ISO字符串
    */
-  static addMinutesUTC(minutes) {
+  static addMinutesUTC(minutes: number) {
     const now = new Date();
     const future = new Date(now.getTime() + minutes * 60 * 1000);
     return future.toISOString();
@@ -114,7 +114,7 @@ class TimeZoneUtils {
    * @param {string} time2 - 时间2（UTC ISO字符串）
    * @returns {number} -1: time1 < time2, 0: time1 = time2, 1: time1 > time2
    */
-  static compareUTC(time1, time2) {
+  static compareUTC(time1: string, time2: string) {
     if (!time1 || !time2) {
       if (!time1 && !time2) return 0;
       return !time1 ? -1 : 1;
@@ -143,7 +143,7 @@ class TimeZoneUtils {
    * @param {string} utcISOString - UTC ISO时间字符串
    * @returns {boolean} 是否已过期
    */
-  static isOverdue(utcISOString) {
+  static isOverdue(utcISOString: string) {
     if (!utcISOString) return false;
     if (isDateOnly(utcISOString)) {
       // 全天待办要过完当天才算逾期
@@ -159,7 +159,7 @@ class TimeZoneUtils {
    * @param {string} utcISOString - UTC ISO时间字符串
    * @returns {boolean} 是否是今天
    */
-  static isToday(utcISOString) {
+  static isToday(utcISOString: string) {
     if (!utcISOString) return false;
     
     try {
@@ -181,7 +181,7 @@ class TimeZoneUtils {
    * @param {number} minutes - 分钟数
    * @returns {boolean} 是否在指定分钟内到期
    */
-  static isDueSoon(utcISOString, minutes = 60) {
+  static isDueSoon(utcISOString: string, minutes = 60) {
     if (!utcISOString) return false;
     
     const now = this.nowUTC();
@@ -196,7 +196,7 @@ class TimeZoneUtils {
    * @param {string} utcISOString - UTC ISO时间字符串
    * @returns {string} 格式化后的时间字符串
    */
-  static formatForDisplay(utcISOString) {
+  static formatForDisplay(utcISOString: string) {
     if (!utcISOString) return '';
     
     try {
@@ -249,7 +249,7 @@ class TimeZoneUtils {
    * @param {string} timeString - 时间字符串，格式如 '14:30' 或空字符串
    * @returns {string} UTC ISO字符串
    */
-  static fromDateTimeInput(dateString, timeString = '') {
+  static fromDateTimeInput(dateString: string, timeString = '') {
     if (!dateString) return null;
     
     try {
@@ -269,7 +269,7 @@ class TimeZoneUtils {
    * @param {string} utcISOString - UTC ISO字符串
    * @returns {Object} { date: '2024-01-15', time: '14:30' }
    */
-  static toDateTimeInput(utcISOString) {
+  static toDateTimeInput(utcISOString: string) {
     if (!utcISOString) return { date: '', time: '' };
     
     try {
@@ -294,7 +294,7 @@ class TimeZoneUtils {
    * @param {string} label - 标签
    * @param {string} utcISOString - UTC ISO字符串
    */
-  static debug(label, utcISOString) {
+  static debug(label: string, utcISOString: string) {
     if (!utcISOString) {
       console.log(`[TimeZone Debug] ${label}: null/empty`);
       return;

@@ -25,6 +25,28 @@ const { tr } = mainTrModule;
  * V3 同步服务类
  */
 class V3SyncService extends EventEmitter {
+  serviceName: string
+  displayName: string
+  engine: any
+  config: any
+  isEnabled: boolean
+  isSyncing: boolean
+  status: string
+  lastError: any
+  lastIssues: any
+  lastErrorCategory: string | null
+  lastSyncTime: any
+  lastSyncDuration: any
+  lastSyncStartedAt: any
+  autoSyncTimer: NodeJS.Timeout | null
+  autoSyncInterval: number
+  autoSyncNextAt: any
+  _imageDirectoriesEnsured: boolean
+  syncIPCHandler: any
+  configPath: string
+  shouldPersistMigratedConfig: boolean
+  _preparingSync: boolean
+
   constructor() {
     super();
 
@@ -139,7 +161,7 @@ class V3SyncService extends EventEmitter {
    *     调用：例如 enable() 不带任何参数地重新创建 engine）。
    *   - `preservePassword` 选项已废弃，传入也无效，留参数仅为向后兼容。
    */
-  buildConfigCandidate(input = {}) {
+  buildConfigCandidate(input: Record<string, any> = {}) {
     const defaults = this.getDefaultConfig();
     const current = this.config || defaults;
     const currentCredentials = current.credentials || {};
@@ -274,7 +296,7 @@ class V3SyncService extends EventEmitter {
    * 设置冲突解决处理器
    * @param {Object} syncIPCHandler - SyncIPCHandler 实例
    */
-  setSyncIPCHandler(syncIPCHandler) {
+  setSyncIPCHandler(syncIPCHandler: Record<string, any>) {
     this.syncIPCHandler = syncIPCHandler;
     console.log('[V3SyncService] 已设置冲突解决处理器');
   }
@@ -435,7 +457,7 @@ class V3SyncService extends EventEmitter {
    * 保存连接配置
    * `options` 参数已废弃，仅为向后兼容保留签名。
    */
-  async saveConnectionConfig(configInput = {}, _options = undefined) {
+  async saveConnectionConfig(configInput: Record<string, any> = {}, _options = undefined) {
     if (this.isSyncing || this._preparingSync) throw new Error(tr('请等待当前同步完成后再修改连接'));
     const nextConfig = this.buildConfigCandidate(configInput);
     this.validateConnectionConfig(nextConfig);
@@ -582,7 +604,7 @@ class V3SyncService extends EventEmitter {
    * 启用特定类别的同步
    * @param {string} category - 类别名称：'notes', 'images', 'settings', 'todos'
    */
-  enableCategory(category) {
+  enableCategory(category: string) {
     if (this.isSyncing || this._preparingSync) throw new Error(tr('请等待当前同步完成后再修改同步类别'));
     if (!this.config.syncCategories) {
       this.config.syncCategories = [];
@@ -603,7 +625,7 @@ class V3SyncService extends EventEmitter {
    * 禁用特定类别的同步
    * @param {string} category - 类别名称：'notes', 'images', 'settings', 'todos'
    */
-  disableCategory(category) {
+  disableCategory(category: string) {
     if (this.isSyncing || this._preparingSync) throw new Error(tr('请等待当前同步完成后再修改同步类别'));
     if (!this.config.syncCategories) {
       this.config.syncCategories = [];
@@ -626,7 +648,7 @@ class V3SyncService extends EventEmitter {
    * @param {string} category - 类别名称
    * @returns {boolean}
    */
-  isCategoryEnabled(category) {
+  isCategoryEnabled(category: string) {
     if (!this.config.syncCategories) {
       return false;
     }
@@ -798,7 +820,7 @@ class V3SyncService extends EventEmitter {
    * @param {string} relativePath - 云端相对路径 (例如: "images/whiteboard/hash.png")
    * @returns {Promise<void>}
    */
-  async uploadImage(localPath, relativePath) {
+  async uploadImage(localPath: string, relativePath: string) {
     if (!this.isEnabled || !this.engine) {
       throw new Error(tr('同步服务未启用'));
     }
@@ -917,7 +939,7 @@ class V3SyncService extends EventEmitter {
    * @param {string} localPath - 本地保存路径
    * @returns {Promise<void>}
    */
-  async downloadImage(relativePath, localPath) {
+  async downloadImage(relativePath: string, localPath: string) {
     if (!this.isEnabled || !this.engine) {
       throw new Error(tr('同步服务未启用'));
     }

@@ -22,6 +22,12 @@ import utilsModule = require('./aichat/utils')
 const { isEnabledSetting } = utilsModule;
 
 class AIService extends EventEmitter {
+  settingDAO: any
+  initialized: boolean
+  logger: any
+  _requestTimestamps: any
+  _maxRequestsPerMinute: any
+
   constructor(settingDAO) {
     super();
     this.settingDAO = settingDAO;
@@ -49,7 +55,7 @@ class AIService extends EventEmitter {
    * @param {string} apiUrl 用户输入的 API 地址
    * @returns {string} 规范化后的完整 URL
    */
-  normalizeApiUrl(apiUrl) {
+  normalizeApiUrl(apiUrl: string) {
     if (!apiUrl) return apiUrl;
     
     // 移除末尾的斜杠
@@ -344,7 +350,7 @@ class AIService extends EventEmitter {
    * @param {Array} messages OpenAI 格式消息
    * @param {object} [options] temperature / maxTokens / bypassTokenLimit / autoContinue / timeoutMs / signal
    */
-  async chat(messages, options = {}) {
+  async chat(messages: any[], options: Record<string, any> = {}) {
     try {
       const configResult = await this.getConfig();
       if (!configResult.success) return configResult;

@@ -104,7 +104,7 @@ const restore = (projected, originals, model) => {
  * @param {object} options  透传 compactHistoryWithLLM 的 { summarize, cache, cacheKey }
  * @param {object} model    摘要等新消息需要 api / provider / id
  */
-const compactTranscript = async (systemPrompt, messages, maxTokens, options, model) => {
+const compactTranscript = async (systemPrompt: string, messages: any[], maxTokens: number, options: Record<string, any>, model: Record<string, any>) => {
   const projected = messages.map(project).filter(Boolean);
   const compacted = await compactHistoryWithLLM(systemPrompt, projected, maxTokens, options);
   return compacted.flatMap((message) => restore(message, messages, model));

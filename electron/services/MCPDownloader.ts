@@ -17,6 +17,13 @@ const { tr } = mainTrModule;
  * 实现按需下载 MCP Server 组件
  */
 class MCPDownloader extends EventEmitter {
+  mcpDir: string
+  downloadUrl: string
+  cdnUrls: any[]
+  isDownloading: boolean
+  downloadProgress: any
+  proxyService: any
+
   constructor() {
     super();
     
@@ -71,7 +78,7 @@ class MCPDownloader extends EventEmitter {
    * @param {string} [url] - 下载地址，默认使用 GitHub Releases
    * @returns {Promise<void>}
    */
-  async download(url) {
+  async download(url: string) {
     if (this.isDownloading) {
       console.log('[MCPDownloader] 检测到正在下载，强制重置状态');
       this.isDownloading = false;

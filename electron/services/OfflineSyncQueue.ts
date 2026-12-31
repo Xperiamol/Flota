@@ -14,6 +14,13 @@ const { tr } = mainTrModule
  * 当网络不可用时缓存同步操作，恢复后自动重放
  */
 class OfflineSyncQueue {
+  _queue: any
+  _filePath: string
+  _processing: boolean
+  _syncFn: any
+  _loadError: any
+  _retryTimer: NodeJS.Timeout
+
   constructor() {
     this._queue = []
     this._filePath = path.join(app.getPath('userData'), 'offline-sync-queue.json')

@@ -12,6 +12,10 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_FILES = 3;
 
 class LoggerService {
+  logDir: string
+  logFile: string
+  level: any
+
   constructor() {
     this.logDir = path.join(getUserDataPath(), 'logs');
     this.logFile = path.join(this.logDir, 'app.log');

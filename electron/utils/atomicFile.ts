@@ -25,7 +25,7 @@ async function writeFileAtomic(filePath, data) {
 }
 
 // 小型配置/队列的同步提交；保留现有同步调用方的错误语义。
-function writeFileAtomicSync(filePath, data, { mode, beforeCommit } = {}) {
+function writeFileAtomicSync(filePath, data, { mode, beforeCommit }: { mode?: any; beforeCommit?: any } = {}) {
   const syncFs = require('fs');
   const temporary = path.join(path.dirname(filePath), `.${path.basename(filePath)}.${randomUUID()}.tmp`);
   let fd;

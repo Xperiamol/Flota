@@ -24,7 +24,7 @@ function sortKeys(value, excludeKeys = []) {
  * @param {string} content - 内容字符串
  * @returns {string} MD5 hash (32位小写十六进制)
  */
-function calculateHash(content) {
+function calculateHash(content: string) {
   if (typeof content !== 'string') {
     content = JSON.stringify(content);
   }
@@ -40,7 +40,7 @@ function calculateHash(content) {
  * @param {Array<string>} [excludeKeys=[]] - 需要排除的键（如 updated_at）
  * @returns {string} MD5 hash
  */
-function calculateJsonHash(obj, excludeKeys = []) {
+function calculateJsonHash(obj: Record<string, any>, excludeKeys = []) {
   if (!obj || typeof obj !== 'object') {
     return calculateHash('');
   }

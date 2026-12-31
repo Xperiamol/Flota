@@ -70,6 +70,27 @@ const CONFIRMATION_CLAIM_RE = /确认卡|确认执行|点(?:击)?确认/;
 const PHANTOM_CONFIRMATION_NUDGE = '（系统提示）你刚才的回复声称已准备好确认卡，但本轮没有调用任何写入工具，用户看不到确认卡。现在按需 read_skill 加载对应能力并调用写入工具生成确认卡，不要先输出说明文字。';
 
 class AIChatService {
+  aiService: any
+  noteDAO: any
+  todoDAO: any
+  mem0Service: any
+  dailyGreeting: any
+  webSearchService: any
+  retrieval: any
+  logger: any
+  _currentNoteGetter: any
+  _canvasChecker: any
+  _widgetChecker: any
+  _pendingActions: any
+  _documentDrafts: Map<any, any>
+  _memoryExtractor: any
+  _automationScheduler: any
+  _widgetService: any
+  _todosChangedListener: any
+  _notesChangedListener: any
+  _actionJournal: Record<string, any>
+  _compactionCache: any
+
   constructor(aiService, noteDAO, todoDAO, mem0Service, webSearchService = null, retrieval = null) {
     this.aiService = aiService;
     this.noteDAO = noteDAO;
@@ -125,7 +146,7 @@ class AIChatService {
    * write_document：模型分段写长文，每次追加一部分；写完（finished）时生成「保存为笔记」的确认卡。
    * 草稿只在内存里，6 小时没有续写就丢弃。
    */
-  async _writeDocument(args, context, { requireConfirmation = true } = {}) {
+  async _writeDocument(args, context, { requireConfirmation = true }: { requireConfirmation?: boolean } = {}) {
     const DRAFT_TTL_MS = 6 * 60 * 60 * 1000;
     const now = Date.now();
     for (const [id, draft] of this._documentDrafts) if (now - draft.updatedAt > DRAFT_TTL_MS) this._documentDrafts.delete(id);
@@ -159,7 +180,7 @@ class AIChatService {
   }
 
   /** 纯文本流式生成（无工具调用） */
-  async _generatePlainText(messages, opts = {}) {
+  async _generatePlainText(messages, opts: Record<string, any> = {}) {
     const configResult = await this.aiService.getConfig();
     if (!configResult.success) throw new Error(configResult.error || '获取AI配置失败');
     const config = configResult.data;
@@ -212,7 +233,7 @@ class AIChatService {
   }
 
   /** 执行单个工具：写入类先转待确认计划，其它直接路由到 handler */
-  async _executeTool(name, args, options = {}) {
+  async _executeTool(name, args, options: Record<string, any> = {}) {
     if (isToolDisabled(options, name)) {
       return JSON.stringify({
         success: false,
@@ -272,7 +293,7 @@ class AIChatService {
    * 提出笔记修改时先按当前正文试算一次：片段找不到或不唯一时立即把错误交还给模型修正，不生成确认卡；
    * 成功则记下正文指纹（确认时用来发现期间的改动）并生成修改前后对比，显示在确认卡上。
    */
-  _prepareNoteEdit(args = {}) {
+  _prepareNoteEdit(args: Record<string, any> = {}) {
     const existing = args.id != null ? this.noteDAO?.findById?.(args.id) : null;
     if (!existing) return { args };
     const { resolveNoteContentEdit } = require('./tools/handlers/notes');
@@ -442,7 +463,7 @@ class AIChatService {
    * 只开放一个 submit_canvas 工具。提交先在渲染进程试渲染，错误原样交还模型修；开启图片理解时模型能看到效果图再决定改不改。
    * @returns {{ title?, canvas?, mermaid? }} 模型最后一次被采用的画布内容
    */
-  async composeCanvas({ request, abortSignal } = {}) {
+  async composeCanvas({ request, abortSignal }: { request?: any; abortSignal?: any } = {}) {
     const configResult = await this.aiService.getConfig();
     const config = configResult?.data || {};
     if (!config.enabled) throw new Error('AI功能未启用，请在设置中开启');
@@ -504,7 +525,7 @@ class AIChatService {
     return accepted;
   }
 
-  async executePendingAction(actionId, overrides = null, fallback = null, runtime = {}) {
+  async executePendingAction(actionId, overrides = null, fallback = null, runtime: Record<string, any> = {}) {
     const action = this._takePendingAction(actionId, fallback);
     if (!action) return { success: false, error: '待确认操作不存在或已过期' };
 
@@ -559,7 +580,7 @@ class AIChatService {
    * 旧的按 OpenAI 格式历史调用的入口：把历史转成完整记录后走 runTurn。
    * @param {Array} messages OpenAI 格式历史，最后一条是本次用户消息
    */
-  async chatStream(messages, onChunk, options = {}) {
+  async chatStream(messages: any[], onChunk, options: Record<string, any> = {}) {
     const history = Array.isArray(messages) ? messages : [];
     const last = history.at(-1);
     const configResult = await this.aiService.getConfig();
@@ -740,7 +761,7 @@ class AIChatService {
   }
 
   /** 非流式聊天（简单模式，用于快速操作）。该路径不走工具循环，关掉取图指令避免无效负载。 */
-  async chat(messages, options = {}) {
+  async chat(messages, options: Record<string, any> = {}) {
     const systemPrompt = await getSystemPrompt({ mem0Service: this.mem0Service, imageReadingEnabled: false });
     const fullMessages = [
       { role: 'system', content: systemPrompt },
@@ -754,7 +775,7 @@ class AIChatService {
    * - 内容过短直接返回空建议，避免无意义请求。
    * - 走 _generatePlainText（无工具、低温度、JSON 输出），尽量短小快速。
    */
-  async autoAnnotate({ id, title = '', content = '', existingTags = [], libraryTags = [] } = {}) {
+  async autoAnnotate({ id, title = '', content = '', existingTags = [], libraryTags = [] }: { id?: any; title?: string; content?: string; existingTags?: any[]; libraryTags?: any[] } = {}) {
     const text = String(content || '').trim();
     if (text.length < 30 || isLockedContent(content) || (id != null && isLockedNote(this.noteDAO?.findById?.(id)))) {
       return { success: true, data: { title: '', tags: [] } };

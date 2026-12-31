@@ -9,6 +9,9 @@ import mainTrModule = require('../utils/mainTr')
 const { tr } = mainTrModule;
 
 class SettingsService extends EventEmitter {
+  settingDAO: any
+  cache: Map<any, any>
+
   constructor() {
     super();
     this.settingDAO = new SettingDAO();

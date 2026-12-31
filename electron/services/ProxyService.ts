@@ -12,6 +12,10 @@ const { tr } = mainTrModule;
  * 负责代理的配置、测试和应用
  */
 class ProxyService {
+  settingDAO: any
+  TEST_URL: string
+  TEST_TIMEOUT: any
+
   constructor() {
     this.settingDAO = new SettingDAO();
     this.TEST_URL = 'https://www.googleapis.com/discovery/v1/apis';
@@ -60,7 +64,7 @@ class ProxyService {
    * @param {object} config - 代理配置
    * @returns {object} 操作结果
    */
-  saveConfig(config) {
+  saveConfig(config: Record<string, any>) {
     try {
       console.log('[ProxyService] 保存配置:', config);
       
@@ -94,7 +98,7 @@ class ProxyService {
    * 应用代理配置到当前进程
    * @param {object} config - 代理配置
    */
-  applyConfig(config) {
+  applyConfig(config: Record<string, any>) {
     if (config.enabled) {
       const proxyUrl = this._buildProxyUrl(config);
       process.env.HTTP_PROXY = proxyUrl;
@@ -112,7 +116,7 @@ class ProxyService {
    * @param {object} config - 代理配置
    * @returns {Promise<object>} 测试结果
    */
-  async testConnection(config) {
+  async testConnection(config: Record<string, any>) {
     const proxyUrl = this._buildProxyUrl(config);
     console.log('[ProxyService] 测试代理:', proxyUrl);
     console.log('[ProxyService] 目标 URL:', this.TEST_URL);
@@ -141,7 +145,7 @@ class ProxyService {
    * @returns {Promise<number>} 延迟时间(ms)
    * @private
    */
-  _performHttpsRequest(proxyUrl) {
+  _performHttpsRequest(proxyUrl: string) {
     return new Promise((resolve, reject) => {
       const startTime = performance.now();
       const proxyAgent = new HttpsProxyAgent(proxyUrl);
@@ -188,7 +192,7 @@ class ProxyService {
    * @returns {string} 代理 URL
    * @private
    */
-  _buildProxyUrl(config) {
+  _buildProxyUrl(config: Record<string, any>) {
     return `${config.protocol}://${config.host}:${config.port}`;
   }
 

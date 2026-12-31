@@ -139,7 +139,7 @@ const SHORTCUT_CATEGORIES = {
  * @param {string} shortcut 快捷键字符串，如 'Ctrl+Shift+A'
  * @returns {Object} 包含修饰键和主键的对象
  */
-function parseShortcut(shortcut) {
+function parseShortcut(shortcut: string) {
   if (!shortcut) return { modifiers: [], key: '' };
   
   const parts = shortcut.split('+');
@@ -154,7 +154,7 @@ function parseShortcut(shortcut) {
  * @param {string} shortcut 快捷键字符串
  * @returns {string} 格式化后的快捷键字符串
  */
-function formatShortcut(shortcut) {
+function formatShortcut(shortcut: string) {
   if (!shortcut) return '';
   
   // 替换常见的修饰键为更友好的显示
@@ -172,7 +172,7 @@ function formatShortcut(shortcut) {
  * @param {string} shortcut 快捷键字符串
  * @returns {boolean} 是否有效
  */
-function validateShortcut(shortcut) {
+function validateShortcut(shortcut: string) {
   if (!shortcut || typeof shortcut !== 'string') return false;
   
   // 基本格式检查
@@ -203,7 +203,7 @@ function validateShortcut(shortcut) {
  * @param {string} excludeId 排除的快捷键ID（用于更新时排除自己）
  * @returns {Array} 冲突的快捷键列表
  */
-function checkShortcutConflict(newShortcut, existingShortcuts, excludeId = null) {
+function checkShortcutConflict(newShortcut: string, existingShortcuts: Record<string, any>, excludeId = null) {
   const conflicts = [];
   
   if (!newShortcut || !validateShortcut(newShortcut)) {
@@ -231,7 +231,7 @@ function checkShortcutConflict(newShortcut, existingShortcuts, excludeId = null)
  * @param {Object} shortcuts 快捷键配置对象
  * @returns {Object} 该分类的快捷键
  */
-function getShortcutsByCategory(category, shortcuts = DEFAULT_SHORTCUTS) {
+function getShortcutsByCategory(category: string, shortcuts = DEFAULT_SHORTCUTS) {
   const result = {};
   
   for (const [id, config] of Object.entries(shortcuts)) {
@@ -267,7 +267,7 @@ function resetShortcutsToDefault(customDefaults = null) {
  * @param {string} shortcut 快捷键字符串
  * @returns {string} 标准化后的快捷键字符串
  */
-function normalizeShortcut(shortcut) {
+function normalizeShortcut(shortcut: string) {
   if (!shortcut) return '';
   
   // 统一大小写和格式

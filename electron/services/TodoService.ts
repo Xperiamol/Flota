@@ -21,6 +21,10 @@ try {
 }
 
 class TodoService extends EventEmitter {
+  todoDAO: any
+  tagService: any
+  notificationService: any
+
   constructor() {
     super();
     this.todoDAO = new TodoDAO();
@@ -153,7 +157,7 @@ class TodoService extends EventEmitter {
   /**
    * 获取所有待办事项
    */
-  getAllTodos(options = {}) {
+  getAllTodos(options: Record<string, any> = {}) {
     const includeCompleted = options.includeCompleted !== false;
     const todos = this.todoDAO.findAll({ ...options, includeCompleted: true });
 
@@ -544,7 +548,7 @@ class TodoService extends EventEmitter {
   /**
    * 导出待办事项
    */
-  exportTodos(options = {}) {
+  exportTodos(options: Record<string, any> = {}) {
     const todos = this.getAllTodos(options);
     return {
       version: '2.0',

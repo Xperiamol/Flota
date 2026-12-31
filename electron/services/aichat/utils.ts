@@ -321,7 +321,7 @@ const compactHistoryWithLLM = async (
   systemPrompt,
   messages,
   maxTokens,
-  { summarize, cache, cacheKey = 'default' } = {}
+  { summarize, cache, cacheKey = 'default' }: { summarize?: any; cache?: any; cacheKey?: string } = {}
 ) => {
   const summaryReserveTokens = Math.min(450, Math.floor(maxTokens * 0.2));
   const { evictedMessages, keptMessages } = prepareBudgetSplit(

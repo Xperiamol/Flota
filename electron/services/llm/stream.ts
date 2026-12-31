@@ -20,7 +20,7 @@ const timeoutMessage = (ms) => tr('AI 请求超时（{0} 秒没有收到数据�
  * @param {object} options   buildRequestOptions() 的结果；timeoutMs 作为空闲超时
  * @returns {Promise<AssistantMessageEventStream>}
  */
-const openStream = async (model, context, options = {}) => {
+const openStream = async (model: Record<string, any>, context: Record<string, any>, options: Record<string, any> = {}) => {
   const { streamOpenAI, streamAnthropic, createAssistantMessageEventStream } = await loadPi();
   const streamFn = model.api === 'anthropic-messages' ? streamAnthropic : streamOpenAI;
   const idleMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : DEFAULT_IDLE_TIMEOUT_MS;

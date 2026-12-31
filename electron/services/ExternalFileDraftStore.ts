@@ -9,6 +9,8 @@ const { getUserDataPath } = userDataPathModule;
 
 // 外部文件草稿只保存在本机应用目录，恢复时不改写原文件。
 class ExternalFileDraftStore {
+  directory: any
+
   constructor(directory) { this.directory = directory; }
   file(filePath) {
     return path.join(this.directory || path.join(getUserDataPath(), 'external-file-drafts'),

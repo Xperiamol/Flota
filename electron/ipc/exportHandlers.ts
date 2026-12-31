@@ -261,7 +261,7 @@ const exportBundle = async ({ title, html, markdown, attachments }, filePath) =>
 }
 
 const registerExportHandlers = () => {
-  ipcMain.handle('note:share-image', async (event, { target, title, html } = {}) => {
+  ipcMain.handle('note:share-image', async (event, { target, title, html }: { target?: any; title?: any; html?: any } = {}) => {
     try {
       const images = await renderShareImages(html)
       const window = BrowserWindow.fromWebContents(event.sender)
@@ -280,7 +280,7 @@ const registerExportHandlers = () => {
     }
   })
 
-  ipcMain.handle('note:export-document', async (event, payload = {}) => {
+  ipcMain.handle('note:export-document', async (event, payload: Record<string, any> = {}) => {
     try {
       const { format, title, markdown = '', html = '', attachments = [] } = payload
       const meta = FORMAT_META[format]

@@ -5,11 +5,15 @@
  */
 
 class ConcurrencyLimiter {
+  concurrency: any
+  running: any
+  queue: any[]
+
   /**
    * 创建并发限制器
    * @param {number} concurrency - 最大并发数
    */
-  constructor(concurrency) {
+  constructor(concurrency: number) {
     this.concurrency = concurrency;
     this.running = 0;
     this.queue = [];
@@ -20,7 +24,7 @@ class ConcurrencyLimiter {
    * @param {Function} fn - 要执行的函数（返回 Promise）
    * @returns {Promise} 函数执行结果
    */
-  async run(fn) {
+  async run(fn: (...args: any[]) => any) {
     // 如果达到并发限制，则排队等待
     while (this.running >= this.concurrency) {
       await new Promise(resolve => {

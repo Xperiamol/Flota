@@ -21,6 +21,10 @@ let WSClass;
 try { WSClass = require('ws'); } catch (_) { WSClass = null; }
 
 class STTService extends EventEmitter {
+  settingDAO: any
+  initialized: boolean
+  offline: any
+
   constructor(settingDAO) {
     super();
     this.settingDAO = settingDAO;
@@ -189,7 +193,7 @@ class STTService extends EventEmitter {
    * @param {string|Buffer} audioFile - 音频文件路径或Buffer
    * @param {object} options - 转换选项
    */
-  async transcribe(audioFile, options = {}) {
+  async transcribe(audioFile, options: Record<string, any> = {}) {
     try {
       const configResult = await this.getConfig();
       if (!configResult.success) {
@@ -224,7 +228,7 @@ class STTService extends EventEmitter {
   /**
    * 火山引擎一句话识别（WebSocket 二进制协议）
    */
-  async transcribeVolcengine(config, audioFile, options = {}) {
+  async transcribeVolcengine(config, audioFile, options: Record<string, any> = {}) {
     try {
       if (!config.volcAppId || !config.volcToken) throw new Error(tr('请先配置火山引擎 App ID 和 Access Token'));
       if (!WSClass) throw new Error(tr('WebSocket 模块 (ws) 不可用，请运行 npm install ws'));

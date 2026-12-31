@@ -17,6 +17,14 @@ const { tr } = mainTrModule;
  * 支持双向同步待办事项与外部日历
  */
 class CalDAVSyncService {
+  todoDAO: any
+  settingDAO: any
+  davClient: Record<string, any> | null
+  syncInProgress: boolean
+  lastSyncTime: any
+  syncTimer: NodeJS.Timeout | null
+  syncMappings: Map<any, any>
+
   constructor() {
     this.todoDAO = new TodoDAO();
     this.settingDAO = new SettingDAO();
@@ -124,7 +132,7 @@ class CalDAVSyncService {
    * @param {object} config - CalDAV 配置
    * @returns {Promise<object>}
    */
-  async testConnection(config) {
+  async testConnection(config: Record<string, any>) {
     console.log('[CalDAV] 测试连接:', config.serverUrl);
 
     try {
@@ -175,7 +183,7 @@ class CalDAVSyncService {
    * 保存 CalDAV 配置
    * @param {object} config - CalDAV 配置
    */
-  async saveConfig(config) {
+  async saveConfig(config: Record<string, any>) {
     console.log('[CalDAV] 保存配置');
 
     await this.settingDAO.set('caldav_enabled', config.enabled ? '1' : '0');
@@ -305,7 +313,7 @@ class CalDAVSyncService {
    * @param {object} config - 配置
    * @returns {Promise<number>} 上传数量
    */
-  async syncLocalToRemote(client, config) {
+  async syncLocalToRemote(client: Record<string, any>, config: Record<string, any>) {
     console.log('[CalDAV] 上传本地待办到日历...');
 
     // 获取所有待办（包括已完成的，以同步完成状态）
@@ -345,7 +353,7 @@ class CalDAVSyncService {
    * @param {object} config - 配置
    * @returns {Promise<number>} 下载数量
    */
-  async syncRemoteToLocal(client, config) {
+  async syncRemoteToLocal(client: Record<string, any>, config: Record<string, any>) {
     console.log('[CalDAV] 下载日历事件到本地...');
 
     // 获取日历中的所有待办事项 (VTODO)
@@ -444,7 +452,7 @@ class CalDAVSyncService {
    * @param {object} todo - 待办数据
    * @returns {Promise<string>} UID
    */
-  async createCalendarEvent(client, config, todo) {
+  async createCalendarEvent(client: Record<string, any>, config: Record<string, any>, todo: Record<string, any>) {
     const uid = `Flota-todo-${todo.id}-${Date.now()}@Flota.app`;
 
     // 创建 iCalendar VTODO 组件
@@ -498,7 +506,7 @@ class CalDAVSyncService {
    * @param {object} todo - 待办数据
    * @param {string} uid - 事件 UID
    */
-  async updateCalendarEvent(client, config, todo, uid) {
+  async updateCalendarEvent(client: Record<string, any>, config: Record<string, any>, todo: Record<string, any>, uid: string) {
     // 类似 createCalendarEvent,但使用 updateCalendarObject
     const comp = new ICAL.Component(['vcalendar', [], []]);
     comp.updatePropertyWithValue('prodid', '-//Flota//CalDAV Sync//EN');
@@ -548,7 +556,7 @@ class CalDAVSyncService {
    * @param {string} uid - 事件 UID
    * @returns {object|null}
    */
-  findTodoByUid(uid) {
+  findTodoByUid(uid: string) {
     // 从映射表反查
     for (const [key, value] of this.syncMappings.entries()) {
       if (value === uid) {
@@ -563,7 +571,7 @@ class CalDAVSyncService {
    * 开始自动同步
    * @param {number} interval - 同步间隔 (毫秒)
    */
-  startAutoSync(interval) {
+  startAutoSync(interval: number) {
     if (this.syncTimer) {
       clearInterval(this.syncTimer);
     }

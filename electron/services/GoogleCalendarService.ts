@@ -21,6 +21,20 @@ const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
  * 使用 OAuth 2.0 授权,不需要密码
  */
 class GoogleCalendarService {
+  todoDAO: any
+  settingDAO: any
+  oauth2Client: any
+  calendar: any
+  syncInProgress: boolean
+  lastSyncTime: any
+  authServer: any
+  authPort: any
+  CLIENT_ID: string
+  CLIENT_SECRET: string
+  REDIRECT_PORTS: number[]
+  syncMappings: Map<any, any>
+  syncTimer: NodeJS.Timeout | null
+
   constructor() {
     this.todoDAO = new TodoDAO();
     this.settingDAO = new SettingDAO();
@@ -430,7 +444,7 @@ class GoogleCalendarService {
    * @param {string} authCode - 授权码
    * @returns {Promise<object>}
    */
-  async completeOAuthFlow(authCode) {
+  async completeOAuthFlow(authCode: string) {
     console.log('[GoogleCalendar] 完成 OAuth 授权');
 
     if (!this.oauth2Client) {
@@ -570,7 +584,7 @@ class GoogleCalendarService {
    * 保存配置
    * @param {object} config - 配置
    */
-  async saveConfig(config) {
+  async saveConfig(config: Record<string, any>) {
     console.log('[GoogleCalendar] 保存配置');
 
     await this.settingDAO.set('google_calendar_enabled', config.enabled ? '1' : '0');
@@ -675,7 +689,7 @@ class GoogleCalendarService {
    * @returns {string} 编码后的 description
    * @private
    */
-  _encodeDescription(todo) {
+  _encodeDescription(todo: Record<string, any>) {
     const metadata = [];
     
     // 编码四象限属性
@@ -702,7 +716,7 @@ class GoogleCalendarService {
    * @returns {object} { description, isImportant, isUrgent, tags }
    * @private
    */
-  _decodeDescription(description) {
+  _decodeDescription(description: string) {
     if (!description || !description.trim()) {
       return { description: '', isImportant: 0, isUrgent: 0, tags: '' };
     }
@@ -742,7 +756,7 @@ class GoogleCalendarService {
    * @returns {object} Google Calendar 事件对象
    * @private
    */
-  _convertTodoToEvent(todo) {
+  _convertTodoToEvent(todo: Record<string, any>) {
     const event = {
       summary: todo.content,
       description: this._encodeDescription(todo),
@@ -762,7 +776,7 @@ class GoogleCalendarService {
    * @returns {object} { start, end } 时间字段
    * @private
    */
-  _getEventTimeFields(todo) {
+  _getEventTimeFields(todo: Record<string, any>) {
     const ONE_HOUR = 3600000; // 1小时的毫秒数
 
     // 情况1: 没有日期 - 使用今天全天
@@ -871,7 +885,7 @@ class GoogleCalendarService {
    * @returns {string} 本地时区的 ISO 字符串，格式: 2025-11-11T14:00:00+08:00
    * @private
    */
-  _toLocalISOString(date) {
+  _toLocalISOString(date: Date) {
     const offset = -date.getTimezoneOffset(); // 分钟数，东八区是 -480
     const offsetHours = Math.floor(Math.abs(offset) / 60);
     const offsetMinutes = Math.abs(offset) % 60;
@@ -893,7 +907,7 @@ class GoogleCalendarService {
    * @returns {object} { dueDate, endDate, hasTime, itemType }
    * @private
    */
-  _parseEventTime(event) {
+  _parseEventTime(event: Record<string, any>) {
     const start = event.start;
     const end = event.end;
 
@@ -941,7 +955,7 @@ class GoogleCalendarService {
    * @returns {string} 格式: "2025-11-11 14:00:00"
    * @private
    */
-  _toLocalDateTimeString(date) {
+  _toLocalDateTimeString(date: Date) {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
@@ -959,7 +973,7 @@ class GoogleCalendarService {
    * @returns {boolean} true=更新本地, false=保持本地
    * @private
    */
-  _shouldUpdateLocal(localTodo, remoteEvent) {
+  _shouldUpdateLocal(localTodo: Record<string, any>, remoteEvent: Record<string, any>) {
     try {
       // 解析本地更新时间
       // SQLite CURRENT_TIMESTAMP 格式: "YYYY-MM-DD HH:MM:SS" (UTC)
@@ -1019,7 +1033,7 @@ class GoogleCalendarService {
    * @returns {Promise<boolean>} 是否上传成功
    * @private
    */
-  async _uploadTodo(todo, calendarId) {
+  async _uploadTodo(todo: Record<string, any>, calendarId: string) {
     const existingEventId = this.syncMappings.get(`todo_${todo.id}`);
     const event = this._convertTodoToEvent(todo);
 
@@ -1074,7 +1088,7 @@ class GoogleCalendarService {
    * @param {Error} error - 错误对象
    * @private
    */
-  _logUploadError(todo, error) {
+  _logUploadError(todo: Record<string, any>, error) {
     console.error(`[GoogleCalendar] 上传待办 ${todo.id} 失败:`, error.message);
     console.error(`[GoogleCalendar] 待办内容:`, {
       id: todo.id,
@@ -1092,7 +1106,7 @@ class GoogleCalendarService {
    * @param {object} config - 配置
    * @returns {Promise<number>}
    */
-  async syncLocalToRemote(config) {
+  async syncLocalToRemote(config: Record<string, any>) {
     console.log('[GoogleCalendar] 上传本地待办到 Google Calendar...');
 
     const todos = this.todoDAO.findAll({ includeCompleted: false });
@@ -1117,7 +1131,7 @@ class GoogleCalendarService {
    * @param {object} config - 配置
    * @returns {Promise<number>}
    */
-  async syncDeletedTodos(config) {
+  async syncDeletedTodos(config: Record<string, any>) {
     console.log('[GoogleCalendar] 检查并删除已删除待办对应的远程事件...');
 
     const allTodos = this.todoDAO.findAll({ includeCompleted: true });
@@ -1175,7 +1189,7 @@ class GoogleCalendarService {
    * @param {object} config - 配置
    * @returns {Promise<number>}
    */
-  async syncRemoteToLocal(config) {
+  async syncRemoteToLocal(config: Record<string, any>) {
     console.log('[GoogleCalendar] 下载 Google Calendar 事件到本地...');
 
     try {
@@ -1278,7 +1292,7 @@ class GoogleCalendarService {
    * @param {string} eventId 
    * @returns {object|null}
    */
-  findTodoByEventId(eventId) {
+  findTodoByEventId(eventId: string) {
     for (const [key, value] of this.syncMappings.entries()) {
       if (value === eventId) {
         const todoId = parseInt(key.replace('todo_', ''));
@@ -1292,7 +1306,7 @@ class GoogleCalendarService {
    * 开始自动同步
    * @param {number} interval - 同步间隔 (毫秒)
    */
-  startAutoSync(interval) {
+  startAutoSync(interval: number) {
     if (this.syncTimer) {
       clearInterval(this.syncTimer);
     }

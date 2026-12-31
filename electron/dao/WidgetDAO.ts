@@ -60,6 +60,8 @@ const toInstanceRow = (row) => row && ({
  * 组件数据访问：组件（代码）→ 实例（数据归属）→ 记录；另有本地版本历史。
  */
 class WidgetDAO {
+  dbManager: any
+
   constructor() {
     this.dbManager = getInstance();
   }
@@ -70,13 +72,13 @@ class WidgetDAO {
 
   // ==================== 组件 ====================
 
-  listWidgets({ includeDeleted = false } = {}) {
+  listWidgets({ includeDeleted = false }: { includeDeleted?: boolean } = {}) {
     return this.getDB().prepare(`
       SELECT * FROM widgets ${includeDeleted ? '' : 'WHERE is_deleted = 0'} ORDER BY created_at ASC
     `).all().map(toWidgetRow);
   }
 
-  getWidget(id, { includeDeleted = false } = {}) {
+  getWidget(id, { includeDeleted = false }: { includeDeleted?: boolean } = {}) {
     const row = this.getDB().prepare(`SELECT * FROM widgets WHERE id = ? ${includeDeleted ? '' : 'AND is_deleted = 0'}`).get(String(id));
     return toWidgetRow(row) || null;
   }
@@ -91,7 +93,7 @@ class WidgetDAO {
     return this.getWidget(widgetId);
   }
 
-  updateWidget(id, patch = {}) {
+  updateWidget(id, patch: Record<string, any> = {}) {
     const current = this.getDB().prepare('SELECT * FROM widgets WHERE id = ?').get(String(id));
     if (!current) return null;
     const fields = [];
@@ -110,19 +112,19 @@ class WidgetDAO {
 
   // ==================== 实例 ====================
 
-  listInstances(widgetId, { deleted = false } = {}) {
+  listInstances(widgetId, { deleted = false }: { deleted?: boolean } = {}) {
     return this.getDB().prepare(`
       SELECT * FROM widget_instances WHERE widget_id = ? AND is_deleted = ? ORDER BY created_at ASC
     `).all(String(widgetId), deleted ? 1 : 0).map(toInstanceRow);
   }
 
-  listAllInstances({ includeDeleted = false } = {}) {
+  listAllInstances({ includeDeleted = false }: { includeDeleted?: boolean } = {}) {
     return this.getDB().prepare(`
       SELECT * FROM widget_instances ${includeDeleted ? '' : 'WHERE is_deleted = 0'} ORDER BY created_at ASC
     `).all().map(toInstanceRow);
   }
 
-  getInstance(id, { includeDeleted = false } = {}) {
+  getInstance(id, { includeDeleted = false }: { includeDeleted?: boolean } = {}) {
     const row = this.getDB().prepare(`SELECT * FROM widget_instances WHERE id = ? ${includeDeleted ? '' : 'AND is_deleted = 0'}`).get(String(id));
     return toInstanceRow(row) || null;
   }
@@ -136,7 +138,7 @@ class WidgetDAO {
     return this.getInstance(instanceId);
   }
 
-  updateInstance(id, patch = {}) {
+  updateInstance(id, patch: Record<string, any> = {}) {
     const current = this.getDB().prepare('SELECT * FROM widget_instances WHERE id = ?').get(String(id));
     if (!current) return null;
     const fields = [];
@@ -208,7 +210,7 @@ class WidgetDAO {
     return ids.map((id) => this.getRecord(instanceId, collection, id));
   }
 
-  updateRecord(instanceId, collection, id, patch, { replace = false } = {}) {
+  updateRecord(instanceId, collection, id, patch, { replace = false }: { replace?: boolean } = {}) {
     const db = this.getDB();
     const row = db.prepare(`
       SELECT * FROM widget_records WHERE instance_id = ? AND id = ? AND collection = ? AND is_deleted = 0

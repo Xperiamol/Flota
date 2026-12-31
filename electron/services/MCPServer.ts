@@ -16,6 +16,10 @@ const {
 } = typesModule;
 
 class MCPServer {
+  services: any
+  server: any
+  transport: any
+
   constructor(services) {
     this.services = services;
     this.server = null;

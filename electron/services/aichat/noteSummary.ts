@@ -40,7 +40,7 @@ const extractImageRefs = (text, limit = 12) => {
  * 构造当前笔记的元信息+预览（首尾+目录大纲）。
  * 短笔记可以直接给完整内容；长笔记给摘要，模型按需调用 read/search 工具。
  */
-const buildCurrentNoteSummary = (note, { headLines = 60, tailLines = 30, maxOutline = 40 } = {}) => {
+const buildCurrentNoteSummary = (note, { headLines = 60, tailLines = 30, maxOutline = 40 }: { headLines?: any; tailLines?: any; maxOutline?: any } = {}) => {
   const noteType = note.note_type || 'markdown';
   const base = {
     id: note.id,

@@ -15,6 +15,11 @@ import mainTrModule = require('../utils/mainTr')
 const { tr } = mainTrModule;
 
 class SyncIPCHandler {
+  v3SyncService: any
+  pendingConflicts: Map<any, any>
+  conflictIdCounter: any
+  registeredHandlers: any[]
+
   constructor() {
     this.v3SyncService = null;
 
@@ -274,7 +279,7 @@ class SyncIPCHandler {
    * @param {Object} conflictData - 冲突数据
    * @returns {Promise<'local'|'remote'>} 用户选择
    */
-  async requestConflictResolution(conflictData) {
+  async requestConflictResolution(conflictData: Record<string, any>) {
     return new Promise((resolve, reject) => {
       const conflictId = `conflict_${++this.conflictIdCounter}`;
 

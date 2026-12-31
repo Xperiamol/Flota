@@ -71,6 +71,10 @@ function enableAgentSearch(db) {
 }
 
 class NoteDAO {
+  dbManager: any
+  tagService: any
+  changeLog: any
+
   constructor() {
     this.dbManager = getInstance();
     this.tagService = new TagService();
@@ -178,11 +182,11 @@ class NoteDAO {
    * @param {object} options - 选项
    * @param {boolean} options.skipChangeLog - 是否跳过变更日志（同步时使用，防止无限循环）
    */
-  create(noteData, options = {}) {
+  create(noteData: Record<string, any>, options: Record<string, any> = {}) {
     return this.getDB().transaction(() => this.createInTransaction(noteData, options))();
   }
 
-  createInTransaction(noteData, options = {}) {
+  createInTransaction(noteData, options: Record<string, any> = {}) {
     const { skipChangeLog = false } = options;
     const db = this.getDB();
     const { 
@@ -262,7 +266,7 @@ class NoteDAO {
    * 根据 sync_id 查找笔记
    * @param {string} syncId - 同步 ID
    */
-  findBySyncId(syncId) {
+  findBySyncId(syncId: string) {
     const db = this.getDB();
     const stmt = db.prepare(`
       SELECT * FROM notes 
@@ -275,7 +279,7 @@ class NoteDAO {
    * 根据 sync_id 查找笔记（包括已删除）
    * @param {string} syncId - 同步 ID
    */
-  findBySyncIdIncludeDeleted(syncId) {
+  findBySyncIdIncludeDeleted(syncId: string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM notes WHERE sync_id = ?');
     return stmt.get(syncId);
@@ -297,11 +301,11 @@ class NoteDAO {
    * @param {object} options - 选项
    * @param {boolean} options.skipChangeLog - 是否跳过变更日志（同步时使用，防止无限循环）
    */
-  update(id, noteData, options = {}) {
+  update(id: number | string, noteData: Record<string, any>, options: Record<string, any> = {}) {
     return this.getDB().transaction(() => this.updateInTransaction(id, noteData, options))();
   }
 
-  updateInTransaction(id, noteData, options = {}) {
+  updateInTransaction(id, noteData, options: Record<string, any> = {}) {
     const { skipChangeLog = false, includeLocked = true } = options;
     const db = this.getDB();
     const { title, content, tags, category, is_pinned, is_favorite, is_deleted, deleted_at, note_type, updated_at, created_at } = noteData;
@@ -429,7 +433,7 @@ class NoteDAO {
    * @param {object} options - 选项
    * @param {boolean} options.skipChangeLog - 是否跳过变更日志（同步时使用，防止无限循环）
    */
-  softDelete(id, options = {}) {
+  softDelete(id: number | string, options: Record<string, any> = {}) {
     const { skipChangeLog = false, includeLocked = true } = options;
     const db = this.getDB();
     
@@ -459,7 +463,7 @@ class NoteDAO {
    * @param {object} options - 选项
    * @param {boolean} options.skipChangeLog - 是否跳过变更日志（同步时使用，防止无限循环）
    */
-  restore(id, options = {}) {
+  restore(id: number | string, options: Record<string, any> = {}) {
     const { skipChangeLog = false } = options;
     const db = this.getDB();
     const stmt = db.prepare(`
@@ -484,7 +488,7 @@ class NoteDAO {
   /**
    * 永久删除笔记
    */
-  hardDelete(id, options = {}) {
+  hardDelete(id, options: Record<string, any> = {}) {
     const db = this.getDB();
     // 记下被永久删除的 sync_id：同步据此把删除推到云端，否则会把云端那份当成别的设备新建的笔记下载回来。
     // 不能靠"本地没有、同步缓存里有"来推断——下载失败的笔记也是这种状态，会被误删到所有设备
@@ -547,7 +551,7 @@ class NoteDAO {
   }
 
   /** 列表的筛选和排序条件 */
-  listQuery(options = {}) {
+  listQuery(options: Record<string, any> = {}) {
     let {
       category = null,
       tags = null,
@@ -602,7 +606,7 @@ class NoteDAO {
   /**
    * 获取所有笔记（分页）
    */
-  findAll(options = {}) {
+  findAll(options: Record<string, any> = {}) {
     const db = this.getDB();
     const { page = 1, limit = 50, omitCanvasContent = false, fullContentIds = [] } = options;
     const { where, order, params } = this.listQuery(options);
@@ -637,7 +641,7 @@ class NoteDAO {
    * @param {object} options 筛选条件同 findAll；query 为全文搜索（按相关度排序，最多 limit 条）
    * @param {{ epoch?: string, revisions?: Record<number, number> }} options.known 调用方手里的笔记和它们的修订号
    */
-  findChanged({ known = {}, fullContentIds = [], ids, query = '', limit = 2000, ...options } = {}) {
+  findChanged({ known = {}, fullContentIds = [], ids, query = '', limit = 2000, ...options }: { known?: Record<string, any>; fullContentIds?: any[]; ids?: any; query?: string; limit?: any; [key: string]: any } = {}) {
     const db = this.getDB();
     return db.transaction(() => {
       const epoch = epochOf(db);
@@ -685,7 +689,7 @@ class NoteDAO {
   /**
    * 获取已删除的笔记
    */
-  findDeleted(options = {}) {
+  findDeleted(options: Record<string, any> = {}) {
     const { page = 1, limit = 50 } = options;
     const offset = (page - 1) * limit;
     
@@ -748,7 +752,7 @@ class NoteDAO {
   /**
    * 搜索笔记
    */
-  search(query, options = {}) {
+  search(query, options: Record<string, any> = {}) {
     return this.searchRows('notes.*', query, options);
   }
 
@@ -760,7 +764,7 @@ class NoteDAO {
   }
 
   /** 按相关度排序：标题 > 正文 > 标签 > 录音转写 */
-  searchRows(columns, query, { limit = 50, category = null, includeLocked = true, canvasHits } = {}) {
+  searchRows(columns, query, { limit = 50, category = null, includeLocked = true, canvasHits }: { limit?: any; category?: any; includeLocked?: boolean; canvasHits?: any } = {}) {
     const db = this.getDB();
     enableTextSearch(db);
     return db.prepare(`

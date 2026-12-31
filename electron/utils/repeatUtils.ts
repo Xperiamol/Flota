@@ -13,7 +13,7 @@ class RepeatUtils {
    * @param {string} repeatDays - 重复天数 (用于weekly类型，格式: '1,2,3' 表示周一、周二、周三)
    * @returns {string|null} 下次重复日期 (ISO格式) 或 null
    */
-  static calculateNextDueDate(currentDate, repeatType, repeatInterval = 1, repeatDays = '') {
+  static calculateNextDueDate(currentDate: string, repeatType: string, repeatInterval = 1, repeatDays = '') {
     if (!currentDate || repeatType === 'none') {
       return null;
     }
@@ -68,7 +68,7 @@ class RepeatUtils {
    * @param {number} repeatInterval - 重复间隔（周数）
    * @returns {string} 下次重复日期
    */
-  static calculateNextWeeklyDate(currentDate, repeatDays, repeatInterval = 1) {
+  static calculateNextWeeklyDate(currentDate: Date, repeatDays: string, repeatInterval = 1) {
     const days = repeatDays.split(',').map(d => parseInt(d.trim())).filter(d => d >= 1 && d <= 7);
     if (days.length === 0) {
       return format(addWeeks(currentDate, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
@@ -106,7 +106,7 @@ class RepeatUtils {
    * @param {number} repeatInterval - 重复间隔
    * @returns {string} 下次重复日期
    */
-  static calculateCustomRepeat(currentDate, repeatDays, repeatInterval) {
+  static calculateCustomRepeat(currentDate: Date, repeatDays: string, repeatInterval: number) {
     // 这里可以实现更复杂的自定义重复逻辑
     // 目前简单处理为按天重复
     return format(addDays(currentDate, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
@@ -122,7 +122,7 @@ class RepeatUtils {
    * @param {string} dateStr
    * @returns {string}
    */
-  static toLocalNaive(dateStr) {
+  static toLocalNaive(dateStr: string) {
     if (!dateStr) return dateStr;
     // 已是朴素本地格式，直接返回
     if (!/Z$|[+-]\d{2}:\d{2}$/.test(dateStr)) return dateStr;
@@ -174,7 +174,7 @@ class RepeatUtils {
    * @param {string} repeatType
    * @returns {boolean}
    */
-  static isCompletedForToday(completions, repeatType) {
+  static isCompletedForToday(completions, repeatType: string) {
     if (!repeatType || repeatType === 'none') return false;
     const list = this.parseCompletions(completions);
     return list.includes(this.todayKey());
@@ -186,7 +186,7 @@ class RepeatUtils {
    * @param {string} dueDate
    * @returns {string}
    */
-  static adjustOverdueDueDate(dueDate) {
+  static adjustOverdueDueDate(dueDate: string) {
     if (!dueDate) return dueDate;
     // 先归一化为本地朴素时间，substring(0,10) 才能正确反映"用户视角的日期"
     const naive = this.toLocalNaive(dueDate);
@@ -205,7 +205,7 @@ class RepeatUtils {
    * @param {number} keepDays
    * @returns {string[]}
    */
-  static gcCompletions(completions, keepDays = 90) {
+  static gcCompletions(completions: string[], keepDays = 90) {
     if (!completions || completions.length === 0) return [];
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - keepDays);
@@ -219,7 +219,7 @@ class RepeatUtils {
    * @param {string[]} b
    * @returns {string[]}
    */
-  static mergeCompletions(a, b) {
+  static mergeCompletions(a: string[], b: string[]) {
     return [...new Set([...a, ...b])].sort();
   }
 }

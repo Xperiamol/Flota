@@ -26,7 +26,7 @@ const TAG_BYTES = 16;
 let config = { platform: process.platform, keyPath: null };
 let cachedKey = null;
 
-function configure(next = {}) {
+function configure(next: Record<string, any> = {}) {
   config = { ...config, ...next };
   cachedKey = null;
 }

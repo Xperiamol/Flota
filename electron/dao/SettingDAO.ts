@@ -4,6 +4,8 @@ import defaultLanguageModule = require('../utils/defaultLanguage')
 const { detectDefaultLanguage } = defaultLanguageModule;
 
 class SettingDAO {
+  dbManager: any
+
   constructor() {
     this.dbManager = getInstance();
   }

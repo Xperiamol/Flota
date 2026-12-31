@@ -353,7 +353,7 @@ const create_note = async (args, _runtime, { noteDAO }) => {
  * - content：整篇改写；若提出修改时记录了正文指纹，此刻正文已变化则拒绝，避免覆盖用户刚写的内容
  * @returns {{ content?: string, error?: string, changes?: object[] }}
  */
-const resolveNoteContentEdit = (existing, args = {}) => {
+const resolveNoteContentEdit = (existing, args: Record<string, any> = {}) => {
   if (isLockedNote(existing) || isLockedContent(args.content)) return { error: '笔记已上锁' };
   const hasPatch = (Array.isArray(args.edits) && args.edits.length > 0) || (typeof args.append === 'string' && args.append.trim());
   if (hasPatch && args.content !== undefined) return { error: 'content（整篇改写）不能和 edits / append 同时使用' };

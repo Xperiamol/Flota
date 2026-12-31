@@ -38,7 +38,7 @@ const sttUnavailableReason = (stt) => {
  * @param {(url: string) => string} [normalizeApiUrl] 自定义接口地址规范化为 .../chat/completions（两端一致）
  * @returns {{ link: string|null, included: string[], skipped: { [part: string]: string } }}
  */
-function buildConnectLink({ sync = null, ai = null, stt = null } = {}, normalizeApiUrl = (url) => url) {
+function buildConnectLink({ sync = null, ai = null, stt = null }: { sync?: any; ai?: any; stt?: any } = {}, normalizeApiUrl = (url) => url) {
   const payload = { v: VERSION };
   const included = [];
   const skipped = {};

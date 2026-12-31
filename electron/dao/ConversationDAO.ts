@@ -12,6 +12,8 @@ const { getInstance } = databaseManagerModule;
 let transcriptColumnReady = false;
 
 class ConversationDAO {
+  dbManager: any
+
   constructor() {
     this.dbManager = getInstance();
   }
@@ -45,7 +47,7 @@ class ConversationDAO {
   }
 
   /** @param {{ withTranscript?: boolean }} [options] 完整记录只给主进程用，不发给渲染层 */
-  _rowToConversation(row, { withTranscript = false } = {}) {
+  _rowToConversation(row, { withTranscript = false }: { withTranscript?: boolean } = {}) {
     if (!row) return null;
     return {
       id: row.id,
@@ -62,7 +64,7 @@ class ConversationDAO {
   /**
    * 创建会话或更新元数据（标题 / 归属笔记 / 来源）。渲染层通过这里保存，不会改动消息与完整记录。
    */
-  upsert(conversation = {}) {
+  upsert(conversation: Record<string, any> = {}) {
     const db = this.getDB();
     const id = conversation.id;
     if (!id) throw new Error('conversation.id is required');
@@ -103,7 +105,7 @@ class ConversationDAO {
     return this.getById(id, { withTranscript: true });
   }
 
-  getById(id, options = {}) {
+  getById(id, options: Record<string, any> = {}) {
     if (!id) return null;
     const db = this.getDB();
     const row = db.prepare('SELECT * FROM ai_conversations WHERE id = ?').get(id);

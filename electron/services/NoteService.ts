@@ -37,6 +37,11 @@ const onlyViewMoved = (a, b) => {
 };
 
 class NoteService extends EventEmitter {
+  noteDAO: any
+  dbManager: any
+  canvasSummaries: Record<string, any>
+  autoSaveTimers: Map<any, any>
+
   constructor() {
     super();
     this.noteDAO = new NoteDAO();
@@ -62,7 +67,7 @@ class NoteService extends EventEmitter {
   /**
    * 创建新笔记
    */
-  async createNote(noteData, { external = false } = {}) {
+  async createNote(noteData, { external = false }: { external?: boolean } = {}) {
     if (external && isLockedContent(noteData?.content)) return { success: false, error: tr('笔记已上锁') };
     try {
       // 确保noteData存在并设置默认值
@@ -112,7 +117,7 @@ class NoteService extends EventEmitter {
   /**
    * 获取笔记详情
    */
-  async getNoteById(id, { includeLocked = true } = {}) {
+  async getNoteById(id, { includeLocked = true }: { includeLocked?: boolean } = {}) {
     try {
       const note = this.noteDAO.findById(id);
       if (!note || (!includeLocked && isLockedNote(note))) {
@@ -162,7 +167,7 @@ class NoteService extends EventEmitter {
    * 更新笔记
    * @param {boolean} silent - 是否静默更新（不触发事件）
    */
-  async updateNote(id, noteData, silent = false, { external = false } = {}) {
+  async updateNote(id, noteData, silent = false, { external = false }: { external?: boolean } = {}) {
     let normalizedData = { ...noteData };
 
     // 规范化 tags 参数：如果是数组则转换为逗号分隔的字符串
@@ -407,7 +412,7 @@ class NoteService extends EventEmitter {
   /**
    * 获取笔记列表
    */
-  async getNotes(options = {}) {
+  async getNotes(options: Record<string, any> = {}) {
     try {
       const canvasHits = options.search ? await this.canvasSummaries.matching(options.search) : undefined;
       const result = this.noteDAO.findAll({ ...options, canvasHits });
@@ -426,7 +431,7 @@ class NoteService extends EventEmitter {
   }
 
   /** 列表刷新和搜索：只返回调用方手里没有的笔记，见 NoteDAO.findChanged */
-  async getChangedNotes(options = {}) {
+  async getChangedNotes(options: Record<string, any> = {}) {
     try {
       const canvasHits = options.query ? await this.canvasSummaries.matching(options.query) : undefined;
       const result = this.noteDAO.findChanged({ ...options, canvasHits });
@@ -444,7 +449,7 @@ class NoteService extends EventEmitter {
    * @param {boolean} [options.includeDeleted=false] 是否包含已删除笔记
    * @param {number} [options.pageSize=50] 每次批量读取的数量
    */
-  async getRandomNote(options = {}) {
+  async getRandomNote(options: Record<string, any> = {}) {
     const {
       includeDeleted = false,
       includeLocked = true,
@@ -525,7 +530,7 @@ class NoteService extends EventEmitter {
   /**
    * 获取已删除的笔记
    */
-  async getDeletedNotes(options = {}) {
+  async getDeletedNotes(options: Record<string, any> = {}) {
     try {
       const result = this.noteDAO.findDeleted(options);
       return {
@@ -544,7 +549,7 @@ class NoteService extends EventEmitter {
   /**
    * 搜索笔记
    */
-  async searchNotes(query, options = {}) {
+  async searchNotes(query, options: Record<string, any> = {}) {
     try {
       if (!query || query.trim() === '') {
         return {
@@ -778,7 +783,7 @@ class NoteService extends EventEmitter {
   /**
    * 导出笔记
    */
-  async exportNotes(options = {}) {
+  async exportNotes(options: Record<string, any> = {}) {
     try {
       const { format = 'json', includeDeleted = false, category = null } = options;
       

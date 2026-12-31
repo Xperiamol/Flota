@@ -107,7 +107,7 @@ const registerClipperHandlers = ({ getIngress, getClipService, getPluginManager,
     return { ...ingress.issueToken(name || 'MCP 客户端'), port: ingress.status().port };
   });
   handle('clipper:revoke-client', (clientId) => getIngress()?.revokeClient(clientId) || false);
-  handle('clipper:save-settings', (patch = {}) => {
+  handle('clipper:save-settings', (patch: Record<string, any> = {}) => {
     const dao = getSettingDAO();
     for (const [name, value] of Object.entries(patch)) {
       const def = SETTING_KEYS[name];
@@ -120,7 +120,7 @@ const registerClipperHandlers = ({ getIngress, getClipService, getPluginManager,
     }
     return readSettings();
   });
-  handle('clipper:clip-url', async (url, options = {}) => {
+  handle('clipper:clip-url', async (url, options: Record<string, any> = {}) => {
     if (!isPluginEnabled()) throw Object.assign(new Error(tr('请先在插件中心启用“网页剪藏”插件')), { code: 'PLUGIN_DISABLED' });
     const settings = readSettings();
     return getClipService().clipUrl(url, {

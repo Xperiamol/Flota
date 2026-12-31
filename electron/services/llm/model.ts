@@ -44,7 +44,7 @@ const resolveBaseUrl = (config, aiService) => {
 };
 
 /** @param {{ vision?: boolean }} [options] vision 打开时工具结果里的图片才会发给模型 */
-const buildModel = (config, aiService, { vision = false } = {}) => {
+const buildModel = (config, aiService, { vision = false }: { vision?: boolean } = {}) => {
   const provider = PROVIDER_BASE_URLS[config.provider] ? config.provider : 'custom';
   const anthropic = usesAnthropicFormat({ ...config, provider });
   return {
@@ -75,7 +75,7 @@ const clampTemperature = (value, fallback) => {
 /**
  * 每次请求的参数。maxTokens 不传时请求里不带输出上限，由服务商决定（与原先行为一致）。
  */
-const buildRequestOptions = (config, { temperature, maxTokens, timeoutMs, signal } = {}) => ({
+const buildRequestOptions = (config, { temperature, maxTokens, timeoutMs, signal }: { temperature?: any; maxTokens?: any; timeoutMs?: any; signal?: any } = {}) => ({
   apiKey: config.apiKey,
   // 温度默认不发：不少新模型只接受默认值（比如只允许 1），发了就报错。设置里打开「自定义温度」才带上
   temperature: config.temperatureEnabled === true ? clampTemperature(temperature, config.temperature) : undefined,

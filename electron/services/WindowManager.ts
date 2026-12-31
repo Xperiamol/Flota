@@ -13,6 +13,36 @@ import http = require('http');
 const isDev = process.env.NODE_ENV === 'development';
 
 class WindowManager extends EventEmitter {
+  settingsService: any
+  desktopGlass: Record<string, any>
+  contentProtectionEnabled: boolean
+  windows: Map<any, any>
+  noteWindows: Map<any, any>
+  pendingWindowData: Map<any, any>
+  mainWindow: any
+  floatingWindow: any
+  quickInputWindow: any
+  focusWindow: any
+  focusOwnerWindow: any
+  focusSessionData: any
+  focusVisibilityTimer: NodeJS.Timeout | null
+  focusAppBlurHandler: any
+  focusAppFocusHandler: any
+  focusDockSide: string | null
+  focusDockedHidden: boolean
+  focusDockTimer: NodeJS.Timeout | null
+  focusDockMoveTimer: NodeJS.Timeout | null
+  focusDockMoveGuard: boolean
+  focusDockHoverTimer: NodeJS.Timeout | null
+  focusDockAnimationTimer: NodeJS.Timeout | null
+  focusDockWorkArea: Record<string, any> | null
+  todoReminderWindow: any
+  todoReminderCurrent: any
+  todoReminderQueue: any[]
+  todoReminderAnimationTimer: NodeJS.Timeout | null
+  widgetWindows: Map<any, any>
+  externalFileWindows: Map<any, any>
+
   constructor(settingsService) {
     super();
     this.settingsService = settingsService;
@@ -271,7 +301,7 @@ class WindowManager extends EventEmitter {
     return this.focusWindow;
   }
 
-  animateFocusWindowTo(x, y, { duration = 190, onComplete } = {}) {
+  animateFocusWindowTo(x, y, { duration = 190, onComplete }: { duration?: any; onComplete?: any } = {}) {
     const focusWindow = this.focusWindow;
     if (!focusWindow || focusWindow.isDestroyed()) return;
     if (this.focusDockAnimationTimer) {
@@ -649,7 +679,7 @@ class WindowManager extends EventEmitter {
     }
   }
 
-  animateTodoReminderWindowX(targetX, { duration = 210, onComplete } = {}) {
+  animateTodoReminderWindowX(targetX, { duration = 210, onComplete }: { duration?: any; onComplete?: any } = {}) {
     const reminderWindow = this.todoReminderWindow;
     if (!reminderWindow || reminderWindow.isDestroyed()) return;
     if (this.todoReminderAnimationTimer) {
@@ -945,7 +975,7 @@ class WindowManager extends EventEmitter {
    * @param {number} options.x - 窗口X坐标（鼠标位置）
    * @param {number} options.y - 窗口Y坐标（鼠标位置）
    */
-  async createNoteWindow(noteId, options = {}) {
+  async createNoteWindow(noteId: string, options: Record<string, any> = {}) {
     try {
       // 在开发模式下检查Vite服务器是否可用
       if (isDev) {
@@ -1128,11 +1158,11 @@ class WindowManager extends EventEmitter {
    * @param {object} [options] size（compact / medium）、bounds、alwaysOnTop、desktop、layer、inactive、cardId（首页内置卡片）
    */
   /** 桌面卡片窗口的透明与模糊参数 */
-  desktopWidgetGlassOptions(appearance = {}) {
+  desktopWidgetGlassOptions(appearance: Record<string, any> = {}) {
     return this.desktopGlass.options(appearance);
   }
 
-  async createWidgetWindow(instanceId, options = {}) {
+  async createWidgetWindow(instanceId, options: Record<string, any> = {}) {
     if (!instanceId || typeof instanceId !== 'string') throw new Error('缺少实例 id');
     if (!this.widgetWindows) this.widgetWindows = new Map();
     const existing = this.widgetWindows.get(instanceId);
@@ -1215,7 +1245,7 @@ class WindowManager extends EventEmitter {
    * 外部文件窗口：每个文件一个窗口，同一个文件再次打开时聚焦已有窗口
    * @param {string} filePath 已登记白名单的绝对路径
    */
-  async createExternalFileWindow(filePath) {
+  async createExternalFileWindow(filePath: string) {
     if (!filePath || typeof filePath !== 'string') throw new Error('缺少文件路径');
     if (!this.externalFileWindows) this.externalFileWindows = new Map();
     const existing = this.externalFileWindows.get(filePath);

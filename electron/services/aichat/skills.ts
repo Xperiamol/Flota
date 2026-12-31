@@ -35,7 +35,7 @@ const readSkillDocs = (id) => {
 const getSkillDirectory = () => Object.entries(SKILLS).map(([id, skill]) => `- ${id}（${skill.title}）：${skill.description}`).join('\n');
 
 // 每次用户请求独立持有加载状态；并发会话之间不会互相开放工具。
-const createSkillSession = ({ disabledTools = [], webSearchEnabled = false, memoryEnabled = true } = {}) => {
+const createSkillSession = ({ disabledTools = [], webSearchEnabled = false, memoryEnabled = true }: { disabledTools?: any[]; webSearchEnabled?: boolean; memoryEnabled?: boolean } = {}) => {
   const disabled = new Set(disabledTools);
   if (!webSearchEnabled) disabled.add('web_search');
   if (!memoryEnabled) SKILLS.memory.tools.forEach(name => disabled.add(name));

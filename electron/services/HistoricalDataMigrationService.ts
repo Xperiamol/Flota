@@ -16,6 +16,16 @@ const { redactTodo } = todoPrivacyModule;
  * 触发：引擎就绪后立即一次、之后每小时一次、窗口失焦 20 秒后一次；同一时间只跑一个。
  */
 class HistoricalDataMigrationService {
+  mem0Service: any
+  aiService: any
+  dbManager: any
+  db: any
+  config: Record<string, any>
+  userId: any
+  _running: Promise<any> | null
+  autoMigrateTimer: NodeJS.Timeout | null
+  backgroundTimer: NodeJS.Timeout | null
+
   constructor(mem0Service, aiService = null) {
     this.mem0Service = mem0Service;
     this.aiService = aiService;

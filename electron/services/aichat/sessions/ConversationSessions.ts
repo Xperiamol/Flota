@@ -38,6 +38,13 @@ const DRAFT_BROADCAST_MS = 50;
 const AUTO_MEMORY_SCENES = new Set(['chat_panel', 'floating_panel']);
 
 class ConversationSessions {
+  dao: any
+  aiChatService: any
+  aiService: any
+  broadcast: any
+  logger: any
+  runs: Map<any, any>
+
   /**
    * @param {object} deps
    * @param {object} deps.dao             ConversationDAO
@@ -81,7 +88,7 @@ class ConversationSessions {
     return fromDisplayMessages(conversation.messages, buildModel(config, this.aiService));
   }
 
-  _publishDraft(conversationId, run, { force = false } = {}) {
+  _publishDraft(conversationId, run, { force = false }: { force?: boolean } = {}) {
     const now = Date.now();
     if (!force && now - run.lastBroadcastAt < DRAFT_BROADCAST_MS) {
       if (!run.pendingTimer) {
@@ -266,7 +273,7 @@ class ConversationSessions {
    * 执行结束：写回状态与结果。成功时追加一条结果消息，并记进完整记录，下一轮 AI 知道这件事已经做完。
    * @param {object} outcome { success, cancelled, message, error, resultNoteId, resultData }
    */
-  async finishAction(conversationId, actionId, outcome = {}) {
+  async finishAction(conversationId, actionId, outcome: Record<string, any> = {}) {
     const conversation = this._load(conversationId);
     if (!conversation || !findAction(conversation.messages, actionId)) return { success: false, error: tr('对话或卡片不存在') };
     const { success, cancelled, message, error, resultNoteId, resultData } = outcome;

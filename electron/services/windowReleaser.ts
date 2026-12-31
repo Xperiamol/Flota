@@ -2,6 +2,17 @@
 // 隐藏够久且确认不会丢东西后，销毁窗口；下次打开时重建并回到原来的页面。
 
 class WindowReleaser {
+  timer: NodeJS.Timeout | null
+  snapshot: any
+  released: boolean
+  delayMs: any
+  getWindow: any
+  isEnabled: any
+  isBusy: any
+  flush: any
+  destroy: any
+  logger: any
+
   /**
    * @param {object} deps
    * @param {() => import('electron').BrowserWindow|null} deps.getWindow

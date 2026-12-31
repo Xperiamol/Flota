@@ -1,7 +1,7 @@
 import mainTrModule = require('./mainTr')
 const { tr } = mainTrModule
 // 关闭、退出、同步共用同一保存屏障；超时是失败，绝不能被当作保存完成。
-async function saveWindow(window, timeoutMs = 30000, { reason = 'close' } = {}) {
+async function saveWindow(window, timeoutMs = 30000, { reason = 'close' }: { reason?: string } = {}) {
   if (window.isDestroyed()) return
   let timer
   try {

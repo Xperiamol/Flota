@@ -8,6 +8,14 @@ const { tr } = mainTrModule;
 const PLUGIN_SHORTCUT_SETTING_KEY = 'pluginShortcuts';
 
 class ShortcutService {
+  registeredShortcuts: Map<any, any>
+  mainWindowAccess: any
+  windowManager: any
+  pluginManager: any
+  pluginCommandShortcuts: Map<any, any>
+  pluginShortcutSettings: Map<any, any>
+  settingsService: any
+
   constructor() {
     this.registeredShortcuts = new Map();
     this.mainWindowAccess = null;
@@ -261,7 +269,7 @@ class ShortcutService {
     return binding;
   }
 
-  async unregisterPluginCommand(pluginId, commandId, options = {}) {
+  async unregisterPluginCommand(pluginId, commandId, options: Record<string, any> = {}) {
     const key = `${pluginId}:${commandId}`;
     const shortcutId = `plugin:${key}`;
 
@@ -309,7 +317,7 @@ class ShortcutService {
    * @param {string} accelerator 快捷键组合
    * @param {string} action 动作类型
    */
-  async registerShortcut(shortcutId, accelerator, action) {
+  async registerShortcut(shortcutId: string, accelerator: string, action: string) {
     if (!accelerator) {
       console.warn(`快捷键 ${shortcutId} 的accelerator为空，跳过注册`);
       return false;
@@ -367,7 +375,7 @@ class ShortcutService {
    * @param {string} action 动作类型
    * @param {Object} completeShortcuts 完整的快捷键配置（可选，优先使用）
    */
-  async updateShortcut(shortcutId, newAccelerator, action, completeShortcuts = null) {
+  async updateShortcut(shortcutId: string, newAccelerator: string, action: string, completeShortcuts = null) {
     try {
       let allShortcuts;
       
@@ -418,7 +426,7 @@ class ShortcutService {
    * 取消注册单个快捷键
    * @param {string} shortcutId 快捷键ID
    */
-  unregisterShortcut(shortcutId) {
+  unregisterShortcut(shortcutId: string) {
     try {
       if (this.registeredShortcuts.has(shortcutId)) {
         const accelerator = this.registeredShortcuts.get(shortcutId);
@@ -449,7 +457,7 @@ class ShortcutService {
    * @param {string} action 动作类型
    * @param {string} shortcutId 快捷键ID
    */
-  handleShortcutAction(action, shortcutId) {
+  handleShortcutAction(action: string, shortcutId: string) {
     try {
       if (action && typeof action === 'object') {
         if (action.type === 'plugin-command') {
@@ -556,7 +564,7 @@ class ShortcutService {
    * @param {string} accelerator 快捷键组合
    * @returns {boolean} 是否为有效格式
    */
-  validateAccelerator(accelerator) {
+  validateAccelerator(accelerator: string) {
     if (!accelerator || typeof accelerator !== 'string') {
       return false;
     }
@@ -593,7 +601,7 @@ class ShortcutService {
    * @param {string} accelerator 快捷键组合
    * @returns {boolean}
    */
-  isShortcutRegistered(accelerator) {
+  isShortcutRegistered(accelerator: string) {
     return globalShortcut.isRegistered(accelerator);
   }
 
@@ -625,7 +633,7 @@ class ShortcutService {
    * 重置单个快捷键为默认值
    * @param {string} shortcutId 快捷键ID
    */
-  async resetShortcut(shortcutId) {
+  async resetShortcut(shortcutId: string) {
     try {
       const defaultConfig = DEFAULT_SHORTCUTS[shortcutId];
       if (!defaultConfig) {

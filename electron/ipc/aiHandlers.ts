@@ -35,7 +35,7 @@ const registerAIHandlers = (services) => {
     { channel: 'ai:test-connection', handler: createTryCatchHandler(services, 'aiService', 'testConnection', '测试AI连接失败') },
     { channel: 'ai:test-web-search', handler: createTryCatchHandler(services, 'webSearchService', 'testConnection', '测试联网搜索失败') },
     { channel: 'ai:get-providers', handler: createTryCatchHandler(services, 'aiService', 'getProviders', '获取AI提供商列表失败') },
-    { channel: 'ai:chat', handler: async (event, messages, options = {}) => {
+    { channel: 'ai:chat', handler: async (event, messages, options: Record<string, any> = {}) => {
       const key = options.requestId ? `${event.sender.id}:${options.requestId}` : null;
       if (key && activeGenerations.has(key)) return { success: false, error: tr('请求正在执行') };
       const controller = new AbortController();

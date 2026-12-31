@@ -53,6 +53,13 @@ const decide = (remote, local, cached) => {
 };
 
 class WidgetSync {
+  client: any
+  dir: string
+  cachePath: any
+  log: any
+  dao: any
+  _directoriesReady: Promise<any> | null
+
   /**
    * @param {object} options
    * @param {import('./webdavClient')} options.client

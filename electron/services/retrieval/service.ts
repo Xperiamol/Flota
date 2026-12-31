@@ -172,12 +172,12 @@ function createRetrievalService({
     return safely('search index', () => connect()?.store?.search(query, opts)) ?? []
   }
 
-  async function searchHybrid(query, { limit = 20, timeoutMs = 5000 } = {}) {
+  async function searchHybrid(query, { limit = 20, timeoutMs = 5000 }: { limit?: any; timeoutMs?: any } = {}) {
     const vector = query.trim() ? await vectorCandidates(query, limit, timeoutMs) : []
     return search(query, { limit, vector })
   }
 
-  async function related(query, { limit = 8 } = {}) {
+  async function related(query, { limit = 8 }: { limit?: any } = {}) {
     if (Array.from(query.replace(/\s/g, '')).length < 2) return []
     const candidates = await vectorCandidates(query, limit, 5000)
     const floor = Math.max(0.33, (candidates[0]?.similarity ?? 0) - 0.15)
