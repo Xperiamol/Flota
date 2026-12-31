@@ -26,11 +26,12 @@ fs.ensureDirSync(MCP_BUILD);
 
 // 复制 MCP Server 代码
 console.log('复制 MCP Server 代码...');
+const compiledOnly = { filter: (file) => !file.endsWith('.ts') };
 fs.copySync(path.join(ROOT, 'electron/mcp-server.js'), path.join(MCP_BUILD, 'mcp-server.js'));
 fs.copySync(path.join(ROOT, 'electron/mcp-server-launcher.js'), path.join(MCP_BUILD, 'mcp-server-launcher.js'));
-fs.copySync(path.join(ROOT, 'electron/dao'), path.join(MCP_BUILD, 'dao'));
-fs.copySync(path.join(ROOT, 'electron/services'), path.join(MCP_BUILD, 'services'));
-fs.copySync(path.join(ROOT, 'electron/utils'), path.join(MCP_BUILD, 'utils'));
+fs.copySync(path.join(ROOT, 'electron/dao'), path.join(MCP_BUILD, 'dao'), compiledOnly);
+fs.copySync(path.join(ROOT, 'electron/services'), path.join(MCP_BUILD, 'services'), compiledOnly);
+fs.copySync(path.join(ROOT, 'electron/utils'), path.join(MCP_BUILD, 'utils'), compiledOnly);
 
 // 创建完整的 package.json（包含 AI 和 Mem0 功能）
 console.log('创建 package.json（完整版，包含 AI 功能）...');
