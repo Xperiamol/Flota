@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 // 与桌面端共用同一份指纹算法：差一个字节，所有设备都会以为数据变了
 import hashes from '../../electron/services/sync/utils/hash.js'
 import { isLockedContent } from '../../electron/utils/notePrivacy.mjs'
+import { excerptOf } from './excerpt.mjs'
 import { HttpError, stat } from './files.mjs'
 
 const NOTE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/
@@ -34,22 +35,6 @@ const time = value => {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0
   const parsed = value ? Date.parse(/[TZ]/.test(value) ? value : `${String(value).replace(' ', 'T')}Z`) : 0
   return Number.isFinite(parsed) ? parsed : 0
-}
-
-/** 列表里那两行摘要：去掉 Markdown 记号 */
-export function excerptOf(content, title = '') {
-  const text = content.slice(0, 1200)
-    .replace(/^---\n[\s\S]*?\n---\n?/, '')
-    .replace(/```[^\n]*\n?/g, '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>\n]*>/g, '')
-    .replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/gm, '')
-    .replace(/(\*\*|__|~~|==|`)/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  const heading = title.trim()
-  return (heading && text.startsWith(heading) ? text.slice(heading.length).trim() : text).slice(0, 160)
 }
 
 /** 网页端直接读写同步目录，相当于多了一台设备。 */

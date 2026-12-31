@@ -6,6 +6,8 @@ services:
     environment:
       FLOTA_PASSWORD: ${FLOTA_PASSWORD:?Set FLOTA_PASSWORD in server/.env}
       FLOTA_TRUST_PROXY: "1"
+      FLOTA_FULL: ${FLOTA_FULL:-1}
+      TZ: ${TZ:-}
     volumes:
       - ./data:/data
     restart: unless-stopped

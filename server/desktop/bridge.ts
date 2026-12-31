@@ -3,10 +3,15 @@ import { pack, unpack } from './codec.ts'
 
 const listeners = new Map<string, Set<(event: unknown, ...args: unknown[]) => void>>()
 
+/** 到期提醒可能在界面加载完之前就到了，留着等界面来取 */
+const REMINDER = 'todo-reminder:update'
+let reminder: any = null
+
 /** 只和这个浏览器有关的，不用问服务器 */
 const LOCAL: Record<string, (...args: any[]) => unknown> = {
   'window:is-note-open': () => false,
   'window:is-always-on-top': () => false,
+  'window:renderer-ready': () => true,
   'system:open-external': (url: string) => { if (/^https?:/.test(url)) window.open(url, '_blank', 'noopener') },
 }
 
@@ -27,6 +32,7 @@ export const ipcRenderer = {
   on(channel: string, listener: any) {
     if (!listeners.has(channel)) listeners.set(channel, new Set())
     listeners.get(channel).add(listener)
+    if (channel === REMINDER && reminder) listener({}, ...unpack(reminder))
   },
   removeListener: (channel: string, listener: any) => { listeners.get(channel)?.delete(listener) },
   removeAllListeners: (channel: string) => { listeners.delete(channel) },
@@ -34,8 +40,10 @@ export const ipcRenderer = {
 export const contextBridge = { exposeInMainWorld: (name: string, api: any) => { (window as any)[name] = { ...api, isWeb: true } } }
 export const webUtils = { getPathForFile: () => '' }
 
-new EventSource('/api/app/events').onmessage = ({ data }) => {
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+new EventSource(`/api/app/events?tz=${encodeURIComponent(zone)}`).onmessage = ({ data }) => {
   const [channel, args] = JSON.parse(data)
+  if (channel === REMINDER) reminder = args
   for (const listener of listeners.get(channel) ?? []) listener({}, ...unpack(args))
 }
 

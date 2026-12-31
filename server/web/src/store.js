@@ -1,5 +1,6 @@
 import * as db from './db.js'
 import { t } from './i18n.js'
+import { excerptOf } from '../../src/excerpt.mjs'
 
 const SAVE_DELAY = 700
 const POLL = 30_000
@@ -57,7 +58,7 @@ class Store {
       notes.set(id, {
         id, title: '', tags: '', pinned: false, favorite: false, canvas: false, locked: false, excerpt: '', image: null, created: draft.updated,
         ...base, ...Object.fromEntries(['title', 'tags', 'pinned', 'favorite'].filter(key => draft[key] !== undefined).map(key => [key, draft[key]])),
-        ...(draft.content !== undefined ? { excerpt: draft.content.replace(/[#>*`~=\-[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) } : {}),
+        ...(draft.content !== undefined ? { excerpt: excerptOf(draft.content, draft.title ?? base?.title) } : {}),
         updated: draft.updated,
       })
     }

@@ -8,6 +8,7 @@ import { createApp } from '../src/app.mjs'
 import { LoginLimiter } from '../src/auth.mjs'
 import { loadConfig } from '../src/config.mjs'
 import { hasSafeArguments, isAllowed } from '../desktop/channels.ts'
+import { excerptOf } from '../src/excerpt.mjs'
 import { markdownHash } from '../src/notebook.mjs'
 import hashes from '../../electron/services/sync/utils/hash.js'
 
@@ -299,9 +300,17 @@ test('完整版：没登录什么都拿不到，文件地址跳不出图片目�
 
 test('完整版：只开放列出来的接口，参数里的路径要在图片目录里', () => {
   for (const channel of ['note:get-all', 'ai:chat', 'todo:update']) assert.ok(isAllowed(channel), channel)
-  for (const channel of ['system:open-path', 'system:read-text', 'system:write-text', 'image:save-from-path', 'attachments:save-from-path', 'plugin-store:install', 'external-file:read', 'backup:restore', 'note:export', 'sync:save-config', 'widget:rpc', 'vault:open']) assert.ok(!isAllowed(channel), channel)
+  for (const channel of ['system:open-path', 'system:read-text', 'system:write-text', 'image:save-from-path', 'attachments:save-from-path', 'plugin-store:install', 'external-file:read', 'backup:restore', 'note:export', 'sync:save-config', 'widget:rpc', 'vault:open', 'setting:reset-all', 'mem0:retry-init', 'caldav:save-config', 'todo:something-new', 'note:']) assert.ok(!isAllowed(channel), channel)
   assert.ok(hasSafeArguments('image:get-base64', ['images/a.png']))
   for (const file of ['../secret', 'images/../../secret', '/etc/hosts', null]) assert.ok(!hasSafeArguments('image:get-base64', [file]), String(file))
+  assert.ok(hasSafeArguments('whiteboard:load-images', [{ a: { fileName: 'ab12.png' }, b: { dataURL: 'data:image/png;base64,aGk=' } }]))
+  for (const fileName of ['../../database/flota.db', '..\\x', '/etc/hosts', undefined]) assert.ok(!hasSafeArguments('whiteboard:load-images', [{ a: { fileName } }]), String(fileName))
+  assert.ok(!hasSafeArguments('image:save-from-buffer', ['x', '../a.png']))
   assert.ok(!hasSafeArguments('whiteboard:save-preview', [{ syncId: '../../x' }]))
   assert.ok(!hasSafeArguments('whiteboard:save-preview', []))
+})
+
+test('摘要去掉表格的线，留下格子里的字', () => {
+  assert.equal(excerptOf('# 预算\n\n| 项目 | 金额 |\n| --- | ---: |\n| 房租 | 3000 |\n\n后面一段', '预算'), '项目 金额 房租 3000 后面一段')
+  assert.equal(excerptOf('买菜 | 做饭 -- 收拾'), '买菜 | 做饭 -- 收拾')
 })

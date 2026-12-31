@@ -195,7 +195,7 @@ export async function createApp(config, { webDir, desktop, desktopDir, log = con
       if (typeof channel !== 'string' || !Array.isArray(args)) throw new HttpError(400, 'Bad request')
       return send(req, res, { value: await desktop.invoke(channel, args) })
     }
-    if (desktop && route === 'GET /api/app/events') return streamEvents(req, res)
+    if (desktop && route === 'GET /api/app/events') return streamEvents(req, res, url.searchParams.get('tz'))
     const item = /^\/api\/(notes|todos)\/([^/]+)$/.exec(url.pathname)
     if (item?.[1] === 'notes' && req.method === 'GET') return send(req, res, await notebook.note(item[2]))
     if (item && req.method === 'PUT') {
@@ -208,10 +208,10 @@ export async function createApp(config, { webDir, desktop, desktopDir, log = con
   }
 
   /** 后台的变化推给打开着的网页 */
-  function streamEvents(req, res) {
+  function streamEvents(req, res, zone) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' })
     res.write(':ok\n\n')
-    const stop = desktop.subscribe(message => res.write(`data: ${message}\n\n`))
+    const stop = desktop.subscribe(message => res.write(`data: ${message}\n\n`), zone)
     const beat = setInterval(() => res.write(':\n\n'), 25000)
     res.on('close', () => { clearInterval(beat); stop() })
   }

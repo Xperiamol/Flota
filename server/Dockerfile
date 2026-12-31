@@ -15,7 +15,8 @@ COPY server/package.json server/package-lock.json ./server/
 RUN cd server && npm ci --no-audit --no-fund
 COPY . .
 COPY --from=core /core/target/release/libflota_core_node.so ./electron/native/flota_core.node
-RUN mkdir -p build && node scripts/generate-third-party-licenses.cjs && cd server && npm run build && npm run build:full
+# 打包界面要约 2.6 GB 内存；Node 在小机器上默认的堆上限不够，放宽后可以用 swap 顶上
+RUN mkdir -p build && node scripts/generate-third-party-licenses.cjs && cd server && npm run build && NODE_OPTIONS=--max-old-space-size=3072 npm run build:full
 # 界面已经打包好，运行时只留后台要用的依赖
 RUN npm prune --omit=dev --no-audit --no-fund && cd node_modules && rm -rf \
     @mui @emotion @excalidraw @tiptap @xenova onnxruntime-* lucide-react chart.js katex mermaid vite rollup @rollup @esbuild esbuild \
