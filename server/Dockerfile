@@ -1,32 +1,42 @@
-FROM node:22-alpine AS build
+# 桌面版主进程用到的 Rust 部分
+FROM rust:1-slim-bookworm AS core
+WORKDIR /core
+COPY native ./native
+RUN cargo build --release --locked --manifest-path native/flota-core-node/Cargo.toml --target-dir /core/target
 
-WORKDIR /app/server
-COPY server/package.json server/package-lock.json ./
+FROM node:22-bookworm-slim AS build
+# 只编译网页和后台，不需要 Electron 本体
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY stubs ./stubs
 RUN npm ci --no-audit --no-fund
+COPY server/package.json server/package-lock.json ./server/
+RUN cd server && npm ci --no-audit --no-fund
+COPY . .
+COPY --from=core /core/target/release/libflota_core_node.so ./electron/native/flota_core.node
+RUN mkdir -p build && node scripts/generate-third-party-licenses.cjs && cd server && npm run build && npm run build:full
+# 界面已经打包好，运行时只留后台要用的依赖
+RUN npm prune --omit=dev --no-audit --no-fund && cd node_modules && rm -rf \
+    @mui @emotion @excalidraw @tiptap @xenova onnxruntime-* lucide-react chart.js katex mermaid vite rollup @rollup @esbuild esbuild \
+    react react-dom prosemirror-* highlight.js lowlight typescript sharp @img @babel
 
+FROM node:22-bookworm-slim AS runtime
 WORKDIR /app
-COPY server/web ./server/web
-COPY src/markdown ./src/markdown
-COPY src/utils/flotaTableFormat.ts src/utils/linkedTasks.ts src/utils/noteVault.ts src/utils/tr.ts ./src/utils/
-COPY src/locales/en-US.ui.ts ./src/locales/
-COPY electron/utils/notePrivacy.mjs ./electron/utils/
-COPY electron/services/sync/utils/hash.ts ./electron/services/sync/utils/
-RUN cd server && npm run build
-
-FROM node:22-alpine AS runtime
-
-RUN apk add --no-cache su-exec
-WORKDIR /app
-COPY server/package.json ./server/
-COPY server/src ./server/src
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/electron ./electron
+COPY --from=build /app/plugins ./plugins
+COPY --from=build /app/server/package.json ./server/
+COPY --from=build /app/server/src ./server/src
+COPY --from=build /app/server/desktop/host.js ./server/desktop/
 COPY --from=build /app/server/dist ./server/dist
-COPY --from=build /app/electron/services/sync/utils/hash.js ./electron/services/sync/utils/
-COPY electron/utils/notePrivacy.mjs ./electron/utils/
+COPY --from=build /app/server/dist-desktop ./server/dist-desktop
 
-ENV NODE_ENV=production FLOTA_DATA=/data
+ENV NODE_ENV=production FLOTA_DATA=/data HOME=/data
 VOLUME /data
 EXPOSE 8787
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8787)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8787)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
 # 挂载进来的数据目录通常归 root，先交给 node 再降权运行
-CMD ["sh", "-c", "chown -R node:node /data && exec su-exec node node server/src/index.mjs"]
+CMD ["sh", "-c", "chown -R node:node /data && exec setpriv --reuid=node --regid=node --init-groups node server/src/index.mjs"]
