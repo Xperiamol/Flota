@@ -54,7 +54,8 @@ const buildModel = (config, aiService, { vision = false }: { vision?: boolean } 
     provider,
     baseUrl: resolveBaseUrl(config, aiService),
     input: vision ? ['text', 'image'] : ['text'],
-    reasoning: false,
+    // DeepSeek 默认开着思考：历史轮次没带回思维链时，带工具的请求会被拒绝。标成推理模型后 pi 会明确发「关闭思考」
+    reasoning: provider === 'deepseek',
     // pi 只在流式请求的简化入口里用它裁剪输出上限；Flota 走底层 stream，上下文预算由调用方自己管。
     // Anthropic 协议要求必带 max_tokens，没指定时用默认值
     contextWindow: 0,

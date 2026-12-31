@@ -193,6 +193,11 @@ export interface ElectronAPI {
     getPlatform: Invoke
     getVersion: Invoke
     checkForUpdates: Invoke
+    updateStatus: Invoke
+    downloadUpdate: Invoke
+    cancelUpdate: Invoke
+    installUpdate: Invoke
+    onUpdateStatus: Subscribe
     getDistribution: Invoke
     openSystemPage: Invoke
     getPath: Invoke

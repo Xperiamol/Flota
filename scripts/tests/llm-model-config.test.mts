@@ -56,3 +56,25 @@ test('pi runtime loads both protocol implementations', async () => {
   assert.equal(typeof pi.streamOpenAI, 'function')
   assert.equal(typeof pi.streamAnthropic, 'function')
 })
+
+test('model names DeepSeek has shut down are replaced, other names are kept', () => {
+  const { currentModel, PROVIDER_MODELS } = require('../../electron/services/llm/catalog.js')
+  for (const old of ['deepseek-chat', 'deepseek-coder', 'deepseek-reasoner']) {
+    assert.equal(currentModel('deepseek', old), 'deepseek-flash')
+    assert.equal(currentModel('custom', old), old, 'a relay may still use the old name')
+    assert.ok(!PROVIDER_MODELS.deepseek.includes(old))
+  }
+  assert.equal(currentModel('qwen', 'qwen-plus'), 'qwen-plus')
+})
+
+test('DeepSeek requests turn thinking off, so history without reasoning still works with tools', async () => {
+  const { loadPi } = require('../../electron/services/llm/piRuntime.js')
+  const pi = await loadPi()
+  let payload: any
+  const stream = pi.streamOpenAI(buildModel({ provider: 'deepseek', model: 'deepseek-flash' }, svc),
+    { messages: [{ role: 'user', content: 'hi', timestamp: 0 }] },
+    { apiKey: 'k', onPayload: (body: any) => { payload = body; throw new Error('stop before sending') } })
+  await stream.result()
+  assert.deepEqual(payload.thinking, { type: 'disabled' })
+  assert.equal(payload.model, 'deepseek-flash')
+})

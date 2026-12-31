@@ -4,6 +4,8 @@ import { isWeb } from '../../utils/isWeb.ts'
  * 设置分类：侧栏分组展示；id 是历史上的 tab 序号（其他页面用它跳转，不要改动已有 id）。
  * 标题栏显示「设置 · 分类名」，新增分类在这里登记名字即可。
  */
+export const ABOUT_TAB = 11
+
 const GROUPS = [
   { label: tr('通用'), items: [
     { id: 0, name: tr('通用'), icon: 'general' },
@@ -32,7 +34,7 @@ const GROUPS = [
     { id: 9, name: tr('MCP 服务'), icon: 'mcp' },
   ] },
   { label: null, items: [
-    { id: 11, name: tr('关于'), icon: 'about' },
+    { id: ABOUT_TAB, name: tr('关于'), icon: 'about' },
   ] },
 ]
 

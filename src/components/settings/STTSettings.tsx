@@ -11,15 +11,15 @@ import {
   Button,
   Switch,
   Alert,
-  CircularProgress,
-  Link
+  CircularProgress
 } from '@mui/material';
 import {
   Check as CheckIcon,
-  Info as InfoIcon,
   GraphicEq as TranscribeIcon
 } from '../common/AppIcons';
 import { settingsFieldGroupSx, sectionTitleSx } from '../../styles/commonStyles';
+import SetupGuide, { SetupGuideButton } from './SetupGuide';
+import { volcSpeechGuide } from './setupGuides';
 
 const speechCardSx = theme => ({
   p: { xs: 2, sm: 3 },
@@ -111,6 +111,7 @@ const STTSettings = ({ showSnackbar }: STTSettingsProps) => {
     }
   };
 
+  const [guideOpen, setGuideOpen] = useState(false);
   const handleTestConnection = async () => {
     if (!config.volcAppId || !config.volcToken) {
       if (showSnackbar) showSnackbar(tr('请填写 App ID 和 Access Token'), 'warning');
@@ -123,6 +124,7 @@ const STTSettings = ({ showSnackbar }: STTSettingsProps) => {
         if (showSnackbar) showSnackbar(result.message || t('stt.connectionTestSuccess'), 'success');
       } else {
         if (showSnackbar) showSnackbar(result.error || t('stt.connectionTestFailed'), 'error');
+        setGuideOpen(true);
       }
     } catch (error) {
       if (showSnackbar) showSnackbar(error.message || t('stt.connectionTestFailed'), 'error');
@@ -238,7 +240,8 @@ const STTSettings = ({ showSnackbar }: STTSettingsProps) => {
 
       {!offline && <>
       <Box sx={speechCardSx}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}><CloudOutlined color="primary" /><Typography variant="subtitle1" sx={{ ...sectionTitleSx, mb: 0 }}>{tr('火山引擎配置')}</Typography></Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}><CloudOutlined color="primary" /><Typography variant="subtitle1" sx={{ ...sectionTitleSx, mb: 0 }}>{tr('火山引擎配置')}</Typography><SetupGuideButton open={guideOpen} onToggle={() => setGuideOpen((open) => !open)} /></Box>
+        <SetupGuide guide={volcSpeechGuide()} open={guideOpen} />
 
         <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <TextField
@@ -249,17 +252,6 @@ const STTSettings = ({ showSnackbar }: STTSettingsProps) => {
             onChange={(e) => handleConfigChange('volcAppId', e.target.value)}
             onBlur={handleTextBlur}
             placeholder={tr('控制台获取的应用 ID')}
-            helperText={(
-              <Link
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  if (window.electronAPI?.system) {
-                    window.electronAPI.system.openExternal('https://console.volcengine.com/speech/service/8');
-                  }
-                }}
-              >{tr('前往火山引擎控制台获取')}</Link>
-            )}
           />
         </Box>
         <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
@@ -283,7 +275,6 @@ const STTSettings = ({ showSnackbar }: STTSettingsProps) => {
             onChange={(e) => handleConfigChange('volcResourceId', e.target.value)}
             onBlur={handleTextBlur}
             placeholder="volcengine_short_sentence"
-            helperText={tr('在控制台开通「一句话识别」服务后获取的 Cluster ID（如 volcengine_short_sentence）')}
           />
         </Box>
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5, pt: 1, flexWrap: 'wrap' }}>
@@ -308,20 +299,6 @@ const STTSettings = ({ showSnackbar }: STTSettingsProps) => {
         </Box>
       </Box>
 
-      <Alert severity="info" icon={<InfoIcon />} sx={{ borderRadius: '16px' }}>
-        <Typography variant="body2" gutterBottom>
-          <strong>{tr('{0}：', t('stt.usageInstructions'))}</strong>
-        </Typography>
-        <Typography variant="body2" component="div">
-          <Box component="ul" sx={{ m: 0, pl: 3 }}>
-            {t('stt.usageInstructionsList', { returnObjects: true }).map((item, index) => (
-              <Box component="li" key={index}>
-                {item}
-              </Box>
-            ))}
-          </Box>
-        </Typography>
-      </Alert>
       </>}
       <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'right' }} aria-live="polite">{saving ? tr('正在保存…') : tr('更改自动保存')}</Typography>
     </Box>

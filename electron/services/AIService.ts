@@ -10,7 +10,9 @@ const { getInstance: getLogger } = loggerServiceModule;
 import secureValueModule = require('../utils/secureValue')
 const { encryptValue, decryptValue, isEncryptedValue } = secureValueModule;
 import modelModule = require('./llm/model')
+import catalogModule = require('./llm/catalog')
 const { buildModel, buildRequestOptions } = modelModule;
+const { PROVIDER_MODELS, DEFAULT_MODEL, currentModel } = catalogModule;
 import generateTextModule = require('./llm/generateText')
 const { generateText } = generateTextModule;
 import errorsModule = require('./llm/errors')
@@ -111,7 +113,7 @@ class AIService extends EventEmitter {
       { key: 'ai_provider', value: 'openai', type: 'string', description: 'AI服务提供商' },
       { key: 'ai_api_key', value: '', type: 'string', description: 'AI API密钥' },
       { key: 'ai_api_url', value: '', type: 'string', description: '自定义API地址' },
-      { key: 'ai_model', value: 'gpt-3.5-turbo', type: 'string', description: 'AI模型' },
+      { key: 'ai_model', value: DEFAULT_MODEL, type: 'string', description: 'AI模型' },
       { key: 'ai_temperature', value: '0.7', type: 'number', description: '温度参数' },
       { key: 'ai_limit_max_tokens', value: 'false', type: 'boolean', description: '是否限制最大输出token数' },
       { key: 'ai_max_tokens', value: '2000', type: 'number', description: '最大token数' },
@@ -172,7 +174,7 @@ class AIService extends EventEmitter {
         provider: providerSetting ? providerSetting.value : 'openai',
         apiKey,
         apiUrl: apiUrlSetting ? apiUrlSetting.value : '',
-        model: modelSetting ? modelSetting.value : 'gpt-3.5-turbo',
+        model: currentModel(providerSetting ? providerSetting.value : 'openai', modelSetting ? modelSetting.value : DEFAULT_MODEL),
         temperature: temperatureSetting ? temperatureSetting.value : 0.7,
         temperatureEnabled: temperatureEnabledSetting ? temperatureEnabledSetting.value === true : false,
         apiFormat: apiFormatSetting?.value === 'anthropic' ? 'anthropic' : 'openai',
@@ -278,7 +280,7 @@ class AIService extends EventEmitter {
     if (provider === 'custom' && !apiUrl) return { success: false, error: tr('请先配置自定义API地址') };
     const label = this.getProviders().data.find((item) => item.id === provider)?.name || 'AI';
     try {
-      const testConfig = { ...config, model: config.model || this.getProviders().data.find((item) => item.id === provider)?.models?.[0] || 'gpt-3.5-turbo' };
+      const testConfig = { ...config, model: config.model || this.getProviders().data.find((item) => item.id === provider)?.models?.[0] || DEFAULT_MODEL };
       await generateText({
         model: buildModel(testConfig, this),
         messages: [{ role: 'user', content: 'Hello' }],
@@ -301,7 +303,7 @@ class AIService extends EventEmitter {
           id: 'openai',
           name: 'OpenAI',
           description: tr('ChatGPT, GPT-4等模型'),
-          models: ['gpt-3.5-turbo', 'gpt-4', 'gpt-4-turbo'],
+          models: PROVIDER_MODELS.openai,
           requiresApiKey: true,
           requiresApiUrl: false
         },
@@ -309,7 +311,7 @@ class AIService extends EventEmitter {
           id: 'deepseek',
           name: 'DeepSeek',
           description: tr('深度求索AI模型'),
-          models: ['deepseek-chat', 'deepseek-coder'],
+          models: PROVIDER_MODELS.deepseek,
           requiresApiKey: true,
           requiresApiUrl: false
         },
@@ -317,7 +319,7 @@ class AIService extends EventEmitter {
           id: 'qwen',
           name: tr('通义千问'),
           description: tr('阿里云通义千问系列模型'),
-          models: ['qwen-turbo', 'qwen-plus', 'qwen-max'],
+          models: PROVIDER_MODELS.qwen,
           requiresApiKey: true,
           requiresApiUrl: false
         },
@@ -325,7 +327,7 @@ class AIService extends EventEmitter {
           id: 'anthropic',
           name: 'Anthropic',
           description: tr('Claude 系列模型'),
-          models: ['claude-sonnet-4-5', 'claude-opus-4-1', 'claude-haiku-4-5'],
+          models: PROVIDER_MODELS.anthropic,
           requiresApiKey: true,
           requiresApiUrl: false
         },

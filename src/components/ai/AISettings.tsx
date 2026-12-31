@@ -16,7 +16,6 @@ import {
   MenuItem,
   Slider,
   CircularProgress,
-  Link,
   ListItemText,
   FormHelperText,
 } from '@mui/material';
@@ -26,6 +25,8 @@ import {
 } from '../common/AppIcons';
 import { settingsFieldGroupSx, settingsRowSx, settingsSectionSx, sectionTitleSx } from '../../styles/commonStyles';
 import { AgentHero, CapabilityGrid } from './AIAgentShowcase';
+import SetupGuide, { SetupGuideButton } from '../settings/SetupGuide';
+import { aiGuide, webSearchGuide } from '../settings/setupGuides';
 import { usePrefsStore } from '../../store/usePrefsStore';
 import { useHomeStore } from '../../store/useHomeStore';
 import { isAIModelReady } from '../../utils/aiCore/modelReadiness.ts';
@@ -79,7 +80,7 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
     provider: 'openai',
     apiKey: '',
     apiUrl: '',
-    model: 'gpt-3.5-turbo',
+    model: '',
     temperature: 0.7,
     temperatureEnabled: false,
     apiFormat: 'openai',
@@ -97,10 +98,11 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
   });
 
   const [providers, setProviders] = useState([]);
-  const [selectedProvider, setSelectedProvider] = useState(null);
   const [testing, setTesting] = useState(false);
   const [testingWebSearch, setTestingWebSearch] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [modelGuideOpen, setModelGuideOpen] = useState(false);
+  const [searchGuideOpen, setSearchGuideOpen] = useState(false);
   // 配置加载完成前不允许保存：否则初始默认值（enabled=false、空密钥）会覆盖真实配置，
   // 表现为 AI 功能“莫名其妙被关闭”
   const loadedRef = useRef(false);
@@ -118,7 +120,6 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
         const result = await window.electronAPI.ai.getConfig();
         if (result?.success && result.data) {
           setConfig(result.data);
-          updateSelectedProvider(result.data.provider);
           loadedRef.current = true;
         }
       }
@@ -134,19 +135,11 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
         const result = await window.electronAPI.ai.getProviders();
         if (result?.success && result.data) {
           setProviders(result.data);
-          if (result.data.length > 0) {
-            updateSelectedProvider(config.provider);
-          }
         }
       }
     } catch (error) {
       console.error('加载AI提供商列表失败:', error);
     }
-  };
-
-  const updateSelectedProvider = (providerId) => {
-    const provider = providers.find(p => p.id === providerId);
-    setSelectedProvider(provider);
   };
 
   const handleConfigChange = async (field, value) => {
@@ -197,7 +190,6 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
 
   const handleProviderChange = (providerId) => {
     const provider = providers.find(p => p.id === providerId);
-    setSelectedProvider(provider);
 
     const newConfig = {
       ...config,
@@ -229,6 +221,7 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
         if (showSnackbar) showSnackbar(result.message || t('ai.connectionTestSuccess'), 'success');
       } else {
         if (showSnackbar) showSnackbar(result.error || t('ai.connectionTestFailed'), 'error');
+        setModelGuideOpen(true);
       }
     } catch (error) {
       if (showSnackbar) showSnackbar(error.message || t('ai.connectionTestFailed'), 'error');
@@ -258,6 +251,7 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
         if (showSnackbar) showSnackbar(result.message || tr('联网搜索测试成功'), 'success');
       } else {
         if (showSnackbar) showSnackbar(result?.error || tr('联网搜索测试失败'), 'error');
+        setSearchGuideOpen(true);
       }
     } catch (error) {
       if (showSnackbar) showSnackbar(error.message || tr('联网搜索测试失败'), 'error');
@@ -266,16 +260,7 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
     }
   };
 
-  const getProviderDocLink = (providerId) => {
-    const links = {
-      openai: 'https://platform.openai.com/api-keys',
-      deepseek: 'https://platform.deepseek.com/api_keys',
-      qwen: 'https://dashscope.console.aliyun.com/apiKey',
-      anthropic: 'https://console.anthropic.com/settings/keys'
-    };
-    return links[providerId] || null;
-  };
-
+  const selectedProvider = providers.find((provider) => provider.id === config.provider);
   const ready = isAIModelReady(config);
   const scrollToModel = () => document.getElementById('ai-settings-model')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const disabledSx = { opacity: config.enabled ? 1 : 0.45, transition: 'opacity 160ms ease' };
@@ -286,7 +271,7 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
       <AgentHero
         enabled={Boolean(config.enabled)}
         ready={ready}
-        providerName={selectedProvider?.name || providers.find((provider) => provider.id === config.provider)?.name}
+        providerName={selectedProvider?.name}
         model={config.model}
         onToggle={(value) => handleConfigChange('enabled', value)}
         onConfigure={scrollToModel}
@@ -302,7 +287,10 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
       </Box>
 
       <Box id="ai-settings-model" sx={{ ...settingsSectionSx(), scrollMarginTop: 16 }}>
-        <Typography variant="h6" sx={sectionTitleSx}>{tr('模型服务')}</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+          <Typography variant="h6" sx={sectionTitleSx}>{tr('模型服务')}</Typography>
+          <SetupGuideButton open={modelGuideOpen} onToggle={() => setModelGuideOpen((open) => !open)} />
+        </Box>
 
         <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <FormControl fullWidth size="small">
@@ -319,6 +307,7 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
             </Select>
           </FormControl>
         </Box>
+        <SetupGuide guide={aiGuide(config.provider)} open={modelGuideOpen} />
         <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
           <TextField
             fullWidth
@@ -329,19 +318,6 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
             onChange={(e) => handleConfigChange('apiKey', e.target.value)}
             onBlur={handleTextBlur}
             placeholder={t('ai.apiKeyPlaceholder')}
-            helperText={selectedProvider && getProviderDocLink(config.provider) && (
-              <Link
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  if (window.electronAPI?.system) {
-                    window.electronAPI.system.openExternal(getProviderDocLink(config.provider));
-                  }
-                }}
-              >
-                {t('ai.howToGetApiKey')}
-              </Link>
-            )}
           />
         </Box>
         {config.provider === 'custom' && (
@@ -375,7 +351,8 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
             <FormControl fullWidth size="small">
               <InputLabel>{t('ai.model')}</InputLabel>
               <Select value={config.model} label={t('ai.model')} onChange={(e) => handleConfigChange('model', e.target.value)}>
-                {selectedProvider.models.map(model => (
+                {/* 存的模型不在推荐列表里（旧版本选的、连接手机带来的）时也要能显示出来 */}
+                {[...new Set([...selectedProvider.models, config.model].filter(Boolean))].map(model => (
                   <MenuItem key={model} value={model}>{model}</MenuItem>
                 ))}
               </Select>
@@ -407,10 +384,12 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
 
       {/* 联网搜索：常驻显示（关闭时也能先填好密钥），开关与上面能力卡片上的是同一个设置 */}
       <Box id="ai-settings-web" sx={{ ...settingsSectionSx(), scrollMarginTop: 16 }}>
-          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75 }}>
               <Typography variant="h6" sx={sectionTitleSx}>{tr('联网搜索')}</Typography>
-
+              {config.webSearchProvider !== 'custom' && (
+                <SetupGuideButton open={searchGuideOpen} onToggle={() => setSearchGuideOpen((open) => !open)} />
+              )}
             </Box>
             <Switch
               checked={isEnabledSetting(config.webSearchEnabled)}
@@ -427,12 +406,13 @@ const AISettings = ({ showSnackbar }: AISettingsProps) => {
                 label={tr('搜索服务商')}
                 onChange={(e) => handleConfigChange('webSearchProvider', e.target.value)}
               >
-                <MenuItem value="feedcoop">FeedCoop</MenuItem>
+                <MenuItem value="feedcoop">{tr('豆包搜索（火山引擎）')}</MenuItem>
                 <MenuItem value="deepseek">{tr('DeepSeek 搜索')}</MenuItem>
                 <MenuItem value="custom">{tr('自定义端点')}</MenuItem>
               </Select>
             </FormControl>
           </Box>
+          <SetupGuide guide={webSearchGuide(config.webSearchProvider || 'feedcoop')} open={searchGuideOpen} />
           <Box className="flota-setting-row" sx={settingsFieldGroupSx}>
             <TextField
               fullWidth

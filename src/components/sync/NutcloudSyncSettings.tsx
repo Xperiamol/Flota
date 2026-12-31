@@ -53,6 +53,8 @@ import {
   PlayArrow as PlayArrowIcon,
   Logout as LogoutIcon,
 } from '../common/AppIcons';
+import SetupGuide, { SetupGuideButton } from '../settings/SetupGuide';
+import { nutstoreGuide } from '../settings/setupGuides';
 import { spacing } from '../../styles/commonStyles';
 import { useError } from '../common/ErrorProvider';
 import { NUTSTORE_BASE_URL, isNutstoreUrl, getWebdavServerLabel } from './webdavProvider';
@@ -349,6 +351,8 @@ const SetupWizard = ({
 }) => {
   const [activeStep, setActiveStep] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
+  // 第一次配置时直接展开；切换账号的人已经配过一次
+  const [guideOpen, setGuideOpen] = useState(!switching);
   // 服务商只决定填哪些字段和文案；真正保存的始终是 draft.baseUrl
   const [provider, setProvider] = useState(() => (isNutstoreUrl(draft.baseUrl) ? 'nutstore' : 'custom'));
   const isNutstore = provider === 'nutstore';
@@ -402,6 +406,7 @@ const SetupWizard = ({
 
       {activeStep === 0 && (
         <Stack spacing={2}>
+          <Box sx={{ display: 'flex', alignItems: 'center' }}>
           <FormControl size="small">
             <RadioGroup
               row
@@ -412,14 +417,10 @@ const SetupWizard = ({
               <FormControlLabel value="custom" control={<Radio size="small" />} label={tr('自建或其他 WebDAV')} />
             </RadioGroup>
           </FormControl>
+          {isNutstore && <SetupGuideButton open={guideOpen} onToggle={() => setGuideOpen((open) => !open)} />}
+          </Box>
           {isNutstore ? (
-            <Typography variant="body2" color="text.secondary">{tr('登录')}{' '}
-              <MuiLink
-                href="https://www.jianguoyun.com/d/home"
-                target="_blank"
-                rel="noopener noreferrer"
-                underline="hover"
-              >{tr('坚果云网页版')}</MuiLink>{tr('，进入「账户信息 → 安全选项 → 添加应用」生成一个应用密码。')}</Typography>
+            <SetupGuide guide={nutstoreGuide()} open={guideOpen} />
           ) : (
             <>
               <TextField
@@ -1194,7 +1195,7 @@ const NutcloudSyncSettings = () => {
           <Typography variant="h6">{tr('WebDAV 同步')}</Typography>
           <Typography variant="caption" color="text.secondary">{tr('坚果云或自建 WebDAV')}</Typography>
         </Box>
-        {isNutstoreUrl(syncStatus?.config?.baseUrl || draft.baseUrl) && (
+        {stage === 'MANAGE' && isNutstoreUrl(syncStatus?.config?.baseUrl || draft.baseUrl) && (
           <Tooltip title={tr('查看坚果云帮助')}>
             <IconButton
               size="small"

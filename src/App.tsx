@@ -54,6 +54,7 @@ import NoteNavigator from './components/editor/NoteNavigator'
 import { ErrorProvider } from './components/common/ErrorProvider'
 import logger from './utils/logger'
 import { confirmAction, notifyWithAction, reportResult } from './utils/notify'
+import { ABOUT_TAB } from './components/settings/settingsCategories'
 import { deleteTodosWithUndo, offerNoteUndo } from './utils/undoableDelete'
 import { isReleaseBlocked } from './utils/releaseGuard'
 import { hasRunningGenerationTask } from './utils/aiCore/generationTask'
@@ -796,8 +797,18 @@ function App() {
             const info = result?.data
             if (!info?.hasUpdate) return
             notifyWithAction(tr('Flota {0} 已发布', info.latestVersion), {
-              label: tr('前往下载'),
-              onClick: () => window.electronAPI?.system?.openExternal?.(info.downloadUrl || useStore.getState().appUpdateInfo?.downloadUrl),
+              label: info.installable ? tr('下载更新') : tr('前往下载'),
+              onClick: () => {
+                if (!info.installable) {
+                  window.electronAPI?.system?.openExternal?.(info.downloadUrl || useStore.getState().appUpdateInfo?.downloadUrl)
+                  return
+                }
+                // 进度和「重启并更新」都在 设置 → 关于
+                window.electronAPI?.system?.downloadUpdate?.()
+                const store = useStore.getState()
+                store.setSettingsTabValue(ABOUT_TAB)
+                store.setCurrentView('settings')
+              },
             }, 'info')
           })
         }

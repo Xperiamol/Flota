@@ -13,6 +13,8 @@ const { registerIpcHandlers } = helpersModule
 import mainTrModule = require('../utils/mainTr')
 const { tr } = mainTrModule
 
+import appUpdate = require('../services/update/AppUpdateService')
+
 const RELEASES_PAGE_URL = 'https://github.com/Xperiamol/Flota/releases'
 const LATEST_RELEASE_API_URL = 'https://api.github.com/repos/Xperiamol/Flota/releases/latest'
 const LATEST_RELEASE_WEB_URL = 'https://github.com/Xperiamol/Flota/releases/latest'
@@ -75,6 +77,22 @@ async function checkForAppUpdates() {
         downloadUrl: '',
         publishedAt: '',
         source: 'microsoft-store',
+      },
+    }
+  }
+  // 先问官网：国内能直接连上，也只有官网的安装包能在应用里装
+  const published = await appUpdate.latest()
+  if (published) {
+    return {
+      success: true,
+      data: {
+        currentVersion,
+        latestVersion: published.version,
+        hasUpdate: compareVersions(published.version, currentVersion) > 0,
+        installable: published.installable,
+        downloadUrl: RELEASES_PAGE_URL,
+        publishedAt: published.publishedAt,
+        source: 'official-site',
       },
     }
   }
@@ -155,6 +173,10 @@ const registerSystemHandlers = ({ isDev }) => {
       }
     },
     { channel: 'system:check-for-updates', handler: async () => checkForAppUpdates() },
+    { channel: 'system:update-status', handler: async () => appUpdate.status() },
+    { channel: 'system:update-download', handler: async () => (isStoreBuild() ? appUpdate.status() : appUpdate.download()) },
+    { channel: 'system:update-cancel', handler: async () => appUpdate.cancel() },
+    { channel: 'system:update-install', handler: async () => (isStoreBuild() ? appUpdate.status() : appUpdate.install()) },
     { channel: 'system:get-path', handler: async (event, name) => app.getPath(name) },
     {
       channel: 'system:get-storage-usage',

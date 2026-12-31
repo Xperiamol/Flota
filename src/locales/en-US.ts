@@ -394,7 +394,7 @@ const enUS = {
     apiUrlDesc: 'Custom API endpoint compatible with OpenAI format',
     model: 'Model',
     modelName: 'Model Name',
-    modelPlaceholder: 'gpt-3.5-turbo',
+    modelPlaceholder: 'gpt-6.2-sol',
     temperature: 'Temperature (Creativity)',
     temperatureDesc: 'Lower values make output more deterministic, higher values more creative',
     maxTokens: 'Max Tokens',

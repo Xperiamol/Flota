@@ -20,6 +20,8 @@ import {
 } from '@mui/material';
 import { Sync, CheckCircle } from '../common/AppIcons';
 import { spacing, settingsSectionSx, sectionTitleSx } from '../../styles/commonStyles';
+import SetupGuide, { SetupGuideButton } from '../settings/SetupGuide';
+import { calDavGuide } from '../settings/setupGuides';
 
 const DEFAULT_CALDAV_CONFIG = {
   enabled: false,
@@ -69,6 +71,7 @@ const CalendarSyncSettings = () => {
     }
   };
 
+  const [guideOpen, setGuideOpen] = useState(false);
   const handleTestConnection = async () => {
     if (!config.serverUrl || !config.username || !config.password) {
       setMessage({ type: 'error', text: tr('请填写服务器地址、用户名和密码') });
@@ -85,6 +88,7 @@ const CalendarSyncSettings = () => {
         setCalendars(result.data.calendars);
         setMessage({ type: 'success', text: tr('连接成功！找到 {0} 个日历', result.data.calendars.length) });
       } else {
+        setGuideOpen(true);
         const errorLines = result.error.split('\n');
         setMessage({ 
           type: 'error', 
@@ -182,7 +186,11 @@ const CalendarSyncSettings = () => {
       </Box>
 
       <Box sx={settingsSectionSx}>
-        <Typography variant="subtitle2" sx={spacing.mb1}>{tr('服务器配置')}</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1.5 }}>
+          <Typography variant="subtitle2">{tr('服务器配置')}</Typography>
+          <SetupGuideButton open={guideOpen} onToggle={() => setGuideOpen((open) => !open)} />
+        </Box>
+        <SetupGuide guide={calDavGuide()} open={guideOpen} />
         <TextField
           fullWidth
           label={tr('CalDAV 服务器地址')}

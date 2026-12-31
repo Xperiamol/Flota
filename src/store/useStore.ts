@@ -162,7 +162,7 @@ export interface AppState {
   settingsTarget: any
   appVersion: string
   appDistribution: string
-  appUpdateInfo: { checking: boolean; checked: boolean; latestVersion: string; downloadUrl: string; hasUpdate: boolean; managedByStore?: boolean; error: string; }
+  appUpdateInfo: { checking: boolean; checked: boolean; latestVersion: string; downloadUrl: string; hasUpdate: boolean; installable?: boolean; managedByStore?: boolean; error: string; }
   filtersDefaultVisible: boolean
   todoNavigationRequest: any
   noteSearchRequest: any
@@ -1249,6 +1249,7 @@ const useStore = create<AppState>()(
                                 latestVersion: result.data.latestVersion,
                                 downloadUrl: result.data.downloadUrl || DEFAULT_APP_UPDATE_INFO.downloadUrl,
                                 hasUpdate: Boolean(result.data.hasUpdate),
+                                installable: Boolean(result.data.installable),
                                 managedByStore: Boolean(result.data.managedByStore),
                                 error: '',
                             }

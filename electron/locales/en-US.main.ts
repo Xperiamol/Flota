@@ -528,8 +528,8 @@ export = {
   '组件清单不是合法 JSON：{0}': 'Widget manifest is not valid JSON: {0}',
 
   // 日历同步（CalDAV / Google Calendar）
-  '连接超时。可能原因：\n1. 服务器地址不正确\n2. 网络连接问题（Google服务可能需要代理）\n3. 防火墙阻止了连接\n\n建议：检查网络连接或尝试使用 iCloud': 'Connection timed out. Possible causes:\n1. Incorrect server URL\n2. Network issue (Google services may require a proxy)\n3. Blocked by firewall\n\nTip: Check your network connection or try iCloud',
-  '认证失败：用户名或密码错误\n提示：Google Calendar 需要使用"应用专用密码"而非账户密码': 'Authentication failed: incorrect username or password\nTip: Google Calendar requires an app-specific password instead of your account password',
+  '连接超时，请检查服务器地址和网络': 'Connection timed out. Check the server URL and your network',
+  '用户名或密码不正确。开了两步验证的账号要用应用专用密码': 'Incorrect username or password. Accounts with two-factor authentication need an app password',
   '服务器地址不正确或日历不存在': 'Server URL is incorrect or calendar does not exist',
   'CalDAV 未配置或未启用': 'CalDAV is not configured or not enabled',
   '同步正在进行中': 'Sync is already in progress',
@@ -612,4 +612,7 @@ export = {
   '应用内部文件不可访问': 'Access to internal application files is not permitted',
   '保存仍未完成，请稍后重试；窗口已保留': 'Saving has not completed yet. Please try again; window kept open',
   '保存失败，窗口已保留': 'Save failed; window kept open',
+  '暂时不能在应用里更新，请到浏览器下载': 'This update has to be downloaded in your browser',
+  '安装包校验失败，已删除，请重新下载': 'The download was damaged and has been removed. Please try again',
+  '下载中断，再试一次会接着下载': 'Download interrupted. Retry to continue where it stopped',
 }

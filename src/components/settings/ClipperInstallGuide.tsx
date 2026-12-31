@@ -1,10 +1,10 @@
 import { tr } from '../../utils/tr.ts'
 import { useEffect, useState } from 'react';
 import { Box, Button, ButtonBase, Chip, Collapse, Typography } from '@mui/material';
+import { GuideHint as Hint, GuideStep as Step } from '../common/GuideStep'
 import { CheckCircle, ContentCopy, ExpandMore, FolderOpenRounded, OpenInNew } from '../common/AppIcons';
 import { notifyError, notifySuccess } from '../../utils/notify';
 import { sectionDescriptionSx, sectionTitleSx } from '../../styles/commonStyles';
-import type { ReactNode } from 'react'
 
 const OPEN_KEY = 'flota.clipper.installGuideOpen';
 const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
@@ -15,37 +15,6 @@ const fileManager = isMac ? tr('访达') : tr('文件夹');
  * 例：{ chrome: 'https://chromewebstore.google.com/detail/...', edge: 'https://microsoftedge.microsoft.com/addons/detail/...' }
  */
 const STORE_URLS = {};
-
-interface StepProps {
-  index: number
-  done?: boolean
-  title: ReactNode
-  children?: ReactNode
-}
-
-function Step({ index, done, title, children }: StepProps) {
-  return (
-    <Box sx={{ display: 'flex', gap: 1.5, py: 1.25 }}>
-      <Box sx={(theme) => ({
-        width: 22, height: 22, borderRadius: '50%', flexShrink: 0, mt: '1px',
-        display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700,
-        color: done ? theme.palette.success.contrastText : theme.palette.text.secondary,
-        bgcolor: done ? theme.palette.success.main : theme.palette.action.selected,
-      })}
-      >
-        {done ? <CheckCircle sx={{ fontSize: 16 }} /> : index}
-      </Box>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography variant="body2" sx={{ fontWeight: 650, mb: children ? 0.5 : 0 }}>{title}</Typography>
-        {children}
-      </Box>
-    </Box>
-  );
-}
-
-const Hint = ({ children }) => (
-  <Typography variant="caption" component="div" color="text.secondary" sx={{ lineHeight: 1.6 }}>{children}</Typography>
-);
 
 interface ClipperInstallGuideProps {
   status?: any
@@ -120,7 +89,7 @@ export default function ClipperInstallGuide({ status, onPairClick }: ClipperInst
           </Box>
         )}
 
-        <Box sx={{ mt: 0.5 }}>
+        <Box component="ol" sx={{ mt: 0.5, mb: 0, p: 0, listStyle: 'none' }}>
           <Step index={1} done={Boolean(opened)} title={tr('在浏览器里打开扩展管理页')}>
             {browsers?.length ? (
               <>

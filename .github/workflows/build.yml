@@ -150,6 +150,14 @@ jobs:
           esac
           FLOTA_MCP_APP="$PWD/$APP" node --experimental-strip-types --test scripts/tests/mcp-server.test.mts
 
+      # 装上一个正式版到自选目录，再用应用内更新的参数升级：目录不变、版本更新、自动重新打开
+      - name: Verify in-app update (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./scripts/verify-windows-update.ps1
+
       # 上传构建产物（手动触发时保存为 Artifacts，90天过期）
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -258,6 +266,31 @@ jobs:
           }
           EOF
 
+          # 应用内更新按这里的大小和 SHA-512 核对安装包；地址固定用 download.flota.cn，客户端只认这个域名
+          python3 - "$VERSION" <<'PY'
+          import base64, hashlib, json, sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          manifest_path = Path('oss-staging/downloads/release-manifest.json')
+          manifest = json.loads(manifest_path.read_text())
+          names = {
+              'windows': f'Flota.Setup.{version}.exe',
+              'macosX64': f'Flota-{version}.dmg',
+              'macosArm64': f'Flota-{version}-arm64.dmg',
+              'linux': f'Flota-{version}.AppImage',
+          }
+          manifest['files'] = {}
+          for target, name in names.items():
+              data = Path(f'oss-staging/downloads/v{version}/{name}').read_bytes()
+              manifest['files'][target] = {
+                  'url': f'https://download.flota.cn/downloads/v{version}/{name}',
+                  'sha512': base64.b64encode(hashlib.sha512(data).digest()).decode(),
+                  'size': len(data),
+              }
+          manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
+          PY
+
       - name: Setup Python for OSS upload
         uses: actions/setup-python@v5
         with:
@@ -301,7 +334,8 @@ jobs:
           bucket = oss2.Bucket(auth, endpoint, bucket_name)
 
           uploaded = 0
-          for local_path in source_root.rglob("*"):
+          # 清单最后传：看到新版本时，安装包一定已经就位
+          for local_path in sorted(source_root.rglob("*"), key=lambda p: (p.name == "release-manifest.json", p.as_posix())):
               if not local_path.is_file():
                   continue
 
@@ -310,6 +344,8 @@ jobs:
               headers = {}
               if content_type:
                   headers["Content-Type"] = content_type
+              if local_path.name == "release-manifest.json":
+                  headers["Cache-Control"] = "no-cache"
 
               bucket.put_object_from_file(object_key, str(local_path), headers=headers)
               uploaded += 1

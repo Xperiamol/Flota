@@ -394,7 +394,7 @@ const zhCN = {
     apiUrlDesc: '与 OpenAI 格式兼容的自定义 API 端点',
     model: '模型',
     modelName: '模型名称',
-    modelPlaceholder: 'gpt-3.5-turbo',
+    modelPlaceholder: 'gpt-6.2-sol',
     temperature: '温度（创造性）',
     temperatureDesc: '较低值使输出更确定性，较高值更具创造性',
     maxTokens: '最大 Token 数',

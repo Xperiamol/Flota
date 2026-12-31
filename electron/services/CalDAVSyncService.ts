@@ -250,9 +250,9 @@ class CalDAVSyncService {
       let friendlyMessage = error.message;
 
       if (error.message.includes('ETIMEDOUT') || error.message.includes('ECONNREFUSED')) {
-        friendlyMessage = tr('连接超时。可能原因：\n1. 服务器地址不正确\n2. 网络连接问题（Google服务可能需要代理）\n3. 防火墙阻止了连接\n\n建议：检查网络连接或尝试使用 iCloud');
+        friendlyMessage = tr('连接超时，请检查服务器地址和网络');
       } else if (error.message.includes('401') || error.message.includes('Unauthorized')) {
-        friendlyMessage = tr('认证失败：用户名或密码错误\n提示：Google Calendar 需要使用"应用专用密码"而非账户密码');
+        friendlyMessage = tr('用户名或密码不正确。开了两步验证的账号要用应用专用密码');
       } else if (error.message.includes('404')) {
         friendlyMessage = tr('服务器地址不正确或日历不存在');
       }
