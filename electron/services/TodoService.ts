@@ -522,7 +522,8 @@ class TodoService extends EventEmitter {
 
     todos.forEach((todoData, index) => {
       try {
-        this.createTodo(todoData);
+        const todo = this.createTodo(todoData);
+        if (todoData.is_completed) this.setTodoCompleted(todo.id, true);
         successCount++;
       } catch (error) {
         failureCount++;

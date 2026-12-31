@@ -821,7 +821,7 @@ async function initializeServices() {
     services.conversationService = new ConversationService()
     services.imageService = new ImageService()
     // 导入 Obsidian 时把笔记图片存进 images/ 目录（以前传的是从未赋值的 imageStorageService，图片全部丢失）
-    services.dataImportService = new DataImportService(services.noteService, services.settingsService, services.imageService)
+    services.dataImportService = new DataImportService(services.noteService, services.settingsService, services.imageService, services.todoService)
     services.backupService = new BackupService()
     services.cloudBackupService = new CloudBackupService(services.backupService)
     services.cloudBackupService.start()

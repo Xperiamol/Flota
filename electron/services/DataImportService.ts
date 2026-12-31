@@ -18,16 +18,18 @@ import ObsidianExporter = require('./exporters/ObsidianExporter');
 class DataImportService extends EventEmitter {
   noteService: import('./NoteService')
   settingsService: import('./SettingsService')
+  todoService: import('./TodoService') | null
   imageStorageService: ReturnType<typeof import('./ImageStorageService').getInstance>
   importers: Record<string, any>
   exporters: Record<string, any>
   supportedFormats: Record<string, any>
 
-  constructor(noteService, settingsService, imageStorageService) {
+  constructor(noteService, settingsService, imageStorageService, todoService = null) {
     super();
     this.noteService = noteService;
     this.settingsService = settingsService;
     this.imageStorageService = imageStorageService;
+    this.todoService = todoService;
     
     // 初始化导入导出器
     this.importers = {
@@ -279,11 +281,10 @@ class DataImportService extends EventEmitter {
         }
       }
 
-      // 导入待办事项（如果有TodoService的话）
+      // 导入待办事项
       if (data.todos && data.todos.length > 0) {
-        // 这里可以添加待办事项的导入逻辑
-        // 暂时标记为成功，因为当前版本可能没有独立的TodoService
-        results.todos.successCount = data.todos.length;
+        const imported = this.todoService.importTodos(data.todos);
+        results.todos = { successCount: imported.success, errorCount: imported.failure, errors: imported.errors };
       }
 
       // 导入设置
@@ -600,13 +601,12 @@ class DataImportService extends EventEmitter {
       // 转换待办事项数据
       if (v1Data.data.todos && Array.isArray(v1Data.data.todos)) {
         result.todos = v1Data.data.todos.map(todo => ({
-          id: todo.id,
-          text: todo.text || '',
-          done: todo.done || false,
-          createdAt: todo.createdAt || new Date().toISOString(),
-          updatedAt: todo.createdAt || new Date().toISOString(),
-          dueDate: todo.ddl,
-          priority: todo.quadrant || 'normal'
+          content: todo.text || '',
+          is_completed: Boolean(todo.done),
+          due_date: todo.ddl || null,
+          // V1 的四象限：1 重要且紧急，2 重要不紧急，3 紧急不重要，4 都不是
+          is_important: [1, 2].includes(Number(todo.quadrant)),
+          is_urgent: [1, 3].includes(Number(todo.quadrant))
         }));
       }
 
