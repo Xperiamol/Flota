@@ -164,10 +164,28 @@ Grab the latest package for your platform from [GitHub Releases](https://github.
 
 > Note: The Android edition is released separately; this repository and README cover the desktop app.
 
-### Self-host
+### Self-host the web app
 
-Run the Flota web app on your own server and use it as the sync target for desktop and Android.
-See the [self-hosting guide](./docs/SELF_HOST_EN.md).
+Run Flota on your own server with Docker Compose and keep the data in your own hands.
+
+The backend runs on Node and stores notes in SQLite. Everything lives in the server's `data` folder; stop the service and archive that folder to back up:
+
+- **Desktop browsers**: the same front-end code as the desktop app, with notes, todos, canvas, timeline, calendar, and AI (bring your own model key)
+- **Phone browsers**: a lighter interface for reading and writing notes and managing todos; add it to the iPhone Home Screen as a PWA
+- **WebDAV**: the same service exposes `/dav`; point the desktop and Android apps at `https://your-domain/dav` to sync
+
+Caddy is included and obtains HTTPS certificates automatically. Have a domain ready and open ports 80 and 443:
+
+```bash
+git clone https://github.com/Xperiamol/Flota.git
+cd Flota/server
+cp .env.example .env   # fill in FLOTA_DOMAIN and FLOTA_PASSWORD
+docker compose up -d --build
+```
+
+It is built for personal use, with a single password to sign in. Locked notes are stored encrypted; other notes are plain text on the server. Long-term memory, custom widgets, the vault, plugins, desktop cards, and global shortcuts are currently desktop-only.
+
+Full steps are in the [self-hosting guide](./docs/SELF_HOST_EN.md).
 
 ### 2. First Steps
 

@@ -1,11 +1,17 @@
 # Self-host Flota
 
-The self-hosted Flota server keeps a copy of your notes on your own server. Open it in a browser or on your phone.
-The same server can also be the sync target for the desktop and Android apps.
+Run Flota on your own server and open it in a browser. The desktop and Android apps can use the same server for sync, so every device sees the same notes.
+
+| Opened from | What you get |
+| --- | --- |
+| Desktop browser | The full app, with the same interface as the desktop version: notes, todos, canvas, timeline, calendar, AI |
+| Phone browser | A light version for reading and writing notes and managing todos, with offline support |
+
+To use the light version on a computer, open `https://your-domain/?light`.
 
 ## What you need
 
-- A server that can run Docker Compose.
+- A server that can run Docker Compose, x86 or ARM. Flota uses about 100 MB of memory while running. The image is built on the server during setup, which needs about 3 GB of available memory (RAM plus swap) and at least 10 GB of free disk space.
 - A domain pointed at that server, with ports 80 and 443 reachable.
 
 ## Set it up in five minutes
@@ -22,7 +28,9 @@ Edit `.env`: set `FLOTA_DOMAIN` and a `FLOTA_PASSWORD` with at least 10 characte
 docker compose up -d --build
 ```
 
-Open `https://your-domain` in a browser and enter the password you set.
+The first build downloads dependencies and compiles the app, so it takes a while. When it finishes, open `https://your-domain` in a browser and enter the password you set.
+
+For AI, enter your own model address and key in **Settings → AI**. Requests are sent from your server.
 
 ## Add it to your iPhone
 
@@ -36,6 +44,16 @@ In Flota Settings, open Sync and enter:
 - Username: `flota`
 - Password: the `FLOTA_PASSWORD` you set above
 - Sync folder: keep `/Flota/`
+
+## Reminders and time zone
+
+When a todo is due, the full app shows a reminder in the top-right corner. Turn on **System notifications** in **Settings → Todos** to get them while the page is in the background.
+
+"Today" and scheduled AI tasks follow the time zone of the desktop browser that connected most recently. Set the `TZ` environment variable to pin it, for example `Europe/London`.
+
+## Desktop-only for now
+
+Long-term memory, custom widgets, the vault, plugins, desktop cards, global shortcuts, speech-to-text, and Obsidian import/export.
 
 ## Back up and update
 
@@ -57,7 +75,9 @@ docker compose up -d --build
 
 ## Without Docker
 
-Use Node.js 22 or later. From the `server` directory, install dependencies, build the web app, and start the service:
+Use Node.js 22 or later. These steps run the light version and the sync service. The full app also needs a compiled Rust module, so Docker is the recommended way to run it.
+
+From the `server` directory, install dependencies, build the web app, and start the service:
 
 ```sh
 npm install
@@ -81,8 +101,10 @@ Without HTTPS, offline use and unlocking notes are unavailable. `localhost` is a
 | `FLOTA_TRUST_PROXY` | `0` | Set to `1` only behind a trusted reverse proxy |
 | `FLOTA_MAX_UPLOAD_MB` | `200` | Maximum size of one uploaded file, in MB |
 | `FLOTA_SESSION_DAYS` | `90` | Login session lifetime in days |
+| `FLOTA_FULL` | `1` | Set to `0` to turn off the full app; desktop browsers then use the light version |
+| `TZ` | follows the browser | Pin the time zone, for example `Europe/London` |
 
 ## Security and data
 
-There is one shared password and no separate users or accounts. Always use HTTPS.
+Built for one person: the whole service shares a single password. Anyone who knows it can read all notes and see the AI key in Settings. Use a long password and keep HTTPS on.
 Locked notes remain encrypted on the server. Other notes are stored as regular files that the server administrator can read.
