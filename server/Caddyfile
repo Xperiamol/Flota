@@ -1,0 +1,5 @@
+{$FLOTA_DOMAIN} {
+	@notDav not path /dav /dav/*
+	encode @notDav zstd gzip
+	reverse_proxy flota:8787
+}

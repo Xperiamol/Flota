@@ -69,6 +69,7 @@ app/
 *.db
 *.sqlite
 *.sqlite3
+/server/data/
 
 # Package files
 *.tgz
@@ -96,6 +97,8 @@ build/THIRD_PARTY_NOTICES.txt
 !docs/DEVELOPMENT.md
 !docs/images/README.md
 !docs/history/README.md
+!docs/SELF_HOST.md
+!docs/SELF_HOST_EN.md
 
 native/flota-core/target/
 native/flota-core-node/target/

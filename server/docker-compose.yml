@@ -1,0 +1,29 @@
+services:
+  flota:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    environment:
+      FLOTA_PASSWORD: ${FLOTA_PASSWORD:?Set FLOTA_PASSWORD in server/.env}
+      FLOTA_TRUST_PROXY: "1"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      FLOTA_DOMAIN: ${FLOTA_DOMAIN:?Set FLOTA_DOMAIN in server/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

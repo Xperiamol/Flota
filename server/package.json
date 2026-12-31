@@ -1,0 +1,27 @@
+{
+  "name": "flota-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Flota 自部署在线笔记：网页版 + 同步服务",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "npm run build:shared && vite build web",
+    "build:shared": "esbuild ../electron/services/sync/utils/hash.ts --format=cjs --outfile=../electron/services/sync/utils/hash.js",
+    "start": "node src/index.mjs",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "date-fns": "^4.1.0",
+    "esbuild": "^0.25.0",
+    "highlight.js": "^11.11.1",
+    "katex": "^0.16.25",
+    "markdown-it": "^14.1.0",
+    "markdown-it-container": "^4.0.0",
+    "markdown-it-mark": "^4.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^6.3.5"
+  }
+}

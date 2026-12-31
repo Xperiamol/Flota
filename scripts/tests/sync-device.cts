@@ -93,7 +93,7 @@ class FolderDav {
   const engine = new SyncEngine({ username: 'test', password: 'test', rootPath: process.env.SYNC_TEST_ROOT || '/Flota/', syncCategories: ['notes', 'todos', 'settings'] })
   if (process.env.SYNC_TEST_URL) { // 走真实的网络层，云端是行为与坚果云一致的服务器
     const Client = require('../../electron/services/sync/webdavClient')
-    const client = new Client({ baseUrl: process.env.SYNC_TEST_URL, username: 'test', password: 'test' })
+    const client = new Client({ baseUrl: process.env.SYNC_TEST_URL, username: process.env.SYNC_TEST_USER || 'test', password: process.env.SYNC_TEST_PASSWORD || 'test' })
     const request = client.request.bind(client)
     client.request = async (options) => {
       if (client.failPattern && options.method === 'GET' && options.url.includes(client.failPattern)) throw new Error(`服务器错误 503: ${options.url}`)
@@ -344,6 +344,9 @@ class FolderDav {
         engine.storage.todoDAO.softDelete(row.id)
         break
       }
+      case 'dumpTodoFields':
+        outputs.push({ todos: db.prepare('SELECT sync_id, content, is_completed, due_date, is_urgent, is_deleted FROM todos ORDER BY content').all() })
+        break
       case 'dumpTodos':
         outputs.push({ todos: db.prepare('SELECT content, is_deleted FROM todos ORDER BY content').all() })
         break

@@ -32,6 +32,7 @@
     "test:retrieval": "npm run -s build:main && node --test scripts/tests/retrieval-golden.test.mts && node scripts/tests/run-electron-node.cts scripts/tests/retrieval-eval.cts && node scripts/tests/run-electron-node.cts scripts/tests/retrieval-store.cts && node scripts/tests/run-electron-node.cts scripts/tests/retrieval-search.cts && node scripts/tests/run-electron-node.cts scripts/tests/retrieval-vector.cts",
     "test:editor": "node scripts/tests/editor-regression.cts",
     "test:sync": "npm run -s build:main && node --test scripts/tests/sync-e2e.test.mts scripts/tests/sync-nutstore.test.mts && node scripts/tests/run-electron-node.cts scripts/tests/sync-lock.cts",
+    "test:server": "npm run -s build:main && node --test server/test/server.test.mjs server/test/web.test.mjs scripts/tests/self-host-sync.test.mts",
     "test:webdav": "npm run -s build:main && node --test scripts/tests/webdav-concurrency.test.mts",
     "test:db": "npm run -s build:main && node scripts/tests/run-electron-node.cts scripts/tests/legacy-fts.cts && node scripts/tests/run-electron-node.cts scripts/tests/change-log.cts && node scripts/tests/run-electron-node.cts scripts/tests/sync-note-cache.cts && node --test scripts/tests/notes-revision.test.mts && node scripts/tests/run-electron-node.cts scripts/tests/notes-revision.cts",
     "test:backup": "npm run -s build:main && node scripts/tests/run-electron-node.cts scripts/tests/backup-roundtrip.cts",

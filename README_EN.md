@@ -164,6 +164,11 @@ Grab the latest package for your platform from [GitHub Releases](https://github.
 
 > Note: The Android edition is released separately; this repository and README cover the desktop app.
 
+### Self-host
+
+Run the Flota web app on your own server and use it as the sync target for desktop and Android.
+See the [self-hosting guide](./docs/SELF_HOST_EN.md).
+
 ### 2. First Steps
 
 1. **Capture a thought**: Press `Ctrl/Cmd + N` for a new note, or `Ctrl/Cmd + Shift + N` anywhere for the global quick-input window.
