@@ -6,14 +6,19 @@ $old = (Get-Item old/*.exe | Select-Object -First 1).FullName
 $dir = 'D:\Apps\Flota Custom'
 $exe = Join-Path $dir 'Flota.exe'
 
-Start-Process $old -ArgumentList '/S', "/D=$dir" -Wait
-if (-not (Test-Path $exe)) { throw "Old version was not installed in $dir" }
+# 前面的步骤启动过打包好的 Flota。静默安装时它还开着，安装程序会直接退出
+Get-Process Flota -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "still running: $($_.Path)"; $_ | Stop-Process -Force }
+while (Get-Process Flota -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 200 }
+
+$setup = Start-Process $old -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+if (-not (Test-Path $exe)) { throw "Old version was not installed in $dir (exit code $($setup.ExitCode))" }
 Write-Host "installed: $((Get-Item $exe).VersionInfo.ProductVersion)"
 
 # 参数从应用代码里取，测的就是实际用的那一组
 $installArgs = node -p "require('./electron/services/update/installUpdate.js').WINDOWS_ARGS.join(' ')"
 Write-Host "updating with: $installArgs"
-Start-Process $new -ArgumentList $installArgs -Wait
+$setup = Start-Process $new -ArgumentList $installArgs -Wait -PassThru
+Write-Host "installer exit code: $($setup.ExitCode)"
 
 $expected = node -p "require('./package.json').version"
 $actual = (Get-Item $exe).VersionInfo.ProductVersion
