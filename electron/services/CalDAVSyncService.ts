@@ -1,6 +1,6 @@
 import tsdavModule = require('tsdav')
 const { createDAVClient } = tsdavModule;
-import ICAL = require('ical.js');
+const ICAL: typeof import('ical.js').default = require('ical.js');
 import TodoDAO = require('../dao/TodoDAO');
 import SettingDAO = require('../dao/SettingDAO');
 import todoPrivacyModule = require('../utils/todoPrivacy')
@@ -17,8 +17,8 @@ const { tr } = mainTrModule;
  * 支持双向同步待办事项与外部日历
  */
 class CalDAVSyncService {
-  todoDAO: any
-  settingDAO: any
+  todoDAO: import('../dao/TodoDAO')
+  settingDAO: import('../dao/SettingDAO')
   davClient: Record<string, any> | null
   syncInProgress: boolean
   lastSyncTime: any
@@ -114,7 +114,7 @@ class CalDAVSyncService {
    * 设置 IPC 处理器
    */
   setupIpcHandlers() {
-    const handlers = [
+    const handlers: [string, string, string, boolean?][] = [
       ['caldav:test-connection', 'testConnection', '连接测试失败'],
       ['caldav:save-config', 'saveConfig', '保存配置失败', false],
       ['caldav:get-config', 'getConfig', '获取配置失败'],
@@ -372,13 +372,13 @@ class CalDAVSyncService {
 
         if (!vtodo) continue;
 
-        const uid = vtodo.getFirstPropertyValue('uid');
-        const summary = vtodo.getFirstPropertyValue('summary');
-        const description = vtodo.getFirstPropertyValue('description');
-        const due = vtodo.getFirstPropertyValue('due');
+        const uid = vtodo.getFirstPropertyValue('uid') as string;
+        const summary = vtodo.getFirstPropertyValue('summary') as string;
+        const description = vtodo.getFirstPropertyValue('description') as string;
+        const due = vtodo.getFirstPropertyValue('due') as InstanceType<typeof ICAL.Time>;
         const status = vtodo.getFirstPropertyValue('status');
-        const priority = vtodo.getFirstPropertyValue('priority');
-        const categories = vtodo.getFirstPropertyValue('categories');
+        const priority = vtodo.getFirstPropertyValue('priority') as string;
+        const categories = vtodo.getFirstPropertyValue('categories') as string;
 
         // 从优先级字段解析重要性（priority为1-9，1最高）
         const is_important = priority && parseInt(priority) <= 5 ? 1 : 0;
@@ -390,7 +390,7 @@ class CalDAVSyncService {
 
         if (localTodo) {
           // 更新本地待办（保留本地的is_important和is_urgent设置，以及原有的due_date完整时间戳）
-          const updateData = {
+          const updateData: Record<string, any> = {
             content: summary,
             description: description || '',
             completed: status === 'COMPLETED' ? 1 : 0,
@@ -561,7 +561,7 @@ class CalDAVSyncService {
     for (const [key, value] of this.syncMappings.entries()) {
       if (value === uid) {
         const todoId = parseInt(key.replace('todo_', ''));
-        return this.todoDAO.getById(todoId);
+        return this.todoDAO.findById(todoId);
       }
     }
     return null;

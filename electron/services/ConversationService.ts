@@ -5,7 +5,7 @@ import ConversationDAO = require('../dao/ConversationDAO');
  * 供 IPC 透传。完整会话（含大对象）落 SQLite，渲染层只在内存与 localStorage 维护索引。
  */
 class ConversationService {
-  dao: any
+  dao: import('../dao/ConversationDAO')
 
   constructor() {
     this.dao = new ConversationDAO();

@@ -60,7 +60,7 @@ const toInstanceRow = (row) => row && ({
  * 组件数据访问：组件（代码）→ 实例（数据归属）→ 记录；另有本地版本历史。
  */
 class WidgetDAO {
-  dbManager: any
+  dbManager: ReturnType<typeof getInstance>
 
   constructor() {
     this.dbManager = getInstance();

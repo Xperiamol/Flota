@@ -117,13 +117,15 @@ const escapeMdText = (text) => String(text || '').replace(/[[\]]/g, '').replace(
  * 入口：IngressService（浏览器扩展、MCP）与应用内“剪藏网页链接”。
  */
 class ClipService extends EventEmitter {
+  declare static ClipError: typeof ClipError;
+  declare static DEFAULT_TAGS: typeof DEFAULT_TAGS;
   getDefaults: any
-  noteService: any
-  noteDAO: any
-  imageService: any
-  todoService: any
+  noteService: import('../NoteService')
+  noteDAO: import('../../dao/NoteDAO')
+  imageService: import('../ImageService')
+  todoService: import('../TodoService')
   getChatService: any
-  aiService: any
+  aiService: import('../AIService')
   broadcast: any
 
   /**
@@ -287,7 +289,7 @@ class ClipService extends EventEmitter {
   async saveClip(clip: Record<string, any> = {}, rawOptions: Record<string, any> = {}, { trusted = false }: { trusted?: boolean } = {}) {
     // 未显式指定的选项使用“设置 → 网页剪藏”中的默认值
     const defaults = this.getDefaults() || {};
-    const options = {
+    const options: Record<string, any> = {
       ...rawOptions,
       aiSummary: rawOptions.aiSummary ?? defaults.aiSummary ?? false,
       aiTags: rawOptions.aiTags ?? defaults.aiTags ?? false,
@@ -409,7 +411,7 @@ class ClipService extends EventEmitter {
     const note = this.noteDAO.findById(noteId);
     if (!note || isLockedNote(note)) return;
     const text = String(note.content || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').slice(0, 12000);
-    const patch = {};
+    const patch: Record<string, any> = {};
 
     if (summary && text.length > 300) {
       const result = await chatService._generatePlainText([

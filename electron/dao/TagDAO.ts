@@ -6,7 +6,7 @@ const { getInstance } = databaseManagerModule;
  * 遵循SOLID原则中的单一职责原则，专门处理标签相关的数据库操作
  */
 class TagDAO {
-  dbManager: any
+  dbManager: ReturnType<typeof getInstance>
 
   constructor() {
     this.dbManager = getInstance();

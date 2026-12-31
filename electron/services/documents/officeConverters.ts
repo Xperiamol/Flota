@@ -14,7 +14,7 @@ const xmlDocument = (xml) => {
 }
 // linkedom 的 XML 节点名带命名空间前缀（a:p），按本地名匹配
 const localName = (node) => String(node?.tagName || '').split(':').pop()
-const elementChildren = (node) => Array.from(node?.childNodes || []).filter((child) => child.nodeType === 1)
+const elementChildren = (node) => Array.from<any>(node?.childNodes || []).filter((child) => child.nodeType === 1)
 const descendants = (node, name) => {
   const found = []
   const walk = (current) => elementChildren(current).forEach((child) => {
@@ -25,7 +25,7 @@ const descendants = (node, name) => {
   return found
 }
 const attr = (node, name) => {
-  for (const item of Array.from(node?.attributes || [])) if (item.name === name || item.name.split(':').pop() === name) return item.value
+  for (const item of Array.from<any>(node?.attributes || [])) if (item.name === name || item.name.split(':').pop() === name) return item.value
   return null
 }
 

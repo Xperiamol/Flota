@@ -21,8 +21,8 @@ try {
 }
 
 class TodoService extends EventEmitter {
-  todoDAO: any
-  tagService: any
+  todoDAO: import('../dao/TodoDAO')
+  tagService: import('./TagService')
   notificationService: any
 
   constructor() {

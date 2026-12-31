@@ -24,7 +24,7 @@ const createTurndown = () => {
   turndown.addRule('table', {
     filter: 'table',
     replacement: (_content, node) => {
-      const rows = Array.from(node.querySelectorAll('tr')).filter((row) => row.closest('table') === node)
+      const rows = Array.from(node.querySelectorAll('tr') as NodeListOf<Element>).filter((row) => row.closest('table') === node)
       const cells = rows.map((row) => Array.from(row.children).filter((cell) => /^T[DH]$/.test(cell.nodeName)).flatMap((cell) => {
         const text = turndown.turndown(cell.innerHTML || '').replace(/\n+/g, '\n').trim()
         return [text, ...Array(Math.max(0, Number(cell.getAttribute('colspan') || 1) - 1)).fill('')]
@@ -40,7 +40,7 @@ const createTurndown = () => {
       const parent = node.parentNode
       let prefix = '- '
       if (parent?.nodeName === 'OL') {
-        const items = Array.from(parent.children).filter((item) => item.nodeName === 'LI')
+        const items = Array.from(parent.children as HTMLCollection).filter((item) => item.nodeName === 'LI')
         prefix = `${Number(parent.getAttribute('start') || 1) + items.indexOf(node)}. `
       }
       const body = content.replace(/^\n+/, '').replace(/\n+$/, '\n').replace(/\n/gm, `\n${' '.repeat(prefix.length)}`)
@@ -60,7 +60,9 @@ const getTurndown = () => (cachedTurndown ||= createTurndown())
  * @param {string} html
  * @param {{ baseDir?: string, resolveImage?: (src: string) => string|null, budget: import('./textUtils').ImageBudget, preferArticle?: boolean }} options
  */
-const htmlToMarkdown = (input, { baseDir, resolveImage, budget, preferArticle = true }) => {
+const htmlToMarkdown = (input, { baseDir, resolveImage, budget, preferArticle = true }: {
+  baseDir?: string; resolveImage?: (src: string) => string | null; budget: any; preferArticle?: boolean;
+}) => {
   const { parseHTML } = require('linkedom')
   // 片段（mammoth 输出等）没有 body 时 linkedom 会把第一个元素当根节点，需要补上文档外壳
   const html = /<(html|body)[\s>]/i.test(input) ? input : `<!doctype html><html><body>${input}</body></html>`

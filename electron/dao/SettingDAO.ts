@@ -3,8 +3,18 @@ const { getInstance } = databaseManagerModule;
 import defaultLanguageModule = require('../utils/defaultLanguage')
 const { detectDefaultLanguage } = defaultLanguageModule;
 
+/** settings 表的一行；parseValue 之后 value 是任意类型 */
+interface SettingRow {
+  key: string
+  value: any
+  type: string
+  description?: string
+  created_at?: string
+  updated_at?: string
+}
+
 class SettingDAO {
-  dbManager: any
+  dbManager: ReturnType<typeof getInstance>
 
   constructor() {
     this.dbManager = getInstance();
@@ -20,10 +30,10 @@ class SettingDAO {
   /**
    * 获取单个设置
    */
-  get(key) {
+  get(key: string): SettingRow | null {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM settings WHERE key = ?');
-    const setting = stmt.get(key);
+    const setting = stmt.get(key) as SettingRow | undefined;
     
     if (!setting) {
       return null;
@@ -39,7 +49,7 @@ class SettingDAO {
   /**
    * 获取多个设置
    */
-  getMultiple(keys) {
+  getMultiple(keys: string[]): Record<string, SettingRow> {
     const db = this.getDB();
     const placeholders = keys.map(() => '?').join(',');
     const stmt = db.prepare(`SELECT * FROM settings WHERE key IN (${placeholders})`);
@@ -59,7 +69,7 @@ class SettingDAO {
   /**
    * 获取所有设置
    */
-  getAll() {
+  getAll(): Record<string, SettingRow> {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM settings ORDER BY key');
     const settings = stmt.all();
@@ -78,7 +88,7 @@ class SettingDAO {
   /**
    * 设置单个配置
    */
-  set(key, value, type = 'string', description = '') {
+  set(key: string, value: unknown, type = 'string', description = '') {
     const db = this.getDB();
     const stringValue = this.stringifyValue(value, type);
     
@@ -94,7 +104,7 @@ class SettingDAO {
   /**
    * 批量设置配置
    */
-  setMultiple(settings) {
+  setMultiple(settings: Record<string, { value?: unknown; type?: string; description?: string }>) {
     const db = this.getDB();
     const transaction = db.transaction(() => {
       const stmt = db.prepare(`
@@ -116,7 +126,7 @@ class SettingDAO {
   /**
    * 删除设置
    */
-  delete(key) {
+  delete(key: string) {
     const db = this.getDB();
     const stmt = db.prepare('DELETE FROM settings WHERE key = ?');
     return stmt.run(key).changes > 0;
@@ -259,13 +269,13 @@ class SettingDAO {
   /**
    * 导入设置
    */
-  import(data) {
+  import(data: { settings?: any; [key: string]: unknown }) {
     if (!data.settings) {
       throw new Error('无效的设置数据格式');
     }
     
     const settingsToImport = {};
-    for (const [key, config] of Object.entries(data.settings)) {
+    for (const [key, config] of Object.entries(data.settings as Record<string, Partial<SettingRow>>)) {
       settingsToImport[key] = {
         value: config.value,
         type: config.type || 'string',

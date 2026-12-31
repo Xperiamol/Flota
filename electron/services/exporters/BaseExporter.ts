@@ -1,9 +1,9 @@
 import BaseProcessor = require('../importers/BaseProcessor');
 
 class BaseExporter extends BaseProcessor {
-  noteService: any
+  noteService: import('../NoteService')
 
-  async export(options) {
+  async export(options): Promise<any> {
     throw new Error('子类必须实现 export 方法');
   }
 

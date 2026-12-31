@@ -54,7 +54,9 @@ const streamOnce = async ({ model, systemPrompt, history, requestOptions, onToke
  * @param {(token: string) => void} [params.onToken]
  * @param {boolean} [params.autoContinue]
  */
-const generateText = async ({ model, messages, requestOptions, onToken, autoContinue = false }) => {
+const generateText = async ({ model, messages, requestOptions, onToken, autoContinue = false }: {
+  model: any; messages: any; requestOptions: any; onToken?: any; autoContinue?: boolean;
+}) => {
   const { systemPrompt, history: rawHistory } = splitSystem(messages);
   let history = toAgentMessages(rawHistory, model);
   let content = '';

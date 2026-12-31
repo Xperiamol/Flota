@@ -93,7 +93,7 @@ class BackupService {
         }
       } finally { snapshot.close(); }
 
-      const entries = [{ name: 'flota.db', path: snapshotPath }];
+      const entries: { name: string; path?: string; data?: Buffer }[] = [{ name: 'flota.db', path: snapshotPath }];
       for (const dir of DATA_DIRS) {
         const fullDir = path.join(userDataPath, dir);
         if (fs.existsSync(fullDir)) this._collectFiles(entries, fullDir, dir);

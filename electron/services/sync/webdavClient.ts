@@ -211,7 +211,7 @@ class WebDAVClient {
       let lastError;
       for (let attempt = 0; attempt < this.retryAttempts; attempt++) {
         try {
-          const response = await axios({
+          const response = await (axios as unknown as typeof import('axios').default)({
             ...options,
             auth: {
               username: this.username,
@@ -333,7 +333,7 @@ class WebDAVClient {
       const detailSuffix = serverDetail ? `（${serverDetail}）` : '';
 
       if (status === 412) {
-        const conflict = new Error('其他设备已更新云端，当前提交已停止；本地修改会保留并在下次同步重新合并');
+        const conflict: Error & { code?: string; status?: number } = new Error('其他设备已更新云端，当前提交已停止；本地修改会保留并在下次同步重新合并');
         conflict.code = 'SYNC_CONCURRENT_WRITE';
         conflict.status = 412;
         return conflict;

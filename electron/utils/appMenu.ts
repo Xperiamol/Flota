@@ -11,12 +11,12 @@ const { tr } = mainTrModule
 const REPO_URL = 'https://github.com/Xperiamol/Flota'
 
 const buildAppMenuTemplate = ({ showMainWindow, isDev = false }: { showMainWindow?: any; isDev?: boolean } = {}) => {
-  const send = (command, payload) => {
+  const send = (command: string, payload?: unknown) => {
     showMainWindow?.((win) => win.webContents.send('app-menu:command', { command, payload }))
   }
 
   // 仅展示快捷键提示，实际由全局快捷键或渲染层处理
-  const hint = (accelerator) => ({ accelerator, registerAccelerator: false })
+  const hint = (accelerator: string) => ({ accelerator, registerAccelerator: false })
 
   return [
     {
@@ -120,7 +120,7 @@ const buildAppMenuTemplate = ({ showMainWindow, isDev = false }: { showMainWindo
         { label: tr('打开日志文件夹'), click: () => shell.openPath(app.getPath('userData')) }
       ]
     }
-  ]
+  ] as Electron.MenuItemConstructorOptions[]
 }
 
 const installAppMenu = ({ showMainWindow, isDev = false }) => {

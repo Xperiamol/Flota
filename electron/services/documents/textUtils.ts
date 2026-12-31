@@ -31,7 +31,7 @@ const decoderFor = (label) => {
 }
 
 /** BOM → 声明的字符集 → 合法 UTF-8 → GB18030（中文 Windows 常见） */
-const decodeBuffer = (buffer, declared) => {
+const decodeBuffer = (buffer, declared?) => {
   const bytes = Buffer.from(buffer)
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return bytes.subarray(3).toString('utf8')
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2))

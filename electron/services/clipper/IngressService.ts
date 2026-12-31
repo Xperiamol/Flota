@@ -163,7 +163,7 @@ class IngressService extends EventEmitter {
     if (this.server) return this.port;
     for (const port of PORTS) {
       try {
-        await new Promise((resolve, reject) => {
+        await new Promise<void>((resolve, reject) => {
           const server = http.createServer((req, res) => this.handle(req, res));
           server.once('error', reject);
           server.listen(port, '127.0.0.1', () => {
@@ -199,7 +199,7 @@ class IngressService extends EventEmitter {
     };
   }
 
-  readBody(req) {
+  readBody(req): Promise<any> {
     return new Promise((resolve, reject) => {
       let size = 0;
       const chunks = [];
@@ -225,7 +225,7 @@ class IngressService extends EventEmitter {
   }
 
   send(res, status, body, origin) {
-    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+    const headers: Record<string, string> = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
     if (origin) {
       headers['Access-Control-Allow-Origin'] = origin;
       headers.Vary = 'Origin';

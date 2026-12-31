@@ -12,7 +12,7 @@ const { getInstance } = databaseManagerModule;
 let transcriptColumnReady = false;
 
 class ConversationDAO {
-  dbManager: any
+  dbManager: ReturnType<typeof getInstance>
 
   constructor() {
     this.dbManager = getInstance();

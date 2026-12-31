@@ -37,8 +37,8 @@ const onlyViewMoved = (a, b) => {
 };
 
 class NoteService extends EventEmitter {
-  noteDAO: any
-  dbManager: any
+  noteDAO: import('../dao/NoteDAO')
+  dbManager: ReturnType<typeof import('../dao/DatabaseManager').getInstance>
   canvasSummaries: Record<string, any>
   autoSaveTimers: Map<any, any>
 
@@ -291,7 +291,7 @@ class NoteService extends EventEmitter {
     try {
       const result = await this.updateNote(id, noteData)
       if (result && result.success) {
-        this.emit('note-auto-saved', result.data)
+        this.emit('note-auto-saved', (result as { data?: any }).data)
       }
       return result
     } catch (error) {

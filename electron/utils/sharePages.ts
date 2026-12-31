@@ -32,17 +32,17 @@ const measureShareCard = () => {
   const box = root.getBoundingClientRect()
   const origin = box.top + parseFloat(style.paddingTop)
   const span = (rect) => [rect.top - origin, rect.bottom - origin]
-  const blocks = [...root.children]
-    .flatMap((child) => child.classList.contains('export-body') ? [...child.children] : [child])
+  const blocks = [...(root.children as unknown as Element[])]
+    .flatMap((child) => child.classList.contains('export-body') ? [...(child.children as unknown as Element[])] : [child])
     .map((element) => span(element.getBoundingClientRect()))
-  const solids = [...root.querySelectorAll('img, svg, video, canvas, input, .export-attachment-card')]
+  const solids = [...(root.querySelectorAll('img, svg, video, canvas, input, .export-attachment-card') as unknown as Element[])]
     .map((element) => span(element.getBoundingClientRect()))
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const range = document.createRange()
   for (let node; (node = walker.nextNode());) {
     if (!node.textContent.trim()) continue
     range.selectNodeContents(node)
-    for (const rect of range.getClientRects()) solids.push(span(rect))
+    for (const rect of range.getClientRects() as unknown as DOMRect[]) solids.push(span(rect))
   }
   const total = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
   // 卡片外边距和内边距占掉的高度
@@ -53,19 +53,19 @@ const measureShareCard = () => {
 /** 只露出正文的 [start, end)，卡片的边距和圆角每张都完整 */
 const showSharePage = ([start, end]) => {
   const root = document.querySelector('.export-root')
-  let view = root.querySelector(':scope > [data-share-view]')
+  let view = root.querySelector<HTMLElement>(':scope > [data-share-view]')
   if (!view) {
     view = document.createElement('div')
     view.dataset.shareView = ''
     view.style.overflow = 'hidden'
     const inner = document.createElement('div')
     inner.style.display = 'flow-root'
-    inner.append(...root.childNodes)
+    inner.append(...(root.childNodes as unknown as ChildNode[]))
     view.append(inner)
     root.append(view)
   }
   view.style.height = `${end - start}px`
-  view.firstChild.style.marginTop = `${-start}px`
+  ;(view.firstChild as HTMLElement).style.marginTop = `${-start}px`
 }
 
 export = { sharePages, measureShareCard, showSharePage }

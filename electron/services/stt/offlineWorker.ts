@@ -57,7 +57,7 @@ async function run() {
       return { ready: true };
     }
     const audio = readPcmWav(workerData.audio);
-    const result = await pipe(audio, { chunk_length_s: 30, stride_length_s: 5, task: 'transcribe', return_timestamps: true,
+    const result: any = await pipe(audio, { chunk_length_s: 30, stride_length_s: 5, task: 'transcribe', return_timestamps: true,
       ...(workerData.language && workerData.language !== 'auto' ? { language: workerData.language } : {}) });
     const segments = (result.chunks || []).map(({ text, timestamp }) => ({
       startMs: Math.round(timestamp?.[0] * 1000),

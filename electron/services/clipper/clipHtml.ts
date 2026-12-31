@@ -61,7 +61,7 @@ const parseHtml = (html, pageUrl) => {
 
   const article = new Readability(document, { charThreshold: 200 }).parse();
   if (!article || !article.content || (article.textContent || '').trim().length < 50) {
-    const err = new Error('没有识别到正文，可以改用浏览器扩展剪藏，或保存为书签');
+    const err: Error & { code?: string } = new Error('没有识别到正文，可以改用浏览器扩展剪藏，或保存为书签');
     err.code = 'NO_CONTENT';
     throw err;
   }

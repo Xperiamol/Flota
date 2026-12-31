@@ -73,7 +73,7 @@ const isDeviceLocalSettingKey = (key) => {
     normalized.endsWith('_credential');
 };
 
-const isSyncableSetting = (key, rawValue = '') =>
+const isSyncableSetting = (key: string, rawValue: unknown = '') =>
   !isDeviceLocalSettingKey(key) &&
   // 任何版本的本机密文（enc:v1 钥匙串、enc:v2 本机密钥）只在本机可解，绝不同步
   !(typeof rawValue === 'string' && /^enc:v\d+:/.test(rawValue));
@@ -84,18 +84,18 @@ const isSyncableSetting = (key, rawValue = '') =>
  * 负责桥接数据库 DAO 层和同步引擎
  */
 class StorageAdapter {
-  dbManager: any
+  dbManager: ReturnType<typeof DatabaseManager.getInstance>
   db: any
-  noteDAO: any
-  todoDAO: any
+  noteDAO: NoteDAO
+  todoDAO: TodoDAO
   _notesCache: Map<any, any>
   _entries: any
 
   constructor() {
     this.dbManager = DatabaseManager.getInstance();
     this.db = this.dbManager.getDatabase();
-    this.noteDAO = new NoteDAO(this.dbManager);
-    this.todoDAO = new TodoDAO(this.dbManager);
+    this.noteDAO = new (NoteDAO as new (dbManager?: unknown) => NoteDAO)(this.dbManager);
+    this.todoDAO = new (TodoDAO as new (dbManager?: unknown) => TodoDAO)(this.dbManager);
     // 数据库 id → { revision, meta, hash }。只留元数据和指纹：正文常驻内存的话，几千篇笔记就是几十到上百 MB
     this._notesCache = new Map();
     // getAllNotes 交出去的笔记 → 它的缓存条目
@@ -107,7 +107,7 @@ class StorageAdapter {
     return this.db.transaction(callback).immediate();
   }
 
-  isSyncableSetting(key, value = '') {
+  isSyncableSetting(key: string, value: unknown = '') {
     return isSyncableSetting(key, value);
   }
 
@@ -184,7 +184,7 @@ class StorageAdapter {
         FROM notes n LEFT JOIN sync_note_revisions r ON n.id = r.note_id`).all();
       const getNote = this.db.prepare('SELECT * FROM notes WHERE id = ?');
       const liveIds = new Set();
-      const notesMap = {};
+      const notesMap: Record<string, Record<string, any>> = {};
       for (const row of rows) {
         liveIds.add(row.id);
         let entry = this._notesCache.get(row.id);
@@ -247,7 +247,7 @@ class StorageAdapter {
 
     const rows = this.db.prepare(query).all();
 
-    const todosMap = {};
+    const todosMap: Record<string, Record<string, any>> = {};
     for (const row of rows) {
       const syncId = row.sync_id || row.id.toString();
       todosMap[syncId] = this.normalizeTodo(row);
@@ -281,7 +281,7 @@ class StorageAdapter {
     const query = `SELECT key, value, type FROM settings`;
     const rows = this.db.prepare(query).all();
 
-    const settings = {};
+    const settings: Record<string, any> = {};
     for (const row of rows) {
       if (!isSyncableSetting(row.key, row.value)) continue;
       settings[row.key] = this.parseSettingValue(row.value, row.type, row.key);
@@ -426,7 +426,7 @@ class StorageAdapter {
     if (existing && !existing.is_deleted && existing.updated_at > cloudTime) {
       if (!mergedCompletions || mergedCompletions.length === new Set(localCompletions).size) return;
       const id = existing.db_id || existing.id;
-      const updates = { completions: JSON.stringify(mergedCompletions) };
+      const updates: { completions: string; updated_at?: string } = { completions: JSON.stringify(mergedCompletions) };
       if (!skipChangeLog) updates.updated_at = this.todoDAO.findById(id).updated_at;
       this.todoDAO.update(id, updates, { skipChangeLog });
       return;

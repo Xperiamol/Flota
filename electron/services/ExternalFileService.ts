@@ -123,7 +123,7 @@ const decodeText = (buffer) => {
 const parseFrontMatter = (text) => {
   const match = text.match(/^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/)
   if (!match) return { frontMatter: null, body: text }
-  const meta = {}
+  const meta: { tags?: string[]; title?: string; created?: string } = {}
   const lines = match[1].split('\n')
   for (let i = 0; i < lines.length; i++) {
     const kv = lines[i].match(/^([A-Za-z_][\w-]*)\s*:\s*(.*)$/)

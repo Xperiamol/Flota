@@ -16,9 +16,9 @@ import ObsidianImporter = require('./importers/ObsidianImporter');
 import ObsidianExporter = require('./exporters/ObsidianExporter');
 
 class DataImportService extends EventEmitter {
-  noteService: any
-  settingsService: any
-  imageStorageService: any
+  noteService: import('./NoteService')
+  settingsService: import('./SettingsService')
+  imageStorageService: ReturnType<typeof import('./ImageStorageService').getInstance>
   importers: Record<string, any>
   exporters: Record<string, any>
   supportedFormats: Record<string, any>
@@ -289,28 +289,11 @@ class DataImportService extends EventEmitter {
       // 导入设置
       if (data.settings) {
         try {
-          // 导入自定义颜色设置
-          if (data.settings.customColors) {
-            for (const [key, value] of Object.entries(data.settings.customColors)) {
-              await this.settingsService.set(key, value);
-            }
-          }
-
-          // 导入其他设置
-          const settingsToImport = {
-            theme: data.settings.theme,
-            backgroundImage: data.settings.backgroundImage,
-            backgroundBlur: data.settings.backgroundBlur,
-            backgroundBrightness: data.settings.backgroundBrightness,
-            inputRadius: data.settings.inputRadius,
-            blockRadius: data.settings.blockRadius
-          };
-
-          for (const [key, value] of Object.entries(settingsToImport)) {
-            if (value !== undefined && value !== null) {
-              await this.settingsService.set(key, value);
-            }
-          }
+          const { theme, backgroundImage, backgroundBlur, backgroundBrightness, inputRadius, blockRadius, customColors } = data.settings;
+          const wanted = { ...customColors, theme, backgroundImage, backgroundBlur, backgroundBrightness, inputRadius, blockRadius };
+          const saved = await this.settingsService.setSettings(
+            Object.fromEntries(Object.entries(wanted).filter(([, value]) => value !== undefined && value !== null)));
+          if (saved?.success === false) throw new Error(saved.error);
 
           results.settings.success = true;
         } catch (error) {
@@ -938,7 +921,7 @@ class DataImportService extends EventEmitter {
   }
 
   getAvailableImportersAndExporters() {
-    const map = (obj, type) => Object.entries(obj).map(([name, item]) => ({
+    const map = (obj: Record<string, any>, type) => Object.entries(obj).map(([name, item]) => ({
       name,
       displayName: item.getName(),
       description: item.getDescription(),

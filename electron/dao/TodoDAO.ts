@@ -21,9 +21,14 @@ const DUE_ON_DAY_SQL = '((length(due_date) = 10 AND due_date = ?) OR (length(due
 
 const MAIN_TODO_WHERE = "is_deleted = 0 AND (parent_todo_id IS NULL OR parent_todo_id NOT LIKE '%-%-%-%-%')";
 
+import type { Todo } from '../../src/types/models'
+
+/** todos 表的一行：tags 在库里是字符串 */
+type TodoRow = Todo & { tags?: string }
+
 class TodoDAO {
-  dbManager: any
-  changeLog: any
+  dbManager: ReturnType<typeof getInstance>
+  changeLog: ChangeLogDAO
 
   constructor() {
     this.dbManager = getInstance();
@@ -169,10 +174,10 @@ class TodoDAO {
   /**
    * 根据ID查找待办事项
    */
-  findById(id) {
+  findById(id: number | string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM todos WHERE id = ? AND is_deleted = 0');
-    return stmt.get(id);
+    return stmt.get(id) as TodoRow | undefined;
   }
 
   /**
@@ -182,7 +187,7 @@ class TodoDAO {
   findBySyncId(syncId: string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM todos WHERE sync_id = ? AND is_deleted = 0');
-    return stmt.get(syncId);
+    return stmt.get(syncId) as TodoRow | undefined;
   }
 
   /**
@@ -192,7 +197,7 @@ class TodoDAO {
   findBySyncIdIncludeDeleted(syncId: string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM todos WHERE sync_id = ?');
-    return stmt.get(syncId);
+    return stmt.get(syncId) as TodoRow | undefined;
   }
 
   /**
@@ -202,7 +207,7 @@ class TodoDAO {
   getSubtasks(parentSyncId: string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM todos WHERE parent_todo_id = ? AND is_deleted = 0 ORDER BY created_at ASC');
-    return stmt.all(parentSyncId);
+    return stmt.all(parentSyncId) as TodoRow[];
   }
 
   /**
@@ -232,10 +237,10 @@ class TodoDAO {
   /**
    * 根据ID查找待办事项(包括已删除)
    */
-  findByIdIncludeDeleted(id) {
+  findByIdIncludeDeleted(id: number | string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM todos WHERE id = ?');
-    return stmt.get(id);
+    return stmt.get(id) as TodoRow | undefined;
   }
 
   /**
@@ -667,7 +672,7 @@ class TodoDAO {
       ORDER BY due_date ASC
     `);
     
-    return stmt.all(localDateKey(), todayStart, todayEnd);
+    return stmt.all(localDateKey(), todayStart, todayEnd) as TodoRow[];
   }
 
   /**
@@ -686,7 +691,7 @@ class TodoDAO {
       ORDER BY due_date ASC
     `);
     
-    return stmt.all(localDateKey(), nowUTC);
+    return stmt.all(localDateKey(), nowUTC) as TodoRow[];
   }
 
   /**
@@ -928,7 +933,7 @@ class TodoDAO {
         AND (parent_todo_id IS NULL OR parent_todo_id NOT LIKE '%-%-%-%-%')
       ORDER BY created_at DESC
     `);
-    return stmt.all(`%${query}%`, `%${query}%`);
+    return stmt.all(`%${query}%`, `%${query}%`) as TodoRow[];
   }
 
   /**
@@ -1018,7 +1023,7 @@ class TodoDAO {
     `);
     
     const todos = stmt.all();
-    const tagCounts = {};
+    const tagCounts: Record<string, number> = {};
     
     todos.forEach(todo => {
       if (todo.tags) {
@@ -1049,7 +1054,7 @@ class TodoDAO {
       WHERE is_deleted = 0 AND is_recurring = 1 AND is_completed = 0
       ORDER BY next_due_date ASC
     `);
-    return stmt.all();
+    return stmt.all() as TodoRow[];
   }
 
   /**
@@ -1109,7 +1114,7 @@ class TodoDAO {
       WHERE (parent_todo_id = ? OR id = ?) AND is_deleted = 0
       ORDER BY due_date ASC
     `);
-    return stmt.all(parentTodoId, parentTodoId);
+    return stmt.all(parentTodoId, parentTodoId) as TodoRow[];
   }
 
   /**

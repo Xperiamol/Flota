@@ -20,7 +20,7 @@ const toImageContent = (url) => {
 
 const toUserContent = (content) => {
   if (!Array.isArray(content)) return String(content ?? '');
-  const blocks = content.flatMap((part) => {
+  const blocks = content.flatMap((part): Record<string, any>[] => {
     if (part?.type === 'text') return [{ type: 'text', text: String(part.text || '') }];
     if (part?.type === 'image_url') {
       const image = toImageContent(part.image_url?.url);

@@ -43,7 +43,7 @@ function validateWidgetManifest(payload) {
     throw new Error(tr('云端组件索引格式异常，已停止同步'));
   }
   for (const kind of ['widgets', 'instances']) {
-    for (const [id, entry] of Object.entries(payload[kind])) {
+    for (const [id, entry] of Object.entries(payload[kind] as Record<string, any>)) {
       if (!id || /[\\/]/.test(id) || !isRecord(entry) || typeof entry.h !== 'string' ||
           !Number.isFinite(entry.t) || (entry.d !== 0 && entry.d !== 1)) {
         throw new Error(tr('云端组件索引条目异常：{0}', id));

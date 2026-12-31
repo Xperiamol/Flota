@@ -22,7 +22,7 @@ class MCPDownloader extends EventEmitter {
   cdnUrls: any[]
   isDownloading: boolean
   downloadProgress: any
-  proxyService: any
+  proxyService: import('./ProxyService')
 
   constructor() {
     super();
@@ -154,12 +154,12 @@ class MCPDownloader extends EventEmitter {
    * @private
    */
   _downloadFile(url, destPath) {
-    return new Promise((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       const file = require('fs').createWriteStream(destPath);
       
       // 获取代理配置
       const proxyConfig = this.proxyService.getConfig();
-      const requestOptions = { timeout: 300000 };
+      const requestOptions: { timeout: number; agent?: any } = { timeout: 300000 };
       
       // 如果启用了代理，添加代理 agent
       if (proxyConfig.enabled) {
@@ -232,7 +232,7 @@ class MCPDownloader extends EventEmitter {
 
     const zip = new AdmZip(zipPath);
     
-    return new Promise((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       try {
         // extractAllTo 的第二个参数表示是否覆盖存在的文件
         zip.extractAllTo(destDir, true);

@@ -21,8 +21,8 @@ const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
  * 使用 OAuth 2.0 授权,不需要密码
  */
 class GoogleCalendarService {
-  todoDAO: any
-  settingDAO: any
+  todoDAO: import('../dao/TodoDAO')
+  settingDAO: import('../dao/SettingDAO')
   oauth2Client: any
   calendar: any
   syncInProgress: boolean
@@ -153,7 +153,7 @@ class GoogleCalendarService {
    * 设置 IPC 处理器
    */
   setupIpcHandlers() {
-    const handlers = [
+    const handlers: [string, string, string, boolean?][] = [
       ['google-calendar:start-auth', 'startOAuthFlowWithLocalServer', '启动授权失败'],
       ['google-calendar:complete-auth', 'completeOAuthFlow', '完成授权失败'],
       ['google-calendar:save-config', 'saveConfig', '保存配置失败', false],
@@ -757,7 +757,7 @@ class GoogleCalendarService {
    * @private
    */
   _convertTodoToEvent(todo: Record<string, any>) {
-    const event = {
+    const event: Record<string, any> = {
       summary: todo.content,
       description: this._encodeDescription(todo),
       status: todo.is_completed ? 'cancelled' : 'confirmed',

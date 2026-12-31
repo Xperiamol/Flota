@@ -51,7 +51,7 @@ const nextRequestId = (() => {
   }
 })()
 
-function callHost(scope, action, payload) {
+function callHost(scope, action, payload?) {
   if (shuttingDown) {
     return Promise.reject(new Error('插件正在关闭，无法继续调用宿主 API'))
   }
@@ -440,7 +440,7 @@ function bootstrap() {
     sandbox.global = sandbox
     sandbox.globalThis = sandbox
 
-    const script = new vm.Script(code, { filename: entryPath, displayErrors: true })
+    const script = new vm.Script(code, { filename: entryPath, displayErrors: true } as vm.ScriptOptions)
     const context = vm.createContext(sandbox, { name: `Flota-plugin-${pluginId}` })
     script.runInContext(context, { timeout: rpcTimeout })
 

@@ -16,9 +16,9 @@ const { redactTodo } = todoPrivacyModule;
  * 触发：引擎就绪后立即一次、之后每小时一次、窗口失焦 20 秒后一次；同一时间只跑一个。
  */
 class HistoricalDataMigrationService {
-  mem0Service: any
-  aiService: any
-  dbManager: any
+  mem0Service: import('./Mem0Service')
+  aiService: import('./AIService')
+  dbManager: ReturnType<typeof import('../dao/DatabaseManager').getInstance>
   db: any
   config: Record<string, any>
   userId: any

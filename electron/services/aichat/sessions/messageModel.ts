@@ -7,7 +7,7 @@
  */
 
 const buildMessageMetadata = ({ conversationId, noteId, source, requestId }: { conversationId?: any; noteId?: any; source?: any; requestId?: any } = {}) => {
-  const metadata = {};
+  const metadata: Record<string, any> = {};
   if (conversationId != null) metadata.conversationId = conversationId;
   if (noteId != null) metadata.noteId = noteId;
   if (source != null) metadata.source = source;
@@ -22,7 +22,7 @@ const createUserMessage = ({ content, metadata }: { content?: any; metadata?: an
 });
 
 const createAssistantMessage = ({ content, actions, toolCalls, steps, contextSources, stopped, metadata }: { content?: any; actions?: any; toolCalls?: any; steps?: any; contextSources?: any; stopped?: any; metadata?: any } = {}) => {
-  const message = { role: 'assistant', content: String(content || '') };
+  const message: Record<string, any> = { role: 'assistant', content: String(content || '') };
   if (actions?.length) message.actions = actions;
   if (toolCalls?.length) message.toolCalls = toolCalls.map(({ action, ...rest }) => rest);
   if (steps?.length) message.steps = steps;

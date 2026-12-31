@@ -27,7 +27,7 @@ const displaced = 'SELECT id FROM notes WHERE sync_id = new.sync_id AND id IS NO
 const HAN = /^\p{Script=Han}+$/u
 const triggerNames = ['insert', 'update', 'delete', 'sync_conflict', 'update_conflict', 'chunk_delete']
 
-function createRetrievalStore(db, { loadTranscripts = () => [] }: { loadTranscripts?: any[] } = {}) {
+function createRetrievalStore(db, { loadTranscripts = () => [] }: { loadTranscripts?: (content: any) => any } = {}) {
   let removed = false
   let cached
   function install() {
@@ -167,7 +167,7 @@ function createRetrievalStore(db, { loadTranscripts = () => [] }: { loadTranscri
         return []
       }
     })
-    const results = new Map((await indexNotes(work.map(({ note }) => note))).map((result, i) => [work[i].row, result]))
+    const results = new Map<any, any>((await indexNotes(work.map(({ note }) => note))).map((result, i) => [work[i].row, result]))
     if (removed) return { processed: 0, remaining: 0 }
     for (const row of rows) {
       if (row.id != null && !results.get(row)) console.warn('Retrieval could not index note', row.note_id)
@@ -274,7 +274,7 @@ function createRetrievalStore(db, { loadTranscripts = () => [] }: { loadTranscri
     `)
     const hits = index.search(vector, limit * 4, floor)
     if (!hits.length) return []
-    const rows = new Map(verify.all(model, JSON.stringify(hits.map(hit => hit.id))).map(row => [row.id, row]))
+    const rows = new Map<any, any>(verify.all(model, JSON.stringify(hits.map(hit => hit.id))).map(row => [row.id, row]))
     index.remove(hits.filter(hit => !rows.has(hit.id)).map(hit => hit.id))
 
     const candidates = new Map()

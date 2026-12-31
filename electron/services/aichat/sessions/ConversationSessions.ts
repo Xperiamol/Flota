@@ -38,9 +38,9 @@ const DRAFT_BROADCAST_MS = 50;
 const AUTO_MEMORY_SCENES = new Set(['chat_panel', 'floating_panel']);
 
 class ConversationSessions {
-  dao: any
-  aiChatService: any
-  aiService: any
+  dao: import('../../../dao/ConversationDAO')
+  aiChatService: import('../index')
+  aiService: import('../../AIService')
   broadcast: any
   logger: any
   runs: Map<any, any>
@@ -75,7 +75,7 @@ class ConversationSessions {
   }
 
   /** 修改展示消息（以及可选的完整记录）并广播 */
-  _save(conversationId, { messages, transcript, title }) {
+  _save(conversationId, { messages, transcript, title }: { messages: any[]; transcript?: any[]; title?: string }) {
     const saved = this.dao.saveSession(conversationId, { messages, transcript, title });
     this._publish(saved);
     return saved;
@@ -120,7 +120,9 @@ class ConversationSessions {
    * @param {string} params.text            用户消息的文字（检索、记忆、标题用）
    * @param {object} params.options         scene / requestPrefix / contextPackage / actionContext / requireConfirmation / defaultTitle
    */
-  async send({ conversationId, meta = {}, content, text = '', options = {} }) {
+  async send({ conversationId, meta = {}, content, text = '', options = {} }: {
+    conversationId?: string; meta?: Record<string, any>; content?: any; text?: string; options?: Record<string, any>;
+  }) {
     if (!conversationId) return { success: false, error: tr('缺少会话 ID') };
     if (this.runs.has(conversationId)) return { success: false, error: tr('这个对话正在生成，请等它结束或先停止') };
     const requestId = `${options.requestPrefix || 'ai'}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;

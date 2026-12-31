@@ -110,13 +110,15 @@ const pickNote = (note) => {
  * 笔记、首页、桌面小窗只引用实例。组件运行时一律以实例 id（或草稿 id）定位。
  */
 class WidgetService extends EventEmitter {
-  noteService: any
-  noteDAO: any
-  todoService: any
-  aiService: any
+  declare static WidgetError: typeof WidgetError;
+  declare static DRAFT_PREFIX: typeof DRAFT_PREFIX;
+  noteService: import('../NoteService')
+  noteDAO: import('../../dao/NoteDAO')
+  todoService: import('../TodoService')
+  aiService: import('../AIService')
   broadcast: any
   getStoreDir: any
-  dao: any
+  dao: import('../../dao/WidgetDAO')
   drafts: Map<any, any>
   showNotification: any
   dialog: any
@@ -258,11 +260,13 @@ class WidgetService extends EventEmitter {
    * 新建组件，并同时创建第一个实例。
    * @returns {{ widget: object, instance: object }}
    */
-  createWidget({ code, source = 'ai', storeId = null, pinned = true, instanceName, fromDraft, trusted = true, versionNote = '创建' }) {
+  createWidget({ code, source = 'ai', storeId = null, pinned = true, instanceName, fromDraft, trusted = true, versionNote = '创建' }: {
+    code: string; source?: string; storeId?: any; pinned?: boolean; instanceName?: string; fromDraft?: string; trusted?: boolean; versionNote?: string;
+  }) {
     const manifest = this.validateCode(code);
-    const widget = this.dao.insertWidget({ name: manifest.name, code, source, storeId, pinned });
+    const widget = this.dao.insertWidget({ name: manifest.name, code, source, storeId, pinned } as Parameters<typeof this.dao.insertWidget>[0]);
     this.dao.addVersion(widget.id, code, versionNote);
-    const instance = this.dao.insertInstance({ widgetId: widget.id, name: instanceName || manifest.name });
+    const instance = this.dao.insertInstance({ widgetId: widget.id, name: instanceName || manifest.name } as Parameters<typeof this.dao.insertInstance>[0]);
     if (fromDraft && this.isDraftId(fromDraft)) {
       this.dao.moveRecords(fromDraft, instance.id);
       this.drafts.delete(fromDraft);
@@ -338,7 +342,7 @@ class WidgetService extends EventEmitter {
 
   // 所有实例（选择器用），附带组件名称与图标
   listAllInstances() {
-    const widgets = new Map(this.listWidgets().map((widget) => [widget.id, widget]));
+    const widgets = new Map<any, any>(this.listWidgets().map((widget) => [widget.id, widget]));
     return this.dao.listAllInstances()
       .filter((instance) => widgets.has(instance.widgetId))
       .map((instance) => {
@@ -358,7 +362,7 @@ class WidgetService extends EventEmitter {
   createInstance(widgetId, name) {
     const widget = this.requireWidget(widgetId);
     const existing = this.dao.listInstances(widgetId).length;
-    const instance = this.dao.insertInstance({ widgetId, name: String(name || '').trim().slice(0, 80) || `${widget.name} ${existing + 1}` });
+    const instance = this.dao.insertInstance({ widgetId, name: String(name || '').trim().slice(0, 80) || `${widget.name} ${existing + 1}` } as Parameters<typeof this.dao.insertInstance>[0]);
     this.emitChanged('instance-created');
     return instance;
   }
@@ -478,7 +482,7 @@ class WidgetService extends EventEmitter {
   listStoreWidgets(entries, resolvePath) {
     const installed = new Map(this.dao.listWidgets().filter((widget) => widget.storeId).map((widget) => [widget.storeId, widget.id]));
     return entries.map((entry) => {
-      let manifest = {};
+      let manifest: Record<string, any> = {};
       try {
         manifest = parseManifest(fs.readFileSync(resolvePath(entry), 'utf-8')).manifest;
       } catch {
@@ -683,7 +687,7 @@ class WidgetService extends EventEmitter {
         this.assertPermission(ctx, 'notes:write');
         const note = this.noteDAO.findBySyncId(String(params.id)) || this.noteDAO.findById(Number(params.id));
         if (!note || isLockedNote(note)) throw new WidgetError('NOT_FOUND', '笔记不存在');
-        const patch = {};
+        const patch: Record<string, any> = {};
         if (typeof params.title === 'string') patch.title = params.title;
         if (typeof params.content === 'string') patch.content = params.content;
         const result = await this.noteService.updateNote(note.id, patch, false, { external: true });

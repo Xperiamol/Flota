@@ -128,7 +128,7 @@ function mergeSearch(noteDAO, indexed, criteria, offset, limit) {
     candidates.set(id, true)
   }
   const live = []
-  function append({ id, chunks }) {
+  function append({ id, chunks }: { id: any; chunks?: any }) {
     const note = noteDAO.findById(id)
     if (note && !note.is_deleted && !isLockedNote(note)) live.push({ note, chunks })
   }
@@ -174,7 +174,7 @@ function indexedRecordings(content, chunks) {
   return recordings.length ? recordings.slice(0, 4) : undefined
 }
 
-function searchResult(n, keywords, chunks) {
+function searchResult(n, keywords, chunks?) {
   const content = String(n.content || '')
   const speech = speechSources(n.content, keywords)
   const snippet = lateSnippet(n.content, keywords)
@@ -353,7 +353,7 @@ const create_note = async (args, _runtime, { noteDAO }) => {
  * - content：整篇改写；若提出修改时记录了正文指纹，此刻正文已变化则拒绝，避免覆盖用户刚写的内容
  * @returns {{ content?: string, error?: string, changes?: object[] }}
  */
-const resolveNoteContentEdit = (existing, args: Record<string, any> = {}) => {
+const resolveNoteContentEdit = (existing, args: Record<string, any> = {}): { content?: string; error?: string; changes?: any[] } => {
   if (isLockedNote(existing) || isLockedContent(args.content)) return { error: '笔记已上锁' };
   const hasPatch = (Array.isArray(args.edits) && args.edits.length > 0) || (typeof args.append === 'string' && args.append.trim());
   if (hasPatch && args.content !== undefined) return { error: 'content（整篇改写）不能和 edits / append 同时使用' };
@@ -387,7 +387,7 @@ const edit_note = async (args, _runtime, { noteDAO }) => {
       note_type: existing.note_type || 'markdown'
     });
   }
-  const updateData = {};
+  const updateData: Record<string, any> = {};
   if (args.title !== undefined) updateData.title = args.title;
   if (resolved.content !== undefined) updateData.content = resolved.content;
   if (args.tags !== undefined) updateData.tags = args.tags;
@@ -420,7 +420,7 @@ const edit_notes = async (args, _runtime, { noteDAO }) => {
       results.push({ id, success: false, error: '画布笔记不支持批量编辑' });
       continue;
     }
-    const updateData = {};
+    const updateData: Record<string, any> = {};
     if (edit.title !== undefined) updateData.title = edit.title;
     if (edit.tags !== undefined) updateData.tags = edit.tags;
     if (Object.keys(updateData).length === 0) {

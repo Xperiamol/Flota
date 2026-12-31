@@ -7,7 +7,7 @@ class EditorDraftService {
 
   constructor(dbManager) {
     this.db = dbManager.getDatabase();
-    this.notes = new NoteDAO(dbManager);
+    this.notes = new (NoteDAO as new (db?: unknown) => InstanceType<typeof NoteDAO>)(dbManager);
     this.db.exec(`CREATE TABLE IF NOT EXISTS editor_drafts (
       draft_key TEXT PRIMARY KEY, note_id TEXT NOT NULL, revision INTEGER NOT NULL,
       payload TEXT NOT NULL, saved_at INTEGER NOT NULL)`);

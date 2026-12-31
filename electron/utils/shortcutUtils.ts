@@ -248,7 +248,7 @@ function getShortcutsByCategory(category: string, shortcuts = DEFAULT_SHORTCUTS)
  * @param {Object} customDefaults 自定义默认值（可选）
  * @returns {Object} 重置后的快捷键配置
  */
-function resetShortcutsToDefault(customDefaults = null) {
+function resetShortcutsToDefault(customDefaults: typeof DEFAULT_SHORTCUTS | null = null) {
   const defaults = customDefaults || DEFAULT_SHORTCUTS;
   const reset = {};
   

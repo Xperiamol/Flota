@@ -17,7 +17,7 @@ class NotificationService extends EventEmitter {
   intervalId: NodeJS.Timeout | null
   notifiedTodos: Set<any>
   snoozedTodos: Map<any, any>
-  windowManager: any
+  windowManager: import('./WindowManager')
   pendingTodos: any[]
 
   constructor() {

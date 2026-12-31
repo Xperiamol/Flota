@@ -7,14 +7,20 @@ const { tr } = mainTrModule;
 
 const PLUGIN_SHORTCUT_SETTING_KEY = 'pluginShortcuts';
 
+type ShortcutAction = string | { type: string; pluginId: string; commandId: string };
+interface ShortcutConfig {
+  id?: string; name?: string; description?: string; defaultKey?: string; currentKey?: string;
+  category?: string; type: string; action?: ShortcutAction;
+}
+
 class ShortcutService {
   registeredShortcuts: Map<any, any>
   mainWindowAccess: any
-  windowManager: any
-  pluginManager: any
+  windowManager: import('./WindowManager')
+  pluginManager: import('./PluginManager')
   pluginCommandShortcuts: Map<any, any>
   pluginShortcutSettings: Map<any, any>
-  settingsService: any
+  settingsService: import('./SettingsService')
 
   constructor() {
     this.registeredShortcuts = new Map();
@@ -72,7 +78,7 @@ class ShortcutService {
       const payload = result.success && result.data && typeof result.data === 'object' ? result.data : {};
 
       this.pluginShortcutSettings.clear();
-      Object.entries(payload).forEach(([key, value]) => {
+      Object.entries(payload as Record<string, any>).forEach(([key, value]) => {
         if (value && typeof value === 'object') {
           this.pluginShortcutSettings.set(key, {
             pluginId: value.pluginId,
@@ -100,7 +106,7 @@ class ShortcutService {
       await service.setSetting(PLUGIN_SHORTCUT_SETTING_KEY, settings || {});
 
       this.pluginShortcutSettings.clear();
-      Object.entries(settings || {}).forEach(([key, value]) => {
+      Object.entries((settings || {}) as Record<string, any>).forEach(([key, value]) => {
         if (value && typeof value === 'object') {
           this.pluginShortcutSettings.set(key, {
             pluginId: value.pluginId,
@@ -129,7 +135,7 @@ class ShortcutService {
    * @param {Object} shortcuts 快捷键配置对象
    * @returns {Object} 注册结果统计
    */
-  async registerAllShortcuts(shortcuts = DEFAULT_SHORTCUTS) {
+  async registerAllShortcuts(shortcuts: Record<string, ShortcutConfig> = DEFAULT_SHORTCUTS) {
     const stats = {
       total: 0,
       registered: 0,
@@ -317,7 +323,7 @@ class ShortcutService {
    * @param {string} accelerator 快捷键组合
    * @param {string} action 动作类型
    */
-  async registerShortcut(shortcutId: string, accelerator: string, action: string) {
+  async registerShortcut(shortcutId: string, accelerator: string, action: ShortcutAction) {
     if (!accelerator) {
       console.warn(`快捷键 ${shortcutId} 的accelerator为空，跳过注册`);
       return false;
@@ -457,7 +463,7 @@ class ShortcutService {
    * @param {string} action 动作类型
    * @param {string} shortcutId 快捷键ID
    */
-  handleShortcutAction(action: string, shortcutId: string) {
+  handleShortcutAction(action: ShortcutAction, shortcutId: string) {
     try {
       if (action && typeof action === 'object') {
         if (action.type === 'plugin-command') {

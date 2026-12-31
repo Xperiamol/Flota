@@ -33,7 +33,8 @@ const {
 const isEnabledSetting = (value) => value === true || value === 'true' || value === 1 || value === '1';
 
 class WebSearchService {
-  aiService: any
+  declare static formatResults: typeof formatResults;
+  aiService: import('../AIService')
   logger: any
 
   constructor(aiService) {

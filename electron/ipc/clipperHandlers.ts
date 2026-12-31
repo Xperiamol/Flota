@@ -29,7 +29,7 @@ const parseTagList = (value) => (Array.isArray(value) ? value : String(value ?? 
 
 /** 读取剪藏偏好（设置表中缺失时用默认值） */
 const readClipperSettings = (dao) => {
-  const result = {};
+  const result: Record<string, any> = {};
   for (const [name, def] of Object.entries(SETTING_KEYS)) {
     const row = dao?.get(def.key);
     result[name] = row ? row.value : def.fallback;

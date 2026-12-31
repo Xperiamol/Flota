@@ -9,7 +9,7 @@ const { ACTION_LABELS } = constantsModule;
 const PENDING_ACTION_TTL_MS = 10 * 60 * 1000;
 
 class PendingActionStore {
-  mem0Service: any
+  mem0Service: import('../Mem0Service')
   _pendingActions: Map<any, any>
 
   constructor({ mem0Service }) {

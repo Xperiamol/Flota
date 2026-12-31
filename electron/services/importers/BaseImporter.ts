@@ -4,10 +4,10 @@ import path = require('path');
 
 class BaseImporter extends BaseProcessor {
   stats: any
-  noteService: any
-  imageStorageService: any
+  noteService: import('../NoteService')
+  imageStorageService: ReturnType<typeof import('../ImageStorageService').getInstance>
 
-  async import(options) {
+  async import(options): Promise<any> {
     throw new Error('子类必须实现 import 方法');
   }
 
@@ -16,7 +16,7 @@ class BaseImporter extends BaseProcessor {
     return ['.md', '.markdown', '.txt'].includes(ext);
   }
 
-  async parseFile(content, filePath) {
+  async parseFile(content, filePath): Promise<any> {
     throw new Error('子类必须实现 parseFile 方法');
   }
 

@@ -9,7 +9,7 @@ const { getInstance: getImageStorageInstance } = imageStorageServiceModule
 import mainTrModule = require('../utils/mainTr')
 const { tr } = mainTrModule
 
-const SIMPLE = {
+const SIMPLE: Record<string, { method: string; noData?: boolean }> = {
   'whiteboard:load-images':       { method: 'loadWhiteboardImages' },
   'whiteboard:load-image':        { method: 'loadWhiteboardImage' },
   'whiteboard:delete-images':     { method: 'deleteWhiteboardImages', noData: true },

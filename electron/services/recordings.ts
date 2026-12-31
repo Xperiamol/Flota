@@ -9,7 +9,7 @@ const folder = 'recordings-v1'
 const audio = /^(?:app:\/\/)?audio\/([A-Za-z0-9][A-Za-z0-9._-]{0,159}\.(?:mp3|m4a|wav|aac|ogg|opus|flac|webm))$/i
 const nameOf = src => audio.exec(src)?.[1]
 function references(content) {
-  const names = new Set()
+  const names = new Set<string>()
   for (const m of String(content || '').matchAll(/!\[[^\]\n]*\]\(([^)\n]+)\)/g)) {
     const name = nameOf(m[1])
     if (name) names.add(name)
@@ -33,7 +33,7 @@ function validate(name, doc) {
 function createStore(root) {
   const dir = path.join(root, folder)
   const cache = new Map()
-  const listeners = new Set()
+  const listeners = new Set<(name: string) => void>()
   function subscribe(listener) {
     listeners.add(listener)
     return () => listeners.delete(listener)
@@ -73,8 +73,8 @@ function createStore(root) {
       text: data.text, segments: data.segments || [] })
   }
   async function sync(client, remoteRoot, contents) {
-    const names = new Set(contents.flatMap(references))
-    const stats = { uploaded: 0, downloaded: 0 }
+    const names = new Set<string>(contents.flatMap(references))
+    const stats: { uploaded: number; downloaded: number; failures?: { name: string; message: string }[] } = { uploaded: 0, downloaded: 0 }
     if (!names.size) return stats
     const remote = remoteRoot.replace(/\/?$/, '/') + folder + '/'
     if (!await client.exists(remote)) await client.createDirectory(remote)

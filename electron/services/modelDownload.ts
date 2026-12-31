@@ -7,6 +7,7 @@ const { pipeline } = promisesModule
 import streamModule = require('node:stream')
 const { Transform } = streamModule
 import models = require('./modelFiles.json')
+type ModelSpec = { revision: string; files: Record<string, [size: number, hash: string]> }
 const hosts = ['https://huggingface.co', 'https://hf-mirror.com']
 
 // Hugging Face reports SHA-256 for LFS objects and Git blob IDs for small files.
@@ -19,12 +20,12 @@ async function matches(file, [size, expected]) {
 }
 
 function installed(root, id) {
-  return Object.entries(models[id].files).every(([name, [size]]) =>
+  return Object.entries((models[id] as ModelSpec).files).every(([name, [size]]) =>
     fs.statSync(path.join(root, id, name), { throwIfNoEntry: false })?.size === size)
 }
 
 async function prepareModel(root, id, progress, signal, sourceDir = null) {
-  const { revision, files } = models[id]
+  const { revision, files } = models[id] as ModelSpec
   const total = Object.values(files).reduce((sum, [size]) => sum + size, 0)
   let finished = 0
   for (const [name, spec] of Object.entries(files)) {
@@ -67,7 +68,7 @@ async function prepareModel(root, id, progress, signal, sourceDir = null) {
             progress(finished + loaded, total)
             cb(null, chunk)
           } })
-          await pipeline(response.body, counter, fs.createWriteStream(part, { flags: offset ? 'a' : 'w' }), { signal: signal || controller.signal })
+          await pipeline(response.body as unknown as AsyncIterable<Uint8Array>, counter, fs.createWriteStream(part, { flags: offset ? 'a' : 'w' }), { signal: signal || controller.signal })
           if (!await matches(part, spec)) {
             await fs.promises.unlink(part)
             throw Error('文件校验失败')

@@ -70,10 +70,10 @@ const CONFIRMATION_CLAIM_RE = /确认卡|确认执行|点(?:击)?确认/;
 const PHANTOM_CONFIRMATION_NUDGE = '（系统提示）你刚才的回复声称已准备好确认卡，但本轮没有调用任何写入工具，用户看不到确认卡。现在按需 read_skill 加载对应能力并调用写入工具生成确认卡，不要先输出说明文字。';
 
 class AIChatService {
-  aiService: any
-  noteDAO: any
-  todoDAO: any
-  mem0Service: any
+  aiService: import('../AIService')
+  noteDAO: import('../../dao/NoteDAO')
+  todoDAO: import('../../dao/TodoDAO')
+  mem0Service: import('../Mem0Service')
   dailyGreeting: any
   webSearchService: any
   retrieval: any
@@ -521,7 +521,7 @@ class AIChatService {
         });
       },
     });
-    if (!accepted) throw new Error(result?.error || (lastError ? `画布没有通过渲染检查：${lastError}` : 'AI 没有提交画布内容'));
+    if (!accepted) throw new Error((result as { error?: string })?.error || (lastError ? `画布没有通过渲染检查：${lastError}` : 'AI 没有提交画布内容'));
     return accepted;
   }
 
@@ -602,7 +602,9 @@ class AIChatService {
    * @param {object} params.options      scene / memoryQuery / contextPackage / actionContext / requireConfirmation / disabledTools / disableTools / abortSignal / conversationId / requestId
    * @returns 结果中 newMessages 是本轮新增的消息，contextPackage 是补充记忆后的上下文
    */
-  async runTurn({ transcript = [], userContent, onChunk, options = {} }) {
+  async runTurn({ transcript = [], userContent, onChunk, options = {} }: {
+    transcript?: any[]; userContent?: any; onChunk?: (chunk: any) => any; options?: Record<string, any>;
+  }) {
     const referenceImages = referencesFromMessages([{ role: 'user', content: userContent }]);
     options = { ...options, actionContext: { ...options.actionContext, referenceImages } };
     let accumulatedContent = '';

@@ -40,11 +40,58 @@ const sha256 = content => crypto.createHash('sha256').update(content).digest('he
  *
  * 生命周期：Bootstrap -> Scan & Diff -> Execution -> Commit
  */
+/** manifest.json 里的一条记录 */
+interface ManifestEntry {
+  v?: number
+  t?: any
+  c?: any
+  h: string
+  d: number
+  ext?: string
+  dev?: string
+  meta?: Record<string, any>
+}
+
+/** 云端 / 本机缓存的同步索引；_pending* 只出现在未完成提交的本机缓存里 */
+interface SyncManifest {
+  version: number
+  last_synced_at: number
+  device_id?: string
+  files: Record<string, ManifestEntry>
+  previewHashes?: Record<string, string>
+  [extra: string]: any
+}
+
+/** StorageAdapter 交出的笔记：id 是 sync_id */
+interface SyncNote {
+  id?: string
+  sync_id?: string
+  title?: string
+  content?: string
+  note_type?: string
+  [extra: string]: any
+}
+
+interface SyncResult {
+  success: boolean
+  uploaded: number
+  downloaded: number
+  deleted: number
+  skipped: number
+  errors: number
+  errorDetails: any[]
+  warnings: any[]
+  duration?: number
+  issues?: any
+  successfulTaskKeys?: string[]
+  danglingFileIds?: string[]
+}
+
 class SyncEngine extends EventEmitter {
   config: Record<string, any>
-  client: any
-  storage: any
-  deviceId: any
+  client: WebDAVClient
+  storage: InstanceType<typeof StorageAdapter>
+  deviceId: string
   localManifestPath: string
   lockFilePath: string
   isSyncing: boolean
@@ -54,10 +101,10 @@ class SyncEngine extends EventEmitter {
   _syncLockToken: any
   _syncStartedAt: number
   _manifestCacheActive: boolean
-  _manifestCacheValue: any
+  _manifestCacheValue: SyncManifest | null | undefined
   _purgedNoteIds: any
-  _bootstrapManifest: any
-  _lastRemoteManifest: any
+  _bootstrapManifest: SyncManifest | undefined
+  _lastRemoteManifest: SyncManifest | null
   _lastRemoteSettingsIsKvTs: boolean
   _remoteSettingsContainsDeviceLocal: boolean
   _unknownBodiesSeen: any
@@ -218,7 +265,7 @@ class SyncEngine extends EventEmitter {
 
       if (initResult !== true) {
         // 首次初始化完成，返回初始化统计
-        const result = {
+        const result: SyncResult = {
           success: true,
           uploaded: initResult.uploaded || 0,
           downloaded: 0,
@@ -405,7 +452,7 @@ class SyncEngine extends EventEmitter {
   }
 
   /** 云端索引丢失时，只恢复与云端现有正文匹配的待提交索引。 */
-  async restoreMissingManifest(pending) {
+  async restoreMissingManifest(pending: SyncManifest) {
     const { _pendingCommit, _pendingBase, _pendingLocalCache, _pendingPreviousCache, ...manifest } = pending;
     if (!this.isValidManifest(_pendingBase) || !this.isValidManifest(_pendingLocalCache)) {
       throw new Error(tr('云端索引缺失且本机恢复快照不完整，请恢复云端索引'));
@@ -516,7 +563,7 @@ class SyncEngine extends EventEmitter {
 
     // 3. 获取本地数据（根据启用的类别过滤）
     const enabledCategories = this.config.syncCategories || [];
-    const localNotes = enabledCategories.includes('notes') ? await this.storage.getAllNotes(false, { withContent: true }) : {}; // 不包含已删除
+    const localNotes: Record<string, SyncNote> = enabledCategories.includes('notes') ? await this.storage.getAllNotes(false, { withContent: true }) : {}; // 不包含已删除
     let localTodos = enabledCategories.includes('todos') ? await this.storage.getAllTodos(true) : {};
     let localSettings = enabledCategories.includes('settings') ? await this.storage.getAllSettings() : {};
 
@@ -670,8 +717,8 @@ class SyncEngine extends EventEmitter {
    * 上传所有笔记中引用的图片
    * @private
    */
-  async uploadAllNoteImages(notes) {
-    const allImageRefs = new Set();
+  async uploadAllNoteImages(notes: Record<string, SyncNote>) {
+    const allImageRefs = new Set<string>();
 
     // 收集所有笔记中的图片引用
     for (const note of Object.values(notes)) {
@@ -710,8 +757,8 @@ class SyncEngine extends EventEmitter {
     return uploadedCount;
   }
 
-  async uploadAllNoteAttachments(notes) {
-    const allRefs = new Set();
+  async uploadAllNoteAttachments(notes: Record<string, SyncNote>) {
+    const allRefs = new Set<string>();
     for (const note of Object.values(notes)) {
       if (!note.content) continue;
       const refs = await this.extractAttachmentReferences(note.content, note.note_type || 'markdown');
@@ -740,7 +787,7 @@ class SyncEngine extends EventEmitter {
    * 上传单个笔记/画布到云端
    * @private
    */
-  async uploadNote(note) {
+  async uploadNote(note: SyncNote) {
     const ext = note.note_type === 'whiteboard' ? '.wb' : '.md';
     const remotePath = this.config.rootPath + 'notes/' + note.id + ext;
     await this.client.uploadText(remotePath, note.content);
@@ -754,9 +801,9 @@ class SyncEngine extends EventEmitter {
    * 生成 manifest
    * @private
    */
-  async generateManifest(notes, todos, settings) {
+  async generateManifest(notes: Record<string, SyncNote>, todos: Record<string, any>, settings: Record<string, any>): Promise<SyncManifest> {
     /** @type {import('./types').SyncManifest} */
-    const manifest = {
+    const manifest: SyncManifest = {
       version: 3,
       last_synced_at: Date.now(),
       device_id: this.deviceId,
@@ -882,7 +929,7 @@ class SyncEngine extends EventEmitter {
     this._remoteSettingsContainsDeviceLocal = false;
 
     // 1. 下载远程 manifest
-    let remoteManifest = this._bootstrapManifest ?? await this.client.downloadJson(this.config.rootPath + 'manifest.json');
+    let remoteManifest: SyncManifest = this._bootstrapManifest ?? await this.client.downloadJson(this.config.rootPath + 'manifest.json');
     this._bootstrapManifest = undefined;
 
     // #N9：远端 manifest schema 校验，损坏则直接抛错阻断同步
@@ -1100,7 +1147,7 @@ class SyncEngine extends EventEmitter {
    * 获取本地数据
    * @private
    */
-  getLocalData(fileId, localData) {
+  getLocalData(fileId: string, localData: { localTodos?: Record<string, any>; [key: string]: any }) {
     if (fileId === 'global_todos') {
       // 移除不应该同步的内部字段（db_id）
       return Object.values(localData.localTodos).map(todo => {
@@ -1142,7 +1189,7 @@ class SyncEngine extends EventEmitter {
    * 获取远程路径
    * @private
    */
-  getRemotePath(fileId, ext) {
+  getRemotePath(fileId: string, ext?: string) {
     if (fileId === 'global_todos') {
       return this.config.rootPath + 'todos.json';
     } else if (fileId === 'global_settings') {
@@ -1159,8 +1206,8 @@ class SyncEngine extends EventEmitter {
    * 执行同步任务
    * @private
    */
-  async executeTasks(tasks) {
-    const result = {
+  async executeTasks(tasks: any[]) {
+    const result: SyncResult = {
       success: true,
       uploaded: 0,
       downloaded: 0,
@@ -1239,7 +1286,7 @@ class SyncEngine extends EventEmitter {
         this.logError(`任务执行失败: ${task.fileId}`, error);
         // 任务级失败按非致命告警处理，不中断整次同步提交。
         result.errors++;
-        const detail = { fileId: task.fileId, error: error.message };
+        const detail: { fileId: any; error: any; kind?: unknown } = { fileId: task.fileId, error: error.message };
         if (error.syncKind) detail.kind = error.syncKind;
         result.errorDetails.push(detail);
       }
@@ -1569,7 +1616,7 @@ class SyncEngine extends EventEmitter {
           } catch (altError) {
             // 两个扩展名都不存在，标记为 manifest 悬挂条目，后续在 commit 阶段自愈清理。
             if (altError?.message && altError.message.includes('不存在')) {
-              const danglingError = new Error(`manifest 悬挂条目: ${task.fileId}`);
+              const danglingError: Error & { code?: string } = new Error(`manifest 悬挂条目: ${task.fileId}`);
               danglingError.code = 'MANIFEST_DANGLING_ENTRY';
               throw danglingError;
             }
@@ -1686,7 +1733,7 @@ class SyncEngine extends EventEmitter {
     try {
       const records = JSON.parse(fs.readFileSync(this.getAccountStatePath('unknown'), 'utf8'));
       if (records && typeof records === 'object' && !Array.isArray(records) &&
-          Object.values(records).every(record => typeof record?.body === 'string' && /^[a-f0-9]{64}$/.test(record.body) &&
+          Object.values(records as Record<string, any>).every(record => typeof record?.body === 'string' && /^[a-f0-9]{64}$/.test(record.body) &&
             typeof record.index === 'string' && Number.isFinite(record.firstSeen))) {
         return Object.assign(Object.create(null), records);
       }
@@ -1845,7 +1892,7 @@ class SyncEngine extends EventEmitter {
    * 批量上传所有画布笔记的预览图 (初始化时使用)
    * @private
    */
-  async uploadAllWhiteboardPreviews(notes) {
+  async uploadAllWhiteboardPreviews(notes: Record<string, SyncNote>) {
     let count = 0;
     for (const note of Object.values(notes)) {
       if ((note.note_type || 'markdown') === 'whiteboard') {
@@ -1938,7 +1985,7 @@ class SyncEngine extends EventEmitter {
     if (failedImages.length > 0) {
       this.emit('imageDownloadFailed', { failed: failedImages, total: imageRefs.length });
       this.log(`[Download Images] ${failedImages.length} 个图片下载失败`);
-      const error = new Error(tr('图片下载不完整：{0}', failedImages.join(', ')));
+      const error: Error & { code?: string } = new Error(tr('图片下载不完整：{0}', failedImages.join(', ')));
       if (missingImages === failedImages.length) error.code = 'ASSET_MISSING';
       throw error;
     }
@@ -1973,7 +2020,7 @@ class SyncEngine extends EventEmitter {
       }
     }
     if (missing.length) {
-      const error = new Error(tr('附件下载不完整：{0}', missing.join(', ')));
+      const error: Error & { code?: string } = new Error(tr('附件下载不完整：{0}', missing.join(', ')));
       error.code = 'ASSET_MISSING';
       throw error;
     }
@@ -2128,12 +2175,12 @@ class SyncEngine extends EventEmitter {
    * 提交同步结果
    * @private
    */
-  async commit(localManifest, remoteManifest, tasks, executeResult = null) {
+  async commit(localManifest: SyncManifest, remoteManifest: SyncManifest, tasks: any[], executeResult: SyncResult | null = null) {
     this.log('[Commit] 生成新 manifest...');
     const previousCache = this.loadLocalManifest();
 
-    const successfulTaskKeys = new Set(executeResult?.successfulTaskKeys || []);
-    const danglingFileIds = new Set(executeResult?.danglingFileIds || []);
+    const successfulTaskKeys = new Set<string>(executeResult?.successfulTaskKeys || []);
+    const danglingFileIds = new Set<string>(executeResult?.danglingFileIds || []);
     const isSuccessfulTask = (task) => successfulTaskKeys.has(`${task.fileId}:${task.operation}`);
     const setUploadedFileEntry = (task) => {
       if (localManifest.files[task.fileId]) {
@@ -2242,7 +2289,7 @@ class SyncEngine extends EventEmitter {
     }
 
     // 合并本地和远程 manifest
-    const newManifest = {
+    const newManifest: SyncManifest = {
       version: 3,
       last_synced_at: Date.now(),
       device_id: this.deviceId,
@@ -2353,7 +2400,7 @@ class SyncEngine extends EventEmitter {
    * GC 孤儿图片：扫描所有 active 笔记的图片引用，删除不再被引用的本地+云端图片
    * @private
    */
-  async gcOrphanImages(manifest) {
+  async gcOrphanImages(manifest: SyncManifest) {
     try {
       // 本地资源回收；不依据本地引用删除云端资源。
       const enabledCategories = this.config.syncCategories || [];
@@ -2385,7 +2432,7 @@ class SyncEngine extends EventEmitter {
    * 加载本地缓存的 manifest
    * @private
    */
-  loadLocalManifest() {
+  loadLocalManifest(): SyncManifest | null {
     // 同步锁内复用本轮已读取的本地 manifest，避免单轮同步反复读盘解析 5-6 次
     if (this._manifestCacheActive && this._manifestCacheValue !== undefined) {
       return this._manifestCacheValue;
@@ -2429,7 +2476,7 @@ class SyncEngine extends EventEmitter {
    * 保存 manifest 到本地缓存（#N2：原子写 + fsync）
    * @private
    */
-  saveLocalManifest(manifest) {
+  saveLocalManifest(manifest: SyncManifest) {
     try {
       writeFileAtomicSync(this.localManifestPath, JSON.stringify(manifest, null, 2));
       if (this._manifestCacheActive) {
@@ -2461,7 +2508,7 @@ class SyncEngine extends EventEmitter {
       }
     }
     // 每个条目都可能触发数据写入，必须全部校验。
-    for (const entry of Object.values(m.files)) {
+    for (const entry of Object.values(m.files) as any[]) {
       if (!entry || typeof entry !== 'object') return false;
       if (typeof entry.h !== 'string') return false;
       if (!Number.isFinite(entry.t)) return false;
@@ -2549,7 +2596,7 @@ class SyncEngine extends EventEmitter {
    * 记录错误
    * @private
    */
-  logError(message, error) {
+  logError(message: string, error?: any) {
     console.error('[SyncEngine]', message, error);
 
     if (this.config.enableDebugLog) {

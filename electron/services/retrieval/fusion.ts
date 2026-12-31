@@ -27,7 +27,7 @@ function overlaps(a, b) {
 // within that route, with lexical hits preferred for evidence on precise queries.
 function fuseRanks({ lexical = [], vector = [], lexicalFirst = false }) {
   const notes = new Map()
-  for (const [route, candidates] of [['lexical', lexical], ['vector', vector]]) {
+  for (const [route, candidates] of [['lexical', lexical], ['vector', vector]] as [string, any[]][]) {
     const seen = new Set()
     for (const candidate of candidates) {
       const syncId = candidate.syncId ?? ''

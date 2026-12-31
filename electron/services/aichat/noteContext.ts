@@ -4,7 +4,7 @@ const { isLockedNote, isLockedContent, vaultPrefix } = notePrivacyModule;
 // 上锁或进了回收站的笔记，正文都不能再发给模型
 const isHiddenRow = note => Boolean(note && (note.is_deleted || isLockedNote(note)));
 
-function filterNoteContext(context, findById) {
+function filterNoteContext(context, findById?) {
   if (!context) return context;
   const visible = note => note && !isLockedNote(note) && !isLockedContent(note.excerpt)
     && !(note.id != null && isHiddenRow(findById?.(note.id)));

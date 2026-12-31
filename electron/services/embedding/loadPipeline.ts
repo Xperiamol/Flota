@@ -19,7 +19,7 @@ const makeSharpOptional = () => {
       stub.exports = function sharpUnavailable() {
         throw new Error('sharp 不可用：当前环境不支持图片处理');
       };
-      Module._cache[sharpPath] = stub;
+      (Module as unknown as { _cache: Record<string, unknown> })._cache[sharpPath] = stub;
       console.warn('[Mem0] sharp 加载失败，已替换为占位模块（不影响文本向量化）:', (error.message || '').split('\n')[0]);
     }
   } catch (_) {

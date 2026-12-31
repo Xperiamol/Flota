@@ -12,7 +12,7 @@ const { tr } = mainTrModule;
  * 负责代理的配置、测试和应用
  */
 class ProxyService {
-  settingDAO: any
+  settingDAO: import('../dao/SettingDAO')
   TEST_URL: string
   TEST_TIMEOUT: any
 

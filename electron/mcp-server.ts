@@ -29,7 +29,7 @@ if (!process.versions.electron) {
     // 尝试解析 electron 模块，如果不存在会抛出异常
     require.cache[require.resolve('electron')] = {
       exports: { ipcMain: mockIpcMain }
-    };
+    } as unknown as NodeModule;
   } catch (e) {
     // electron 模块不存在，创建一个虚拟模块
     const fakeElectronPath = require.resolve('./mcp-server.js').replace('mcp-server.js', 'electron-mock.js');
@@ -38,7 +38,7 @@ if (!process.versions.electron) {
       filename: fakeElectronPath,
       loaded: true,
       exports: { ipcMain: mockIpcMain }
-    };
+    } as unknown as NodeModule;
     // 让 require('electron') 指向这个虚拟模块
     const Module = require('module');
     const originalResolve = Module._resolveFilename;

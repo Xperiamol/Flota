@@ -18,7 +18,7 @@ function createEmbedder(options, deps: Record<string, any> = {}) {
   let shortIdle;
   let disposed = false;
 
-  function settle(id, error, data) {
+  function settle(id, error, data?) {
     const request = pending.get(id);
     if (!request) return;
     pending.delete(id);
@@ -64,7 +64,7 @@ function createEmbedder(options, deps: Record<string, any> = {}) {
     }
   }
 
-  function request(type, text, pipelineOptions, { background = false }: { background?: boolean } = {}) {
+  function request(type, text?, pipelineOptions?, { background = false }: { background?: boolean } = {}) {
     return new Promise((resolve, reject) => {
       if (disposed) {
         reject(new Error('Embedder disposed'));

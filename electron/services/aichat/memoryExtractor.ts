@@ -65,7 +65,7 @@ const parseOperations = (raw) => {
 };
 
 class MemoryExtractor {
-  mem0Service: any
+  mem0Service: import('../Mem0Service')
   generate: any
   logger: any
   _queues: Map<any, any>
@@ -139,7 +139,7 @@ class MemoryExtractor {
           typeof op.evidence !== 'string' || op.evidence.trim().length < 4 || !userText.includes(op.evidence.trim()) || !AUTO_LAYERS.includes(op.layer))) continue;
         const proposedQuote = typeof op?.evidence === 'string' ? op.evidence.trim() : '';
         const quote = proposedQuote && userText.includes(proposedQuote) ? proposedQuote : userText.slice(0, 160);
-        const evidence = { conversationId, at: Date.now() };
+        const evidence: { conversationId: any; at: number; quote?: string } = { conversationId, at: Date.now() };
         if (!SENSITIVE_RE.test(quote)) evidence.quote = quote;
         const change = await this._apply(op, existingById, {
           source: 'ai_auto',

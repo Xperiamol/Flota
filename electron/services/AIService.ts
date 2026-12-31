@@ -22,7 +22,7 @@ import utilsModule = require('./aichat/utils')
 const { isEnabledSetting } = utilsModule;
 
 class AIService extends EventEmitter {
-  settingDAO: any
+  settingDAO: import('../dao/SettingDAO')
   initialized: boolean
   logger: any
   _requestTimestamps: any
@@ -135,7 +135,7 @@ class AIService extends EventEmitter {
   /**
    * 获取AI配置
    */
-  async getConfig() {
+  async getConfig(): Promise<{ success: boolean; data?: Record<string, any>; error?: string }> {
     try {
       // 使用 SettingDAO.get() 方法，返回 { key, value, type, description } 或 null
       // 注意：SettingDAO.get() 已经调用了 parseValue，所以 value 是解析后的类型
@@ -350,7 +350,7 @@ class AIService extends EventEmitter {
    * @param {Array} messages OpenAI 格式消息
    * @param {object} [options] temperature / maxTokens / bypassTokenLimit / autoContinue / timeoutMs / signal
    */
-  async chat(messages: any[], options: Record<string, any> = {}) {
+  async chat(messages: any[], options: Record<string, any> = {}): Promise<{ success: boolean; data?: any; error?: string }> {
     try {
       const configResult = await this.getConfig();
       if (!configResult.success) return configResult;

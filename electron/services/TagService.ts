@@ -12,7 +12,7 @@ const { tr } = mainTrModule;
  * 遵循DRY原则，统一管理标签的解析、格式化和操作
  */
 class TagService extends EventEmitter {
-  tagDAO: any
+  tagDAO: import('../dao/TagDAO')
 
   constructor() {
     super();

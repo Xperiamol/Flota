@@ -7,8 +7,8 @@ import path = require('path');
  * 基础处理器类 - 统一导入器和导出器的公共逻辑
  */
 class BaseProcessor extends EventEmitter {
-  noteService: any
-  imageStorageService: any
+  noteService: import('../NoteService')
+  imageStorageService: ReturnType<typeof import('../ImageStorageService').getInstance>
   stats: Record<string, any>
 
   constructor(noteService, imageStorageService) {

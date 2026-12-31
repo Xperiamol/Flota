@@ -52,11 +52,17 @@ const layerOf = (entry) => (LAYERS.includes(entry.layer) ? entry.layer : entry.a
 const DEFAULT_BOUNDS = { compact: { width: 280, height: 220 }, medium: { width: 340, height: 460 } };
 
 class DesktopWidgets {
-  settingDAO: any
+  declare static DEFAULT_BOUNDS: typeof DEFAULT_BOUNDS;
+  declare static HOME_CARD_IDS: typeof HOME_CARD_IDS;
+  declare static DEFAULT_APPEARANCE: typeof DEFAULT_APPEARANCE;
+  declare static APPEARANCE_EVENT: typeof APPEARANCE_EVENT;
+  declare static POINTER_EVENT: typeof POINTER_EVENT;
+  declare static blurSupported: typeof blurSupported;
+  settingDAO: import('../../dao/SettingDAO')
   nativeLayer: any
   platform: any
   reopenDelayMs: number
-  windowManager: any
+  windowManager: import('../WindowManager')
   widgetService: any
   screen: any
   logger: any
@@ -128,7 +134,7 @@ class DesktopWidgets {
   // ---- 外观 ----
 
   getAppearance() {
-    let stored = {};
+    let stored: Record<string, any> = {};
     try {
       const raw = this.settingDAO.get(APPEARANCE_KEY)?.value;
       stored = (typeof raw === 'string' ? JSON.parse(raw) : raw) || {};

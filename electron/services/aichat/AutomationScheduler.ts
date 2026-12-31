@@ -42,7 +42,10 @@ const nextOccurrence = (at, repeat, now, dayOfMonth = new Date(at).getDate()) =>
 };
 
 class AutomationScheduler {
-  settingDAO: any
+  declare static nextOccurrence: typeof nextOccurrence;
+  declare static REPEATS: typeof REPEATS;
+  declare static DAY_MS: typeof DAY_MS;
+  settingDAO: import('../../dao/SettingDAO')
   runTask: any
   notify: any
   logger: any

@@ -666,7 +666,7 @@ class MCPServer {
     const quadrants = this.services.todoService.getTodosByQuadrant(includeCompleted);
     const dao = this.services.todoService.todoDAO;
     return { success: true, data: Object.fromEntries(Object.entries(quadrants)
-      .map(([key, todos]) => [key, todos.map(todo => redactTodo(todo, dao))])) };
+      .map(([key, todos]: [string, any[]]) => [key, todos.map(todo => redactTodo(todo, dao))])) };
   }
 
   async updateTodo(args) {

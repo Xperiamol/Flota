@@ -87,8 +87,8 @@ const compareVersions = (a, b) => {
 class PluginManager extends EventEmitter {
   app: any
   services: any
-  shortcutService: any
-  dbManager: any
+  shortcutService: import('./ShortcutService')
+  dbManager: ReturnType<typeof import('../dao/DatabaseManager').getInstance>
   windowAccessor: any
   mainWindowAccessor: any
   logger: any
@@ -333,7 +333,7 @@ class PluginManager extends EventEmitter {
 			const raw = await fsp.readFile(this.stateFile, 'utf8')
 			const parsed = JSON.parse(raw)
 			if (parsed?.version === STATE_VERSION && parsed?.plugins) {
-				Object.entries(parsed.plugins).forEach(([pluginId, state]) => {
+				Object.entries(parsed.plugins as Record<string, any>).forEach(([pluginId, state]) => {
 					this.pluginStates.set(pluginId, {
 						enabled: Boolean(state.enabled),
 						installedVersion: state.installedVersion || null,
@@ -1133,7 +1133,7 @@ class PluginManager extends EventEmitter {
 			return
 		}
 
-		await new Promise((resolve) => {
+		await new Promise<void>((resolve) => {
 			const timeout = setTimeout(() => {
 				worker.terminate().finally(resolve)
 			}, 3000)
@@ -1390,7 +1390,7 @@ class PluginManager extends EventEmitter {
 						this.logger.info('[PluginManager] 收到创建待办请求', { payload })
 						
 						// 直接使用数据库字段名，无需映射
-						const todoData = {}
+						const todoData: Record<string, any> = {}
 						
 						// 必填字段
 						if (payload.content !== undefined) {
@@ -1949,7 +1949,7 @@ class PluginManager extends EventEmitter {
 		const hasFullAccess = state?.permissions?.['notes:read:full']
 		
 		// 基础字段始终返回
-		const sanitized = {
+		const sanitized: Record<string, any> = {
 			id: note.id,
 			title: note.title,
 			tags: note.tags,
@@ -1975,7 +1975,7 @@ class PluginManager extends EventEmitter {
 		const hasFullAccess = state?.permissions?.['todos:read:full']
 		
 		// 基础字段始终返回 (直接使用数据库字段名)
-		const sanitized = {
+		const sanitized: Record<string, any> = {
 			id: todo.id,
 			content: todo.content || '',
 			is_completed: Boolean(todo.is_completed),
@@ -2227,7 +2227,7 @@ class PluginManager extends EventEmitter {
 		return null
 	}
 
-	async executeCommand(pluginId, commandId, payload, options: Record<string, any> = {}) {
+	async executeCommand(pluginId, commandId, payload?, options: Record<string, any> = {}) {
 		if (!this.pluginWorkers.has(pluginId)) {
 			throw new Error(tr('插件未运行或已禁用'))
 		}

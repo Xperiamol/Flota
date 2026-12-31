@@ -9,7 +9,7 @@ const MAX_ELEMENTS = 400;
 const round = (value) => (Number.isFinite(value) ? Math.round(value) : value);
 
 const compactElement = (element) => {
-  const out = { id: element.id, type: element.type, x: round(element.x), y: round(element.y), w: round(element.width), h: round(element.height) };
+  const out: Record<string, any> = { id: element.id, type: element.type, x: round(element.x), y: round(element.y), w: round(element.width), h: round(element.height) };
   if (element.text) out.text = String(element.text).slice(0, 300);
   if (element.fontSize) out.fontSize = element.fontSize;
   if (element.strokeColor && element.strokeColor !== 'transparent') out.stroke = element.strokeColor;

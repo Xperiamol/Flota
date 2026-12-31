@@ -322,7 +322,7 @@ class ObsidianExporter extends BaseExporter {
    * @returns {string} Front-matter 内容
    */
   generateFrontMatter(note: Record<string, any>) {
-    const fm = {};
+    const fm: Record<string, any> = {};
     
     // 基本信息
     if (note.title) {

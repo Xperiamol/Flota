@@ -8,7 +8,7 @@ const { getInstance: getDeviceIdManager } = deviceIdManagerModule;
  * 只记标识，不留正文：副本没有人读，却会让数据库随每次自动保存变大，还会在上锁或彻底删除后留下明文。
  */
 class ChangeLogDAO {
-  dbManager: any
+  dbManager: ReturnType<typeof getInstance>
 
   constructor() {
     this.dbManager = getInstance();

@@ -9,7 +9,7 @@ import mainTrModule = require('../utils/mainTr')
 const { tr } = mainTrModule;
 
 class SettingsService extends EventEmitter {
-  settingDAO: any
+  settingDAO: import('../dao/SettingDAO')
   cache: Map<any, any>
 
   constructor() {
@@ -45,7 +45,7 @@ class SettingsService extends EventEmitter {
       const settings = this.settingDAO.getAll();
       this.cache.clear();
       
-      for (const [key, setting] of Object.entries(settings)) {
+      for (const [key, setting] of Object.entries(settings) as [string, any][]) {
         this.cache.set(key, setting.value);
       }
       
@@ -106,7 +106,7 @@ class SettingsService extends EventEmitter {
    */
   async getSettings(keys) {
     try {
-      const result = {};
+      const result: Record<string, any> = {};
       const missingKeys = [];
       
       // 先从缓存获取
@@ -121,7 +121,7 @@ class SettingsService extends EventEmitter {
       // 从数据库获取缺失的设置
       if (missingKeys.length > 0) {
         const dbSettings = this.settingDAO.getMultiple(missingKeys);
-        for (const [key, setting] of Object.entries(dbSettings)) {
+        for (const [key, setting] of Object.entries(dbSettings) as [string, any][]) {
           result[key] = setting.value;
           this.cache.set(key, setting.value);
         }
@@ -146,9 +146,9 @@ class SettingsService extends EventEmitter {
   async getAllSettings() {
     try {
       const settings = this.settingDAO.getAll();
-      const result = {};
+      const result: Record<string, any> = {};
       
-      for (const [key, setting] of Object.entries(settings)) {
+      for (const [key, setting] of Object.entries(settings) as [string, any][]) {
         result[key] = setting.value;
         this.cache.set(key, setting.value);
       }
@@ -240,7 +240,7 @@ class SettingsService extends EventEmitter {
       const result = this.settingDAO.setMultiple(normalized);
       
       // 更新缓存
-      for (const [key, setting] of Object.entries(result)) {
+      for (const [key, setting] of Object.entries(result) as [string, any][]) {
         this.cache.set(key, setting.value);
         this.emit('setting-changed', { key, value: setting.value, oldValue: oldValues[key] });
       }
@@ -319,7 +319,7 @@ class SettingsService extends EventEmitter {
    */
   async setTheme(themeMode, primaryColor) {
     return this._wrap(() => {
-      const settings = {};
+      const settings: Record<string, any> = {};
       if (themeMode !== undefined) settings.theme = { value: themeMode, type: 'string', description: '主题模式' };
       if (primaryColor !== undefined) settings.customThemeColor = { value: primaryColor, type: 'string', description: '主色调' };
       return this.setSettings(settings);

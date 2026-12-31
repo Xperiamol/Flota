@@ -19,15 +19,19 @@ const translateWorkerError = (message) => {
 
 const localizeResult = (result) => (result && result.sourceLabel ? { ...result, sourceLabel: tr(result.sourceLabel) } : result)
 
+interface ConvertedDocument {
+  title: string; markdown: string; sourceType: string; sourceLabel: string; skippedImages: number;
+}
+
 /**
  * 在工作线程里转换文档；超时则终止线程。线程无法启动时（极少数打包环境）退回当前进程转换。
  * @param {{ buffer: Buffer|Uint8Array, name: string, baseDir?: string }} input
  */
-const convertDocumentIsolated = (input, { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {}) => {
+const convertDocumentIsolated = (input, { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {}): Promise<ConvertedDocument> => {
   if (input.buffer?.length > MAX_DOCUMENT_BYTES) {
     return Promise.reject(new Error(tr('文件过大，最多支持 {0} MB', MAX_DOCUMENT_BYTES / 1024 / 1024)))
   }
-  return new Promise((resolve, reject) => {
+  return new Promise<ConvertedDocument>((resolve, reject) => {
     let settled = false
     let started = false
     let worker

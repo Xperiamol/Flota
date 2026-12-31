@@ -111,7 +111,7 @@ async function getLocalUsageStats(userDataPath) {
   try {
     const fileSystemStats = await fsp.statfs(userDataPath)
     if (fileSystemStats) {
-      const blockSize = Number(fileSystemStats.bsize || fileSystemStats.frsize || 0)
+      const blockSize = Number(fileSystemStats.bsize || (fileSystemStats as typeof fileSystemStats & { frsize?: number }).frsize || 0)
       const totalBlocks = Number(fileSystemStats.blocks || 0)
       const availableBlocks = Number(fileSystemStats.bavail || fileSystemStats.bfree || 0)
       if (blockSize > 0 && totalBlocks > 0) {

@@ -133,12 +133,20 @@ const safeParse = (json, fallback: Record<string, any> = {}) => {
   try { return JSON.parse(json || ''); } catch (_) { return fallback; }
 };
 
+interface Embedder {
+  (text: string, options: Record<string, any>, requestOptions?: { background?: boolean }): Promise<{ data: any }>;
+  ready?: () => Promise<unknown>;
+  dispose?: () => void;
+}
+
 class Mem0Service extends EventEmitter {
+  declare static EMBEDDING_MODELS: typeof EMBEDDING_MODELS;
+  declare static LEGACY_MODEL: typeof LEGACY_MODEL;
   databasePath: any
   appDataPath: any
   autoReindex: boolean
   db: any
-  embedder: Record<string, any> | null
+  embedder: Embedder | null
   activeModel: any
   initialized: boolean
   initializing: boolean
@@ -271,7 +279,7 @@ class Mem0Service extends EventEmitter {
   _migrateSchema() {
     try {
       const colNames = this.db.pragma('table_info(mem0_memories)').map(c => c.name);
-      const addColumn = (name, type, defaultVal) => {
+      const addColumn = (name, type, defaultVal?) => {
         if (!colNames.includes(name)) {
           const def = defaultVal !== undefined ? ` DEFAULT ${defaultVal}` : '';
           console.log(`[Mem0] Schema: adding column ${name}`);
@@ -450,7 +458,7 @@ class Mem0Service extends EventEmitter {
   async textToVector(text) {
     if (!this.embedder) throw new Error('Embedder not initialized');
     const output = await this.embedder(text, { pooling: 'mean', normalize: true });
-    return Array.from(output.data);
+    return Array.from<number>(output.data);
   }
 
   vectorToBlob(vec)  { return Buffer.from(new Float32Array(vec).buffer); }

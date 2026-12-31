@@ -5,7 +5,7 @@ import path = require('path')
 import mainTrModule = require('../utils/mainTr')
 const { tr } = mainTrModule
 
-const SIMPLE = {
+const SIMPLE: Record<string, { method: string; fallback?: unknown; wrap?: boolean; noData?: boolean }> = {
   'plugin-store:list-available':  { method: 'listAvailablePlugins',  fallback: [] },
   'plugin-store:list-installed':  { method: 'listInstalledPlugins',  fallback: [] },
   'plugin-store:scan-local':      { method: 'scanLocalPlugins',      fallback: [] },

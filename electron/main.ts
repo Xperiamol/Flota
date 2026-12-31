@@ -23,10 +23,10 @@ const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged
 
 // ── 文件日志系统 ────────────────────────────────────────────────────────────────
 // 生产环境将 error/warn 写入文件，让用户可以把日志文件发给开发者排查
-const _pendingLogs = []
-let _logFilePath = null
+const _pendingLogs: string[] = []
+let _logFilePath: string | null = null
 
-function _fileLog(level, args) {
+function _fileLog(level: string, args: unknown[]) {
   const line = `[${new Date().toISOString()}] [${level}] ${args.map(a => {
     if (a instanceof Error) return `${a.message}\n${a.stack}`
     if (typeof a === 'object' && a !== null) { try { return JSON.stringify(a) } catch { return String(a) } }
@@ -158,20 +158,75 @@ import appMenuModule = require('./utils/appMenu')
 const { installAppMenu } = appMenuModule
 import mainTrModule = require('./utils/mainTr')
 const { tr, setMainLanguage } = mainTrModule
+declare global {
+  namespace Electron {
+    interface App { isQuiting?: boolean }
+  }
+}
+import type EditorDraftService = require('./services/EditorDraftService')
+import type NoteDAO = require('./dao/NoteDAO')
+import type TodoDAO = require('./dao/TodoDAO')
+import type SettingDAO = require('./dao/SettingDAO')
+import type retrievalModule = require('./services/retrieval/service')
+import type TrashRetention = require('./services/TrashRetention')
+import type AutomationScheduler = require('./services/aichat/AutomationScheduler')
+import type DesktopWidgets = require('./services/widgets/DesktopWidgets')
 
+
+/** initializeServices() 逐个挂上的服务 */
+interface MainServices {
+  editorDraftService: EditorDraftService
+  dbManager: ReturnType<typeof DatabaseManager.getInstance>
+  noteService: NoteService
+  settingsService: SettingsService
+  todoService: TodoService
+  tagService: TagService
+  conversationService: ConversationService
+  imageService: ImageService
+  dataImportService: DataImportService
+  backupService: BackupService
+  cloudBackupService: CloudBackupService
+  noteDAO: NoteDAO
+  todoDAO: TodoDAO
+  retrieval?: ReturnType<typeof retrievalModule.createRetrievalService>
+  trashRetention: TrashRetention
+  aiService: AIService
+  sttService: STTService
+  webSearchService: WebSearchService
+  widgetService: WidgetService
+  clipService: ClipService
+  clipSettingDAO: SettingDAO
+  ingressService: IngressService
+  aiChatService: AIChatService | null
+  mem0Service: Mem0Service
+  migrationService: HistoricalDataMigrationService
+  conversationSessions?: ConversationSessions
+  automationScheduler?: AutomationScheduler
+  notificationService: NotificationService
+  syncIPCHandler: ReturnType<typeof getSyncIPCHandler>
+  calDAVSyncService: CalDAVSyncService
+  googleCalendarService: GoogleCalendarService
+  proxyService: ProxyService
+  networkService: ReturnType<typeof getNetworkService>
+  offlineSyncQueue: ReturnType<typeof getOfflineSyncQueue>
+  mcpDownloader: MCPDownloader
+  desktopWidgets?: DesktopWidgets
+  shortcutService: ShortcutService
+  pluginManager: PluginManager
+}
 
 // 保持对窗口对象的全局引用，如果不这样做，当JavaScript对象被垃圾回收时，窗口将自动关闭
-let mainWindow
-let retrievalStartTimer
-let services = {}
-let windowManager
-let shortcutService
-let tray = null
-let pluginManager
+let mainWindow: Electron.BrowserWindow | null
+let retrievalStartTimer: NodeJS.Timeout | undefined
+let services = {} as MainServices
+let windowManager: WindowManager
+let shortcutService: ShortcutService
+let tray: Electron.Tray | null = null
+let pluginManager: PluginManager
 let cspConfigured = false
 
 // 布尔设置在启动早期、窗口事件里同步读取
-function readSettingFlag(key, fallback = true) {
+function readSettingFlag(key: string, fallback = true) {
   try {
     const SettingDAO = require('./dao/SettingDAO')
     const row = new SettingDAO().get(key)
@@ -197,7 +252,7 @@ const windowReleaser = new WindowReleaser({
 // 当前主窗口的界面挂载完成后兑现；发给界面的消息太早会丢
 let mainWindowReady = Promise.resolve(null)
 
-function presentWindow(win) {
+function presentWindow(win: Electron.BrowserWindow) {
   if (win.isMinimized()) win.restore()
   if (!win.isVisible()) win.show()
   win.focus()
@@ -207,7 +262,7 @@ function presentWindow(win) {
  * 把主窗口叫到前面（已释放则先重建），然后执行要做的事。
  * @returns {boolean} 主窗口不可用（正在启动或退出）时返回 false
  */
-function showMainWindow(then) {
+function showMainWindow(then?: (win: Electron.BrowserWindow) => void) {
   if (mainWindow && !mainWindow.isDestroyed()) presentWindow(mainWindow)
   else if (windowReleaser.released && !app.isQuiting) createWindow() // 加载好后自己显示
   else return false
@@ -324,7 +379,7 @@ function createWindow() {
       enableRemoteModule: false, // 禁用remote模块
       devTools: true, // 允许开发者工具（通过7次点击头像启用）
       preload: path.join(__dirname, 'preload.js') // 预加载脚本
-    },
+    } as Electron.WebPreferences,
     titleBarStyle: 'hidden', // 隐藏默认标题栏，使用自定义标题栏
     // 顶部那一行高 46，红绿灯直径 14：中线对齐
     trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 16 } : undefined,
@@ -549,7 +604,7 @@ function createWindow() {
 }
 
 // 构建托盘菜单（语言切换时重建）
-function buildTrayMenuTemplate() {
+function buildTrayMenuTemplate(): Electron.MenuItemConstructorOptions[] {
   return [
     {
       label: tr('显示主窗口'),
@@ -840,7 +895,7 @@ async function initializeServices() {
         })
         notification.show()
       }
-    })
+    } as ConstructorParameters<typeof WidgetService>[0])
     services.widgetService.startScheduler()
     services.clipService = new ClipService({
       getDefaults: () => require('./ipc/clipperHandlers').readClipperSettings(settingDAO),
@@ -880,7 +935,7 @@ async function initializeServices() {
         const handler = pluginManager?.resolveIngressHandler?.(kind)
         if (!handler) return null
         return async (payload, context) => {
-          const result = await handler(payload, context)
+          const result = (await handler(payload, context)) as { error?: string; [key: string]: unknown } | null | undefined
           if (result && result.error) throw Object.assign(new Error(result.error), { status: 400, code: 'HANDLER_ERROR' })
           return result
         }
@@ -947,7 +1002,7 @@ async function initializeServices() {
         settingDAO: services.aiService.settingDAO,
         logger,
         runTask: async (task) => {
-          const config = (await services.aiService.getConfig())?.data || {}
+          const config = ((await services.aiService.getConfig())?.data || {}) as { enabled?: boolean }
           if (!config.enabled) return { success: false, error: tr('AI 功能未开启') }
           const now = new Date().toLocaleString('zh-CN', { hour12: false })
           const text = `【定时任务「${task.title}」自动执行，现在是 ${now}】\n${task.prompt}\n\n（用户此刻不在对话里：直接把事情做完并给出结果，不要反问；需要写入的操作会生成确认卡，等用户回来确认。）`
@@ -1516,7 +1571,7 @@ if (!gotTheLock) {
           typeof shortcuts === 'object' &&
           !Array.isArray(shortcuts) &&
           Object.keys(shortcuts).some(key => key.includes('.')) && // 检查是否有正确的快捷键ID格式
-          Object.values(shortcuts).some(config => config && config.type && config.currentKey)
+          Object.values(shortcuts as Record<string, { type?: string; currentKey?: string }>).some(config => config && config.type && config.currentKey)
 
         let registrationStats
 

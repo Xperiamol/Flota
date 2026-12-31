@@ -70,10 +70,15 @@ function enableAgentSearch(db) {
   agentSearchRegistered.add(db);
 }
 
+import type { Note } from '../../src/types/models'
+
+/** notes 表的一行：tags 在库里是逗号分隔的字符串 */
+type NoteRow = Note & { tags?: string; content: string }
+
 class NoteDAO {
-  dbManager: any
-  tagService: any
-  changeLog: any
+  dbManager: ReturnType<typeof getInstance>
+  tagService: TagService
+  changeLog: ChangeLogDAO
 
   constructor() {
     this.dbManager = getInstance();
@@ -108,7 +113,7 @@ class NoteDAO {
     }
   }
 
-  protectConflict(syncId, local, remote, copyId) {
+  protectConflict(syncId: string, local: any, remote: any, copyId?: string) {
     const db = this.getDB();
     db.transaction(() => {
       const current = db.prepare('SELECT * FROM notes WHERE sync_id = ?').get(syncId);
@@ -248,18 +253,14 @@ class NoteDAO {
   /**
    * 根据ID查找笔记
    */
-  findById(id) {
+  findById(id: number | string) {
     const db = this.getDB();
     const stmt = db.prepare(`
       SELECT * FROM notes 
       WHERE id = ? AND is_deleted = 0
     `);
     
-    return stmt.get(id);
-  }
-
-  findByIdIncludeDeleted(id) {
-    return this.getDB().prepare('SELECT * FROM notes WHERE id = ?').get(id);
+    return stmt.get(id) as NoteRow | undefined;
   }
 
   /**
@@ -272,7 +273,7 @@ class NoteDAO {
       SELECT * FROM notes 
       WHERE sync_id = ? AND is_deleted = 0
     `);
-    return stmt.get(syncId);
+    return stmt.get(syncId) as NoteRow | undefined;
   }
 
   /**
@@ -282,16 +283,16 @@ class NoteDAO {
   findBySyncIdIncludeDeleted(syncId: string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM notes WHERE sync_id = ?');
-    return stmt.get(syncId);
+    return stmt.get(syncId) as NoteRow | undefined;
   }
 
   /**
    * 根据ID查找笔记(包括已删除)
    */
-  findByIdIncludeDeleted(id) {
+  findByIdIncludeDeleted(id: number | string) {
     const db = this.getDB();
     const stmt = db.prepare('SELECT * FROM notes WHERE id = ?');
-    return stmt.get(id);
+    return stmt.get(id) as NoteRow | undefined;
   }
 
   /**
@@ -568,7 +569,7 @@ class NoteDAO {
     if (!['ASC', 'DESC'].includes(sortOrder.toUpperCase())) sortOrder = 'DESC';
 
     const conditions = [];
-    const params = {};
+    const params: Record<string, unknown> = {};
     if (!includeDeleted) conditions.push('is_deleted = 0');
     if (!includeLocked) conditions.push(unlockedNoteSql);
     if (category) {

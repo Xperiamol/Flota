@@ -39,9 +39,14 @@ const sttUnavailableReason = (stt) => {
  * @returns {{ link: string|null, included: string[], skipped: { [part: string]: string } }}
  */
 function buildConnectLink({ sync = null, ai = null, stt = null }: { sync?: any; ai?: any; stt?: any } = {}, normalizeApiUrl = (url) => url) {
-  const payload = { v: VERSION };
-  const included = [];
-  const skipped = {};
+  const payload: {
+    v: number
+    s?: { u: string; r: string; n: string; p: string }
+    a?: { p: string; u: string; k: string; m: string }
+    t?: { i: string; k: string; r: string }
+  } = { v: VERSION };
+  const included: string[] = [];
+  const skipped: { ai?: string; stt?: string } = {};
   if (sync) {
     payload.s = { u: sync.baseUrl, r: sync.rootPath, n: sync.username, p: sync.password };
     included.push('sync');

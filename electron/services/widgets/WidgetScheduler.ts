@@ -66,7 +66,7 @@ class WidgetScheduler {
    * @param {(fired: { widgetId: string, instanceId: string, item: object }) => void} deps.onFire
    * @param {() => number} [deps.now]
    */
-  constructor({ store, onFire, now }) {
+  constructor({ store, onFire, now }: { store: any; onFire: any; now?: any }) {
     this.store = store;
     this.onFire = onFire;
     this.now = now || Date.now;

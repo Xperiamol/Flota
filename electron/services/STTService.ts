@@ -21,7 +21,7 @@ let WSClass;
 try { WSClass = require('ws'); } catch (_) { WSClass = null; }
 
 class STTService extends EventEmitter {
-  settingDAO: any
+  settingDAO: import('../dao/SettingDAO')
   initialized: boolean
   offline: any
 

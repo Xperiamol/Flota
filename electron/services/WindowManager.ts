@@ -13,7 +13,7 @@ import http = require('http');
 const isDev = process.env.NODE_ENV === 'development';
 
 class WindowManager extends EventEmitter {
-  settingsService: any
+  settingsService: import('./SettingsService')
   desktopGlass: Record<string, any>
   contentProtectionEnabled: boolean
   windows: Map<any, any>
@@ -123,7 +123,7 @@ class WindowManager extends EventEmitter {
           preload: path.join(__dirname, '../preload.js'),
           webSecurity: true,
           allowRunningInsecureContent: false
-        },
+        } as Electron.WebPreferences,
         titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
         trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 17 } : undefined,
         frame: false,
@@ -1006,7 +1006,7 @@ class WindowManager extends EventEmitter {
         windowY = Math.max(workArea.y, Math.min(windowY, workArea.y + workArea.height - windowHeight));
       }
 
-      const windowOptions = {
+      const windowOptions: Electron.BrowserWindowConstructorOptions = {
         width: windowWidth,
         height: windowHeight,
         show: false,
@@ -1018,7 +1018,7 @@ class WindowManager extends EventEmitter {
           preload: path.join(__dirname, '../preload.js'),
           webSecurity: true,
           allowRunningInsecureContent: false
-        },
+        } as Electron.WebPreferences,
         titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
         frame: false,
         transparent: false,
@@ -1344,7 +1344,7 @@ class WindowManager extends EventEmitter {
           preload: path.join(__dirname, '../preload.js'),
           webSecurity: true,
           allowRunningInsecureContent: false
-        },
+        } as Electron.WebPreferences,
         titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
         frame: false,
         transparent: false,

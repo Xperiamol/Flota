@@ -140,7 +140,13 @@ const runChat = async ({
   abortSignal, disableTools = false, phantomNudge = null,
 }) => {
   const { Agent, createAssistantMessageEventStream } = await loadPi();
-  const run = {
+  const run: {
+    rounds: number; stalled: number; searches: number; progressThisTurn: boolean; delivered: boolean;
+    pendingConfirmation: boolean; wrapUp: boolean; taskStatus: any; stopReason: any; seenResults: Map<any, any>;
+    content: string; usage: any;
+    failedThisTurn?: boolean; inspectsResult?: boolean; roundsAfterCard?: number; imagesRejected?: boolean;
+    inWrapUpTurn?: boolean; separateNextText?: boolean;
+  } = {
     rounds: 0,
     stalled: 0,
     searches: 0,
