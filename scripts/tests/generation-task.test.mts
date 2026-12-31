@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
-import { withTr } from './with-tr.mjs'
+import { withTr } from './with-tr.mts'
 const source = await readFile(new URL('../../src/utils/aiCore/generationTask.ts', import.meta.url), 'utf8')
 const { createGenerationTask, cancelGenerationTask, getGenerationTaskPhase } = await import(`data:text/javascript;base64,${Buffer.from(withTr(source)).toString('base64')}`)
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }

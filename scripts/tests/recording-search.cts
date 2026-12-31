@@ -1,4 +1,4 @@
-// Run via scripts/tests/run-electron-node.cjs for an isolated profile.
+// Run via scripts/tests/run-electron-node.cts for an isolated profile.
 const assert = require('node:assert/strict')
 const Database = require('better-sqlite3')
 const NoteDAO = require('../../electron/dao/NoteDAO')

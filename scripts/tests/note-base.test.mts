@@ -42,6 +42,6 @@ test('旧编辑器存失败、新编辑器把同一篇存成功后，不再拦�
 })
 
 test('真实数据库：被盖掉的版本另存成笔记，云端删除不带走刚改过的笔记', () => {
-  const run = spawnSync(process.execPath, ['scripts/tests/run-electron-node.cjs', 'scripts/tests/note-overwrite.cjs'], { encoding: 'utf8' })
+  const run = spawnSync(process.execPath, ['scripts/tests/run-electron-node.cts', 'scripts/tests/note-overwrite.cts'], { encoding: 'utf8' })
   assert.equal(run.status, 0, run.stdout + run.stderr)
 })

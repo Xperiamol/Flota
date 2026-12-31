@@ -1,6 +1,6 @@
 // 同步端到端测试里的"一台设备"：用 Electron 自带的 Node 跑（better-sqlite3 是按 Electron ABI 编译的），
 // 真实的 SQLite 数据库 + NoteService 保存路径 + SyncEngine，只把 WebDAV 换成本地目录。
-// 用法：ELECTRON_RUN_AS_NODE=1 electron sync-device.cjs <云端目录> '<操作 JSON 数组>'
+// 用法：ELECTRON_RUN_AS_NODE=1 electron sync-device.cts <云端目录> '<操作 JSON 数组>'
 // 设备身份由环境变量 HOME 决定（userData、数据库、sync-manifest.json、device-id 都在 HOME 下）。
 const fs = require('node:fs')
 const path = require('node:path')

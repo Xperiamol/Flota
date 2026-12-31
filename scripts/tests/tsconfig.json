@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "moduleDetection": "force",
+    "erasableSyntaxOnly": false
+  },
+  "include": ["./*", "../../src/types/*"]
+}

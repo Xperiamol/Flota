@@ -1,6 +1,6 @@
 // Data & narrative primitives of the composer: stat / progress / chart / timeline / quote / steps.
 // Checks geometry sanity (finite, inside the node box, text not overlapping), input validation,
-// and the documented behaviour of each option. Run: node --test scripts/tests/composer-primitives.test.mjs
+// and the documented behaviour of each option. Run: node --test scripts/tests/composer-primitives.test.mts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'

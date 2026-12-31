@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { withTr } from './with-tr.mjs'
+import { withTr } from './with-tr.mts'
 const load = async path => import(`data:text/javascript;base64,${Buffer.from(withTr(await readFile(new URL(path, import.meta.url), 'utf8'))).toString('base64')}`)
 const { readAIAttachment, buildAttachmentMessage } = await load('../../src/utils/aiAttachments.ts')
 const { imageUploadName } = await load('../../src/utils/editorImageSource.ts')

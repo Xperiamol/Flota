@@ -1,6 +1,6 @@
 // Layout primitives of the composer canvas engine: explicit container widths, opt-in row
 // stretch, connector corner style, CJK line breaking. The model decides layout; these only
-// check that each primitive does what it says. Run: node --test scripts/tests/composer-layout.test.mjs
+// check that each primitive does what it says. Run: node --test scripts/tests/composer-layout.test.mts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'

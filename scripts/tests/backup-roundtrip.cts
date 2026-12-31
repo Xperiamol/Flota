@@ -1,5 +1,5 @@
 // 本地备份/恢复往返：用 Electron 自带的 Node 跑（真实 SQLite），把 electron 的 dialog/app 换成桩。
-// 用法：HOME=<临时目录> ELECTRON_RUN_AS_NODE=1 electron backup-roundtrip.cjs
+// 用法：HOME=<临时目录> ELECTRON_RUN_AS_NODE=1 electron backup-roundtrip.cts
 const fs = require('node:fs')
 const path = require('node:path')
 const Module = require('node:module')

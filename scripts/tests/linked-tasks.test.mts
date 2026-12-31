@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { withTr } from './with-tr.mjs'
+import { withTr } from './with-tr.mts'
 
 // 纯函数模块，直接按源码加载
 const source = await readFile(new URL('../../src/utils/linkedTasks.ts', import.meta.url), 'utf8')

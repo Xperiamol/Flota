@@ -19,7 +19,7 @@ try {
       { op: 'measureSync' }, { op: 'measureSync' }, { op: 'measureSync' },
       { op: 'measureSave' },
     ]
-    const child = spawnSync(path.join(root, 'node_modules/.bin/electron'), [path.join(root, 'scripts/tests/sync-device.cjs'), remote, JSON.stringify(ops)], {
+    const child = spawnSync(path.join(root, 'node_modules/.bin/electron'), [path.join(root, 'scripts/tests/sync-device.cts'), remote, JSON.stringify(ops)], {
       cwd: root, encoding: 'utf8', timeout: 180000, maxBuffer: 4 * 1024 * 1024,
       env: { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, ELECTRON_RUN_AS_NODE: '1' },
     })

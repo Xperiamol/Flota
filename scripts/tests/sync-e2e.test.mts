@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const electron = path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'electron.cmd' : 'electron')
-const deviceScript = path.join(root, 'scripts/tests/sync-device.cjs')
+const deviceScript = path.join(root, 'scripts/tests/sync-device.cts')
 
 const createCloud = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flota-sync-e2e-'))

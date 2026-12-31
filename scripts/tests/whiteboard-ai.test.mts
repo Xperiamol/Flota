@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { withTr } from './with-tr.mjs'
+import { withTr } from './with-tr.mts'
 import { tr } from '../../src/utils/tr.ts'
 const require = createRequire(import.meta.url)
 const AIService = require('../../electron/services/AIService.js')

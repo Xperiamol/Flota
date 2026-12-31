@@ -7,7 +7,7 @@ const NoteDAO = require('../../electron/dao/NoteDAO')
 const { search_notes } = require('../../electron/services/aichat/tools/handlers/notes')
 const { chunkNote, chunkRange, buildQuery, indexField, normalizeText: normalize } = require('../../electron/services/nativeCore')
 const { fuseRanks } = require('../../electron/services/retrieval/fusion')
-const { fixtureSet, TYPES } = require('./retrieval-fixtures.cjs')
+const { fixtureSet, TYPES } = require('./retrieval-fixtures.cts')
 
 function baseline(db, notes) {
   db.exec('CREATE TABLE notes (id INTEGER PRIMARY KEY, sync_id TEXT, title TEXT, content TEXT, ' +

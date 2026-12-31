@@ -3,13 +3,13 @@ const { readdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const integrationTests = new Set(['sync-e2e.test.mjs', 'webdav-concurrency.test.mjs']);
+const integrationTests = new Set(['sync-e2e.test.mts', 'webdav-concurrency.test.mts']);
 const files = readdirSync(__dirname)
-  .filter(name => name.endsWith('.test.mjs') && !integrationTests.has(name))
+  .filter(name => name.endsWith('.test.mts') && !integrationTests.has(name))
   .sort()
   .map(name => join(__dirname, name));
 const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
 if (result.error) console.error(result.error);
-const sqlite = spawnSync(process.execPath, [join(__dirname, 'run-electron-node.cjs'), join(__dirname, 'todo-merge.cjs')], { stdio: 'inherit' });
+const sqlite = spawnSync(process.execPath, [join(__dirname, 'run-electron-node.cts'), join(__dirname, 'todo-merge.cts')], { stdio: 'inherit' });
 if (sqlite.error) console.error(sqlite.error);
 process.exit((result.status ?? 1) || (sqlite.status ?? 1));
