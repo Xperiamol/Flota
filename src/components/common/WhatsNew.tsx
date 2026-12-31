@@ -4,20 +4,18 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '
 import { usePrefsStore } from '../../store/usePrefsStore'
 
 // 随版本一起改，详细说明在 CHANGELOG.md。
-const VERSION = '4.11.0'
+const VERSION = '4.11.1'
 const SEEN_KEY = 'flota.whatsNewSeen'
 const SECTIONS = [
-  [tr('新功能'), [
-    tr('MCP 随应用自带，复制配置就能连接 Claude Desktop；以前配置过的请重新复制一次。'),
-    tr('CalDAV 日历可以双向同步待办。'),
-  ]],
   [tr('优化'), [
-    tr('Excel 表格转换速度约为原来的 3 倍。'),
-    tr('云同步带来新内容后，待办页立即刷新。'),
+    tr('笔记多时，首次同步中断后可以接着传。'),
+    tr('坚果云限制请求次数时，自动停下，之后再继续。'),
   ]],
   [tr('问题修复'), [
-    tr('导入旧版备份时，待办和设置没有写入。'),
-    tr('macOS 上复制的 MCP 配置路径写错。'),
+    tr('坚果云同步失败，提示 409。'),
+    tr('云端文件夹或索引被删后，同步一直失败。'),
+    tr('一篇笔记有冲突，其他笔记也停止同步。'),
+    tr('异常关机后，一直提示同步正在进行。'),
   ]],
 ]
 
