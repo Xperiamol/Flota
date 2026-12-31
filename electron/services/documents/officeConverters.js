@@ -91,7 +91,12 @@ const workbookToMarkdown = (workbook) => {
   return { markdown: [...sections, ...notes.map((note) => `> ${note}`)].join('\n\n') }
 }
 
-const spreadsheetToMarkdown = (buffer) => {
+// xlsx / xlsm / ods 先走 Rust；.xls / .et 等旧格式和少见写法（返回 null）用 SheetJS
+const spreadsheetToMarkdown = async (buffer) => {
+  if (buffer[0] === 0x50) {
+    const markdown = await require('../nativeCore').spreadsheetToMarkdown(Buffer.from(buffer))
+    if (markdown !== null) return { markdown }
+  }
   const XLSX = require('xlsx')
   return workbookToMarkdown(XLSX.read(Buffer.from(buffer), { type: 'buffer', cellDates: true, sheetRows: MAX_SHEET_ROWS + 1 }))
 }

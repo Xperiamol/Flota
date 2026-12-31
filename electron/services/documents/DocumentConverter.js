@@ -73,7 +73,7 @@ const convertDocument = async ({ buffer: input, name, baseDir }) => {
     case 'mht': result = mhtToMarkdown(buffer, { budget }); break
     case 'docx': result = await office.docxToMarkdown(buffer, { budget }); break
     case 'ole-word': result = await office.binaryWordToMarkdown(buffer); break
-    case 'xlsx': case 'ods': case 'ole-sheet': result = office.spreadsheetToMarkdown(buffer); break
+    case 'xlsx': case 'ods': case 'ole-sheet': result = await office.spreadsheetToMarkdown(buffer); break
     case 'csv': result = office.csvToMarkdown(buffer, ext); break
     case 'pptx': result = await office.pptxToMarkdown(buffer, { budget }); break
     case 'ole-ppt': result = office.binaryPptToMarkdown(buffer); break

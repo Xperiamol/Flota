@@ -1,5 +1,5 @@
 use crate::task::Background;
-use flota_core::documents::{odf, pptx, ConvertedDocument};
+use flota_core::documents::{odf, pptx, spreadsheet, ConvertedDocument};
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
@@ -35,5 +35,18 @@ pub fn odf_to_markdown(buffer: Buffer) -> AsyncTask<Background<NativeDocumentRes
         odf::odf_to_markdown(&bytes)
             .map(NativeDocumentResult::from)
             .map_err(Error::from_reason)
+    })
+}
+
+/// xlsx / xlsm / ods；返回 null 表示有没对照过的写法，由 SheetJS 处理
+#[napi(
+    catch_unwind,
+    js_name = "spreadsheetToMarkdown",
+    ts_return_type = "Promise<string | null>"
+)]
+pub fn spreadsheet_to_markdown(buffer: Buffer) -> AsyncTask<Background<Option<String>>> {
+    let bytes = buffer.to_vec();
+    Background::new(move || {
+        spreadsheet::spreadsheet_to_markdown(&bytes).map_err(Error::from_reason)
     })
 }
