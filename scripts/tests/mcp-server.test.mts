@@ -15,7 +15,7 @@ const { mcpLaunchConfig } = require('../../electron/services/mcpLaunch.js')
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const packaged = process.env.FLOTA_MCP_APP
 const execPath: string = packaged || require('electron')
-const appPath = packaged ? path.join(path.dirname(packaged), '../Resources/app.asar') : root
+const appPath = packaged ? path.join(path.dirname(packaged), process.platform === 'darwin' ? '../Resources' : 'resources', 'app.asar') : root
 
 const connect = async (userData: string) => {
   const { command, args, env } = mcpLaunchConfig({ execPath, appPath, userData })
@@ -50,7 +50,7 @@ test('stdio 服务能连上、列出工具并读写笔记和待办', async () =>
     assert.deepEqual(connected.problems, [], '标准输出里混进了协议以外的内容')
   } finally {
     await client?.close()
-    fs.rmSync(userData, { recursive: true, force: true })
+    fs.rmSync(userData, { recursive: true, force: true, maxRetries: 10 })
   }
 })
 
@@ -58,7 +58,7 @@ test('没有数据库时直接退出，不凭空建库', async () => {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'flota-mcp-'))
   await assert.rejects(connect(userData))
   assert.deepEqual(fs.readdirSync(userData), [])
-  fs.rmSync(userData, { recursive: true })
+  fs.rmSync(userData, { recursive: true, maxRetries: 10 })
 })
 
 test('AppImage 用文件本身的路径启动，不写临时挂载目录', () => {
