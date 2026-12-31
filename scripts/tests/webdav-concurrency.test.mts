@@ -174,7 +174,7 @@ function createMoveServer({ moveSupported = true, overwrites = true } = {}) {
     if (req.method === 'DELETE') { entries.delete(req.url); res.writeHead(204); res.end(); return }
     if (req.method === 'MOVE') {
       if (!moveSupported) { res.writeHead(405); res.end(); return }
-      const dest = new URL(req.headers.destination as string).pathname
+      const dest = decodeURIComponent(new URL(req.headers.destination as string).pathname)
       if (!overwrites && entries.has(dest)) { res.writeHead(409); res.end('<s:exception>DuplicateName</s:exception>'); return }
       entries.set(dest, entries.get(req.url)); entries.delete(req.url)
       res.writeHead(204); res.end(); return
@@ -202,6 +202,8 @@ test('索引通过临时文件 + MOVE 发布：上传中断不丢目标文件，
     assert.equal([...entries.keys()].filter(k => k.endsWith('.tmp')).length, 0)
     await a.publishJson('/manifest.json', { v: 2 }) // 本机刚写过的版本可以继续覆盖
     assert.equal(entries.get('/manifest.json'), '{"v":2}')
+    await a.publishJson('/我的 资料.json', { v: 1 }) // 目标地址里的中文和空格
+    assert.equal(entries.get('/我的 资料.json'), '{"v":1}')
 
     // 另一台设备在读后、发布前改了索引 → 拒绝，目标保持对方版本，临时文件被清理
     const b = create(); await b.downloadText('/manifest.json')

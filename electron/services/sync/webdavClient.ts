@@ -589,7 +589,8 @@ class WebDAVClient {
         response = await this.request({
           method: 'MOVE',
           url: this.getFullPath(tmpPath),
-          headers: { Destination: this.getFullPath(remotePath), Overwrite: 'T' },
+          // 请求头只能是 ASCII，目录里的中文和空格要转义
+          headers: { Destination: new URL(this.getFullPath(remotePath)).href, Overwrite: 'T' },
         });
       } catch (error) {
         // 新建时 MOVE 能成功、覆盖时才报 409，所以 409 不看之前是否成功过
