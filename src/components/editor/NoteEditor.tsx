@@ -98,6 +98,8 @@ import { replaceDataImagesInMarkdown } from '../../utils/dataUrlImage'
 import { insertIntoTextarea, placeCursorAfterInsert } from '../../utils/textareaInsert'
 import { useRecentNotes } from '../../store/useRecentNotes'
 import { exportNoteAs } from '../../utils/noteExport'
+import { isImeComposing } from '../../utils/imeUtils'
+import { continueList } from '../../utils/continueList'
 import NoteShareMenu from '../notes/NoteShareMenu'
 import { editorScrollbarSx } from '../../styles/commonStyles'
 import SegmentedControl from '../common/SegmentedControl'
@@ -1608,6 +1610,21 @@ const NoteEditor = ({ onCollapseSidebar }: { onCollapseSidebar?: () => void }) =
               return
             }
           }
+        }
+      }
+
+      // 列表里回车续下一项；execCommand 会触发 onChange，保存和撤销都走平常输入那条路
+      if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !isImeComposing(e)) {
+        const textarea = e.target
+        const edit = textarea.selectionStart === textarea.selectionEnd
+          ? continueList(textarea.value, textarea.selectionStart) : null
+        if (edit) {
+          textarea.setSelectionRange(edit.start, edit.end)
+          if (document.execCommand(edit.text ? 'insertText' : 'delete', false, edit.text)) {
+            e.preventDefault()
+            textarea.setSelectionRange(edit.caret, edit.caret)
+          }
+          return
         }
       }
 
