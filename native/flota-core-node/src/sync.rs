@@ -25,6 +25,17 @@ pub fn decide_sync(files: String, context: String) -> AsyncTask<Background<Strin
     })
 }
 
+/// 一次合并两份待办清单，返回条目来自哪一端和并入的完成记录；JS 端用原对象拼回
+#[napi(catch_unwind, js_name = "mergeTodoLists")]
+pub fn merge_todo_lists(lists: String) -> Result<String> {
+    use flota_core::sync::{merge_todos, Lists};
+
+    let invalid = |error: serde_json::Error| Error::from_reason(error.to_string());
+    let lists = flota_core::js::repair_surrogates(&lists);
+    let lists: Lists = serde_json::from_str(&lists).map_err(invalid)?;
+    serde_json::to_string(&merge_todos(&lists)).map_err(invalid)
+}
+
 #[napi(object)]
 pub struct HashedNote {
     pub note_type: String,

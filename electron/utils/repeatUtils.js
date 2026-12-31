@@ -1,4 +1,48 @@
-const { addDays, addWeeks, addMonths, addYears, format, parseISO, isValid } = require('date-fns');
+const { parseISO, isValid } = require('date-fns');
+const { nextRepeatDueDate } = require('../services/nativeCore');
+
+const pad = (value, length = 2) => String(value).padStart(length, '0');
+
+function localDateKey(date, year) {
+  return `${year}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function localTime(date) {
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+/** 规则在 Rust 里按本地钟点推进；这里只负责和 Date 互转（夏令时由 Date 处理） */
+function advance(date, type, interval, days) {
+  const year = date.getFullYear();
+  const isoYear = year >= 0 && year <= 9999
+    ? pad(year, 4)
+    : `${year < 0 ? '-' : '+'}${pad(Math.abs(year), 6)}`;
+
+  let amount = Number(interval);
+  // date-fns 用 + 计算，字符串间隔会先拼接再转数字，旧数据要得到同样的日期
+  if (typeof interval === 'string' && interval && Number.isFinite(amount)) {
+    if (type === 'daily' || type === 'custom') {
+      amount = Number(date.getDate() + interval) - date.getDate();
+    } else if (type === 'monthly') {
+      amount = Number(date.getMonth() + interval + 1) - date.getMonth() - 1;
+    }
+  }
+  const next = nextRepeatDueDate(`${localDateKey(date, isoYear)}T${localTime(date)}`, type, amount, days);
+  if (next?.monthEnd) {
+    // 31 号推进到小月时收到月底
+    const end = new Date(next.monthEnd);
+    if (Number.isNaN(end.getTime())) throw new RangeError('Invalid time value');
+    if (date.getDate() >= end.getDate()) return end;
+  }
+  const resolved = next && new Date(next.date);
+  if (!resolved || Number.isNaN(resolved.getTime())) throw new RangeError('Invalid time value');
+  return resolved;
+}
+
+function formatDueDate(date) {
+  const year = date.getFullYear();
+  return `${localDateKey(date, pad(year > 0 ? year : 1 - year, 4))}T${localTime(date)}`;
+}
 
 /**
  * 重复事项工具类
@@ -24,91 +68,14 @@ class RepeatUtils {
       //  错误推进会得到 2026-05-11T02:00:00，直接跳过 5.10）。
       const naive = typeof currentDate === 'string' ? this.toLocalNaive(currentDate) : currentDate;
       const date = typeof naive === 'string' ? parseISO(naive) : naive;
-      if (!isValid(date)) {
-        return null;
-      }
-
-      switch (repeatType) {
-        case 'daily':
-          return format(addDays(date, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
-
-        case 'weekly':
-          if (repeatDays) {
-            // 自定义周重复
-            return this.calculateNextWeeklyDate(date, repeatDays, repeatInterval);
-          } else {
-            // 简单周重复
-            return format(addWeeks(date, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
-          }
-
-        case 'monthly':
-          return format(addMonths(date, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
-
-        case 'yearly':
-          return format(addYears(date, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
-
-        case 'custom':
-          // 自定义重复逻辑
-          return this.calculateCustomRepeat(date, repeatDays, repeatInterval);
-
-        default:
-          return null;
-      }
+      if (!isValid(date)) return null;
+      if (!['daily', 'weekly', 'monthly', 'yearly', 'custom'].includes(repeatType)) return null;
+      // custom 目前按天重复；repeatDays 只用于 weekly
+      return formatDueDate(advance(date, repeatType, repeatInterval, repeatType === 'weekly' && repeatDays || ''));
     } catch (error) {
       console.error('计算下次重复日期失败:', error);
       return null;
     }
-  }
-
-  /**
-   * 计算下次周重复日期
-   * @param {Date} currentDate - 当前日期
-   * @param {string} repeatDays - 重复天数 '1,2,3' (1=周一, 2=周二, ..., 7=周日)
-   * @param {number} repeatInterval - 重复间隔（周数）
-   * @returns {string} 下次重复日期
-   */
-  static calculateNextWeeklyDate(currentDate, repeatDays, repeatInterval = 1) {
-    const days = repeatDays.split(',').map(d => parseInt(d.trim())).filter(d => d >= 1 && d <= 7);
-    if (days.length === 0) {
-      return format(addWeeks(currentDate, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
-    }
-
-    // 将周日从7转换为0，其他天数保持不变 (JavaScript Date.getDay()格式: 0=周日, 1=周一, ..., 6=周六)
-    const jsDays = days.map(d => d === 7 ? 0 : d);
-    const currentDay = currentDate.getDay();
-    
-    // 查找本周内最近的下一个重复日
-    const sortedDays = [...jsDays].sort((a, b) => a - b);
-    const nextDayInWeek = sortedDays.find(day => day > currentDay);
-    
-    if (nextDayInWeek !== undefined) {
-      // 本周内有下一个重复日
-      const daysToAdd = nextDayInWeek - currentDay;
-      return format(addDays(currentDate, daysToAdd), 'yyyy-MM-dd\'T\'HH:mm:ss');
-    } else {
-      // 本周内没有下一个重复日，找下个重复周期的第一个重复日
-      const firstDayNextCycle = Math.min(...jsDays);
-      // 计算到下一个重复周期第一天的天数
-      let daysToAdd = 7 - currentDay + firstDayNextCycle;
-      // 如果重复间隔大于1，需要额外跳过几周
-      if (repeatInterval > 1) {
-        daysToAdd += (repeatInterval - 1) * 7;
-      }
-      return format(addDays(currentDate, daysToAdd), 'yyyy-MM-dd\'T\'HH:mm:ss');
-    }
-  }
-
-  /**
-   * 计算自定义重复日期
-   * @param {Date} currentDate - 当前日期
-   * @param {string} repeatDays - 自定义重复规则
-   * @param {number} repeatInterval - 重复间隔
-   * @returns {string} 下次重复日期
-   */
-  static calculateCustomRepeat(currentDate, repeatDays, repeatInterval) {
-    // 这里可以实现更复杂的自定义重复逻辑
-    // 目前简单处理为按天重复
-    return format(addDays(currentDate, repeatInterval), 'yyyy-MM-dd\'T\'HH:mm:ss');
   }
 
   // ── Schedule model helpers ──────────────────────────────
@@ -127,13 +94,7 @@ class RepeatUtils {
     if (!/Z$|[+-]\d{2}:\d{2}$/.test(dateStr)) return dateStr;
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return dateStr;
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    const hh = String(d.getHours()).padStart(2, '0');
-    const mm = String(d.getMinutes()).padStart(2, '0');
-    const ss = String(d.getSeconds()).padStart(2, '0');
-    return `${y}-${m}-${day}T${hh}:${mm}:${ss}`;
+    return `${localDateKey(d, d.getFullYear())}T${localTime(d)}`;
   }
 
   /**
@@ -142,10 +103,7 @@ class RepeatUtils {
    */
   static todayKey() {
     const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+    return localDateKey(now, now.getFullYear());
   }
 
   /**
@@ -208,7 +166,7 @@ class RepeatUtils {
     if (!completions || completions.length === 0) return [];
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - keepDays);
-    const cutoffStr = format(cutoff, 'yyyy-MM-dd');
+    const cutoffStr = formatDueDate(cutoff).slice(0, -9);
     return completions.filter(d => d >= cutoffStr);
   }
 

@@ -34,7 +34,7 @@ fn field<'a>(meta: &'a Meta, key: &str) -> &'a Value {
         .unwrap_or(default)
 }
 
-fn strictly_equal(left: &Value, right: &Value) -> bool {
+pub(super) fn strictly_equal(left: &Value, right: &Value) -> bool {
     match (left, right) {
         // 分别从两端读取的对象和数组没有相同的 JS 引用。
         (Value::Array(_) | Value::Object(_), _) => false,
@@ -57,7 +57,7 @@ pub fn merge_meta(local: &Meta, remote: &Meta, base: &Meta, prefer_local: bool) 
     Value::Object(fields.collect())
 }
 
-fn js_string(value: &Value) -> String {
+pub(super) fn js_string(value: &Value) -> String {
     match value {
         Value::String(value) => value.clone(),
         Value::Object(_) => "[object Object]".into(),

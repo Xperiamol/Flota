@@ -7,6 +7,7 @@ mod documents;
 mod images;
 mod memory;
 mod obsidian;
+mod repeat;
 mod retrieval;
 mod sync;
 mod task;

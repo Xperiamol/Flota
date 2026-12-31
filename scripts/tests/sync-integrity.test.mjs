@@ -15,7 +15,6 @@ const context = { module: { exports: {} }, Buffer, console, process, setTimeout,
     if (name === '../nativeCore') return require('../../electron/services/nativeCore')
     if (name === './payloadValidation') return require('../../electron/services/sync/payloadValidation')
     if (name.endsWith('userDataPath')) return { getUserDataPath: () => os.tmpdir() }
-    if (name === '../../utils/repeatUtils') return require('../../electron/utils/repeatUtils')
     if (name.endsWith('notePrivacy.mjs')) return require('../../electron/utils/notePrivacy.mjs')
     if (name.endsWith('mainTr')) return require('../../electron/utils/mainTr')
     if (name.startsWith('.')) return {}
