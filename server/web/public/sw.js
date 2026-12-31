@@ -43,7 +43,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== location.origin) return
   // 点开附件也算导航，不能把它当成首页存下来
-  if (request.mode === 'navigate' && !/^\/(?:files|dav|api)\//.test(url.pathname)) event.respondWith(page(request))
+  if (request.mode === 'navigate' && !/^\/(?:files|dav|api|full|app)\//.test(url.pathname)) event.respondWith(page(request))
   else if (url.pathname.startsWith('/assets/')) event.respondWith(cacheFirst(request, SHELL, 200))
   // 录音按段读取，不进缓存；画布预览图会原地更新，也不缓存
   else if (/^\/files\/images\/(?!whiteboard-preview\/)/.test(url.pathname)) event.respondWith(cacheFirst(request, FILES, FILE_LIMIT))

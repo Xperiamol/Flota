@@ -7,14 +7,15 @@ import path from 'node:path'
 import { createApp } from '../src/app.mjs'
 import { LoginLimiter } from '../src/auth.mjs'
 import { loadConfig } from '../src/config.mjs'
+import { hasSafeArguments, isAllowed } from '../desktop/channels.ts'
 import { markdownHash } from '../src/notebook.mjs'
 import hashes from '../../electron/services/sync/utils/hash.js'
 
 const PASSWORD = 'correct horse battery'
 
-async function start(t, extra = {}) {
+async function start(t, extra = {}, options = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flota-server-'))
-  const app = await createApp({ user: 'flota', password: PASSWORD, dataDir, folder: 'Flota', trustProxy: false, maxUploadBytes: 1024 * 1024, sessionDays: 90, ...extra }, { log: { error() {} } })
+  const app = await createApp({ user: 'flota', password: PASSWORD, dataDir, folder: 'Flota', trustProxy: false, maxUploadBytes: 1024 * 1024, sessionDays: 90, ...extra }, { log: { error() {} }, ...options })
   await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve))
   const base = `http://127.0.0.1:${app.server.address().port}`
   t.after(() => { app.server.closeAllConnections(); app.server.close(); fs.rmSync(dataDir, { recursive: true, force: true }) })
@@ -268,4 +269,39 @@ test('图片：上传、读取、分段；网页文件不会被当成页面打�
   // 索引和正文不走这个入口
   assert.notEqual((await fetch(`${base}/files/images/../manifest.json`, { headers: { cookie } })).headers.get('content-type'), 'application/json')
   void api
+})
+
+test('完整版：没登录什么都拿不到，文件地址跳不出图片目录', async (t) => {
+  const seen = []
+  const desktop = {
+    invoke: async (channel, args) => ({ channel, args }),
+    subscribe: () => () => {},
+    changed() {},
+    asset: async (address) => { seen.push(address); return new Response('x', { headers: { 'Content-Type': 'image/svg+xml' } }) },
+  }
+  const { base, api, login } = await start(t, {}, { desktop, desktopDir: os.tmpdir() })
+  for (const url of ['/api/app/events', '/full/assets/a.js', '/app/images/a.png']) assert.equal((await fetch(base + url)).status, 401, url)
+  assert.equal((await fetch(`${base}/full/`, { redirect: 'manual' })).status, 302)
+  assert.equal((await api('POST', '/api/app/invoke', { channel: 'note:get-all', args: [] })).status, 401)
+  assert.equal((await api('GET', '/api/state')).body?.full, undefined)
+
+  const cookie = (await login()).headers.get('set-cookie').split(';')[0]
+  assert.equal((await api('GET', '/api/state')).body.full, true)
+  assert.equal((await fetch(`${base}/api/app/invoke`, { method: 'POST', headers: { cookie }, body: '{"channel":"note:get-all","args":[]}' })).status, 403)
+  for (const url of ['/app/images/..%2fdatabase%2fflota.db', '/app/images/..%5cdatabase%5cflota.db', '/app/database/flota.db']) {
+    assert.equal((await fetch(base + url, { headers: { cookie } })).status, 404, url)
+  }
+  assert.deepEqual(seen, [])
+  const image = await fetch(`${base}/app/images/a.svg`, { headers: { cookie } })
+  assert.equal(image.headers.get('content-disposition'), 'attachment')
+  assert.match(image.headers.get('content-security-policy'), /sandbox/)
+})
+
+test('完整版：只开放列出来的接口，参数里的路径要在图片目录里', () => {
+  for (const channel of ['note:get-all', 'ai:chat', 'todo:update']) assert.ok(isAllowed(channel), channel)
+  for (const channel of ['system:open-path', 'system:read-text', 'system:write-text', 'image:save-from-path', 'attachments:save-from-path', 'plugin-store:install', 'external-file:read', 'backup:restore', 'note:export', 'sync:save-config', 'widget:rpc', 'vault:open']) assert.ok(!isAllowed(channel), channel)
+  assert.ok(hasSafeArguments('image:get-base64', ['images/a.png']))
+  for (const file of ['../secret', 'images/../../secret', '/etc/hosts', null]) assert.ok(!hasSafeArguments('image:get-base64', [file]), String(file))
+  assert.ok(!hasSafeArguments('whiteboard:save-preview', [{ syncId: '../../x' }]))
+  assert.ok(!hasSafeArguments('whiteboard:save-preview', []))
 })

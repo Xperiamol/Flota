@@ -19,6 +19,7 @@ export function loadConfig(env = process.env) {
     // 只有前面确实有反向代理时才能打开，否则访问者可以伪造来源地址绕过登录限制
     trustProxy: env.FLOTA_TRUST_PROXY === '1',
     maxUploadBytes: (Number(env.FLOTA_MAX_UPLOAD_MB) || 200) * 1024 * 1024,
+    full: env.FLOTA_FULL !== '0',
     sessionDays: Number(env.FLOTA_SESSION_DAYS) || 90,
   }
 }

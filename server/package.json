@@ -7,6 +7,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "npm run build:shared && vite build web",
+    "build:full": "node desktop/build.mjs",
     "build:shared": "esbuild ../electron/services/sync/utils/hash.ts --format=cjs --outfile=../electron/services/sync/utils/hash.js",
     "start": "node src/index.mjs",
     "test": "node --test test/"

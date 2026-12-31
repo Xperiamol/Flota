@@ -183,7 +183,7 @@ export async function createApp(config, { webDir, desktop, desktopDir, log = con
       res.setHeader('Set-Cookie', auth.cookie('', isSecure(req)))
       return send(req, res, { ok: true })
     }
-    if (route === 'GET /api/state') return send(req, res, { ...await notebook.state(), dav: { user: config.user, folder: `/${config.folder}/` } })
+    if (route === 'GET /api/state') return send(req, res, { ...await notebook.state(), dav: { user: config.user, folder: `/${config.folder}/` }, full: !!desktop })
     if (route === 'GET /api/search') return send(req, res, { ids: await notebook.search(url.searchParams.get('q') || '') })
     if (route === 'POST /api/images') {
       const temp = await files.receive(req, IMAGE_LIMIT)

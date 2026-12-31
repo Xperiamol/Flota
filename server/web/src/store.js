@@ -86,6 +86,7 @@ class Store {
       this.emit()
     } catch { /* 无痕模式等场景存不了本机：直接在线使用 */ }
     await this.refresh()
+    this.enterFull()
     if (this.session === 'loading') { this.session = 'login'; this.emit() }
     addEventListener('online', () => this.refresh())
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.flushAll(); else this.refresh() })
@@ -162,6 +163,14 @@ class Store {
     await api('POST', '/api/login', { password })
     navigator.storage?.persist?.()
     await this.refresh(true)
+    this.enterFull()
+  }
+
+  /** 电脑上直接用完整版；还有没发出去的修改时留在这里发完。/?light 可以留在轻量版 */
+  enterFull() {
+    if (!this.server?.full || !this.online || this.session !== 'ready' || this.drafts.size || this.todoPatches.size) return
+    if (new URLSearchParams(location.search).has('light')) return
+    if (matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches) location.replace('/full/')
   }
 
   async logout() {
