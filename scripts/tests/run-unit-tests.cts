@@ -3,7 +3,7 @@ const { readdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const integrationTests = new Set(['sync-e2e.test.mts', 'webdav-concurrency.test.mts']);
+const integrationTests = new Set(['sync-e2e.test.mts', 'sync-nutstore.test.mts', 'webdav-concurrency.test.mts']);
 const files = readdirSync(__dirname)
   .filter(name => name.endsWith('.test.mts') && !integrationTests.has(name))
   .sort()
