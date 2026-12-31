@@ -4,21 +4,20 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '
 import { usePrefsStore } from '../../store/usePrefsStore'
 
 // 随版本一起改，详细说明在 CHANGELOG.md。
-const VERSION = '4.10.2'
+const VERSION = '4.11.0'
 const SEEN_KEY = 'flota.whatsNewSeen'
 const SECTIONS = [
   [tr('新功能'), [
-    tr('两处同时改同一篇笔记或画布，两份都会留下。'),
-    tr('拖过的表格列宽会记住。'),
+    tr('MCP 随应用自带，复制配置就能连接 Claude Desktop；以前配置过的请重新复制一次。'),
+    tr('CalDAV 日历可以双向同步待办。'),
   ]],
   [tr('优化'), [
-    tr('知识图谱在几千篇笔记时也能流畅拖动。'),
-    tr('没配置 AI 模型时，点「去配置」直达设置。'),
+    tr('Excel 表格转换速度约为原来的 3 倍。'),
+    tr('云同步带来新内容后，待办页立即刷新。'),
   ]],
   [tr('问题修复'), [
-    tr('只是打开笔记或挪动画布，修改日期就变了。'),
-    tr('复制笔记后标签丢失。'),
-    tr('右上角的云同步按钮点不动。'),
+    tr('导入旧版备份时，待办和设置没有写入。'),
+    tr('macOS 上复制的 MCP 配置路径写错。'),
   ]],
 ]
 
