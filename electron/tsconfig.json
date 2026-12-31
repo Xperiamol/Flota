@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "node10",
+    "allowImportingTsExtensions": false,
+    "erasableSyntaxOnly": false,
+    "esModuleInterop": true,
+    "useDefineForClassFields": false,
+    "noEmit": true,
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["."],
+  "exclude": ["services/widgets/runtime", "services/aichat/skills"]
+}
