@@ -106,3 +106,4 @@ electron/native/
 !/electron/services/widgets/runtime/*.js
 !/electron/services/aichat/skills/**/*.js
 /output/editor-regression/
+/output/electron-acceptance/
