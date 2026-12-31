@@ -164,10 +164,28 @@ Flota 把这几件事自然地连在了一起：
 
 > 注：Android 版本独立发布，本仓库与文档主要面向桌面版。
 
-### 自行部署
+### 自部署网页版
 
-你也可以在自己的服务器上运行 Flota 网页版，并把它用作桌面版和安卓版的同步目标。
-查看[中文自部署说明](./docs/SELF_HOST.md)。
+用 Docker Compose 把 Flota 装到自己的服务器上，数据由你自己保管。
+
+后端跑在 Node 上，笔记存进 SQLite，文件都在服务器的 `data` 目录，停掉服务后打包即可备份：
+
+- **电脑浏览器**：与桌面版同一套前端代码，包含笔记、待办、画布、时间轴、日历和 AI（自填模型密钥）
+- **手机浏览器**：精简界面，读写笔记、管待办，可添加到 iPhone 主屏幕（PWA）
+- **WebDAV**：同一服务提供 `/dav` 端点，桌面版和安卓版填 `https://你的域名/dav` 即可同步
+
+自带 Caddy，自动申请 HTTPS 证书。准备一个域名，开放 80 和 443 端口：
+
+```bash
+git clone https://github.com/Xperiamol/Flota.git
+cd Flota/server
+cp .env.example .env   # 填写 FLOTA_DOMAIN 和 FLOTA_PASSWORD
+docker compose up -d --build
+```
+
+适合个人使用，用一个密码登录。上锁的笔记加密存放，其余笔记在服务器上是明文。长期记忆、自定义组件、密码箱、插件、桌面小窗和全局快捷键目前只在桌面版提供。
+
+完整步骤见 [自部署说明](./docs/SELF_HOST.md)。
 
 ### 2. 上手三步
 
