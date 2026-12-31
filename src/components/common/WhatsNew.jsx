@@ -4,22 +4,21 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '
 import { usePrefsStore } from '../../store/usePrefsStore'
 
 // 随版本一起改，详细说明在 CHANGELOG.md。
-const VERSION = '4.10.1'
+const VERSION = '4.10.2'
 const SEEN_KEY = 'flota.whatsNewSeen'
 const SECTIONS = [
   [tr('新功能'), [
-    tr('AI 页可以搜索对话，也能重新生成回复。'),
-    tr('四象限里可以直接新建待办。'),
+    tr('两处同时改同一篇笔记或画布，两份都会留下。'),
+    tr('拖过的表格列宽会记住。'),
   ]],
   [tr('优化'), [
-    tr('AI 页的「新建」移到顶部，和笔记、待办一致。'),
-    tr('AI 回复重新排版，文字逐字出现。'),
-    tr('四象限对齐，日期写法统一。'),
+    tr('知识图谱在几千篇笔记时也能流畅拖动。'),
+    tr('没配置 AI 模型时，点「去配置」直达设置。'),
   ]],
   [tr('问题修复'), [
-    tr('导出到 Obsidian 缺少笔记、图片和录音，请重新导出一次。'),
-    tr('AI 回复里的代码显示为空白。'),
-    tr('早上 8 点前到期的待办提前显示为逾期。'),
+    tr('只是打开笔记或挪动画布，修改日期就变了。'),
+    tr('复制笔记后标签丢失。'),
+    tr('右上角的云同步按钮点不动。'),
   ]],
 ]
 
