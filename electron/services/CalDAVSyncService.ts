@@ -1,3 +1,4 @@
+import crypto = require('crypto');
 import tsdavModule = require('tsdav')
 const { createDAVClient } = tsdavModule;
 const ICAL: typeof import('ical.js').default = require('ical.js');
@@ -12,6 +13,80 @@ const { encryptValue, decryptValue, isEncryptedValue } = secureValueModule;
 import mainTrModule = require('../utils/mainTr')
 const { tr } = mainTrModule;
 
+const UID_SUFFIX = '@Flota.app';
+
+interface TodoFields {
+  content: string
+  description: string
+  /** 只有日期时是 YYYY-MM-DD，带时间时是 UTC 的 ISO 字符串 */
+  due: string | null
+  completed: boolean
+  important: boolean
+  urgent: boolean
+}
+interface RemoteTodo {
+  url: string
+  etag: string
+  calendar: InstanceType<typeof ICAL.Component>
+  fields: TodoFields
+}
+
+const signature = (fields: TodoFields) => crypto.createHash('sha1').update(JSON.stringify(fields)).digest('hex');
+
+function remoteFields(vtodo: InstanceType<typeof ICAL.Component>): TodoFields {
+  const text = (name: string) => String(vtodo.getFirstPropertyValue(name) ?? '');
+  const due = vtodo.getFirstPropertyValue('due') as InstanceType<typeof ICAL.Time> | null;
+  const priority = Number(text('priority')) || 0;
+  return {
+    content: text('summary').trim(),
+    description: text('description'),
+    due: !due ? null : due.isDate ? due.toString() : due.toJSDate().toISOString(),
+    completed: text('status') === 'COMPLETED',
+    important: priority >= 1 && priority <= 5,
+    urgent: vtodo.getAllProperties('categories').some((property) => property.getValues().includes('URGENT')),
+  };
+}
+
+function writeFields(vtodo: InstanceType<typeof ICAL.Component>, fields: TodoFields) {
+  const before = remoteFields(vtodo);
+  const now = ICAL.Time.fromJSDate(new Date(), true);
+  vtodo.updatePropertyWithValue('dtstamp', now);
+  vtodo.updatePropertyWithValue('last-modified', now);
+  vtodo.updatePropertyWithValue('summary', fields.content);
+  vtodo.updatePropertyWithValue('description', fields.description);
+  if (fields.due !== before.due) {
+    vtodo.removeAllProperties('due');
+    if (fields.due) vtodo.addPropertyWithValue('due', fields.due.length === 10
+      ? ICAL.Time.fromDateString(fields.due)
+      : ICAL.Time.fromJSDate(new Date(fields.due), true));
+  }
+  if (fields.completed !== before.completed || !vtodo.hasProperty('status')) {
+    vtodo.updatePropertyWithValue('status', fields.completed ? 'COMPLETED' : 'NEEDS-ACTION');
+    vtodo.removeAllProperties('completed');
+    vtodo.removeAllProperties('percent-complete');
+    if (fields.completed) vtodo.addPropertyWithValue('completed', now);
+  }
+  if (fields.important !== before.important || !vtodo.hasProperty('priority')) {
+    vtodo.updatePropertyWithValue('priority', fields.important ? 1 : 9);
+  }
+  if (fields.urgent && !before.urgent) vtodo.addPropertyWithValue('categories', 'URGENT');
+  if (!fields.urgent && before.urgent) {
+    const others = vtodo.getAllProperties('categories').flatMap((property) => property.getValues()).filter((name) => name !== 'URGENT');
+    vtodo.removeAllProperties('categories');
+    for (const name of others) vtodo.addPropertyWithValue('categories', name);
+  }
+}
+
+function newCalendar(uid: string) {
+  const calendar = new ICAL.Component('vcalendar');
+  calendar.addPropertyWithValue('prodid', '-//Flota//CalDAV Sync//EN');
+  calendar.addPropertyWithValue('version', '2.0');
+  const vtodo = new ICAL.Component('vtodo');
+  vtodo.addPropertyWithValue('uid', uid);
+  calendar.addSubcomponent(vtodo);
+  return calendar;
+}
+
 /**
  * CalDAV 日历同步服务
  * 支持双向同步待办事项与外部日历
@@ -24,6 +99,9 @@ class CalDAVSyncService {
   lastSyncTime: any
   syncTimer: NodeJS.Timeout | null
   syncMappings: Map<any, any>
+  /** 每条待办上次同步时两边的内容指纹，用来判断是哪一边改过 */
+  syncBase: Record<string, { local: string; remote: string }>
+  onTodosChanged?: () => void
 
   constructor() {
     this.todoDAO = new TodoDAO();
@@ -35,6 +113,7 @@ class CalDAVSyncService {
 
     // 同步映射表 (本地 todo_id <-> 远程 calendar event UID)
     this.syncMappings = new Map();
+    this.syncBase = {};
     this._loadSyncMappings(); // 从持久化存储加载
 
     this.setupIpcHandlers();
@@ -76,6 +155,8 @@ class CalDAVSyncService {
         this.syncMappings = new Map(Object.entries(data));
         console.log(`[CalDAV] 加载同步映射表: ${this.syncMappings.size} 条记录`);
       }
+      const base = this.settingDAO.get('caldav_sync_base');
+      if (base?.value) this.syncBase = JSON.parse(base.value);
     } catch (error) {
       console.error('[CalDAV] 加载同步映射表失败:', error);
     }
@@ -89,6 +170,7 @@ class CalDAVSyncService {
     try {
       const data = Object.fromEntries(this.syncMappings.entries());
       this.settingDAO.set('caldav_sync_mappings', JSON.stringify(data));
+      this.settingDAO.set('caldav_sync_base', JSON.stringify(this.syncBase));
       console.log(`[CalDAV] 保存同步映射表: ${this.syncMappings.size} 条记录`);
     } catch (error) {
       console.error('[CalDAV] 保存同步映射表失败:', error);
@@ -186,6 +268,11 @@ class CalDAVSyncService {
   async saveConfig(config: Record<string, any>) {
     console.log('[CalDAV] 保存配置');
 
+    // 换了日历就要把待办重新传一遍
+    if (config.calendarUrl !== (await this.getConfig()).calendarUrl) {
+      this.syncBase = {};
+      this._saveSyncMappings();
+    }
     await this.settingDAO.set('caldav_enabled', config.enabled ? '1' : '0');
     await this.settingDAO.set('caldav_server_url', config.serverUrl);
     await this.settingDAO.set('caldav_username', config.username);
@@ -193,6 +280,9 @@ class CalDAVSyncService {
     await this.settingDAO.set('caldav_calendar_url', config.calendarUrl);
     await this.settingDAO.set('caldav_sync_interval', config.syncInterval || '30');
     await this.settingDAO.set('caldav_sync_direction', config.syncDirection || 'bidirectional');
+
+    // 地址或密码可能变了，下次同步重新登录
+    this.davClient = null;
 
     // 如果启用了自动同步,开始定时任务
     if (config.enabled) {
@@ -259,312 +349,141 @@ class CalDAVSyncService {
   }
 
   /**
-   * 立即执行同步
-   * @returns {Promise<object>}
+   * 立即执行同步。只处理上次同步后改过的一边；两边都改过时以本机为准。
    */
   async syncNow() {
     if (this.syncInProgress) {
       throw new Error(tr('同步正在进行中'));
     }
-
-    console.log('[CalDAV] 开始同步...');
     this.syncInProgress = true;
 
+    const result = { timestamp: new Date().toISOString(), localToRemote: 0, remoteToLocal: 0, conflicts: 0, errors: [] as string[] };
     try {
       const config = await this.getConfig();
       const client = await this.initClient();
-
-      const result = {
-        timestamp: new Date().toISOString(),
-        localToRemote: 0,
-        remoteToLocal: 0,
-        conflicts: 0,
-        errors: [],
+      const upload = config.syncDirection !== 'download';
+      const download = config.syncDirection !== 'upload';
+      const attempt = async (run: () => unknown) => {
+        try { await run(); }
+        catch (error) {
+          console.error('[CalDAV] 单条同步失败:', error.message);
+          result.errors.push(error.message);
+        }
       };
 
-      // 双向同步
-      if (config.syncDirection === 'bidirectional' || config.syncDirection === 'upload') {
-        const uploaded = await this.syncLocalToRemote(client, config);
-        result.localToRemote = uploaded;
+      const remotes = await this.fetchRemoteTodos(client, config.calendarUrl);
+      const mappedUids = new Set(this.syncMappings.values());
+
+      for (const todo of this.todoDAO.findAll({ includeCompleted: true })) {
+        await attempt(async () => {
+          const key = `todo_${todo.id}`;
+          const uid = this.syncMappings.get(key);
+          const remote = uid && remotes.get(uid);
+          const known = this.syncBase[key];
+          const local = signature(this.localFields(todo));
+          const localChanged = local !== known?.local;
+
+          if (upload && (!uid || localChanged)) {
+            await this.pushTodo(client, config.calendarUrl, todo, uid, remote);
+            result.localToRemote++;
+          } else if (download && remote && signature(remote.fields) !== known?.remote) {
+            if (this.pullTodo(todo, remote.fields)) result.remoteToLocal++;
+          }
+        });
       }
 
-      if (config.syncDirection === 'bidirectional' || config.syncDirection === 'download') {
-        const downloaded = await this.syncRemoteToLocal(client, config);
-        result.remoteToLocal = downloaded;
+      if (download) {
+        for (const [uid, remote] of remotes) {
+          // 别的设备上的 Flota 传上来的待办走云同步，不从日历再建一份；早就做完的也不导入
+          if (mappedUids.has(uid) || uid.endsWith(UID_SUFFIX) || remote.fields.completed || !remote.fields.content) continue;
+          await attempt(() => {
+            const { content, description, due, important, urgent } = remote.fields;
+            const todo = this.todoDAO.create({ content, description, due_date: due, is_important: Number(important), is_urgent: Number(urgent) });
+            this.syncMappings.set(`todo_${todo.id}`, uid);
+            this.rememberSynced(todo, remote.fields);
+            result.remoteToLocal++;
+          });
+        }
       }
 
       this.lastSyncTime = new Date();
       await this.settingDAO.set('caldav_last_sync', this.lastSyncTime.toISOString());
-
-      console.log('[CalDAV] 同步完成:', result);
       return result;
-
-    } catch (error) {
-      console.error('[CalDAV] 同步失败:', error);
-      throw error;
     } finally {
+      this._saveSyncMappings();
       this.syncInProgress = false;
+      if (result.remoteToLocal) this.onTodosChanged?.();
     }
   }
 
-  /**
-   * 同步本地待办到远程日历
-   * @param {object} client - DAV 客户端
-   * @param {object} config - 配置
-   * @returns {Promise<number>} 上传数量
-   */
-  async syncLocalToRemote(client: Record<string, any>, config: Record<string, any>) {
-    console.log('[CalDAV] 上传本地待办到日历...');
-
-    // 获取所有待办（包括已完成的，以同步完成状态）
-    const todos = this.todoDAO.findAll({ includeCompleted: true });
-    let uploadCount = 0;
-
-    for (const todo of todos) {
+  /** 日历里的全部待办，按 UID 索引 */
+  async fetchRemoteTodos(client: Record<string, any>, calendarUrl: string) {
+    const objects = await client.fetchCalendarObjects({
+      calendar: { url: calendarUrl },
+      filters: [{ 'comp-filter': { _attributes: { name: 'VCALENDAR' }, 'comp-filter': { _attributes: { name: 'VTODO' } } } }],
+      urlFilter: Boolean,
+    });
+    const remotes = new Map<string, RemoteTodo>();
+    for (const { url, etag, data } of objects) {
       try {
-        // 检查是否已有同步记录
-        const existingUid = this.syncMappings.get(`todo_${todo.id}`);
-
-        if (existingUid) {
-          // 更新现有事件
-          await this.updateCalendarEvent(client, config, todo, existingUid);
-        } else {
-          // 创建新事件
-          const uid = await this.createCalendarEvent(client, config, todo);
-          this.syncMappings.set(`todo_${todo.id}`, uid);
-        }
-
-        uploadCount++;
+        const calendar = new ICAL.Component(ICAL.parse(data));
+        const vtodo = calendar.getFirstSubcomponent('vtodo');
+        const uid = vtodo?.getFirstPropertyValue('uid');
+        if (uid) remotes.set(String(uid), { url, etag, calendar, fields: remoteFields(vtodo) });
       } catch (error) {
-        console.error(`[CalDAV] 上传待办 ${todo.id} 失败:`, error.message);
+        console.error('[CalDAV] 无法解析日历条目:', url, error.message);
       }
     }
-
-    // 同步完成后保存映射表
-    this._saveSyncMappings();
-
-    console.log(`[CalDAV] 上传完成: ${uploadCount}/${todos.length}`);
-    return uploadCount;
+    return remotes;
   }
 
-  /**
-   * 同步远程日历到本地待办
-   * @param {object} client - DAV 客户端
-   * @param {object} config - 配置
-   * @returns {Promise<number>} 下载数量
-   */
-  async syncRemoteToLocal(client: Record<string, any>, config: Record<string, any>) {
-    console.log('[CalDAV] 下载日历事件到本地...');
-
-    // 获取日历中的所有待办事项 (VTODO)
-    const calendar = await client.fetchCalendarObjects({
-      calendar: { url: config.calendarUrl },
-      objectType: 'VTODO', // 或者 'VEVENT' 取决于你要同步事件还是待办
-    });
-
-    let downloadCount = 0;
-
-    for (const calObj of calendar) {
-      try {
-        const jcalData = ICAL.parse(calObj.data);
-        const comp = new ICAL.Component(jcalData);
-        const vtodo = comp.getFirstSubcomponent('vtodo');
-
-        if (!vtodo) continue;
-
-        const uid = vtodo.getFirstPropertyValue('uid') as string;
-        const summary = vtodo.getFirstPropertyValue('summary') as string;
-        const description = vtodo.getFirstPropertyValue('description') as string;
-        const due = vtodo.getFirstPropertyValue('due') as InstanceType<typeof ICAL.Time>;
-        const status = vtodo.getFirstPropertyValue('status');
-        const priority = vtodo.getFirstPropertyValue('priority') as string;
-        const categories = vtodo.getFirstPropertyValue('categories') as string;
-
-        // 从优先级字段解析重要性（priority为1-9，1最高）
-        const is_important = priority && parseInt(priority) <= 5 ? 1 : 0;
-        // 从categories字段读取紧急性标记
-        const is_urgent = categories && categories.includes('URGENT') ? 1 : 0;
-
-        // 检查是否已存在
-        const localTodo = this.findTodoByUid(uid);
-
-        if (localTodo) {
-          // 更新本地待办（保留本地的is_important和is_urgent设置，以及原有的due_date完整时间戳）
-          const updateData: Record<string, any> = {
-            content: summary,
-            description: description || '',
-            completed: status === 'COMPLETED' ? 1 : 0,
-          };
-
-          // 只有当远程due日期与本地不同时才更新（保留时间部分）
-          if (due) {
-            const remoteDueDate = due.toJSDate().toISOString().split('T')[0];
-            const localDueDate = localTodo.due_date ? localTodo.due_date.split('T')[0] : null;
-
-            if (remoteDueDate !== localDueDate) {
-              // 保留原有时间部分，只更新日期
-              if (localTodo.due_date && localTodo.due_date.includes('T')) {
-                const localTime = localTodo.due_date.split('T')[1];
-                updateData.due_date = `${remoteDueDate}T${localTime}`;
-              } else {
-                // 如果本地没有时间信息，使用默认时间
-                updateData.due_date = `${remoteDueDate}T00:00:00.000Z`;
-              }
-            }
-          } else if (localTodo.due_date) {
-            // 远程没有due日期，清空本地
-            updateData.due_date = null;
-          }
-
-          this.todoDAO.update(localTodo.id, updateData);
-        } else {
-          // 创建新待办
-          const newTodo = this.todoDAO.create({
-            content: summary,
-            description: description || '',
-            due_date: due ? due.toJSDate().toISOString() : null, // 保留完整时间戳
-            completed: status === 'COMPLETED' ? 1 : 0,
-            is_important: is_important,
-            is_urgent: is_urgent,
-          });
-
-          // 记录映射
-          this.syncMappings.set(`todo_${newTodo.id}`, uid);
-        }
-
-        downloadCount++;
-      } catch (error) {
-        console.error('[CalDAV] 下载事件失败:', error.message);
-      }
-    }
-
-    // 同步完成后保存映射表
-    this._saveSyncMappings();
-
-    console.log(`[CalDAV] 下载完成: ${downloadCount}/${calendar.length}`);
-    return downloadCount;
+  localFields(todo: Record<string, any>): TodoFields {
+    const due = todo.due_date;
+    return {
+      content: todo.content,
+      description: redactTodoDescription(todo.description, this.todoDAO) || '',
+      due: !due ? null : /\d:\d/.test(due) ? new Date(due).toISOString() : due.slice(0, 10),
+      completed: Boolean(todo.is_completed),
+      important: Boolean(todo.is_important),
+      urgent: Boolean(todo.is_urgent),
+    };
   }
 
-  /**
-   * 创建日历事件
-   * @param {object} client - DAV 客户端
-   * @param {object} config - 配置
-   * @param {object} todo - 待办数据
-   * @returns {Promise<string>} UID
-   */
-  async createCalendarEvent(client: Record<string, any>, config: Record<string, any>, todo: Record<string, any>) {
-    const uid = `Flota-todo-${todo.id}-${Date.now()}@Flota.app`;
+  /** 本机 → 日历。在原条目上改，保留其他客户端写的提醒等内容 */
+  async pushTodo(client: Record<string, any>, calendarUrl: string, todo: Record<string, any>, knownUid?: string, remote?: RemoteTodo) {
+    const uid = knownUid || `Flota-todo-${todo.id}-${Date.now()}${UID_SUFFIX}`;
+    const fields = this.localFields(todo);
+    const calendar = remote?.calendar || newCalendar(uid);
+    writeFields(calendar.getFirstSubcomponent('vtodo'), fields);
 
-    // 创建 iCalendar VTODO 组件
-    const comp = new ICAL.Component(['vcalendar', [], []]);
-    comp.updatePropertyWithValue('prodid', '-//Flota//CalDAV Sync//EN');
-    comp.updatePropertyWithValue('version', '2.0');
+    const response = remote
+      ? await client.updateCalendarObject({ calendarObject: { url: remote.url, etag: remote.etag, data: calendar.toString() } })
+      : await client.createCalendarObject({ calendar: { url: calendarUrl }, filename: `${uid}.ics`, iCalString: calendar.toString() });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-    const vtodo = new ICAL.Component('vtodo');
-    vtodo.updatePropertyWithValue('uid', uid);
-    vtodo.updatePropertyWithValue('summary', todo.content);
-    vtodo.updatePropertyWithValue('description', redactTodoDescription(todo.description, this.todoDAO) || '');
-
-    if (todo.due_date) {
-      // 将完整的UTC时间戳转换为ICAL日期时间
-      const dueDateTime = new Date(todo.due_date);
-      const dueDate = ICAL.Time.fromJSDate(dueDateTime, false); // false = 使用UTC时间
-      vtodo.updatePropertyWithValue('due', dueDate);
-    }
-
-    vtodo.updatePropertyWithValue('status', todo.completed ? 'COMPLETED' : 'NEEDS-ACTION');
-
-    // 保存重要性到priority字段（1-9，1最高）
-    if (todo.is_important) {
-      vtodo.updatePropertyWithValue('priority', '1');
-    } else {
-      vtodo.updatePropertyWithValue('priority', '9');
-    }
-
-    // 保存紧急性到categories字段
-    if (todo.is_urgent) {
-      vtodo.updatePropertyWithValue('categories', 'URGENT');
-    }
-
-    comp.addSubcomponent(vtodo);
-
-    // 上传到 CalDAV 服务器
-    await client.createCalendarObject({
-      calendar: { url: config.calendarUrl },
-      filename: `${uid}.ics`,
-      iCalString: comp.toString(),
-    });
-
-    console.log('[CalDAV] 创建事件成功:', uid);
-    return uid;
+    this.syncMappings.set(`todo_${todo.id}`, uid);
+    this.rememberSynced(todo, fields);
   }
 
-  /**
-   * 更新日历事件
-   * @param {object} client - DAV 客户端
-   * @param {object} config - 配置
-   * @param {object} todo - 待办数据
-   * @param {string} uid - 事件 UID
-   */
-  async updateCalendarEvent(client: Record<string, any>, config: Record<string, any>, todo: Record<string, any>, uid: string) {
-    // 类似 createCalendarEvent,但使用 updateCalendarObject
-    const comp = new ICAL.Component(['vcalendar', [], []]);
-    comp.updatePropertyWithValue('prodid', '-//Flota//CalDAV Sync//EN');
-    comp.updatePropertyWithValue('version', '2.0');
+  /** 日历 → 本机，返回有没有改动。重复待办的完成按天记录，不受日历状态影响 */
+  pullTodo(todo: Record<string, any>, remote: TodoFields) {
+    const local = this.localFields(todo);
+    const patch: Record<string, any> = {};
+    if (remote.content && remote.content !== local.content) patch.content = remote.content;
+    // 说明里有加锁笔记的链接时，日历上的是隐去链接的版本，不能写回来
+    if (remote.description !== local.description && local.description === (todo.description || '')) patch.description = remote.description;
+    if (remote.due !== local.due) patch.due_date = remote.due;
+    if (remote.completed !== local.completed && (todo.repeat_type || 'none') === 'none') patch.is_completed = Number(remote.completed);
+    if (remote.important !== local.important) patch.is_important = Number(remote.important);
+    if (remote.urgent !== local.urgent) patch.is_urgent = Number(remote.urgent);
 
-    const vtodo = new ICAL.Component('vtodo');
-    vtodo.updatePropertyWithValue('uid', uid);
-    vtodo.updatePropertyWithValue('summary', todo.content);
-    vtodo.updatePropertyWithValue('description', redactTodoDescription(todo.description, this.todoDAO) || '');
-
-    if (todo.due_date) {
-      // 将完整的UTC时间戳转换为ICAL日期时间
-      const dueDateTime = new Date(todo.due_date);
-      const dueDate = ICAL.Time.fromJSDate(dueDateTime, false); // false = 使用UTC时间
-      vtodo.updatePropertyWithValue('due', dueDate);
-    }
-
-    vtodo.updatePropertyWithValue('status', todo.completed ? 'COMPLETED' : 'NEEDS-ACTION');
-
-    // 保存重要性到priority字段（1-9，1最高）
-    if (todo.is_important) {
-      vtodo.updatePropertyWithValue('priority', '1');
-    } else {
-      vtodo.updatePropertyWithValue('priority', '9');
-    }
-
-    // 保存紧急性到categories字段
-    if (todo.is_urgent) {
-      vtodo.updatePropertyWithValue('categories', 'URGENT');
-    }
-
-    comp.addSubcomponent(vtodo);
-
-    await client.updateCalendarObject({
-      calendarObject: {
-        url: `${config.calendarUrl}/${uid}.ics`,
-        data: comp.toString(),
-        etag: '', // 可以实现冲突检测
-      },
-    });
-
-    console.log('[CalDAV] 更新事件成功:', uid);
+    const changed = Object.keys(patch).length > 0;
+    this.rememberSynced(changed ? this.todoDAO.update(todo.id, patch) : todo, remote);
+    return changed;
   }
 
-  /**
-   * 根据 UID 查找本地待办
-   * @param {string} uid - 事件 UID
-   * @returns {object|null}
-   */
-  findTodoByUid(uid: string) {
-    // 从映射表反查
-    for (const [key, value] of this.syncMappings.entries()) {
-      if (value === uid) {
-        const todoId = parseInt(key.replace('todo_', ''));
-        return this.todoDAO.findById(todoId);
-      }
-    }
-    return null;
+  rememberSynced(todo: Record<string, any>, remote: TodoFields) {
+    this.syncBase[`todo_${todo.id}`] = { local: signature(this.localFields(todo)), remote: signature(remote) };
   }
 
   /**

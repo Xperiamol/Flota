@@ -113,12 +113,7 @@ export = {
   '选择导出文件夹': 'Select Export Folder',
   '选择文件': 'Select Files',
   '保存文件': 'Save File',
-  'MCP Server 安装完成': 'MCP Server Installed',
-  'MCP Server 已成功安装': 'MCP Server has been installed successfully',
-  '现在可以在设置中启用 MCP 功能了': 'You can now enable MCP in Settings.',
   '确定': 'OK',
-  'MCP Server 安装失败': 'MCP Server Installation Failed',
-  '安装过程中出现错误': 'An error occurred during installation',
 
   // 文件类型与文档来源标签
   '纯文本': 'Plain Text',
@@ -478,15 +473,6 @@ export = {
   '插件异常退出，代码: {0}': 'Plugin exited unexpectedly (code: {0})',
   '插件崩溃次数过多，已停止自动重启: {0}': 'Plugin crashed too many times; auto-restart disabled: {0}',
   '重启失败: {0}': 'Restart failed: {0}',
-  'MCP Server 已安装': 'MCP Server is already installed',
-  '用户取消下载': 'Download canceled by user',
-  'MCP Server 安装成功': 'MCP Server installed successfully',
-  'MCP Server 已卸载': 'MCP Server uninstalled',
-  'MCP Server 未安装': 'MCP Server is not installed',
-  '临时文件已清理': 'Temporary files cleaned',
-  '下载失败（已重试{0}次）: {1}': 'Download failed after {0} retries: {1}',
-  '下载失败: HTTP {0}': 'Download failed: HTTP {0}',
-  '下载超时（5分钟）- 请检查网络连接或代理设置': 'Download timed out (5 min). Check your network or proxy settings',
 
   // 组件与桌面卡片
   '组件服务尚未就绪': 'Widget service is not ready yet',

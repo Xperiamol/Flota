@@ -133,7 +133,6 @@ import WidgetService = require('./services/widgets/WidgetService')
 import ClipService = require('./services/clipper/ClipService')
 import IngressService = require('./services/clipper/IngressService')
 import widgetRuntime = require('./services/widgets/runtime')
-import MCPDownloader = require('./services/MCPDownloader')
 import mcpHandlersModule = require('./ipc/mcpHandlers')
 const { setupMCPHandlers } = mcpHandlersModule
 import STTService = require('./services/STTService')
@@ -209,7 +208,6 @@ interface MainServices {
   proxyService: ProxyService
   networkService: ReturnType<typeof getNetworkService>
   offlineSyncQueue: ReturnType<typeof getOfflineSyncQueue>
-  mcpDownloader: MCPDownloader
   desktopWidgets?: DesktopWidgets
   shortcutService: ShortcutService
   pluginManager: PluginManager
@@ -1089,6 +1087,7 @@ async function initializeServices() {
 
     // 初始化 CalDAV 日历同步服务
     services.calDAVSyncService = new CalDAVSyncService()
+    services.calDAVSyncService.onTodosChanged = () => services.todoService.emit('todos-batch-updated')
     await services.calDAVSyncService.initialize() // 恢复自动同步
     console.log('[Main] CalDAV sync service initialized')
 
@@ -1107,10 +1106,6 @@ async function initializeServices() {
     services.offlineSyncQueue = getOfflineSyncQueue()
     services.offlineSyncQueue.startAutoFlush()
     console.log('[Main] Network & OfflineSyncQueue initialized')
-
-    // 初始化 MCP 下载服务
-    services.mcpDownloader = new MCPDownloader()
-    console.log('[Main] MCP Downloader initialized')
 
     // 将通知服务连接到TodoService
     services.todoService.setNotificationService(services.notificationService)
@@ -1524,7 +1519,7 @@ if (!gotTheLock) {
     extractFilesFromArgv(process.argv).forEach((filePath) => externalFileService.open(filePath))
 
     // 设置 MCP 相关 IPC 处理器（在窗口创建后）
-    setupMCPHandlers(services.mcpDownloader, () => mainWindow)
+    setupMCPHandlers()
 
     // 监听系统主题变化
     nativeTheme.on('updated', () => {

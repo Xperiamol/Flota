@@ -86,11 +86,6 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-      # 仅在 Linux 构建 MCP 独立分发包（跨平台无关，构建一次即可）
-      - name: Package MCP Server (Linux only)
-        if: matrix.os == 'ubuntu-latest'
-        run: npm run package-mcp
-
       # electron-builder 打包（--publish never 禁止它自己上传，由下面统一发布）
       - name: Package (Windows)
         if: matrix.os == 'windows-latest'
@@ -169,7 +164,6 @@ jobs:
             dist-electron/*.AppImage
             dist-electron/*.blockmap
             dist-electron/latest*.yml
-            dist-electron/mcp-server.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -204,7 +198,6 @@ jobs:
           MAC_ARM64="$(find release-files -type f -name '*arm64*.dmg' | head -n1 || true)"
           MAC_X64="$(find release-files -type f -name '*.dmg' ! -name '*arm64*' | head -n1 || true)"
           LINUX_APPIMAGE="$(find release-files -type f -name '*.AppImage' | head -n1 || true)"
-          MCP_ZIP="$(find release-files -type f -name 'mcp-server.zip' | head -n1 || true)"
 
           if [[ -z "$WIN_SETUP" || -z "$MAC_ARM64" || -z "$MAC_X64" || -z "$LINUX_APPIMAGE" ]]; then
             echo "[publish-oss] Missing one or more required desktop artifacts"
@@ -224,11 +217,6 @@ jobs:
           cp "$MAC_X64" "oss-staging/downloads/latest/Flota-mac-x64.dmg"
           cp "$MAC_ARM64" "oss-staging/downloads/latest/Flota-mac-arm64.dmg"
           cp "$LINUX_APPIMAGE" "oss-staging/downloads/latest/Flota.AppImage"
-
-          if [[ -n "$MCP_ZIP" ]]; then
-            cp "$MCP_ZIP" "oss-staging/downloads/v${VERSION}/mcp-server.zip"
-            cp "$MCP_ZIP" "oss-staging/downloads/latest/mcp-server.zip"
-          fi
 
           BASE_URL="${OSS_PUBLIC_BASE_URL%/}"
           if [[ -z "$BASE_URL" ]]; then

@@ -591,12 +591,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // MCP 相关 API
   mcp: {
-    checkInstalled: inv('mcp:isInstalled'),
-    getInstallInfo: inv('mcp:getInstallInfo'),
-    install: inv('mcp:install'),
-    uninstall: inv('mcp:uninstall'),
-    getConfigPath: inv('mcp:getConfigPath'),
-    onProgress: listen('mcp:install-progress'),
+    getConfig: inv('mcp:getConfig'),
+    removeLegacy: inv('mcp:removeLegacy'),
   },
 
   // 兼容旧代码的受限通用方法，禁止渲染层调用任意 IPC。

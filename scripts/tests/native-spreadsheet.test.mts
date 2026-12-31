@@ -176,3 +176,10 @@ test('ods：重复行列、合并、空格与换行标签、批注、错误值�
   await same(ods(`<table:table table:name="长"><table:table-row table:number-rows-repeated="6000">${text('x')}</table:table-row></table:table>`), '重复 6000 行', { supported: true })
   await same(ods('<table:table table:name="格式"><table:table-row><table:table-cell office:value-type="float" office:value="5"/><table:table-cell office:value-type="float" office:value="5"></table:table-cell></table:table-row></table:table>'), '没有显示文字', { supported: false })
 })
+
+test('扩展信息里的 x15:workbookPr 不影响 1904 日期', async () => {
+  const buffer = xlsx({ sheets: [['表', '<row r="1"><c r="A1" s="1"><v>42735</v></c></row>']], formats: ['yyyy-mm-dd'],
+    workbookPr: '<workbookPr date1904="true"/><extLst><ext><x15:workbookPr xmlns:x15="urn:x" chartTrackingRefBase="1"/></ext></extLst>' })
+  await same(buffer, '1904', { supported: true })
+  assert.match(await spreadsheetToMarkdown(buffer), /2021-01-01/)
+})

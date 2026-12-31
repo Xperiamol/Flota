@@ -453,12 +453,8 @@ export interface ElectronAPI {
     onConflictDetected: Subscribe
   }
   mcp: {
-    checkInstalled: Invoke
-    getInstallInfo: Invoke
-    install: Invoke
-    uninstall: Invoke
-    getConfigPath: Invoke
-    onProgress: Subscribe
+    getConfig: Invoke
+    removeLegacy: Invoke
   }
   invoke: (channel: any, ...args: any[]) => Promise<any>
   on: (channel: any, callback: any) => void

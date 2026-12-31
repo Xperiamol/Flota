@@ -109,15 +109,9 @@ npm run release:notes -- --version=3.0.0
 npm run release:notes -- --version=3.0.0 --out=release-notes.md
 ```
 
-## 5. MCP 独立包
+## 5. MCP 服务
 
-GitHub Action 在 Linux 构建任务中会自动执行：
-
-```bash
-npm run package-mcp
-```
-
-并把 `dist-electron/mcp-server.zip` 作为 Release 附件上传。
+MCP 服务随应用一起打包（`electron/mcp-server.ts`），用应用自己的可执行文件运行，不需要单独发布。
 
 ## 6. Gitee 同步（当前为手动）
 

@@ -624,7 +624,6 @@ const Settings = () => {
         language: 'zh-CN',
         defaultMinibarMode: false,
         hiddenMode: false,
-        mcpEnabled: false,
         noteHistoryEnabled: false,
         noteHistoryIntervalSeconds: 60,
         noteHistoryLimit: 50,
@@ -713,7 +712,6 @@ const Settings = () => {
             `theme: ${theme || 'unknown'}`,
             `editorMode: ${editorMode || 'unknown'}`,
             `titleBarStyle: ${titleBarStyle || 'unknown'}`,
-            `mcpEnabled: ${settings?.mcpEnabled ? 'true' : 'false'}`,
             `defaultMinibarMode: ${settings?.defaultMinibarMode ? 'true' : 'false'}`,
             `hiddenMode: ${settings?.hiddenMode ? 'true' : 'false'}`,
             `userAgent: ${navigator.userAgent}`,
@@ -749,9 +747,6 @@ const Settings = () => {
                     }
                     if (normalizedData.christmasMode !== undefined) {
                         normalizedData.christmasMode = Boolean(normalizedData.christmasMode);
-                    }
-                    if (normalizedData.mcpEnabled !== undefined) {
-                        normalizedData.mcpEnabled = Boolean(normalizedData.mcpEnabled);
                     }
                     setSettings(prev => ({ ...prev, ...normalizedData }));
                 }
@@ -1900,10 +1895,7 @@ const Settings = () => {
 
                 {/* MCP 服务 */}
                 <TabPanel value={settingsTabValue} index={9}>
-                    <MCPSettings
-                        enabled={settings.mcpEnabled}
-                        onEnabledChange={(value) => handleSettingChange('mcpEnabled', value)}
-                    />
+                    <MCPSettings />
                 </TabPanel>
 
                 {/* 桌面卡片 */}

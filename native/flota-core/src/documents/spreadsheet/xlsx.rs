@@ -48,7 +48,8 @@ pub fn read(zip: &mut ZipView) -> Result<Vec<Sheet>, Stop> {
     let mut tags = Tags::new(&workbook);
     while let Some(tag) = tags.next()? {
         match tag.name() {
-            "workbookPr" if !tag.closing => {
+            // extLst 里还有同名的 x15:workbookPr，不带这个属性
+            "workbookPr" if !tag.closing && tag.attr("date1904").is_some() => {
                 date1904 = matches!(tag.attr("date1904"), Some("1" | "true"))
             }
             "sheet" if !tag.closing => entries.push(tag),
