@@ -4,18 +4,19 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '
 import { usePrefsStore } from '../../store/usePrefsStore'
 
 // 随版本一起改，详细说明在 CHANGELOG.md。
-const VERSION = '4.11.1'
+const VERSION = '4.11.2'
 const SEEN_KEY = 'flota.whatsNewSeen'
 const SECTIONS = [
+  [tr('新功能'), [
+    tr('应用内直接下载更新，中断了能接着下。从下一版开始生效。'),
+    tr('AI、坚果云、联网搜索、语音识别等设置旁有「?」，点开看配置步骤。'),
+    tr('可以部署到自己的服务器，在浏览器里使用 Flota。'),
+  ]],
   [tr('优化'), [
-    tr('笔记多时，首次同步中断后可以接着传。'),
-    tr('坚果云限制请求次数时，自动停下，之后再继续。'),
+    tr('AI 模型列表换成现在可用的型号。'),
   ]],
   [tr('问题修复'), [
-    tr('坚果云同步失败，提示 409。'),
-    tr('云端文件夹或索引被删后，同步一直失败。'),
-    tr('一篇笔记有冲突，其他笔记也停止同步。'),
-    tr('异常关机后，一直提示同步正在进行。'),
+    tr('DeepSeek 停用了旧模型名，AI 一直报错。'),
   ]],
 ]
 
