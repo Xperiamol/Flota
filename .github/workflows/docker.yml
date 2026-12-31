@@ -1,0 +1,49 @@
+name: Web Docker image
+
+# 自部署网页版的镜像。推 v* 标签时发布版本号和 latest；手动触发时只发布 edge
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/xperiamol/flota
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, os: ubuntu-latest }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build -f server/Dockerfile --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" -t "$IMAGE:build-${{ github.run_id }}-${{ matrix.arch }}" .
+
+      # 真的启动一次：登录、写笔记、重启后还在，才发布
+      - name: Smoke test
+        run: node server/test/image-smoke.mjs "$IMAGE:build-${{ github.run_id }}-${{ matrix.arch }}"
+
+      - name: Push
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:build-${{ github.run_id }}-${{ matrix.arch }}"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish one tag for both architectures
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          TAGS="-t $IMAGE:edge"
+          case "$GITHUB_REF" in refs/tags/v*) TAGS="-t $IMAGE:${GITHUB_REF_NAME#v} -t $IMAGE:latest" ;; esac
+          docker buildx imagetools create $TAGS "$IMAGE:build-${{ github.run_id }}-amd64" "$IMAGE:build-${{ github.run_id }}-arm64"
