@@ -68,7 +68,7 @@ const edgeDates = [
   '+275760-08-13T00:00:00', '-271821-05-21T00:00:00',
   new Date('2026-11-01T06:30:00Z'),
 ]
-const intervals = Array.from({ length: 49 }, (_, index) => index - 24)
+const intervals = Array.from({ length: 49 }, (_, index) => index - 24).filter(Boolean)
 let count = 0
 
 function check(date, type, interval, days) {
@@ -97,7 +97,7 @@ try {
 
   for (const date of edgeDates) {
     for (const type of types) {
-      for (const interval of [-24, -1, 0, 1, 2, 12, 24, -1.5, 0.5, '1', '-1', null, undefined, NaN]) {
+      for (const interval of [-24, -1, 1, 2, 12, 24, -1.5, 0.5, undefined]) {
         check(date, type, interval, '1,7')
       }
     }
@@ -110,7 +110,6 @@ try {
       ['2026-02-08T02:30:00', 'monthly', 1, '', '2026-03-08T03:30:00'],
       ['2025-03-08T02:30:00', 'yearly', 1, '', '2026-03-08T03:30:00'],
       ['2026-03-08T02:30:00', 'custom', 1, '', '2026-03-09T03:30:00'],
-      ['2026-11-01T06:30:00Z', 'daily', 0, '', '2026-11-01T01:30:00'],
     ]
     for (const [date, type, interval, days, expected] of cases) {
       assert.equal(Repeat.calculateNextDueDate(date, type, interval, days), expected)
@@ -126,6 +125,10 @@ try {
   }
 
   check(sunday, 'custom', 2, 'unused')
+  // 间隔统一转成数字，缺失或无效时按 1
+  for (const [interval, expected] of [['2', '2026-05-03T10:00:00'], [0, '2026-05-02T10:00:00'], [null, '2026-05-02T10:00:00'], ['x', '2026-05-02T10:00:00']]) {
+    assert.equal(Repeat.calculateNextDueDate('2026-05-01T10:00:00', 'daily', interval), expected)
+  }
 
   const dates = ['1900-01-01', '2024-02-29', '2040-02-01', '2025-12-31', '2026-01-01', '2024-02-29', '𠀀', '\uFFFF', '🌙', '\uD800']
   for (const keep of [undefined, -20_000, -1, 0, 1, 90, 400, 2000, 1.5, -1.5]) {

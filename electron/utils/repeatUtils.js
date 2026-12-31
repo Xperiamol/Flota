@@ -18,16 +18,7 @@ function advance(date, type, interval, days) {
     ? pad(year, 4)
     : `${year < 0 ? '-' : '+'}${pad(Math.abs(year), 6)}`;
 
-  let amount = Number(interval);
-  // date-fns 用 + 计算，字符串间隔会先拼接再转数字，旧数据要得到同样的日期
-  if (typeof interval === 'string' && interval && Number.isFinite(amount)) {
-    if (type === 'daily' || type === 'custom') {
-      amount = Number(date.getDate() + interval) - date.getDate();
-    } else if (type === 'monthly') {
-      amount = Number(date.getMonth() + interval + 1) - date.getMonth() - 1;
-    }
-  }
-  const next = nextRepeatDueDate(`${localDateKey(date, isoYear)}T${localTime(date)}`, type, amount, days);
+  const next = nextRepeatDueDate(`${localDateKey(date, isoYear)}T${localTime(date)}`, type, Number(interval) || 1, days);
   if (next?.monthEnd) {
     // 31 号推进到小月时收到月底
     const end = new Date(next.monthEnd);
