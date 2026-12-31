@@ -361,6 +361,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
 
   const refreshActiveWysiwygSnapshot = () => {
     if (prevStateRef.current.noteType !== 'markdown' || editorMode !== 'wysiwyg') return
+    if (!wysiwygEditorRef.current?.isEdited?.()) return
     const latestMarkdown = wysiwygEditorRef.current?.getMarkdown?.()
     if (typeof latestMarkdown === 'string') {
       prevStateRef.current.content = latestMarkdown
@@ -779,7 +780,7 @@ const NoteEditor = ({ onCollapseSidebar }) => {
       // 组件卸载时立即保存（使用 ref 拿到最新值，避免闭包过期）
       const noteId = selectedNoteIdRef.current
       if (hasUnsavedChangesRef.current && noteId) {
-        const latestMarkdown = wysiwygEditorRef.current?.getMarkdown?.()
+        const latestMarkdown = wysiwygEditorRef.current?.isEdited?.() ? wysiwygEditorRef.current.getMarkdown() : null
         if (typeof latestMarkdown === 'string' && prevStateRef.current.noteType === 'markdown') {
           prevStateRef.current.content = latestMarkdown
         }

@@ -1128,6 +1128,76 @@ $$
     await mountNote(ref.current.getMarkdown())
     equal(editor.state.doc.textContent, text)
   })
+  await test('表格列宽：拖动后重新打开、外部更新后仍保留，正文不变', async () => {
+    const source = '| 甲 | 乙 |\n| --- | --- |\n| 1 | 2 |\n\n中间\n\n| 丙 | 丁 |\n| --- | --- |\n| 3 | 4 |'
+    const noteId = 'test-table-widths'
+    const changes = []
+    let key = 0
+    const show = async (content, remount = true) => {
+      if (remount) { editor = null; key++ }
+      root.render(wrap(<div style={{ width: 800 }}><WYSIWYGEditor key={`tw-${key}`} noteId={noteId} ref={ref} content={content} onChange={value => changes.push(value)} onEditorReady={value => { editor = value }} /></div>))
+      await waitFor(() => editor && !editor.isDestroyed, 'table editor')
+      await sleep(80)
+    }
+    const widths = () => [...editor.view.dom.querySelectorAll('table')].map(table => [...table.querySelectorAll('col')].map(col => parseInt(col.style.width) || 0))
+    await show(source)
+    equal(widths(), [[0, 0], [0, 0]])
+    // 真实的鼠标拖动：第二张表第一列右边缘向左拖 100px
+    const cell = editor.view.dom.querySelectorAll('table')[1].querySelector('th')
+    const box = cell.getBoundingClientRect()
+    const fire = (target, type, x) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: box.top + 10, button: 0, buttons: type === 'mouseup' ? 0 : 1, which: 1 }))
+    fire(cell, 'mousemove', box.right - 2)
+    fire(cell, 'mousedown', box.right - 2)
+    fire(window, 'mousemove', box.right - 102)
+    fire(window, 'mouseup', box.right - 102)
+    await sleep(200)
+    const dragged = widths()
+    assert(dragged[1][0] > 100 && dragged[1][0] < box.width - 80, `drag did not resize: ${JSON.stringify(dragged)}`)
+    equal(changes, [])
+    equal(ref.current.getMarkdown().trim(), source)
+    await show(source)
+    equal(widths(), dragged)
+    await sleep(200)
+    equal(changes, [])
+    // 只是打开不算修改，真打字才算
+    editor.commands.insertContentAt(editor.state.doc.content.size, '新内容')
+    await sleep(200)
+    assert(changes.length === 1 && changes[0].includes('新内容'), `typing not reported: ${JSON.stringify(changes)}`)
+    // 前面多了一张表、正文也变了（云同步 / AI 改写）
+    await show(`| 新 | 表 |\n| --- | --- |\n| 5 | 6 |\n\n${source}`, false)
+    equal(widths(), [[0, 0], ...dragged])
+    // 改过表头也认得出来
+    await show(source.replace('丙', '丙改'))
+    equal(widths(), dragged)
+    assert(!localStorage.getItem('flota:table-widths').includes('丙'), 'note text leaked into the width record')
+    localStorage.removeItem('flota:table-widths')
+  })
+  await test('只是打开、点一下、移动光标不算修改，格式不标准的旧笔记也一样', async () => {
+    const changes = []
+    for (const source of [
+      '| 甲 | 乙 |\n|---|---|\n| 1 | 2 |',
+      '* 一\n* 二\n\n\n\n结尾\n===\n\n| a|b |\n|:-|-:|\n|1|2|',
+      '```\ncode\n```',
+      '![图](app://images/x.png)',
+      '- [ ] 任务\n\n***\n',
+      '> [!note]\n> 提示',
+      '',
+    ]) {
+      editor = null
+      changes.length = 0
+      root.render(wrap(<WYSIWYGEditor key={++noteCounter} noteId={`test-${noteCounter}`} ref={ref} content={source} onChange={value => changes.push(value)} onEditorReady={value => { editor = value }} />))
+      await waitFor(() => editor && !editor.isDestroyed, 'open only editor')
+      await sleep(50)
+      editor.commands.focus('start')
+      editor.commands.focus('end')
+      editor.commands.setTextSelection(1)
+      await sleep(180)
+      equal([source, changes, ref.current.isEdited()], [source, [], false])
+      editor.chain().focus('end').insertContent('改').run()
+      await sleep(180)
+      assert(changes.length === 1 && changes[0].includes('改') && ref.current.isEdited(), `edit lost: ${JSON.stringify([source, changes])}`)
+    }
+  })
   await test('标注框没有标题、连着列表或在长文里，保存后标记都不被转义', async () => {
     for (const source of [
       '> [!note]\n> 关键指标：冷启动 < 600ms',

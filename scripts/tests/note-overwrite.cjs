@@ -58,6 +58,31 @@ async function main() {
   const copy = await notes.getNoteById(result.conflictCopy.id)
   assert.equal(copy.data.note_type, 'whiteboard')
   assert.equal(copy.data.content, board(['a', 'b', '别处']))
+  // 只是看看：同样的正文、只挪动画布视图，都不刷新修改时间；真改了才刷新
+  {
+    const old = '2020-01-01 00:00:00'
+    const ageOf = (noteId) => manager.getDatabase().prepare('SELECT updated_at, content FROM notes WHERE id = ?').get(noteId)
+    const scene = (appState, elements = [{ id: 'a', version: 1 }]) => JSON.stringify({ type: 'excalidraw', elements, appState, fileMap: {} })
+    const make = async (data) => {
+      const { id: noteId } = (await notes.createNote(data)).data
+      manager.getDatabase().prepare('UPDATE notes SET updated_at = ? WHERE id = ?').run(old, noteId)
+      return noteId
+    }
+    const page = await make({ title: '旧文', content: '正文' })
+    await notes.updateNote(page, { title: '旧文', content: '正文', tags: '', note_type: 'markdown' })
+    assert.equal(ageOf(page).updated_at, old)
+    const board = await make({ title: '画布', content: scene({ viewBackgroundColor: '#ffffff' }), note_type: 'whiteboard' })
+    const moved = scene({ viewBackgroundColor: '#ffffff', gridModeEnabled: false, scrollX: 90, zoom: { value: 2 } })
+    await notes.updateNote(board, { content: moved, note_type: 'whiteboard' })
+    assert.equal(ageOf(board).updated_at, old)
+    assert.equal(ageOf(board).content, moved)
+    await notes.updateNote(board, { content: scene({ viewBackgroundColor: '#000000' }), note_type: 'whiteboard' })
+    assert.notEqual(ageOf(board).updated_at, old)
+    const drawn = await make({ title: '画布2', content: scene({}), note_type: 'whiteboard' })
+    await notes.updateNote(drawn, { content: scene({}, [{ id: 'a', version: 2 }]), note_type: 'whiteboard' })
+    assert.notEqual(ageOf(drawn).updated_at, old)
+  }
+
   console.log('RESULT note-overwrite ok')
 }
 main().then(() => process.exit(0), error => { console.log('ERROR', error); process.exit(1) })

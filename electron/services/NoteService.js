@@ -20,6 +20,16 @@ const sameCanvas = (a, b) => {
   }
 };
 
+// 背景色、网格也没动，只是平移或缩放：视图位置照存，修改时间不变
+const onlyViewMoved = (a, b) => {
+  if (!sameCanvas(a, b)) return false;
+  const [left, right] = [a, b].map((content) => {
+    const { viewBackgroundColor = '#ffffff', gridModeEnabled = false } = JSON.parse(content || '{}').appState || {};
+    return `${viewBackgroundColor}|${Boolean(gridModeEnabled)}`;
+  });
+  return left === right;
+};
+
 class NoteService extends EventEmitter {
   constructor() {
     super();
@@ -181,6 +191,13 @@ class NoteService extends EventEmitter {
         if ((expected !== undefined && current?.content !== expected) ||
             (isLockedNote(current) && current.content !== normalizedData.content && expected !== current.content)) {
           return { success: false, error: tr('笔记已上锁或已更新，请重新打开') };
+        }
+        if (current?.note_type === 'whiteboard' && (normalizedData.note_type || 'whiteboard') === 'whiteboard'
+            && normalizedData.updated_at === undefined
+            && (normalizedData.title === undefined || normalizedData.title === current.title)
+            && typeof normalizedData.content === 'string' && normalizedData.content !== current.content
+            && onlyViewMoved(current.content, normalizedData.content)) {
+          normalizedData.updated_at = current.updated_at;
         }
       }
       const { baseContent, keepMineAsCopy } = normalizedData;

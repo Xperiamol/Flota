@@ -23,6 +23,7 @@ import { TableHeader } from '@tiptap/extension-table'
 import { TableCell } from '@tiptap/extension-table'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { Markdown } from 'tiptap-markdown'
+import { TableWidthMemory } from './tableWidths'
 import { serializeByBlock } from './blockSerializer'
 import { defaultMarkdownSerializer } from 'prosemirror-markdown'
 import { common, createLowlight } from 'lowlight'
@@ -2510,6 +2511,8 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
   const pendingMarkdownEditorRef = useRef(null)
   const pendingMarkdownHandlerRef = useRef(null)
   const markdownEmitTimerRef = useRef(null)
+  // 载入之后用户动过正文没有：没动过时，编辑器自己补的结尾空段落不算修改
+  const editedSinceLoadRef = useRef(false)
   const overlayContainerRef = useRef(null)
   useFloatingTableScrollbar(overlayContainerRef)
 
@@ -2557,6 +2560,8 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       notifyError(tr('编辑器保存出错，已阻止写入，原内容未改动。请把这篇笔记的内容反馈给我们'))
       return null
     }
+    // 只拖了列宽、或改了又改回来：正文没变，不必再存一次
+    if (markdown.trimEnd() === lastExternalContentRef.current.trimEnd()) return markdown
     lastExternalContentRef.current = markdown
     pendingHandler?.(markdown)
     return markdown
@@ -2706,6 +2711,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       TableRow,
       TableHeader,
       TableCell,
+      TableWidthMemory.configure({ noteId: privateContent ? null : noteId }),
       CustomCodeBlock.configure({
         lowlight,
         // 代码块关闭拼写检查
@@ -2751,6 +2757,8 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       // WikiLinkMark 装饰扫描产生的事务不算用户编辑，跳过以免把"上一篇笔记的初始内容"
       // 当成新笔记的内容回写造成串内容。
       if (transaction?.getMeta?.('wikiLinkRescan')) return
+      if (transaction?.docChanged) editedSinceLoadRef.current = true
+      else if (!editedSinceLoadRef.current) return
       scheduleMarkdownChange(ed)
     },
 
@@ -3082,6 +3090,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
       // 已在创建时通过 `content: preprocessMarkdown(content ?? '')` 注入；
       // 这里只需重置 ref 状态，不必重复 setContent。
       lastNoteIdRef.current = noteId ?? null
+      editedSinceLoadRef.current = false
       lastExternalContentRef.current = incoming
       undoBaselineRef.current = incoming
       setContextMenu(null)
@@ -3103,6 +3112,7 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
     const timer = setTimeout(() => {
       isSyncingRef.current = true
       replaceContentKeepingView(editor, preprocessMarkdown(incoming))
+      editedSinceLoadRef.current = false
       isSyncingRef.current = false
     }, 0)
     return () => clearTimeout(timer)
@@ -3180,6 +3190,8 @@ const WYSIWYGEditor = forwardRef(({ noteId, content, onChange, onEditorReady, on
   useImperativeHandle(ref, () => ({
     getEditor: () => editor,
     flushInput: emitPendingMarkdown,
+    /** 载入之后正文被改过没有。没改过就别用编辑器导出的 Markdown 去存，格式可能和原文不同 */
+    isEdited: () => editedSinceLoadRef.current,
     flushUploads: async () => {
       while (pendingAssetUploads.current.size) await Promise.all([...pendingAssetUploads.current])
       if (assetUploadFailure.current) { const error = assetUploadFailure.current; assetUploadFailure.current = null; throw error }
