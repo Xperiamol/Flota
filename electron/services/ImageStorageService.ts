@@ -116,6 +116,8 @@ class ImageStorageService {
     await this.initialize();
 
     try {
+      // 文件名来自画布内容（可能是同步来的），只认画布图片目录里的文件
+      if (path.basename(fileName) !== fileName) throw new Error(`Invalid image name: ${fileName}`);
       const filePath = path.join(this.whiteboardDir, fileName);
       
       // 读取文件
@@ -187,6 +189,7 @@ class ImageStorageService {
   async deleteWhiteboardImage(fileName: string) {
     await this.initialize();
 
+    if (path.basename(fileName) !== fileName) return;
     try {
       const filePath = path.join(this.whiteboardDir, fileName);
       await fs.unlink(filePath);
