@@ -3097,4 +3097,6 @@ export default {
   "上一月": "Previous month",
   "下一月": "Next month",
   "{0}同步服务": "{0} sync service",
+  "系统通知": "System notifications",
+  "用户取消选择": "No file selected",
 }

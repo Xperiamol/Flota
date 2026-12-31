@@ -1,4 +1,5 @@
 import { tr } from '../../utils/tr.ts'
+import { isWeb } from '../../utils/isWeb'
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Button, Switch, Tooltip, Typography, alpha } from '@mui/material'
 import {
@@ -377,7 +378,7 @@ interface CapabilityGridProps {
 }
 
 export function CapabilityGrid({ ready, toggles, onToggle }: CapabilityGridProps) {
-  const list = useMemo(() => CAPABILITIES, [])
+  const list = useMemo(() => CAPABILITIES.filter((item) => !isWeb || item.id !== 'memory'), [])
   return (
     <Box sx={{ mb: 3 }}>
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, px: 1, mb: 1.5 }}>

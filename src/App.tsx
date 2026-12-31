@@ -88,6 +88,8 @@ import { subscribePluginEvents, subscribePluginUiRequests, subscribePluginWindow
 import { injectUIBridge } from './utils/pluginUIBridge'
 import themeManager from './utils/pluginThemeManager'
 import { PluginNotificationListener } from './utils/PluginNotificationListener'
+import WebReminders from './components/todos/WebReminders'
+import { isWeb } from './utils/isWeb'
 import shortcutManager from './utils/ShortcutManager'
 import { showOpenExternalFileDialog } from './utils/externalFiles'
 import { reportVaultInUse } from './utils/vaultPresence'
@@ -789,7 +791,7 @@ function App() {
           logger.warn('[App] 获取应用版本失败:', error)
         }
         // 商店版由 Microsoft Store 更新，不自己检查
-        if (useStore.getState().appDistribution !== 'microsoft-store' && usePrefsStore.getState().autoCheckUpdates !== false) {
+        if (!isWeb && useStore.getState().appDistribution !== 'microsoft-store' && usePrefsStore.getState().autoCheckUpdates !== false) {
           checkForUpdates({ silent: true }).then((result) => {
             const info = result?.data
             if (!info?.hasUpdate) return
@@ -1170,6 +1172,7 @@ function App() {
     <ThemeProvider theme={appTheme}>
     <ErrorProvider>
       <PluginNotificationListener />
+      {isWeb && <WebReminders />}
         <CssBaseline />
         <DragAnimationProvider>
         <Box sx={(theme) => ({

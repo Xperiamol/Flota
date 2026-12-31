@@ -20,8 +20,6 @@ interface ReminderData {
 
 const TodoReminderWindow = ({ initialData = {} }: { initialData?: ReminderData }) => {
   const [data, setData] = useState<ReminderData>(initialData || {});
-  const [pendingAction, setPendingAction] = useState(null);
-  const todo: Partial<Todo> = data?.todo || {};
 
   useEffect(() => {
     const previousHtmlBackground = document.documentElement.style.background;
@@ -37,10 +35,23 @@ const TodoReminderWindow = ({ initialData = {} }: { initialData?: ReminderData }
   useEffect(() => {
     const unsubscribe = window.electronAPI?.todoReminder?.onUpdate?.((payload) => {
       if (payload) setData(payload);
-      setPendingAction(null);
     });
     return () => unsubscribe?.();
   }, []);
+
+  return (
+    <Box sx={{ width: '100vw', height: '100vh', boxSizing: 'border-box', bgcolor: 'transparent' }}>
+      <TodoReminderCard data={data} />
+    </Box>
+  );
+};
+
+/** 到期提醒的卡片：桌面版放在小窗里，网页版浮在页面右上角 */
+export const TodoReminderCard = ({ data }: { data: ReminderData }) => {
+  const [pendingAction, setPendingAction] = useState(null);
+  const todo: Partial<Todo> = data?.todo || {};
+
+  useEffect(() => setPendingAction(null), [data]);
 
   const dueMeta = useMemo(() => {
     if (!todo?.due_date) return { label: tr('未设置截止时间'), overdue: false };
@@ -62,7 +73,6 @@ const TodoReminderWindow = ({ initialData = {} }: { initialData?: ReminderData }
   };
 
   return (
-    <Box sx={{ width: '100vw', height: '100vh', boxSizing: 'border-box', bgcolor: 'transparent' }}>
       <Paper
         elevation={0}
         onDoubleClick={() => sendAction('open')}
@@ -146,7 +156,6 @@ const TodoReminderWindow = ({ initialData = {} }: { initialData?: ReminderData }
           >{tr('完成')}</Button>
         </Box>
       </Paper>
-    </Box>
   );
 };
 

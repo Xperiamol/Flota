@@ -1,4 +1,5 @@
 import { tr } from '../../utils/tr.ts'
+import { isWeb } from '../../utils/isWeb.ts'
 import { SETTINGS_GROUPS } from './settingsCategories.ts'
 
 // 关键词只用于本机查找设置，不包含用户填写的配置值。
@@ -22,9 +23,13 @@ const TOPICS = {
   14: [[tr('默认视图'), tr('待办 列表 看板')], [tr('默认排序'), tr('待办 优先级')], [tr('显示已完成的待办'), tr('完成 隐藏')], [tr('默认截止日期'), tr('新建待办 日期')], [tr('日历默认显示'), tr('记住上次 日历')]],
 }
 
+/** 网页版没有的设置项，搜索里也不出现 */
+const DESKTOP_ONLY = new Set([tr('开机自启动'), tr('关闭主窗口时'), tr('隐藏模式'), tr('标题栏样式'), tr('本地使用量'), tr('导入'), tr('导出'), tr('数据库位置'), tr('打开外部文件时')])
+const shown = (label: string) => !isWeb || !DESKTOP_ONLY.has(label)
+
 export const SETTINGS_SEARCH_ITEMS = SETTINGS_GROUPS.flatMap(group => group.items.flatMap(category => [
   { id: `${category.id}-category`, tab: category.id, label: category.name, category: category.name, group: group.label, keywords: '' },
-  ...(TOPICS[category.id] || []).map(([label, keywords], index) => ({ id: `${category.id}-${index}`, tab: category.id, label, category: category.name, group: group.label, keywords })),
+  ...(TOPICS[category.id] || []).filter(([label]) => shown(label)).map(([label, keywords], index) => ({ id: `${category.id}-${index}`, tab: category.id, label, category: category.name, group: group.label, keywords })),
 ]))
 
 export const searchSettings = (query: string) => {

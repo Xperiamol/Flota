@@ -1,4 +1,5 @@
 import { tr } from '../../utils/tr.ts'
+import { isWeb } from '../../utils/isWeb'
 import { requireSyncSuccess } from '../../utils/syncResult'
 import { moduleError } from '../../utils/syncIssues'
 import { openNoteLink } from '../../utils/linkUtils'
@@ -498,9 +499,9 @@ const SyncStatusIndicator = () => {
               <Typography variant="body2" color="text.secondary">
                 {t('cloudSync.noModulesEnabled')}
               </Typography>
-              <Button size="small" onClick={handleOpenSyncSettings} sx={{ mt: 1 }}>
+              {!isWeb && <Button size="small" onClick={handleOpenSyncSettings} sx={{ mt: 1 }}>
                 {tr('去设置云同步')}
-              </Button>
+              </Button>}
             </Box>
           )}
         </Box>

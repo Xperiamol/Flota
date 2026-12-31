@@ -65,6 +65,9 @@ import { usePrefsStore } from '../../store/usePrefsStore';
 import SegmentedControl from '../common/SegmentedControl';
 import FileTypesSetting from './FileTypesSetting';
 import OpenSourceLicenses from './OpenSourceLicenses';
+import { BrowserNotificationSetting } from '../todos/WebReminders';
+import { isWeb } from '../../utils/isWeb';
+import { pickFiles, readAsDataUrl } from '../../utils/pickFiles';
 import ClipperSettings from './ClipperSettings';
 import ConnectPhoneSettings from '../sync/ConnectPhoneSettings';
 import UsageWaveCard from '../common/UsageWaveCard';
@@ -649,7 +652,7 @@ const Settings = () => {
         loadShortcuts();
         const platformRequest = window.electronAPI?.system?.getPlatform?.();
         platformRequest?.then?.(p => setAppPlatform(p || 'unknown'))?.catch?.(() => {});
-        loadLocalUsage();
+        if (!isWeb) loadLocalUsage();
         loadRetrievalIndexEnabled();
     }, []);
 
@@ -922,6 +925,13 @@ const Settings = () => {
     const handleAvatarChange = async () => {
         try {
             if (!window.electronAPI?.system) return;
+            if (isWeb) {
+                const [file] = await pickFiles({ accept: 'image/*' });
+                if (!file) return;
+                await handleSettingChange('userAvatar', await readAsDataUrl(file));
+                showSnackbar(t('settings.avatarUpdateSuccess'), 'success');
+                return;
+            }
 
             const result = await window.electronAPI.system.showOpenDialog({
                 title: tr('选择头像图片'),
@@ -1181,7 +1191,7 @@ const Settings = () => {
     const backgroundModeOptions = [
         { value: 'none', label: tr('无背景') },
         { value: 'pattern', label: tr('材质纹理') },
-        { value: 'wallpaper', label: tr('自定义壁纸') },
+        ...(isWeb ? [] : [{ value: 'wallpaper', label: tr('自定义壁纸') }]),
     ];
     const patternEntries = Object.entries(TEXTURE_STYLES);
     const fallbackPatternId = patternEntries[0]?.[0] || 'leather';
@@ -1236,7 +1246,7 @@ const Settings = () => {
                     <List disablePadding>
                         <SettingGroupLabel first>{tr('启动')}</SettingGroupLabel>
                         <SettingRow primary={tr('首次使用引导')} action={<Button size="small" onClick={() => window.dispatchEvent(new Event('flota:show-onboarding'))}>{tr('重新查看')}</Button>} />
-                        {isStoreBuild ? (
+                        {!isWeb && (isStoreBuild ? (
                             <SettingRow
                                 primary={t('settings.autoLaunch')}
                                 secondary={tr('在 Windows 设置的「启动应用」里开关')}
@@ -1256,7 +1266,7 @@ const Settings = () => {
                                     />
                                 )}
                             />
-                        )}
+                        ))}
                         <SettingRow
                             primary={tr('启动时打开')}
                             secondary={tr('打开 Flota 后先进入的页面')}
@@ -1285,7 +1295,7 @@ const Settings = () => {
                                 value={prefs.sidebarDefault} onChange={(value) => savePref('sidebarDefault', value)} />}
                         />
 
-                        {!isStoreBuild && (
+                        {!isStoreBuild && !isWeb && (
                         <SettingRow
                             primary={tr('自动检查更新')}
                             secondary={tr('每次启动时看看有没有新版本，有的话提醒你，不会自动下载')}
@@ -1299,6 +1309,7 @@ const Settings = () => {
                         />
                         )}
 
+                        {!isWeb && <>
                         <SettingGroupLabel>{tr('窗口')}</SettingGroupLabel>
                         <SettingRow
                             primary={tr('关闭主窗口时')}
@@ -1341,6 +1352,7 @@ const Settings = () => {
                                 />
                             )}
                         />
+                        </>}
 
                         <SettingGroupLabel>{tr('语言')}</SettingGroupLabel>
                         <SettingRow
@@ -1642,7 +1654,7 @@ const Settings = () => {
                             action={<ChipSelector options={whiteboardStyleOptions} value={whiteboardStyle || 'neat'}
                                 onChange={v => handleSettingChange('whiteboardStyle', v)} />}
                         />
-                        {!isMacOS && (
+                        {!isMacOS && !isWeb && (
                             <SettingRow
                                 primary={t('settings.titleBarStyle')}
                                 secondary={t('settings.titleBarStyleDesc')}
@@ -1808,7 +1820,7 @@ const Settings = () => {
                 {/* 数据管理 */}
                 <TabPanel value={settingsTabValue} index={8}>
                     <Paper elevation={0} sx={settingsSurfaceSx}>
-                    <Box sx={{ mb: 3 }}>
+                    {!isWeb && <Box sx={{ mb: 3 }}>
                         <UsageWaveCard
                             title={tr('本地使用量')}
                             subtitle={tr('统计 Flota 在当前设备上的本地占用，便于判断是否需要清理图片、音频和插件数据。')}
@@ -1827,10 +1839,11 @@ const Settings = () => {
                             onRefresh={loadLocalUsage}
                             refreshLabel={tr('刷新统计')}
                         />
-                    </Box>
+                    </Box>}
 
                     <TrashRetentionSetting />
 
+                    {!isWeb && <>
                     <Box sx={{ mb: 3 }}>
                         <Typography variant="h6" sx={{ ...sectionTitleSx, mb: 1.5 }}>{tr('本地备份与恢复')}</Typography>
 
@@ -1890,6 +1903,7 @@ const Settings = () => {
                             )}
                         />
                     </List>
+                    </>}
                     </Paper>
                 </TabPanel>
 
@@ -2013,6 +2027,7 @@ const Settings = () => {
                             action={<Switch checked={Boolean(prefs.noteKeepFilters)} onChange={(e) => savePref('noteKeepFilters', e.target.checked)} />}
                         />
 
+                        {!isWeb && <>
                         <SettingGroupLabel>{tr('用 Flota 打开的文件')}</SettingGroupLabel>
                         <FileTypesSetting />
                         <SettingRow
@@ -2022,6 +2037,7 @@ const Settings = () => {
                                 options={[{ value: 'preview', label: tr('先预览') }, { value: 'edit', label: tr('直接编辑') }]}
                                 value={prefs.externalFileMode} onChange={(value) => savePref('externalFileMode', value)} />}
                         />
+                        </>}
 
                         <SettingGroupLabel>{tr('附件')}</SettingGroupLabel>
                         <SettingRow
@@ -2073,6 +2089,7 @@ const Settings = () => {
                                 options={[{ value: false, label: tr('隐藏') }, { value: true, label: tr('显示') }, { value: 'last', label: tr('记住上次') }]}
                                 value={prefs.todoShowCompleted} onChange={(value) => savePref('todoShowCompleted', value)} />}
                         />
+                        {isWeb && <BrowserNotificationSetting />}
                         <SettingGroupLabel>{tr('日历页')}</SettingGroupLabel>
                         <SettingRow
                             primary={tr('日历默认显示')}
@@ -2103,14 +2120,16 @@ const Settings = () => {
                                 style={{ maxWidth: '100%', width: 360, borderRadius: 12 }}
                             />
                         </Box>
-                        <AppUpdateCard
+                        {isWeb
+                            ? <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>{`Flota v${appVersion}`}</Typography>
+                            : <AppUpdateCard
                             version={appVersion}
                             info={updateInfo}
                             autoCheck={prefs.autoCheckUpdates !== false}
                             onAutoCheckChange={(on) => savePref('autoCheckUpdates', on)}
                             onCheck={handleCheckForUpdates}
                             managedByStore={isStoreBuild}
-                        />
+                        />}
 
                         <Box sx={{ display: 'flex', justifyContent: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                             <Button

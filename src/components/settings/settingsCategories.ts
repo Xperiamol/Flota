@@ -1,9 +1,10 @@
 import { tr } from '../../utils/tr.ts'
+import { isWeb } from '../../utils/isWeb.ts'
 /**
  * 设置分类：侧栏分组展示；id 是历史上的 tab 序号（其他页面用它跳转，不要改动已有 id）。
  * 标题栏显示「设置 · 分类名」，新增分类在这里登记名字即可。
  */
-export const SETTINGS_GROUPS = [
+const GROUPS = [
   { label: tr('通用'), items: [
     { id: 0, name: tr('通用'), icon: 'general' },
     { id: 1, name: tr('外观'), icon: 'appearance' },
@@ -34,6 +35,13 @@ export const SETTINGS_GROUPS = [
     { id: 11, name: tr('关于'), icon: 'about' },
   ] },
 ]
+
+/** 只对装在电脑上的版本有意义：桌面卡片、快捷键、剪藏扩展、本机模型、同步账号、本机端口 */
+const DESKTOP_ONLY = new Set([16, 2, 12, 4, 5, 15, 6, 7, 9])
+
+export const SETTINGS_GROUPS = isWeb
+  ? GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => !DESKTOP_ONLY.has(item.id)) })).filter((group) => group.items.length)
+  : GROUPS
 
 export const SETTINGS_CATEGORY_NAMES = Object.fromEntries(
   SETTINGS_GROUPS.flatMap((group) => group.items).map((item) => [item.id, item.name])

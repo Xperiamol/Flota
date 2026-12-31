@@ -1,5 +1,7 @@
 import { tr } from '../utils/tr.ts'
 import { imageUploadName } from '../utils/editorImageSource'
+import { isWeb } from '../utils/isWeb'
+import { pickFiles } from '../utils/pickFiles'
 
 const callImageAPI = async (method: string, args: unknown[], errorMessage: string): Promise<any> => {
   try {
@@ -16,7 +18,12 @@ const callImageAPI = async (method: string, args: unknown[], errorMessage: strin
 export const imageAPI = {
   saveFromBuffer: (buffer: Uint8Array | ArrayBuffer, fileName: string) => callImageAPI('saveFromBuffer', [buffer, fileName], tr('保存图片失败')),
   saveFromPath: (sourcePath: string, fileName: string) => callImageAPI('saveFromPath', [sourcePath, fileName], tr('保存图片失败')),
-  selectFile: () => callImageAPI('selectFile', [], tr('选择图片失败')),
+  async selectFile() {
+    if (!isWeb) return callImageAPI('selectFile', [], tr('选择图片失败'))
+    const [file] = await pickFiles({ accept: 'image/*' })
+    if (!file) throw new Error(tr('用户取消选择'))
+    return { imagePath: await this.saveFromBuffer(new Uint8Array(await file.arrayBuffer()), file.name), fileName: file.name }
+  },
   getPath: (relativePath: string) => callImageAPI('getPath', [relativePath], tr('获取图片路径失败')),
   getBase64: (relativePath: string) => callImageAPI('getBase64', [relativePath], tr('获取图片base64失败')),
   delete: (relativePath: string) => callImageAPI('delete', [relativePath], tr('删除图片失败')),

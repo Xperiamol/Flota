@@ -1,4 +1,6 @@
 import { tr } from '../../../utils/tr.ts'
+import { isWeb } from '../../../utils/isWeb'
+import { pickFiles } from '../../../utils/pickFiles'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { Box, Chip, IconButton, InputBase, Stack, Tooltip, alpha, useTheme } from '@mui/material'
 import { AttachFile, Close, Image, KeyboardVoice, Send, TaskAlt } from '../../common/AppIcons'
@@ -221,6 +223,7 @@ const TimelineComposer = forwardRef<TimelineComposerHandle, TimelineComposerProp
   }), [importFiles])
 
   const handleAttachFile = async () => {
+    if (isWeb) return importFiles(await pickFiles({ multiple: true }))
     try {
       const result = await window.electronAPI?.system?.showOpenDialog?.({ properties: ['openFile', 'multiSelections'] })
       if (result?.canceled || !result?.filePaths?.length) return
