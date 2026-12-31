@@ -1,0 +1,1212 @@
+import { chipColors } from '../../utils/chipColors.ts'
+import { tr } from '../../utils/tr.ts'
+import { LIST_SEARCH_TOP, listSearchFieldSx } from '../../styles/listSearch'
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import ProgressiveItems from '../common/ProgressiveItems';
+import {
+  Box,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemText,
+  ListItemIcon,
+  Typography,
+  Chip,
+  IconButton,
+  Menu,
+  MenuItem,
+  Divider,
+  TextField,
+  InputAdornment,
+  Fade,
+  CircularProgress,
+  Checkbox,
+  Collapse,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
+import {
+  CheckCircle as CheckCircleIcon,
+  RadioButtonUnchecked as RadioButtonUncheckedIcon,
+  Delete as DeleteIcon,
+  Edit as EditIcon,
+  SelectAll as SelectAllIcon,
+  MoreVert as MoreVertIcon,
+  Search as SearchIcon,
+  Clear as ClearIcon,
+  Schedule as ScheduleIcon
+} from '../common/AppIcons';
+import { FlotaNoteIcon as NoteIcon } from '../common/FlotaIcons';
+import { useSearch } from '../../hooks/useSearch';
+import { useSearchManager } from '../../hooks/useSearchManager';
+import { useMultiSelectManager } from '../../hooks/useMultiSelectManager';
+import { useFiltersVisibility } from '../../hooks/useFiltersVisibility';
+import { useScrollFade } from '../../hooks/useScrollFade';
+import { searchTodosAPI } from '../../api/searchAPI';
+import { createNote } from '../../api/noteAPI';
+import FilterContainer from '../filters/FilterContainer';
+import FilterPopover from '../filters/FilterPopover';
+import SortFilterButton from '../filters/SortFilterButton';
+import ChoiceFilter from '../filters/ChoiceFilter';
+import InlineSubtaskList, { SubtaskExpandButton } from './InlineSubtaskList';
+import { rowActionRevealSx } from '../../styles/commonStyles';
+import { getMessages } from '../../utils/i18n'
+import { t } from '../../utils/i18n';
+import { useError } from '../common/ErrorProvider';
+
+const {
+  filters: { placeholder }
+} = getMessages();
+
+const TODO_LIST_GUTTER = '10px';
+// 右侧 10px 留白里放 6px 滚动条并离边缘 2px，行悬停底块右边才与搜索框外框齐平且不贴边
+const TODO_SCROLLBAR_WIDTH = '6px';
+const TODO_SCROLLBAR_INSET = '2px';
+const TODO_ITEM_RADIUS = '12px';
+const COMPLETION_BUTTON_SIZE = 28;
+const COMPLETION_ICON_SIZE = 20;
+const completionSlotSx = {
+  minWidth: 34,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center'
+};
+const completionButtonSx = {
+  width: COMPLETION_BUTTON_SIZE,
+  height: COMPLETION_BUTTON_SIZE,
+  p: 0,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0
+};
+const completionIconSx = {
+  fontSize: COMPLETION_ICON_SIZE,
+  display: 'block'
+};
+import {
+  getPriorityFromQuadrant,
+  getPriorityColor,
+  getPriorityText,
+  comparePriority
+} from '../../utils/priorityUtils';
+import { useDragAnimation } from '../../hooks/useDragAnimation';
+import { buildDateMovePatch } from '../../hooks/useTodoDrag';
+import { rescheduleOptions } from '../../utils/todoReschedule';
+import {
+  fetchTodosByPriority,
+  fetchTodosByDueDate,
+  fetchTodosByCreatedAt,
+  fetchSubtasksForParents,
+  toggleTodoComplete,
+  updateTodo,
+} from '../../api/todoAPI';
+import { ANIMATIONS, createAnimationString, createTransitionString, GREEN_SWEEP_KEYFRAMES } from '../../utils/animationConfig';
+import { useStore } from '../../store/useStore';
+import { deleteTodosWithUndo } from '../../utils/undoableDelete';
+import { isTodoCompleted, isTodoOverdue, isFutureRecurringTodo, shortDueLabel } from '../../utils/todoDisplayUtils';
+import type { Todo } from '../../types/models';
+import { toggleSubtask } from '../../utils/toggleSubtask';
+import logger from '../../utils/logger';
+
+// 简单的 Web Audio API 铃铛声
+const playChristmasBell = () => {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+
+  const ctx = new AudioContext();
+  const now = ctx.currentTime;
+
+  const createOsc = (freq, delay) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now + delay);
+
+    gain.gain.setValueAtTime(0, now + delay);
+    gain.gain.linearRampToValueAtTime(0.3, now + delay + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 1.5);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now + delay);
+    osc.stop(now + delay + 1.5);
+  };
+
+  // G5, B5, D6, G6 (G大调和弦)
+  createOsc(783.99, 0);
+  createOsc(987.77, 0.05);
+  createOsc(1174.66, 0.1);
+  createOsc(1567.98, 0.15);
+  setTimeout(() => { void ctx.close(); }, 1800);
+};
+
+interface TodoListProps {
+  onTodoSelect?: (todo: any) => void
+  showCompleted?: boolean
+  onMultiSelectChange?: (value: any) => void
+  onMultiSelectRefChange?: (ref: any) => void
+  refreshTrigger?: any
+  sortBy?: string
+  onSortByChange?: (sortBy: any) => void
+  externalTodos?: Todo[]
+  isExternalData?: boolean
+  onTodoUpdated?: (todo?: any) => void
+  dragSourceDate?: any
+  viewMode?: string
+  onViewModeChange?: (mode: any) => void
+  onShowCompletedChange?: (value: any) => void
+}
+
+const TodoList = ({ onTodoSelect, showCompleted, onMultiSelectChange, onMultiSelectRefChange, refreshTrigger, sortBy, onSortByChange, externalTodos, isExternalData = false, onTodoUpdated, dragSourceDate = null }: TodoListProps) => {
+  const { showError, showSuccess } = useError();
+  const christmasMode = useStore((state) => state.christmasMode);
+  const setCurrentView = useStore((state) => state.setCurrentView);
+  const setTodoNavigationRequest = useStore((state) => state.setTodoNavigationRequest);
+  const [todos, setTodos] = useState([]);
+  const [subtasksByParent, setSubtasksByParent] = useState({});
+  const [subtaskBusyIds, setSubtaskBusyIds] = useState(new Set());
+  const [expandedSubtaskParents, setExpandedSubtaskParents] = useState(new Set());
+  const [isLoading, setIsLoading] = useState(false);
+  const [anchorEl, setAnchorEl] = useState(null);
+  const [selectedTodo, setSelectedTodo] = useState(null);
+  
+  // 添加ref防止重复加载
+  const isLoadingRef = useRef(false);
+  const todosRef = useRef([]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // 新增筛选状态
+  const [selectedTags, setSelectedTags] = useState([]);
+  const [selectedPriorities, setSelectedPriorities] = useState([]);
+  const [selectedStatusFilters, setSelectedStatusFilters] = useState([]);
+  const [selectedDueFilters, setSelectedDueFilters] = useState([]);
+  const filterAnchorRef = useRef(null);
+
+  // 保持 todos 的最新引用，供 loadTodos 判断是否已有数据
+  useEffect(() => {
+    todosRef.current = todos;
+  }, [todos]);
+
+  useEffect(() => {
+    const parentSyncIds = [...new Set((todos || []).map((todo) => todo.sync_id).filter(Boolean))];
+    if (parentSyncIds.length === 0) {
+      setSubtasksByParent({});
+      return undefined;
+    }
+
+    let active = true;
+    fetchSubtasksForParents(parentSyncIds)
+      .then((rows = []) => {
+        if (!active) return;
+        const grouped = {};
+        rows.forEach((subtask) => {
+          if (!grouped[subtask.parent_todo_id]) grouped[subtask.parent_todo_id] = [];
+          grouped[subtask.parent_todo_id].push(subtask);
+        });
+        setSubtasksByParent(grouped);
+      })
+      .catch((error) => {
+        if (active) console.error('批量获取子任务失败:', error);
+      });
+
+    return () => { active = false; };
+  }, [todos]);
+
+  // 双击完成相关状态
+  const [pendingComplete, setPendingComplete] = useState(new Set());
+  const [celebratingTodos, setCelebratingTodos] = useState(new Set());
+
+  // 筛选器可见性状态
+  const { filtersVisible, toggleFiltersVisibility } = useFiltersVisibility('todo_filters_visible');
+  const listScrollFade = useScrollFade();
+
+  // 使用通用搜索hook
+  const { immediateSearch: searchTodos } = useSearch({
+    searchAPI: searchTodosAPI,
+    onSearchResult: (results) => {
+      // 直接设置搜索结果，不再应用过滤
+      let filteredTodos = results;
+
+      if (!showCompleted) {
+        filteredTodos = filteredTodos.filter(todo => !todo.completed);
+      }
+
+      setTodos(filteredTodos);
+    },
+    onError: (error) => {
+      console.error('Todo search error:', error);
+    }
+  });
+
+  // 使用多选管理hook
+  const multiSelect = useMultiSelectManager({
+    items: todos,
+    itemType: '待办事项',
+    onMultiSelectChange,
+    onMultiSelectRefChange
+  })
+
+  // 使用动画拖拽处理器 - 拖拽整个Todo列表
+  const { createAnimatedDragHandler } = useDragAnimation()
+  const dragHandler = createAnimatedDragHandler('todo', async (todo) => {
+    if (!todo?.id) return
+    setCurrentView('todo')
+    setTodoNavigationRequest({ viewMode: 'focus', filterBy: 'all', showCompleted: false, todoId: todo.id, autoStart: true })
+  }, {
+    onDragEnd: async ({ item, quadrant, calendarDay }) => {
+      if (!item?.id) return
+      // 拖到日历日期格：只改期（沿用日历视图内部拖拽同一套平移逻辑），不识别为象限拖拽
+      if (calendarDay) {
+        const patch = buildDateMovePatch(item, calendarDay, dragSourceDate || item.due_date)
+        if (!patch) return
+        try {
+          await updateTodo(item.id, patch)
+          await loadTodos()
+          onTodoUpdated?.()
+          const [y, m, d] = calendarDay.split('-')
+          showSuccess?.(tr('已移到 {0} 月 {1} 日', Number(m), Number(d)))
+        } catch (error) {
+          showError(error, tr('移动待办失败'))
+        }
+        return
+      }
+      if (!quadrant) return
+      const target = {
+        urgent_important: { is_important: true, is_urgent: true, priority: 'urgent' },
+        not_urgent_important: { is_important: true, is_urgent: false, priority: 'important' },
+        urgent_not_important: { is_important: false, is_urgent: true, priority: 'normal' },
+        not_urgent_not_important: { is_important: false, is_urgent: false, priority: 'low' },
+      }[quadrant]
+      if (!target) return
+      try {
+        await updateTodo(item.id, target)
+        await loadTodos()
+        onTodoUpdated?.()
+      } catch (error) {
+        showError(error, tr('移动待办失败'))
+      }
+    }
+  })
+
+  // 定义loadTodos函数 - 将过滤排序逻辑内联，避免依赖循环
+  const loadTodos = useCallback(async () => {
+    // 防止重复加载
+    if (isLoadingRef.current) {
+      return;
+    }
+    
+    isLoadingRef.current = true;
+    // 如果已经有数据，避免切换到完整 loading UI，使用 isRefreshing 做背景刷新提示
+    const shouldShowLoading = !(todosRef.current && todosRef.current.length > 0);
+    if (shouldShowLoading) {
+      setIsLoading(true);
+    } else {
+      setIsRefreshing(true);
+    }
+    
+    try {
+      let rawTodos = [];
+      
+      // 如果使用外部数据，直接处理外部数据
+      if (isExternalData && externalTodos) {
+        rawTodos = [...externalTodos].map(todo => ({
+          ...todo,
+          completed: isTodoCompleted(todo),
+          title: todo.content || todo.title,
+          priority: todo.priority || getPriorityFromQuadrant(todo.is_important, todo.is_urgent),
+          focus_time_seconds: (() => {
+            const focusSeconds = Number(todo.focus_time_seconds ?? todo.focusSeconds ?? 0);
+            return Number.isFinite(focusSeconds) ? focusSeconds : 0;
+          })()
+        }));
+      } else {
+        // 原有的数据加载逻辑
+        let result;
+        if (sortBy === 'priority') {
+          result = await fetchTodosByPriority();
+        } else if (sortBy === 'dueDate') {
+          result = await fetchTodosByDueDate();
+        } else {
+          result = await fetchTodosByCreatedAt();
+        }
+
+        rawTodos = (result || []).map(todo => ({
+          ...todo,
+          completed: isTodoCompleted(todo),
+          title: todo.content,
+          priority: getPriorityFromQuadrant(todo.is_important, todo.is_urgent),
+          focus_time_seconds: (() => {
+            const focusSeconds = Number(todo.focus_time_seconds ?? todo.focusSeconds ?? 0);
+            return Number.isFinite(focusSeconds) ? focusSeconds : 0;
+          })()
+        }));
+      }
+
+      // 应用过滤和排序 - 内联逻辑
+      let filtered = rawTodos;
+
+      // 根据完成状态筛选
+      if (!showCompleted) {
+        filtered = filtered.filter(todo => !todo.completed);
+      }
+
+      // 按新的优先级筛选过滤
+      if (selectedPriorities.length > 0) {
+        filtered = filtered.filter(todo => selectedPriorities.includes(todo.priority));
+      }
+
+      // 按标签过滤
+      if (selectedTags.length > 0) {
+        filtered = filtered.filter(todo => {
+          if (!todo.tags) return false;
+          const todoTags = Array.isArray(todo.tags) ? todo.tags : todo.tags.split(',').map(tag => tag.trim());
+          return selectedTags.some(selectedTag => todoTags.includes(selectedTag));
+        });
+      }
+
+      // 按完成状态筛选
+      if (selectedStatusFilters.length > 0) {
+        filtered = filtered.filter(todo => {
+          const isDone = !!todo.completed;
+          return (
+            (selectedStatusFilters.includes('completed') && isDone) ||
+            (selectedStatusFilters.includes('pending') && !isDone)
+          );
+        });
+      }
+
+      // 按截止日周期筛选
+      if (selectedDueFilters.length > 0) {
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const endOfToday = startOfToday + 24 * 60 * 60 * 1000;
+        const endOf7d = startOfToday + 7 * 24 * 60 * 60 * 1000;
+        filtered = filtered.filter(todo => {
+          const due = todo.due_date ? new Date(todo.due_date).getTime() : null;
+          if (selectedDueFilters.includes('none') && !due) return true;
+          if (!due) return false;
+          if (selectedDueFilters.includes('overdue') && due < startOfToday) return true;
+          if (selectedDueFilters.includes('today') && due >= startOfToday && due < endOfToday) return true;
+          if (selectedDueFilters.includes('7d') && due >= startOfToday && due < endOf7d) return true;
+          return false;
+        });
+      }
+
+      // 排序
+      filtered.sort((a, b) => {
+        switch (sortBy) {
+          case 'priority':
+            return comparePriority(a, b);
+          case 'dueDate':
+            if (!a.due_date && !b.due_date) return 0;
+            if (!a.due_date) return 1;
+            if (!b.due_date) return -1;
+            return (new Date(a.due_date) as any) - (new Date(b.due_date) as any);
+          case 'createdAt':
+            return (new Date(b.created_at) as any) - (new Date(a.created_at) as any);
+          default:
+            return 0;
+        }
+      });
+
+      setTodos(filtered);
+    } catch (error) {
+      console.error('加载待办事项失败:', error);
+      setTodos([]);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+      isLoadingRef.current = false;
+    }
+  }, [isExternalData, externalTodos, showCompleted, sortBy, selectedPriorities, selectedTags, selectedStatusFilters, selectedDueFilters, refreshTrigger]);
+
+  // 统一的数据加载effect
+  useEffect(() => {
+    loadTodos();
+  }, [loadTodos]);
+
+  // 创建稳定的回调函数，避免无限循环
+  const stableSearchFunction = useCallback((query) => {
+    searchTodos(query);
+  }, [searchTodos]);
+
+  const stableLoadFunction = useCallback(() => {
+    loadTodos();
+  }, [loadTodos]);
+
+  // 使用搜索管理hook解决无限循环问题
+  const { localSearchQuery, setLocalSearchQuery } = useSearchManager({
+    searchFunction: stableSearchFunction,
+    loadFunction: stableLoadFunction,
+    searchCondition: {},
+    debounceDelay: 180
+  });
+
+  // 监听刷新触发器
+  useEffect(() => {
+    if (refreshTrigger > 0) {
+      loadTodos();
+    }
+  }, [refreshTrigger, loadTodos]);
+
+  const handleTodoClick = (todo) => {
+    if (!multiSelect.isMultiSelectMode) {
+      if (onTodoSelect) {
+        onTodoSelect(todo);
+      }
+    }
+  };
+
+  const handleMenuClick = (event, todo) => {
+    event.stopPropagation();
+    setAnchorEl(event.currentTarget);
+    setSelectedTodo(todo);
+  };
+
+  const handleMenuClose = () => {
+    setAnchorEl(null);
+    setSelectedTodo(null);
+  };
+
+  const handleToggleComplete = async (todo) => {
+    // 未来重复待办不可完成
+    if (isFutureRecurringTodo(todo)) return;
+
+    // 如果已经完成，直接切换状态
+    if (todo.completed) {
+      try {
+        await toggleTodoComplete(todo.id);
+        loadTodos();
+        // 如果有更新回调，触发它
+        if (onTodoUpdated) {
+          onTodoUpdated();
+        }
+      } catch (error) {
+        console.error('更新待办事项失败:', error);
+      }
+      return;
+    }
+
+    // 未完成的任务需要双击
+    if (pendingComplete.has(todo.id)) {
+      // 第二次点击，执行完成操作
+      try {
+        // 先显示庆祝动画
+        setCelebratingTodos(prev => new Set([...prev, todo.id]));
+
+        if (christmasMode) {
+          playChristmasBell();
+        }
+
+        // 延迟执行完成操作，让动画播放
+        setTimeout(async () => {
+          try {
+            await toggleTodoComplete(todo.id);
+            loadTodos();
+            // 如果有更新回调，触发它
+            if (onTodoUpdated) {
+              onTodoUpdated();
+            }
+          } catch (err) {
+            console.error('更新待办事项失败:', err);
+          }
+
+          // 清除庆祝状态
+          setTimeout(() => {
+            setCelebratingTodos(prev => {
+              const newSet = new Set(prev);
+              newSet.delete(todo.id);
+              return newSet;
+            });
+          }, 1000);
+        }, 150);
+
+        // 清除待完成状态
+        setPendingComplete(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(todo.id);
+          return newSet;
+        });
+      } catch (error) {
+        console.error('更新待办事项失败:', error);
+      }
+    } else {
+      // 第一次点击，标记为待完成
+      setPendingComplete(prev => new Set([...prev, todo.id]));
+
+      // 3秒后自动清除待完成状态
+      setTimeout(() => {
+        setPendingComplete(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(todo.id);
+          return newSet;
+        });
+      }, 3000);
+    }
+  };
+
+  const handleToggleSubtask = (parentSyncId, subtask) => toggleSubtask({
+    parentSyncId, subtask, subtaskBusyIds, setSubtaskBusyIds, setSubtasksByParent, setCelebratingTodos, loadTodos,
+    getParentTodo: (syncId) => todosRef.current.find((todo) => todo.sync_id === syncId),
+    onUpdated: onTodoUpdated,
+    onParentError: (error) => console.error('同步主任务完成状态失败:', error),
+    onChildError: (error) => console.error('更新子任务失败:', error),
+  });
+
+  const toggleSubtasksExpanded = (parentSyncId) => {
+    setExpandedSubtaskParents((current) => {
+      const next = new Set(current);
+      if (next.has(parentSyncId)) next.delete(parentSyncId);
+      else next.add(parentSyncId);
+      return next;
+    });
+  };
+
+  const handleDelete = async () => {
+    if (selectedTodo) {
+      try {
+        handleMenuClose();
+        await deleteTodosWithUndo([selectedTodo.id], selectedTodo.content);
+        loadTodos();
+        // 如果有更新回调，触发它
+        if (onTodoUpdated) {
+          onTodoUpdated();
+        }
+      } catch (error) {
+        console.error('删除待办事项失败:', error);
+        showError(error, tr('删除待办失败'));
+      }
+    }
+  };
+
+  const handleReschedule = async (day) => {
+    const todo = selectedTodo;
+    handleMenuClose();
+    const patch = todo && buildDateMovePatch(todo, day);
+    if (!patch) return;
+    try {
+      await updateTodo(todo.id, patch);
+      await loadTodos();
+      onTodoUpdated?.();
+      const [, month, date] = day.split('-');
+      showSuccess?.(tr('已改到 {0} 月 {1} 日', Number(month), Number(date)));
+    } catch (error) {
+      showError(error, tr('改期失败'));
+    }
+  };
+
+  const handleEdit = () => {
+    if (selectedTodo && onTodoSelect) {
+      onTodoSelect(selectedTodo);
+      handleMenuClose();
+    }
+  };
+
+  // 转换待办为笔记
+  const handleConvertToNote = async () => {
+    if (!selectedTodo) return;
+
+    try {
+      // 构建笔记内容 - 使用 content 字段而不是 title
+      let noteContent = `# ${selectedTodo.content}\n\n`;
+
+      if (selectedTodo.description) {
+        noteContent += `${selectedTodo.description}\n\n`;
+      }
+
+      // 添加元数据
+      noteContent += `---\n`;
+      noteContent += tr('原待办事项信息：\n');
+
+      // 根据重要紧急程度显示优先级
+      if (selectedTodo.is_important && selectedTodo.is_urgent) {
+        noteContent += `- ${t('todos.urgentAndImportant')}\n`;
+      } else if (selectedTodo.is_important) {
+        noteContent += `- ${t('todos.importantNotUrgent')}\n`;
+      } else if (selectedTodo.is_urgent) {
+        noteContent += `- ${t('todos.urgentNotImportant')}\n`;
+      } else {
+        noteContent += `- ${t('todos.neitherUrgentNorImportant')}\n`;
+      }
+
+      if (selectedTodo.due_date) {
+        noteContent += tr('- 截止日期：{0}\n', shortDueLabel(selectedTodo));
+      }
+      if (selectedTodo.tags) {
+        noteContent += tr('- 标签：{0}\n', selectedTodo.tags);
+      }
+
+      // 创建笔记
+      const noteData = {
+        title: selectedTodo.content, // 使用待办内容作为笔记标题
+        content: noteContent,
+        tags: selectedTodo.tags || '',
+        note_type: 'markdown'
+      };
+
+      const result = await createNote(noteData);
+
+      if (result) {
+        // 删除原待办（提示里可以撤销，把它找回来）
+        await deleteTodosWithUndo([selectedTodo.id], selectedTodo.content, tr('已转为笔记，原待办已删除'));
+
+        // 刷新待办列表
+        loadTodos();
+
+        logger.log('已转换为笔记:', result);
+      }
+
+      handleMenuClose();
+    } catch (error) {
+      console.error('转换为笔记失败:', error);
+      showError(error, tr('转换失败'));
+    }
+  };
+
+  const handleClearSearch = () => {
+    setLocalSearchQuery('');
+  };
+
+  const renderLoadingState = () => (
+    <Box sx={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: 200
+    }}>
+      <CircularProgress size={24} />
+    </Box>
+  );
+
+  const renderEmptyState = () => (
+    <Box sx={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: 200,
+      color: 'text.secondary'
+    }}>
+      <ScheduleIcon sx={{ fontSize: 48, mb: 2, opacity: 0.5 }} />
+      <Typography variant="body2">
+        {localSearchQuery ? t('common.noResults') : isExternalData ? t('todos.noTodosOnDay') : t('todos.noTodos')}
+      </Typography>
+      {/* 日历里显示的是某一天的待办，空了不代表一条待办都没有，不再提示「创建第一个」 */}
+      {!localSearchQuery && !isExternalData && (
+        <Typography variant="body2" sx={{ mt: 1, opacity: 0.7 }}>
+          {t('todos.noTodosDesc')}
+        </Typography>
+      )}
+    </Box>
+  );
+
+  const totalSelectedFilters = selectedTags.length + selectedPriorities.length + selectedStatusFilters.length + selectedDueFilters.length;
+  const sortOptions = onSortByChange ? [
+    { value: 'priority', label: t('todos.sortByPriority') },
+    { value: 'dueDate', label: t('todos.sortByDueDate') },
+    { value: 'createdAt', label: t('todos.sortByCreated') },
+  ] : undefined;
+
+  return (
+    <Box sx={{
+      height: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      overflow: 'hidden',
+      // 列表放在二级侧栏的玻璃面板里，不再单独铺底色，与笔记、日历视图保持同一透明度
+    }}>
+      {/* 搜索框和筛选区域 */}
+      <Box
+        sx={{
+          px: TODO_LIST_GUTTER,
+          pt: LIST_SEARCH_TOP,
+          pb: 1,
+          flexShrink: 0
+        }}
+      >
+        <TextField
+          fullWidth
+          size="small"
+          placeholder={placeholder.searchTodos}
+          value={localSearchQuery}
+          onChange={(e) => setLocalSearchQuery(e.target.value)}
+          sx={listSearchFieldSx}
+          slotProps={{
+            htmlInput: { 'aria-label': placeholder.searchTodos },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon sx={{ color: 'text.secondary' }} />
+                </InputAdornment>
+              ),
+              endAdornment: (
+                <>
+                  {localSearchQuery && (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        onClick={handleClearSearch}
+                        aria-label={tr('清除搜索')}
+                        sx={{ color: 'text.secondary' }}
+                      >
+                        <ClearIcon />
+                      </IconButton>
+                    </InputAdornment>
+                  )}
+                <SortFilterButton
+                  ref={filterAnchorRef}
+                  filtersVisible={filtersVisible}
+                  onToggle={toggleFiltersVisibility}
+                  active={totalSelectedFilters > 0 || Boolean(sortOptions && sortBy !== 'priority')}
+                />
+                {/* 后台刷新时在搜索框内显示小型指示器，避免遮挡列表 */}
+                {isRefreshing && (
+                  <CircularProgress size={16} sx={{ ml: 0.5, color: 'text.secondary' }} />
+                )}
+                </>
+              )
+            }
+          }}
+        />
+
+        <FilterPopover
+          open={filtersVisible}
+          anchorRef={filterAnchorRef}
+          onClose={() => { if (filtersVisible) toggleFiltersVisibility(); }}
+          sortOptions={sortOptions}
+          sortValue={sortBy}
+          onSortChange={onSortByChange}
+          defaultSort="priority"
+          totalSelected={totalSelectedFilters}
+          onClearAll={() => { setSelectedTags([]); setSelectedPriorities([]); setSelectedStatusFilters([]); setSelectedDueFilters([]); }}
+          resultText={tr('{0} {1} 项', totalSelectedFilters > 0 ? tr('找到') : tr('共'), todos.length)}
+        >
+          <FilterContainer
+            showTagFilter={true}
+            showPriorityFilter={true}
+            isTodoFilter={true}
+            selectedTags={selectedTags}
+            onTagsChange={setSelectedTags}
+            selectedPriorities={selectedPriorities}
+            onPrioritiesChange={setSelectedPriorities}
+            extraGroups={[
+              <ChoiceFilter
+                key="status"
+                title={tr('完成状态')}
+                options={[
+                  { key: 'completed', label: tr('已完成') },
+                  { key: 'pending', label: tr('未完成') }
+                ]}
+                selectedKeys={selectedStatusFilters}
+                onChange={setSelectedStatusFilters}
+              />,
+              <ChoiceFilter
+                key="due"
+                title={tr('截止日')}
+                options={[
+                  { key: 'overdue', label: tr('已逾期') },
+                  { key: 'today', label: tr('今天') },
+                  { key: '7d', label: tr('7 天内') },
+                  { key: 'none', label: tr('无截止日') }
+                ]}
+                selectedKeys={selectedDueFilters}
+                onChange={setSelectedDueFilters}
+              />
+            ]}
+          />
+        </FilterPopover>
+      </Box>
+
+      {/* 待办事项列表 */}
+      <Box
+        ref={listScrollFade.ref}
+        sx={{
+          flex: 1,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          minHeight: 0,
+          scrollbarGutter: 'stable',
+          mr: TODO_SCROLLBAR_INSET,
+          ...listScrollFade.fadeSx,
+        }}
+        onMouseDown={(e) => {
+          // 只在非多选模式下且有待办事项时启用拖拽
+          if (!multiSelect.isMultiSelectMode && todos.length > 0 && e.button === 0 && !e.metaKey && !e.ctrlKey) {
+            // 检查是否点击在列表项上，而不是在具体的按钮或输入框上
+            const target = e.target as HTMLElement;
+            const isClickOnListArea = target.closest('.MuiList-root') &&
+              !target.closest('.MuiIconButton-root') &&
+              !target.closest('.MuiCheckbox-root') &&
+              !target.closest('.MuiTextField-root');
+
+            if (isClickOnListArea) {
+              const row = target.closest<HTMLElement>('[data-todo-id]')
+              const todo = row && todos.find((item) => String(item.id) === row.dataset.todoId)
+              if (todo) dragHandler.handleDragStart(e, todo)
+            }
+          }
+        }}
+      >
+        {isLoading ? (
+          renderLoadingState()
+        ) : todos.length === 0 ? (
+          renderEmptyState()
+        ) : (
+          <List sx={{ pt: 0, pb: 0.75, pl: TODO_LIST_GUTTER, pr: `calc(${TODO_LIST_GUTTER} - ${TODO_SCROLLBAR_WIDTH} - ${TODO_SCROLLBAR_INSET})`, overflow: 'visible' }}>
+            <ProgressiveItems component="li" items={todos} renderItem={(todo) => {
+              const dueLabel = shortDueLabel(todo);
+              return (
+              <Fade key={todo.id} in timeout={200}>
+                <ListItem
+                  data-todo-id={todo.id}
+                  data-select-id={todo.id}
+                  disablePadding
+                  sx={{
+                    mb: 0.25,
+                    position: 'relative',
+                    overflow: 'visible',
+                    width: '100%',
+                    display: 'block',
+                    borderRadius: TODO_ITEM_RADIUS,
+                    ...rowActionRevealSx
+                  }}
+                >
+                  <ListItemButton
+                    onClick={(e) => multiSelect.handleClick(e, todo.id, () => handleTodoClick(todo))}
+                    onContextMenu={(e) => multiSelect.handleContextMenu(e, () => handleMenuClick(e, todo))}
+                    selected={multiSelect.isMultiSelectMode && multiSelect.isSelected(todo.id)}
+                    sx={(theme) => ({
+                      width: '100%',
+                      maxWidth: 'none',
+                      boxSizing: 'border-box',
+                      m: '0 !important',
+                      minHeight: 0,
+                      py: '4px',
+                      px: '10px',
+                      borderRadius: TODO_ITEM_RADIUS,
+                      border: 'none',
+                      backgroundColor: 'transparent',
+                      transition: 'none',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      backgroundClip: 'padding-box',
+                      '& .MuiTouchRipple-root': {
+                        borderRadius: 'inherit'
+                      },
+                      // 完成动画作用于按钮本身
+                      ...(celebratingTodos.has(todo.id) && {
+                        '&::before': {
+                          content: '""',
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          background: alpha(theme.palette.success.main, 0.35),
+                          transform: 'translateX(-100%)',
+                          animation: createAnimationString(ANIMATIONS.completion),
+                          zIndex: 0,
+                          pointerEvents: 'none',
+                          borderRadius: TODO_ITEM_RADIUS
+                        },
+                        ...GREEN_SWEEP_KEYFRAMES
+                      }),
+                      '&:hover': {
+                        backgroundColor: theme.palette.action.hover,
+                      },
+                      '&.Mui-selected': {
+                        backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.14 : 0.08),
+                        boxShadow: `inset 0 0 0 1px ${alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.24 : 0.16)}`,
+                        '&:hover': {
+                          backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.18 : 0.12),
+                        }
+                      }
+                    })}
+                  >
+                    {multiSelect.isMultiSelectMode && (
+                      <ListItemIcon sx={{ minWidth: 30 }}
+                        onMouseDown={(e) => multiSelect.startDragSelect(e, todo.id)}
+                        onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={multiSelect.isSelected(todo.id)}
+                          tabIndex={-1}
+                          size="small"
+                          sx={{ p: 0.5, pointerEvents: 'none' }}
+                        />
+                      </ListItemIcon>
+                    )}
+                    {!multiSelect.isMultiSelectMode && (
+                      <ListItemIcon sx={{
+                        ...completionSlotSx,
+                        position: 'absolute',
+                        left: 4,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        minWidth: 0,
+                        width: COMPLETION_BUTTON_SIZE,
+                        zIndex: 3
+                      }}>
+                        {(subtasksByParent[todo.sync_id] || []).length > 0 ? (
+                          <SubtaskExpandButton
+                            subtasks={subtasksByParent[todo.sync_id] || []}
+                            expanded={expandedSubtaskParents.has(todo.sync_id)}
+                            onToggle={() => toggleSubtasksExpanded(todo.sync_id)}
+                            size={COMPLETION_BUTTON_SIZE}
+                          />
+                        ) : isFutureRecurringTodo(todo) ? (
+                          <IconButton className="row-inline-action" size="small" disabled sx={completionButtonSx}>
+                            <ScheduleIcon sx={{ ...completionIconSx, color: 'text.disabled' }} />
+                          </IconButton>
+                        ) : (
+                        <IconButton
+                          className="row-inline-action"
+                          size="small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleComplete(todo);
+                          }}
+                          aria-label={tr('切换完成状态')}
+                          sx={{
+                            ...completionButtonSx,
+                            position: 'relative',
+                            transition: createTransitionString(ANIMATIONS.stateChange),
+                            zIndex: 2,
+                            ...(pendingComplete.has(todo.id) && {
+                              backgroundColor: 'warning.light',
+                              '&:hover': {
+                                backgroundColor: 'warning.main'
+                              }
+                            })
+                          }}
+                        >
+                          {todo.completed ? (
+                            <CheckCircleIcon sx={{ ...completionIconSx, color: 'success.main' }} />
+                          ) : pendingComplete.has(todo.id) ? (
+                            <RadioButtonUncheckedIcon
+                              sx={{
+                                ...completionIconSx,
+                                color: 'warning.main',
+                                animation: createAnimationString(ANIMATIONS.pulse)
+                              }}
+                            />
+                          ) : celebratingTodos.has(todo.id) ? (
+                            <CheckCircleIcon
+                              sx={{
+                                ...completionIconSx,
+                                color: 'success.main',
+                                filter: 'drop-shadow(0 0 8px rgba(76, 175, 80, 0.6))'
+                              }}
+                            />
+                          ) : (
+                            <RadioButtonUncheckedIcon sx={{ ...completionIconSx, color: 'text.secondary' }} />
+                          )}
+                        </IconButton>
+                        )}
+                      </ListItemIcon>
+                    )}
+
+                    <ListItemText
+                      primary={
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            textDecoration: todo.completed ? 'line-through' : 'none',
+                            opacity: todo.completed ? 0.6 : 1,
+                            fontSize: '0.875rem',
+                            lineHeight: 1.32,
+                            letterSpacing: 0,
+                            fontWeight: 500,
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            wordBreak: 'break-word',
+                          }}
+                        >
+                          {todo.title}
+                        </Typography>
+                      }
+                      secondary={
+                        <Box sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          mt: '4px',
+                          flexWrap: 'wrap',
+                          maxWidth: '100%'
+                        }}>
+                          <Chip
+                            label={getPriorityText(todo.priority)}
+                            size="small"
+                            sx={(theme) => ({
+                              ...chipColors(getPriorityColor(todo.priority), theme.palette.mode === 'dark'),
+                              fontSize: '0.675rem',
+                              height: 18,
+                              borderRadius: 1
+                            })}
+                          />
+                          {dueLabel && (
+                            <Chip
+                              label={dueLabel}
+                              size="small"
+                              sx={(theme) => ({
+                                // 截止日期：逾期用错误色，其余跟随主题色（不写死 MUI 默认蓝）
+                                ...chipColors(theme.palette[isTodoOverdue(todo) ? 'error' : 'primary'].main, theme.palette.mode === 'dark'),
+                                fontSize: '0.675rem',
+                                height: 18,
+                                borderRadius: 1,
+                                fontVariantNumeric: 'tabular-nums',
+                              })}
+                            />
+                          )}
+                          {todo.tags && todo.tags.split(',').filter(tag => tag.trim()).map((tag, index) => (
+                            <Chip
+                              key={index}
+                              label={tag.trim()}
+                              size="small"
+                              sx={(theme) => ({
+                                ...chipColors('#9c27b0', theme.palette.mode === 'dark'),
+                                fontSize: '0.675rem',
+                                height: 18,
+                                borderRadius: 1
+                              })}
+                            />
+                          ))}
+                        </Box>
+                      }
+                      sx={{
+                        my: 0,
+                        minWidth: 0,
+                        flex: 1,
+                        // 去掉主题给 secondary 默认加的 marginTop/lineHeight，由色块容器统一 4px 间距
+                        '& .MuiListItemText-secondary': { mt: 0, lineHeight: 1 },
+                      }}
+                      slotProps={{ secondary: { component: 'div' } }}
+                    />
+
+                    <Box sx={{
+                      position: 'absolute',
+                      right: 4,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      zIndex: 3
+                    }}>
+                      {!multiSelect.isMultiSelectMode && (
+                        <IconButton
+                          className="row-inline-action"
+                          size="small"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleMenuClick(e, todo);
+                          }}
+                          aria-label={tr('更多操作')}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          sx={{
+                            width: 28,
+                            height: 28,
+                            p: 0,
+                            color: 'text.primary'
+                          }}
+                        >
+                          <MoreVertIcon fontSize="small" />
+                        </IconButton>
+                      )}
+                    </Box>
+                  </ListItemButton>
+                  <Collapse
+                    in={expandedSubtaskParents.has(todo.sync_id)}
+                    timeout={180}
+                    unmountOnExit
+                  >
+                    <InlineSubtaskList
+                      subtasks={subtasksByParent[todo.sync_id] || []}
+                      busyIds={subtaskBusyIds}
+                      compact
+                      onToggle={(subtask) => handleToggleSubtask(todo.sync_id, subtask)}
+                      sx={{ ml: multiSelect.isMultiSelectMode ? 5 : 1.25, mr: 1.25, ...(multiSelect.isMultiSelectMode && { pointerEvents: 'none' }) }}
+                    />
+                  </Collapse>
+                </ListItem>
+              </Fade>
+              );
+            }} />
+          </List>
+        )}
+      </Box>
+
+      {/* 右键菜单 */}
+      <Menu
+        anchorEl={anchorEl}
+        open={Boolean(anchorEl)}
+        onClose={handleMenuClose}
+        anchorOrigin={{
+          vertical: 'top',
+          horizontal: 'right',
+        }}
+        transformOrigin={{
+          vertical: 'top',
+          horizontal: 'right',
+        }}
+        slotProps={{
+          paper: {
+            sx: { minWidth: 180 }
+          }
+        }}
+      >
+        <MenuItem
+          onClick={() => {
+            if (selectedTodo?.id) {
+              multiSelect.enterMultiSelectMode(selectedTodo.id)
+            }
+            handleMenuClose()
+          }}
+          disabled={multiSelect.isMultiSelectMode || !selectedTodo?.id}
+        >
+          <ListItemIcon>
+            <SelectAllIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>{t('common.enterMultiSelect')}</ListItemText>
+        </MenuItem>
+        <Divider />
+        <MenuItem onClick={handleEdit}>
+          <ListItemIcon>
+            <EditIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>{t('common.edit')}</ListItemText>
+        </MenuItem>
+        <MenuItem onClick={handleConvertToNote}>
+          <ListItemIcon>
+            <NoteIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>{t('todos.convertToNote')}</ListItemText>
+        </MenuItem>
+        {rescheduleOptions(selectedTodo).map(({ label, day }) => (
+          <MenuItem key={day} onClick={() => handleReschedule(day)}>
+            <ListItemIcon>
+              <ScheduleIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{label}</ListItemText>
+          </MenuItem>
+        ))}
+        <Divider />
+        <MenuItem onClick={handleDelete}>
+          <ListItemIcon>
+            <DeleteIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>{t('common.delete')}</ListItemText>
+        </MenuItem>
+      </Menu>
+    </Box>
+  );
+};
+
+export default React.memo(TodoList);

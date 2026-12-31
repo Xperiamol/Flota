@@ -100,3 +100,9 @@ build/THIRD_PARTY_NOTICES.txt
 native/flota-core/target/
 native/flota-core-node/target/
 electron/native/
+
+# 主进程由 scripts/build-main.cjs 从 .ts 编译出来的文件
+/electron/**/*.js
+!/electron/services/widgets/runtime/*.js
+!/electron/services/aichat/skills/**/*.js
+/output/editor-regression/

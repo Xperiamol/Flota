@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "preserve",
+    "types": ["vite/client", "node", "electron"],
+    "moduleDetection": "force",
+    "erasableSyntaxOnly": false
+  },
+  "include": ["./*", "../../src/types/*"]
+}
