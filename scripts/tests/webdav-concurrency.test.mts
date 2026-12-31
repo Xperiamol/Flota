@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
-const ctx = { module: { exports: {} as any }, console, setTimeout, Buffer,
+const ctx = { module: { exports: {} as any }, console, setTimeout, Buffer, URL,
   require(name) {
     if (name === 'electron') return { app: { getPath() { throw new Error('isolated') } } }
     if (name.startsWith('.')) return require('../../electron/services/sync/' + name)
@@ -162,7 +162,7 @@ test('返回强 ETag 但忽略 If-Match 的服务器（实测 flota.cn 的 dufs�
 })
 
 // 模拟 flota.cn 实测行为：PUT 传到一半断开时服务端把目标文件删掉；不处理条件请求；支持 MOVE。
-function createMoveServer({ moveSupported = true } = {}) {
+function createMoveServer({ moveSupported = true, overwrites = true } = {}) {
   const entries = new Map([['/manifest.json', 'base']])
   const log = []
   const server = http.createServer(async (req, res) => {
@@ -175,6 +175,7 @@ function createMoveServer({ moveSupported = true } = {}) {
     if (req.method === 'MOVE') {
       if (!moveSupported) { res.writeHead(405); res.end(); return }
       const dest = new URL(req.headers.destination as string).pathname
+      if (!overwrites && entries.has(dest)) { res.writeHead(409); res.end('<s:exception>DuplicateName</s:exception>'); return }
       entries.set(dest, entries.get(req.url)); entries.delete(req.url)
       res.writeHead(204); res.end(); return
     }
@@ -240,5 +241,35 @@ test('不支持 MOVE 的服务器自动回退为直接写入，且只探测一�
     assert.equal(entries.get('/manifest.json'), '{"v":2}')
     assert.equal(log.filter(line => line.startsWith('MOVE')).length, 1)
     assert.equal([...entries.keys()].filter(k => k.endsWith('.tmp')).length, 0)
+  } finally { await new Promise(resolve => server.close(resolve)) }
+})
+
+test('MOVE 不肯覆盖已有文件的服务器（坚果云返回 409 DuplicateName）改为直接写入，仍拦截并发修改', async () => {
+  const { server, entries } = createMoveServer({ overwrites: false })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const create = () => { const c = new Client({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, retryAttempts: 1 }); c.beginSync(); return c }
+  try {
+    const a = create()
+    await a.downloadText('/manifest.json')
+    await a.publishJson('/manifest.json', { v: 1 })
+    assert.equal(entries.get('/manifest.json'), '{"v":1}')
+
+    // 第一次发布是新建，MOVE 成功；第二次覆盖才遇到 409
+    const b = create()
+    await assert.rejects(b.downloadText('/todos.json'))
+    await b.publishJson('/todos.json', [1])
+    await b.publishJson('/todos.json', [1, 2])
+    assert.equal(entries.get('/todos.json'), '[1,2]')
+
+    // 本机以为文件不存在，另一台设备刚好先建了：不能盖掉
+    const c = create()
+    await assert.rejects(c.downloadText('/settings.json'))
+    entries.set('/settings.json', 'other')
+    await assert.rejects(c.publishJson('/settings.json', { v: 'C' }), /其他设备/)
+    assert.equal(entries.get('/settings.json'), 'other')
+    assert.equal([...entries.keys()].filter(k => k.endsWith('.tmp')).length, 0)
+
+    // 坚果云账号直接写入，不浪费请求次数去试 MOVE
+    assert.equal(new Client({ baseUrl: 'https://dav.jianguoyun.com/dav' })._moveSupported, false)
   } finally { await new Promise(resolve => server.close(resolve)) }
 })

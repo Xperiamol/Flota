@@ -78,13 +78,14 @@ class WebDAVClient {
     this.password = config.password;
     this.timeout = config.timeout || 30000;
     this.retryAttempts = config.retryAttempts || 3;
-    // 服务端是否支持 MOVE：未知时先尝试，失败一次后本进程内改用直接 PUT。
-    this._moveSupported = config.moveSupported ?? null;
-
     // 节流参数按服务商区分：坚果云有 600 次 / 30 分钟的硬限制；自建或其他 WebDAV 没有，
     // 沿用同一套节流只会让首次全量同步白白变慢。429 退避对所有服务都生效。
     this.host = WebDAVClient.getHost(this.baseUrl);
     this.isNutstore = WebDAVClient.isNutstoreUrl(this.baseUrl);
+
+    // 服务端能否用 MOVE 覆盖文件：未知时先尝试，失败一次后本进程内改用直接 PUT。
+    // 坚果云的 MOVE 不肯覆盖已有文件（409 DuplicateName），不必浪费请求次数去试。
+    this._moveSupported = config.moveSupported ?? (this.isNutstore ? false : null);
 
     // 限流器：坚果云并发 3，其他服务并发 6
     this.limiter = new ConcurrencyLimiter(this.isNutstore ? 3 : 6);
@@ -587,9 +588,12 @@ class WebDAVClient {
           headers: { Destination: this.getFullPath(remotePath), Overwrite: 'T' },
         });
       } catch (error) {
-        if (this._moveSupported === null && this.isMoveUnsupported(error)) {
+        // 新建时 MOVE 能成功、覆盖时才报 409，所以 409 不看之前是否成功过
+        const cannotOverwrite = /\(409\)/.test(error?.message || '');
+        if (cannotOverwrite || (this._moveSupported === null && this.isMoveUnsupported(error))) {
           this._moveSupported = false;
           await this.delete(tmpPath).catch(() => {});
+          if (cannotOverwrite) await this.assertStillAbsent(remotePath);
           await this.uploadText(remotePath, content, 'application/json; charset=utf-8');
           return;
         }
@@ -604,6 +608,19 @@ class WebDAVClient {
     } catch (error) {
       await this.delete(tmpPath).catch(() => {});
       throw error;
+    }
+  }
+
+  /** 本机以为目标不存在，服务端却说已存在：是另一台设备刚建的，不能盖掉。 */
+  async assertStillAbsent(remotePath: string) {
+    if (!this._writeVersions || typeof this._writeVersions.get(remotePath) === 'string') return;
+    // 不用 downloadText：它会把刚读到的版本记成基线，等于允许之后覆盖
+    const found = await this.request({ method: 'GET', url: this.getFullPath(remotePath), responseType: 'text' }).catch((error) => {
+      if (/^WebDAV 资源不存在/.test(error.message || '')) return null;
+      throw error;
+    });
+    if (found) {
+      throw Object.assign(new Error('其他设备已更新云端，当前提交已停止；本地修改会保留并在下次同步重新合并'), { code: 'SYNC_CONCURRENT_WRITE' });
     }
   }
 
