@@ -73,7 +73,7 @@ test('canvas proposals: a failed render returns the error and creates no card; a
   svc.aiService = { getConfig: async () => ({ data: { visionEnabled: true } }) }
   const created = []
   svc._pendingActions = { create: async (name, args, context) => { created.push(name); return { success: true, requiresConfirmation: true, actionId: 'x1', name, args } } }
-  let reply = { ok: false, error: '不支持的画布节点：sparkline' }
+  let reply: any = { ok: false, error: '不支持的画布节点：sparkline' }
   let seen
   svc._canvasChecker = async (payload) => { seen = payload; return reply }
   const bad = await svc._proposeCanvas('create_whiteboard', { title: 't', canvas: {} }, null)

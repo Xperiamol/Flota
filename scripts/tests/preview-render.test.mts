@@ -49,7 +49,7 @@ test('增量更新：后处理改过或替换过的节点，下次仍认得', ()
   const player = document.createElement('div')
   transferPreviewBlock(container.childNodes[1], player)
   container.childNodes[1].replaceWith(player)
-  container.childNodes[0].setAttribute('data-mutated', '')
+  ;(container.childNodes[0] as Element).setAttribute('data-mutated', '')
   const result = patchPreviewBlocks(container, html.replace('<p>b</p>', '<p>bb</p>'))
   assert.equal(container.childNodes[1], player)
   assert.equal(result.removed, 1)
@@ -95,7 +95,7 @@ test('长文连续打字时预览不会一直停住', () => {
 
 test('没改过的代码块不重新高亮', () => {
   let calls = 0
-  const highlight = cacheHighlight((code) => { calls += 1; return `<b>${code}</b>` })
+  const highlight: any = cacheHighlight((code) => { calls += 1; return `<b>${code}</b>` })
   highlight('a', 'js')
   highlight('a', 'js')
   highlight('a', 'py')
@@ -153,7 +153,7 @@ test('时间轴详情放在气泡旁边，不盖住气泡', () => {
 })
 
 const fakeScroller = (scrollHeight, clientHeight, scrollTop = 0) => {
-  const listeners = {}
+  const listeners: Record<string, Set<any>> = {}
   return {
     scrollHeight, clientHeight, scrollTop,
     addEventListener: (type, fn) => (listeners[type] ||= new Set()).add(fn),
@@ -173,7 +173,7 @@ test('分屏同步滚动：按比例、只由正在操作的一侧带动', () =>
   const dispose = linkScroll(editor, preview, {
     schedule: (fn) => { fn(); return 1 },
     cancel: () => {},
-    Observer: class { constructor(fn) { mutate = fn } observe() {} disconnect() {} },
+    Observer: class { constructor(fn) { mutate = fn } observe() {} disconnect() {} } as any,
   })
   // 从预览切到分屏：保留预览的位置，编辑框跟过去
   assert.equal(editor.scrollTop, 200)

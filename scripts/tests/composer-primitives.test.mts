@@ -210,7 +210,7 @@ test('fuzz: 300 random canvases mixing old and new primitives never crash or pro
   const container = (depth) => {
     const kids = Array.from({ length: 1 + Math.floor(rnd() * 4) }, () => (depth < 2 && rnd() > 0.6 ? container(depth + 1) : leaf()))
     const t = pick(['stack.v', 'stack.h', 'grid', 'group'])
-    const props = { gap: Math.floor(rnd() * 30) }
+    const props: Record<string, any> = { gap: Math.floor(rnd() * 30) }
     if (t === 'grid') props.cols = 1 + Math.floor(rnd() * 3)
     if (t === 'stack.h') props.justify = pick([undefined, 'start', 'center', 'between', 'stretch'])
     if (t === 'group') props.title = pick(words)

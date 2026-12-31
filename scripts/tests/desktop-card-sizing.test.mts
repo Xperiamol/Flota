@@ -18,7 +18,7 @@ function setup(zoom) {
     getSize: () => [bounds.width, bounds.height],
     setSize(width, height) { sizes.push([width, height]); Object.assign(bounds, { width, height }) },
   }
-  const module = { exports: {} }
+  const module = { exports: {} as any }
   vm.runInNewContext(handlersSource, {
     module, console,
     require(name) {

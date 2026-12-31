@@ -112,7 +112,7 @@ function fts(db, notes) {
 }
 
 function checkCorpus(fixtures) {
-  const notesById = new Map(fixtures.notes.map(note => [note.id, note]))
+  const notesById = new Map<any, any>(fixtures.notes.map(note => [note.id, note]))
   assert.equal(notesById.size, fixtures.notes.length)
   assert.equal(fixtures.cases.length, 60)
   for (const [split, count] of [['development', 3], ['frozen', 7]]) {
@@ -142,7 +142,7 @@ function metrics(rows, method) {
   const values = { r5: 0, r10: 0, mrr: 0, ndcg: 0, evidence: 0, joint: 0, jointCount: 0,
     validRanges: 0, ranges: 0 }
   for (const { item, results, notesById } of rows) {
-    const judgments = new Map(item.relevant.map(hit => [hit.id, hit]))
+    const judgments = new Map<any, any>(item.relevant.map(hit => [hit.id, hit]))
     const first = results.findIndex(result => judgments.has(result.id))
     const count = k => results.slice(0, k).filter(result => judgments.has(result.id)).length
     const gain = (grade, index) => (2 ** grade - 1) / Math.log2(index + 2)
@@ -237,7 +237,7 @@ async function main() {
     })
     const searchLegacy = baseline(db, fixtures.notes)
     const experiment = fts(db, fixtures.notes)
-    const notesById = new Map(fixtures.notes.map(note => [note.id, note]))
+    const notesById = new Map<any, any>(fixtures.notes.map(note => [note.id, note]))
     const legacyRows = []
     const ftsRows = []
     for (const item of fixtures.cases) {

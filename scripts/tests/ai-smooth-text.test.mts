@@ -45,7 +45,7 @@ test('nextSmoothCount 在 active 变为 false 后于 200ms 内放完剩余文字
 })
 
 test('rehypeCaret 把光标插到最后一个文字节点后面，代码块末尾换行前也成立', () => {
-  const paraTree = {
+  const paraTree: any = {
     type: 'root',
     children: [
       { type: 'element', tagName: 'p', properties: {}, children: [{ type: 'text', value: '第一段' }] },
@@ -67,7 +67,7 @@ test('rehypeCaret 把光标插到最后一个文字节点后面，代码块末�
   assert.equal(strongChildren[1].tagName, 'span')
   assert.deepEqual(strongChildren[1].properties.className, ['reply-caret'])
 
-  const codeTree = {
+  const codeTree: any = {
     type: 'root',
     children: [
       {

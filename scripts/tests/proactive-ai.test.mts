@@ -13,7 +13,7 @@ test('只发刚记的那一条，除非允许结合以前的记录', () => {
   const less = noteRequest({ text: 'x', noteRef: 'n1', pace: 'less', now })
   assert.match(less.messages[0].content, /其余一律 none/)
   assert.doesNotMatch(only.messages[0].content, /其余一律 none/)
-  assert.equal([...noteRequest({ text: '𠮷'.repeat(2001), pace: 'normal', now }).messages[1].content.split('刚记下：')[1]].length, 2000)
+  assert.equal([...noteRequest({ text: '𠮷'.repeat(2001), pace: 'normal', now } as any).messages[1].content.split('刚记下：')[1]].length, 2000)
 
   const full = noteRequest({
     text: '还是用 Notion', noteRef: 'n1', pace: 'normal', now,

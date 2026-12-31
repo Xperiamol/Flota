@@ -8,7 +8,7 @@ const { fork } = require('node:child_process')
 const Database = require('better-sqlite3')
 const repo = path.resolve(__dirname, '../..')
 function load(relative, overrides = {}) {
-  const context = { module: { exports: {} }, console, process, Buffer, setTimeout, setImmediate,
+  const context = { module: { exports: {} as any }, console, process, Buffer, setTimeout, setImmediate,
     require(name) { return overrides[name] || (name.endsWith('mainTr') ? require(path.join(repo, 'electron/utils/mainTr')) : (name.startsWith('.') ? {} : require(name))) } }
   vm.runInNewContext(fs.readFileSync(path.join(repo, relative), 'utf8'), context)
   return context.module.exports
@@ -40,7 +40,7 @@ if (process.argv[2] === '--child') {
     const child = fork(__filename, ['--child', dir, mode], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'] })
     children.push(child)
     let stderr = ''; child.stderr.on('data', data => { stderr += data })
-    const done = new Promise((resolve, reject) => {
+    const done = new Promise<any>((resolve, reject) => {
       child.once('error', reject)
       child.once('exit', (code, signal) => resolve({ code, signal, stderr }))
     })
@@ -53,7 +53,7 @@ if (process.argv[2] === '--child') {
     assert.equal((await spawn('crash').done).code, 73)
     const competitors = Array.from({ length: 6 }, () => spawn('hold'))
     const results = await Promise.all(competitors.map(({ child, done }) => Promise.race([
-      new Promise(resolve => child.once('message', resolve)),
+      new Promise<any>(resolve => child.once('message', resolve)),
       done.then(result => ({ acquired: false, unexpectedExit: result })),
     ])))
     assert.equal(results.filter(result => result.acquired).length, 1, JSON.stringify(results))

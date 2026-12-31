@@ -9,10 +9,10 @@ const ConversationSessions = require('../../electron/services/aichat/sessions/Co
 const { supersedeStalePendingActions } = require('../../electron/services/aichat/sessions/messageModel')
 
 const action = { actionId: 'draw-1', name: 'create_whiteboard', args: { prompt: '画图' } }
-const initial = () => [{ role: 'assistant', content: '请确认', actions: [{ ...action }] }]
+const initial = (): any[] => [{ role: 'assistant', content: '请确认', actions: [{ ...action }] }]
 
 // 只带确认卡相关能力的会话服务（内存数据库）
-const sessionsWith = (messages = initial()) => {
+const sessionsWith = (messages: any[] = initial()) => {
   const rows = new Map([['c', { id: 'c', title: '', source: 'general', messages: structuredClone(messages), transcript: [] }]])
   const dao = {
     rows,

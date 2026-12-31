@@ -64,7 +64,7 @@ test('local edits preserve unrelated element identity, file references and sourc
 
 const serviceSource = await readFile(new URL('../../electron/services/widgets/WidgetService.js', import.meta.url), 'utf8')
 const require = createRequire(new URL('../../electron/services/widgets/WidgetService.js', import.meta.url))
-const context = { module: { exports: {} }, require: name => name.includes('WidgetDAO') ? class {} : require(name) }
+const context = { module: { exports: {} as any }, require: name => name.includes('WidgetDAO') ? class {} : require(name) }
 vm.runInNewContext(serviceSource, context)
 const WidgetService = context.module.exports
 
@@ -152,7 +152,7 @@ test('generation references stay with the originating user message and reject ex
   assert.equal(contentWithReferences('任务', ['https://example.com/image.png', 'file:///private.png']), '任务')
   const oldWindow = globalThis.window
   const calls = []
-  globalThis.window = { electronAPI: { ai: { chat: async messages => { calls.push(messages); return { success: true } } } } }
+  globalThis.window = { electronAPI: { ai: { chat: async messages => { calls.push(messages); return { success: true } } } } } as any
   const task = createGenerationTask('image-reference-test')
   try {
     task.referenceImages = [image]

@@ -17,7 +17,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const convert = (buffer, name, extra = {}) => convertDocument({ buffer, name, ...extra })
 const zip = (entries) => {
   const archive = new AdmZip()
-  for (const [name, content] of Object.entries(entries)) archive.addFile(name, Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8'))
+  for (const [name, content] of Object.entries<any>(entries)) archive.addFile(name, Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8'))
   return archive.toBuffer()
 }
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'flota-doc-'))

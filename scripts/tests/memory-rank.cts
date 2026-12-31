@@ -43,7 +43,7 @@ function checkAddon() {
 }
 
 async function checkService(memory) {
-  const insert = (content, vector, layer, category, sourceKey) => memory._insertMemory(
+  const insert = (content, vector, layer, category, sourceKey?) => memory._insertMemory(
     'rank', content, vector, category, layer, 'user_manual', { sourceKey },
   )
   const along = vectors[0]

@@ -88,7 +88,7 @@ test('priority totals count open main tasks and exclude subtasks in every quadra
     dao.softDelete(deleted.id)
   }
   assert.deepEqual(dao.getPriorityStats(), Object.fromEntries(
-    Object.entries(before).map(([quadrant, count]) => [quadrant, count + 1]),
+    Object.entries<number>(before).map(([quadrant, count]) => [quadrant, count + 1]),
   ))
 })
 

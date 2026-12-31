@@ -65,7 +65,7 @@ test('工具读取当前笔记：以请求上下文为准，不再询问主窗�
 
 
 test('场景自动选择：日常问答不附待办，安排任务时才取待办', () => {
-  const ask = (query, view = 'ai') => resolveContextPolicy({ query, location: getUiLocation({ currentView: view, selectedNoteId: 7 }) })
+  const ask = (query, view = 'ai') => resolveContextPolicy({ query, location: getUiLocation({ currentView: view, selectedNoteId: 7 }) } as any)
   assert.equal(ask('介绍一下量子力学').contextEnabled.todos, false)
   assert.equal(ask('帮我安排今天的任务').contextEnabled.todos, true)
   assert.equal(ask('有哪些未完成的？', 'todo').contextEnabled.todos, true)

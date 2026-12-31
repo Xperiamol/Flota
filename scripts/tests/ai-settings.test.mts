@@ -51,10 +51,10 @@ const bundled = await build({ entryPoints: ['src/utils/aiCore/appSettings.ts'], 
   build.onLoad({ filter: /.*/, namespace: 'test-store' }, args => ({ contents: `export const ${args.path === 'prefs' ? 'usePrefsStore' : 'useStore'} = { getState: () => globalThis.${args.path} }` }))
 } }] })
 function client(fail = false) {
-  const app = { theme: 'light', ai_api_key: 'private' }, prefs = { editorShowWordCount: true }, writes = [], events = []
+  const app = { theme: 'light', ai_api_key: 'private' }, prefs: Record<string, any> = { editorShowWordCount: true }, writes = [], events = []
   for (const setting of definitions.filter(item => item.store === 'app')) app[`set${setting.key[0].toUpperCase()}${setting.key.slice(1)}`] = value => { app[setting.key] = value }
   prefs.setPref = (key, value) => { prefs[key] = value }
-  const sandbox = { module: { exports: {} }, app, prefs, Event, window: { electronAPI: { settings: { setMultiple: async values => { writes.push(values); return fail ? { success: false, error: 'disk full' } : { success: true } } } }, dispatchEvent: event => events.push(event.type) } }
+  const sandbox = { module: { exports: {} as any }, app, prefs, Event, window: { electronAPI: { settings: { setMultiple: async values => { writes.push(values); return fail ? { success: false, error: 'disk full' } : { success: true } } } }, dispatchEvent: event => events.push(event.type) } }
   vm.runInNewContext(bundled.outputFiles[0].text, sandbox)
   return { ...sandbox.module.exports, app, prefs, writes, events }
 }

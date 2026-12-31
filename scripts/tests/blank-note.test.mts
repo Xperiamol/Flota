@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isBlankNote } from '../../electron/utils/blankNote.js'
+import blankNote from '../../electron/utils/blankNote.js'
+
+const { isBlankNote } = blankNote
 
 const blank = { title: '', content: '', tags: [], note_type: 'markdown', is_deleted: 0 }
 

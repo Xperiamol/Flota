@@ -100,7 +100,7 @@ test('定时提醒：校验参数、到点触发、重复提醒推进、一次�
   assert.equal(new Date(nextOccurrence(Date.parse('2026-01-31T00:00:00Z'), 'monthly', Date.parse('2026-02-01T00:00:00Z'))).getUTCMonth(), 2)
 })
 
-const createService = ({ manifest, otherManifest } = {}) => {
+const createService = ({ manifest, otherManifest }: Record<string, any> = {}) => {
   const widgets = new Map([
     ['w1', { id: 'w1', name: '天气', code: manifestCode(manifest), updatedAt: 1 }],
     ['w2', { id: 'w2', name: '读书', code: manifestCode(otherManifest || { name: '读书' }), updatedAt: 1 }],

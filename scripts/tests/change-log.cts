@@ -43,7 +43,7 @@ async function main() {
   assert.equal(db.prepare('SELECT count(*) FROM changes WHERE change_data IS NOT NULL').pluck().get(), 0)
   assert.equal(db.prepare("SELECT count(*) FROM sqlite_master WHERE name LIKE 'changes_backup_%'").pluck().get(), 0)
   assert.equal(db.prepare('SELECT count(*) FROM changes').pluck().get(), 4, '活动记录要保留')
-  assert.equal(Object.values(notes.noteDAO.changeLog.getDailyActivityCounts('note', 2)).reduce((a, b) => a + b, 0), 2)
+  assert.equal(Object.values<number>(notes.noteDAO.changeLog.getDailyActivityCounts('note', 2)).reduce((a, b) => a + b, 0), 2)
   assert.equal((await notes.getNoteById(id)).data.content, NEW + '2')
   manager.close()
   assert.equal(onDisk(dbPath, OLD), false, '旧副本不能残留在磁盘页里')

@@ -14,7 +14,7 @@ const placeholders = (text) => (text.match(/\{\d+\}/g) || []).sort().join()
 // electron/ 源码里所有 tr('…') 的原文
 function sources() {
   const found = new Map()
-  for (const file of readdirSync(root, { recursive: true }).filter((name) => /\.(c?m?js)$/.test(name))) {
+  for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((name) => /\.(c?m?js)$/.test(name))) {
     const visit = (node) => {
       if (!node || typeof node.type !== 'string') return
       if (node.type === 'CallExpression' && node.callee.name === 'tr' && node.arguments[0]?.type === 'StringLiteral') {
@@ -37,7 +37,7 @@ test('electron/ 下每条 tr() 文案都有英文', () => {
 })
 
 test('主进程英文表没有汉字残留，占位符不超出原文', () => {
-  for (const [source, text] of Object.entries(english)) {
+  for (const [source, text] of Object.entries<string>(english)) {
     assert.equal(/[\u4e00-\u9fff]/.test(text), false, `${source} -> ${text}`)
     const extra = placeholders(text).split(',').filter((p) => p && !source.includes(p))
     assert.deepEqual(extra, [], source)

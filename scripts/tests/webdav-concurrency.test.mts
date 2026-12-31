@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
-const ctx = { module: { exports: {} }, console, setTimeout, Buffer,
+const ctx = { module: { exports: {} as any }, console, setTimeout, Buffer,
   require(name) {
     if (name === 'electron') return { app: { getPath() { throw new Error('isolated') } } }
     if (name.startsWith('.')) return require('../../electron/services/sync/' + name)
@@ -37,16 +38,16 @@ test('真实 HTTP 条件写入：两个读取者只能一个提交，首次创�
     if (!noPutETag) res.setHeader('ETag', `"v${next.version}"`)
     res.writeHead(201); res.end()
   })
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const create = () => { const c = new Client({ baseUrl: `http://127.0.0.1:${server.address().port}`, retryAttempts: 1 }); c.beginSync(); return c }
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const create = () => { const c = new Client({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, retryAttempts: 1 }); c.beginSync(); return c }
   try {
     const a = create(), b = create()
     await Promise.all([a.downloadText('/manifest.json'), b.downloadText('/manifest.json')])
     await a.uploadText('/manifest.json', 'A')
-    await assert.rejects(b.uploadText('/manifest.json', 'B'), error => error.code === 'SYNC_CONCURRENT_WRITE')
+    await assert.rejects(b.uploadText('/manifest.json', 'B'), (error: any) => error.code === 'SYNC_CONCURRENT_WRITE')
     assert.equal(entries.get('/manifest.json').body, 'A')
     await a.uploadText('/new.md', 'created A')
-    await assert.rejects(b.uploadText('/new.md', 'created B'), error => error.code === 'SYNC_CONCURRENT_WRITE')
+    await assert.rejects(b.uploadText('/new.md', 'created B'), (error: any) => error.code === 'SYNC_CONCURRENT_WRITE')
     const retry = create()
     await retry.uploadText('/new.md', 'created A') // 已提交但响应丢失的重试可确认成功。
     noPutETag = true
@@ -59,7 +60,7 @@ test('真实 HTTP 条件写入：两个读取者只能一个提交，首次创�
 
     // 真实引擎 + HTTP：正文提交后进程退出、manifest 仍旧时，可以恢复；
     // 恢复校验之后另一设备写入，则仍由 ETag 拒绝覆盖。
-    const engineContext = { module: { exports: {} }, console, Buffer, process, setTimeout,
+    const engineContext = { module: { exports: {} as any }, console, Buffer, process, setTimeout,
       require: name => name === '../nativeCore' ? require('../../electron/services/nativeCore') :
         name.endsWith('mainTr') ? require('../../electron/utils/mainTr') :
         name.startsWith('.') ? {} : require(name) }
@@ -79,7 +80,7 @@ test('真实 HTTP 条件写入：两个读取者只能一个提交，首次创�
       const other = create(); await other.downloadText('/note.md'); await other.uploadText('/note.md', 'another device')
       return upload(...args)
     }
-    await assert.rejects(engine.executeUpload(task), error => error.code === 'SYNC_CONCURRENT_WRITE')
+    await assert.rejects(engine.executeUpload(task), (error: any) => error.code === 'SYNC_CONCURRENT_WRITE')
     assert.equal(entries.get('/note.md').body, 'another device')
 
     // 服务器只给弱 ETag（nginx gzip 会把强 ETag 改成 W/）：不能拒绝同步，改为写前重读比对。
@@ -112,8 +113,8 @@ test('完全不返回 ETag、也不支持条件请求的服务器（如部分 du
     let body = ''; for await (const chunk of req) body += chunk
     entries.set(req.url, body); res.writeHead(201); res.end()
   })
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const create = () => { const c = new Client({ baseUrl: `http://127.0.0.1:${server.address().port}`, retryAttempts: 1 }); c.beginSync(); return c }
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const create = () => { const c = new Client({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, retryAttempts: 1 }); c.beginSync(); return c }
   try {
     const a = create(), b = create()
     await Promise.all([a.downloadText('/manifest.json'), b.downloadText('/manifest.json')])
@@ -142,8 +143,8 @@ test('返回强 ETag 但忽略 If-Match 的服务器（实测 flota.cn 的 dufs�
     const next = { body, version: (entry?.version || 0) + 1 }
     entries.set(req.url, next); res.setHeader('ETag', `"v${next.version}"`); res.writeHead(201); res.end()
   })
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const create = () => { const c = new Client({ baseUrl: `http://127.0.0.1:${server.address().port}`, retryAttempts: 1 }); c.beginSync(); return c }
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const create = () => { const c = new Client({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, retryAttempts: 1 }); c.beginSync(); return c }
   try {
     const a = create(), b = create()
     await Promise.all([a.downloadText('/manifest.json'), b.downloadText('/manifest.json')])
@@ -173,7 +174,7 @@ function createMoveServer({ moveSupported = true } = {}) {
     if (req.method === 'DELETE') { entries.delete(req.url); res.writeHead(204); res.end(); return }
     if (req.method === 'MOVE') {
       if (!moveSupported) { res.writeHead(405); res.end(); return }
-      const dest = new URL(req.headers.destination).pathname
+      const dest = new URL(req.headers.destination as string).pathname
       entries.set(dest, entries.get(req.url)); entries.delete(req.url)
       res.writeHead(204); res.end(); return
     }
@@ -189,8 +190,8 @@ function createMoveServer({ moveSupported = true } = {}) {
 
 test('索引通过临时文件 + MOVE 发布：上传中断不丢目标文件，发布前仍拦截并发修改', async () => {
   const { server, entries, log } = createMoveServer()
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const create = () => { const c = new Client({ baseUrl: `http://127.0.0.1:${server.address().port}`, retryAttempts: 1, timeout: 300 }); c.beginSync(); return c }
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const create = () => { const c = new Client({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, retryAttempts: 1, timeout: 300 }); c.beginSync(); return c }
   try {
     const a = create()
     await a.downloadText('/manifest.json')
@@ -214,7 +215,7 @@ test('索引通过临时文件 + MOVE 发布：上传中断不丢目标文件，
     const originalRequest = c.request.bind(c)
     c.request = async (options) => {
       if (options.method === 'PUT') {
-        const req = http.request({ host: '127.0.0.1', port: server.address().port, method: 'PUT', path: new URL(options.url).pathname,
+        const req = http.request({ host: '127.0.0.1', port: (server.address() as AddressInfo).port, method: 'PUT', path: new URL(options.url).pathname,
           headers: { 'Content-Length': String(Buffer.byteLength(options.data)) } })
         req.on('error', () => {})
         req.write(options.data.slice(0, 10)); await new Promise(r => setTimeout(r, 50)); req.destroy()
@@ -230,9 +231,9 @@ test('索引通过临时文件 + MOVE 发布：上传中断不丢目标文件，
 
 test('不支持 MOVE 的服务器自动回退为直接写入，且只探测一次', async () => {
   const { server, entries, log } = createMoveServer({ moveSupported: false })
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   try {
-    const c = new Client({ baseUrl: `http://127.0.0.1:${server.address().port}`, retryAttempts: 1 }); c.beginSync()
+    const c = new Client({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, retryAttempts: 1 }); c.beginSync()
     await c.downloadText('/manifest.json')
     await c.publishJson('/manifest.json', { v: 1 })
     await c.publishJson('/manifest.json', { v: 2 })

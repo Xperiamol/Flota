@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shouldSkipReload } from '../../src/store/notesFreshness.ts'
 
-const matching = {
+const matching: any = {
   ifChanged: true,
   hasOptions: false,
   loadedRevision: 7,

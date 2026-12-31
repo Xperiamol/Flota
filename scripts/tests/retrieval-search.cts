@@ -35,7 +35,7 @@ async function main() {
     },
     clearIntervalFn: token => assert.ok(timers.delete(token))
   })
-  const search = async (query, options, service = retrieval) =>
+  const search = async (query, options?, service = retrieval) =>
     JSON.parse(await search_notes({ query, ...options }, {}, { noteDAO, retrieval: service }))
   const insert = db.prepare('INSERT INTO notes(title, content, tags, note_type) VALUES (?, ?, ?, ?)')
   const add = (content, tags = '', type = 'markdown') =>

@@ -22,13 +22,13 @@ async function main() {
   assert.equal(journal.begin('update_memory'), null);
 
   let nextAction = 0;
-  const execute = async (name, args, overrides) => {
+  const execute = async (name, args, overrides?) => {
     const actionId = `action-${++nextAction}`;
     const response = await chat.executePendingAction(actionId, overrides, { name, args });
     assert.equal(response.success, true, JSON.stringify(response));
     return { actionId, result: response.result };
   };
-  const run = async (...args) => {
+  const run = async (...args: [any, any, any?]) => {
     const { actionId, result } = await execute(...args);
     assert.equal(result.actionId, actionId);
     assert.equal(result.undoable, true);

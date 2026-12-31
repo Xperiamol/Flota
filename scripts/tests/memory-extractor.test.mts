@@ -5,7 +5,7 @@ const { MemoryExtractor } = createRequire(import.meta.url)('../../electron/servi
 
 const preference = '我长期习惯用中文交流，回答时请尽量简洁。';
 const operation = { op: 'add', layer: 'profile', content: '用户长期偏好简洁的中文回答', durable: true, confidence: .95, evidence: preference };
-function fixture(operations = [operation], existing = []) {
+function fixture(operations: any[] = [operation], existing = []) {
   const calls = { search: 0, generate: [], saved: [], superseded: [], deleted: [] };
   const mem0Service = {
     isAvailable: () => true, getSetting: () => true,

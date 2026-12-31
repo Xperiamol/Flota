@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import nativeCore from '../../electron/services/nativeCore.js'
-import { fuseRanks } from '../../electron/services/retrieval/fusion.js'
+import fusion from '../../electron/services/retrieval/fusion.js'
 
 const { RULE_VERSION, chunkNote, chunkRange, buildQuery, indexField, normalizeText: normalize } = nativeCore
+const { fuseRanks } = fusion
 
 const fixture = JSON.parse(readFileSync(new URL('../../native/flota-core/tests/fixtures/retrieval.json', import.meta.url), 'utf8'))
 
@@ -86,7 +87,7 @@ test('query work is capped and terms cannot become raw FTS syntax', () => {
 })
 
 test('equal RRF scores use literal titles and UTF-8 sync ID ordering', () => {
-  const lexical = Array.from({ length: 20 }, (_, i) => ({ syncId: String(i) }))
+  const lexical: any[] = Array.from({ length: 20 }, (_, i) => ({ syncId: String(i) }))
   lexical[19].syncId = 'é'
   const vector = Array.from({ length: 4 }, (_, i) => ({ syncId: 'v' + i }))
   vector[3].syncId = 'z'

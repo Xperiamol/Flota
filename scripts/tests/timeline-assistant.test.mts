@@ -17,7 +17,7 @@ const note = (id, content, day = 24) => ({
   id, sync_id: `n${id}`, content, created_at: new Date(2026, 11, day, 8, id).toISOString(),
 })
 const record = (raw) => ({ type: 'note', raw, rawId: raw.id, time: Date.parse(raw.created_at) })
-const build = ({ notes = [], ...overrides } = {}) => buildAssistantItems({
+const build = ({ notes = [], ...overrides }: Record<string, any> = {}) => buildAssistantItems({
   items: notes.map(record), notes, todos: [], handled: new Set(), replies: {},
   prefs: readPrefs(memoryStorage()), now, digestTime, aiReady: false, ...overrides,
 })
@@ -194,7 +194,7 @@ test('three consecutive ignores reduce normal pace once and manual settings stay
 })
 
 test('only due and follow-up cards count as ignored by being left alone', () => {
-  for (const [family, expected] of [['due', 1], ['followUps', 1], ['weekly', 0], ['reply', 0]]) {
+  for (const [family, expected] of [['due', 1], ['followUps', 1], ['weekly', 0], ['reply', 0]] as const) {
     const first = recordHint({}, family, 'a', 'normal', '2026-12-20')
     const next = recordHint(first, family, 'b', 'normal', '2026-12-21')
     assert.equal(next.ignored || 0, expected, family)
@@ -203,7 +203,7 @@ test('only due and follow-up cards count as ignored by being left alone', () => 
 })
 
 test('several cards on one day count at most one ignore, and adopting clears the pending card', () => {
-  let state = {}
+  let state: any = {}
   for (const id of ['a', 'b', 'c', 'd']) state = recordHint(state, 'followUps', id, 'normal', '2026-12-20')
   assert.equal(state.ignored || 0, 0)
   assert.equal(state.lastDay, '2026-12-20')
@@ -246,9 +246,9 @@ test('表情跟着内容变', () => {
 
 test('evening review and weekly finding keep their rhythm', () => {
   const at = (day, hour) => new Date(2026, 11, day, hour, 30)
-  assert.equal(reviewDue('evening', 'off', at(23, 21)), false)
-  assert.equal(reviewDue('evening', 'normal', at(23, 19)), false)
-  assert.equal(reviewDue('evening', 'normal', at(23, 20)), true)
+  assert.equal((reviewDue as any)('evening', 'off', at(23, 21)), false)
+  assert.equal((reviewDue as any)('evening', 'normal', at(23, 19)), false)
+  assert.equal((reviewDue as any)('evening', 'normal', at(23, 20)), true)
   assert.equal(reviewDue('evening', 'normal', at(23, 21), '2026-12-23'), false)
   assert.equal(reviewDue('evening', 'less', at(25, 21), '2026-12-23'), false)
   assert.equal(reviewDue('evening', 'less', at(26, 21), '2026-12-23'), true)

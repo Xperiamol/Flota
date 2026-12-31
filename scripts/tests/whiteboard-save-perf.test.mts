@@ -14,7 +14,7 @@ const { createPreviewScheduler, previewDimensions, PREVIEW_MAX_EDGE } = await lo
 const { filesNeedingSave, preserveWhiteboardFileMap } = await load('src/utils/whiteboardFileMap.ts')
 const { referencesIn } = await load('src/utils/todoReferences.ts')
 
-const board = (elements, fileMap) => JSON.stringify({ type: 'excalidraw', elements, fileMap })
+const board = (elements, fileMap?) => JSON.stringify({ type: 'excalidraw', elements, fileMap })
 
 test('画布摘要：跳过已删除元素，预览取前 100 字，坏内容抛错', () => {
   const texts = Array.from({ length: 60 }, (_, i) => ({ type: 'text', text: `**节点${i}**` }))

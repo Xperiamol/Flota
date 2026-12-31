@@ -34,7 +34,7 @@ createRoot(document.getElementById('root')).render(
 )
 window.rowActionsPreview = true
 window.runEditorTests = async () => {
-  const buttons = [...document.querySelectorAll('.note-menu-button')]
+  const buttons = [...document.querySelectorAll<HTMLElement>('.note-menu-button')]
   const results = []
   for (const [index, button] of buttons.entries()) {
     const base = getComputedStyle(button), blur = getComputedStyle(button, '::before')

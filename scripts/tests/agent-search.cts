@@ -12,7 +12,7 @@ async function main() {
   await manager.initialize(':memory:')
   const db = manager.getDatabase()
   const services = { noteDAO: new NoteDAO(), todoDAO: new TodoDAO() }
-  const notes = async (query, options) => JSON.parse(await search_notes({ query, ...options }, {}, services))
+  const notes = async (query, options?) => JSON.parse(await search_notes({ query, ...options }, {}, services))
   const todos = async args => JSON.parse(await search_todos(args, {}, services))
   const insertNote = db.prepare('INSERT INTO notes (title, content, updated_at, is_deleted) VALUES (?, ?, ?, ?)')
   const note = (title, content, day = 1, deleted = 0) =>

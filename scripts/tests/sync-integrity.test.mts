@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const source = fs.readFileSync('electron/services/sync/SyncEngine.js', 'utf8')
 let recordingsStore
-const context = { module: { exports: {} }, Buffer, console, process, setTimeout, setImmediate: () => {},
+const context = { module: { exports: {} as any }, Buffer, console, process, setTimeout, setImmediate: () => {},
   require(name) {
     if (name === '../recordings') return { store: () => recordingsStore }
     if (name === '../../utils/atomicFile') return require('../../electron/utils/atomicFile')
@@ -43,7 +43,7 @@ test('索引修复只接受已同步且逐字相同的正文，提交前云端�
       getNoteById: async () => local,
       upsertNote: async () => { throw new Error('修复索引不应改写本地笔记') },
     }
-    const task = { fileId: 'note', operation: 'download', remotePath: 'note.md', remoteEntry: remote,
+    const task: any = { fileId: 'note', operation: 'download', remotePath: 'note.md', remoteEntry: remote,
       expectedLocal: local, localEntry: entry, cachedEntry: entry }
     return { e, task, setBody: value => { body = value } }
   }
@@ -102,7 +102,7 @@ test('恢复缺失索引：已发布的墓碑不校验正文，新墓碑接受�
     global_settings: { h: hash.calculateSettingsHash({}), t: 1, d: 0, ext: '.json' },
   } }
   const recovery = { version: 3, files: { ...base.files, 'new-tomb': { ...md('local edited then deleted'), d: 1, t: 2 } } }
-  const run = async (mutate = () => {}) => {
+  const run = async (mutate: (files: any) => void = () => {}) => {
     const e = engine()
     e.config.rootPath = '/Flota/'
     e.storage = {
@@ -179,7 +179,7 @@ test('本地索引写失败不能吞掉；保留旧索引', () => {
     e.localManifestPath = path.join(dir, 'manifest.json')
     e.saveLocalManifest({ version: 3, files: {} })
     const before = fs.readFileSync(e.localManifestPath, 'utf8')
-    const invalid = { version: 3, files: {} }; invalid.files.self = invalid
+    const invalid: any = { version: 3, files: {} }; invalid.files.self = invalid
     assert.throws(() => e.saveLocalManifest(invalid), /circular/i)
     assert.equal(fs.readFileSync(e.localManifestPath, 'utf8'), before)
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
@@ -202,7 +202,7 @@ test('资源失败时先持久化补传义务再更新正文，资源与正文�
   e.downloadNoteImages = async () => { throw new Error('image missing') }
   e.loadPendingAssets = () => ({})
   e.savePendingAssets = pending => { assert.equal(JSON.stringify(pending.note), '["images"]'); events.push('retry-record') }
-  const task = { fileId: 'note', operation: 'download', remotePath: 'note.md', remoteEntry: { ext: '.md' } }
+  const task: any = { fileId: 'note', operation: 'download', remotePath: 'note.md', remoteEntry: { ext: '.md' } }
   const result = await e.executeTasks([task])
   assert.deepEqual(events, ['retry-record', 'body'])
   assert.equal(result.success, false)
@@ -215,13 +215,13 @@ test('资源失败时先持久化补传义务再更新正文，资源与正文�
   assert.deepEqual(events, [])
 })
 
-const daoContext = { module: { exports: {} }, require: context.require }
+const daoContext = { module: { exports: {} as any }, require: context.require }
 vm.runInNewContext(fs.readFileSync('electron/dao/NoteDAO.js', 'utf8'), daoContext)
 test('元数据循环引用序列化失败不能清空旧值或插入半条记录', () => {
   const dao = Object.create(daoContext.module.exports.prototype)
   let writes = 0
   dao.getDB = () => ({ transaction: fn => fn, prepare() { writes++; throw new Error('不应执行 SQL') } })
-  const circular = {}; circular.self = circular
+  const circular: any = {}; circular.self = circular
   assert.throws(() => dao.create({ title: 'test', meta: circular }), /circular/i)
   assert.throws(() => dao.update(1, { content: 'new', meta: circular }), /circular/i)
   assert.equal(writes, 0)
@@ -318,7 +318,7 @@ test('待办后部含无效记录时整批不写入，设置 null 不能当空�
   assert.equal(writes, 0)
 })
 
-const widgetContext = { module: { exports: {} }, require: context.require }
+const widgetContext = { module: { exports: {} as any }, require: context.require }
 vm.runInNewContext(fs.readFileSync('electron/services/sync/WidgetSync.js', 'utf8'), widgetContext)
 test('损坏组件索引不能按空云端处理', async () => {
   const e = Object.create(widgetContext.module.exports.prototype)
@@ -544,7 +544,7 @@ test('两端正文都改了时，元数据仍按字段合并', async () => {
 
 test('旧格式设置整体写入时，值没变的键保留原时间戳', async () => {
   const { DatabaseSync } = require('node:sqlite')
-  const adapterContext = { module: { exports: {} }, Buffer, console, process,
+  const adapterContext = { module: { exports: {} as any }, Buffer, console, process,
     require(name) {
       if (name === './syncSettingsPolicy' || name.endsWith('syncSettingsPolicy')) return require('../../electron/services/sync/syncSettingsPolicy')
       if (name.endsWith('mainTr')) return require('../../electron/utils/mainTr')
@@ -617,7 +617,7 @@ test('valid unknown whiteboard body is protected before upload after ten minutes
   const remote = { ext: '.wb', h: 'a'.repeat(32), t: 1 }
   const task = { fileId: 'board', remotePath: 'board.wb',
     data: { note_type: 'whiteboard', content: '{"elements":[{"id":"local"}]}' } }
-  let records = {}
+  let records: Record<string, any> = {}
   e._lastRemoteManifest = { files: { board: remote } }
   e.loadUnknownBodies = () => records
   e.saveUnknownBodies = value => { records = value }

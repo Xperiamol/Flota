@@ -14,9 +14,9 @@ test('原子写入中途失败保留旧文件，并清理半截临时文件', as
   try {
     const file = path.join(dir, 'image.png')
     fs.writeFileSync(file, 'original')
-    const context = { module: { exports: {} }, console, require(name) {
+    const context = { module: { exports: {} as any }, console, require(name) {
       if (name !== 'fs') return require(name)
-      return { promises: { ...fs.promises, open: async (...args) => {
+      return { promises: { ...fs.promises, open: async (...args: Parameters<typeof fs.promises.open>) => {
         const handle = await fs.promises.open(...args)
         return {
           writeFile: async () => { await handle.writeFile('partial'); throw new Error('disk full') },

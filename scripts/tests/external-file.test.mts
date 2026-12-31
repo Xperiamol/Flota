@@ -10,9 +10,9 @@ const source = fs.readFileSync('electron/services/ExternalFileService.js', 'utf8
 const atomicSource = fs.readFileSync('electron/utils/atomicFile.js', 'utf8')
 function serviceWith(fsOverrides = {}) {
   const fakeFs = { ...fs, ...fsOverrides }
-  const atomic = { module: { exports: {} }, console, require: name => name === 'fs' ? fakeFs : require(name) }
+  const atomic = { module: { exports: {} as any }, console, require: name => name === 'fs' ? fakeFs : require(name) }
   vm.runInNewContext(atomicSource, atomic)
-  const context = { module: { exports: {} }, Buffer, TextDecoder, URL, process, require: name => {
+  const context = { module: { exports: {} as any }, Buffer, TextDecoder, URL, process, require: name => {
     if (name === './ExternalFileDraftStore') return require('../../electron/services/ExternalFileDraftStore')
     if (name === './documents') return require('../../electron/services/documents')
     if (name === 'fs') return fakeFs

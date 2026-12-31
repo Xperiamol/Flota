@@ -16,7 +16,7 @@ const { messageText } = await loadFrontend('src/utils/aiCore/messageModel.ts')
 const pathSource = await readFile(new URL('../../electron/utils/userDataPath.js', import.meta.url), 'utf8')
 const loadPathResolver = (platform, env, electron) => {
   const context = {
-    module: { exports: {} }, process: { platform, env },
+    module: { exports: {} as any }, process: { platform, env },
     require: (name) => {
       if (name === 'path') return platform === 'win32' ? path.win32 : path.posix
       if (electron instanceof Error) throw electron
@@ -86,8 +86,8 @@ test('image API wrappers preserve arguments, results and both failure modes', as
   t.after(() => { globalThis.window = previous })
   t.mock.method(console, 'error', () => {})
   for (const [method, args] of Object.entries({ saveFromBuffer: [new Uint8Array([1, 2]), 'a.jpg'], saveFromPath: ['/tmp/a.png', 'a.png'], selectFile: [], getPath: ['images/a.png'], getBase64: ['images/a.png'], delete: ['images/a.png'] })) {
-    const images = { [method]: async (...actual) => { assert.deepEqual(actual, args); return { success: true, data: 'saved' } } }
-    globalThis.window = { electronAPI: { images } }
+    const images: any = { [method]: async (...actual) => { assert.deepEqual(actual, args); return { success: true, data: 'saved' } } }
+    globalThis.window = { electronAPI: { images } } as any
     assert.equal(await imageAPI[method](...args), 'saved')
     images[method] = async () => ({ success: false, error: 'disk full' })
     await assert.rejects(imageAPI[method](...args), /disk full/)
@@ -108,7 +108,7 @@ test('独立窗口保存失败不得把未落盘内容写成已保存的 store �
   const { useStandaloneStore } = await loadFrontend('src/store/useStandaloneStore.ts')
   const previousWindow = globalThis.window
   try {
-    globalThis.window = { electronAPI: { notes: { update: async () => ({ success: false, error: 'disk full' }) } } }
+    globalThis.window = { electronAPI: { notes: { update: async () => ({ success: false, error: 'disk full' }) } } } as any
     useStandaloneStore.setState({ notes: [{ id: 1, content: 'persisted' }] })
     const result = await useStandaloneStore.getState().updateNote(1, { content: 'not persisted' })
     assert.equal(result.success, false)

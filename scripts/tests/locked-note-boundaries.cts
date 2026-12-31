@@ -50,7 +50,7 @@ async function main() {
     pluginStates: new Map([['test', { permissions: { 'notes:read:full': true } }]]),
     assertPermission() {}, logger: { info() {}, error() {} }
   })
-  const plug = async (scope, action, payload) => {
+  const plug = async (scope, action, payload?) => {
     await plugin.handleRpc('test', { requestId: 1, scope, action, payload })
     return reply
   }
@@ -79,7 +79,7 @@ async function main() {
     for (const [name, args] of [
       ['get_current_note', {}], ['read_current_note', {}],
       ['search_in_current_note', { query: 'envelope' }], ['summarize_current_note_section', {}]
-    ]) {
+    ] as [string, any][]) {
       const result = JSON.parse(await handlers[name](args, {}, services))
       absent(result)
       assert.ok(result.error, name)

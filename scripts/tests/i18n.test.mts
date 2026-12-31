@@ -13,7 +13,7 @@ const placeholders = (text) => (text.match(/\{\d+\}/g) || []).sort().join()
 // 源码里所有 tr('…') 的原文
 function sources() {
   const found = new Map()
-  for (const file of readdirSync(root, { recursive: true }).filter((name) => /\.tsx?$/.test(name))) {
+  for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((name) => /\.tsx?$/.test(name))) {
     const visit = (node) => {
       if (!node || typeof node.type !== 'string') return
       if (node.type === 'CallExpression' && node.callee.name === 'tr' && node.arguments[0]?.type === 'StringLiteral') {

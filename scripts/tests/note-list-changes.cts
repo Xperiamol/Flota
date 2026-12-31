@@ -29,7 +29,7 @@ console.log = () => {}
     return { list, sent: data.notes.map(({ id }) => id).sort() }
   }
   const whole = async (options = {}) => (await notes.getNotes({ limit: 1000, omitCanvasContent: true, ...options })).data.notes
-  const same = async (options) => {
+  const same = async (options?) => {
     const result = await refresh(options)
     assert.deepEqual(result.list, await whole(options))
     return result.sent

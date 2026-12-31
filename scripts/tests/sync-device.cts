@@ -17,6 +17,11 @@ if (!process.env.SYNC_TEST_VERBOSE) {
 }
 
 class FolderDav {
+  declare root: any
+  declare calls: any[]
+  declare failUpload: any
+  declare failPattern: any
+
   constructor(root) {
     this.root = root
     this.calls = []
@@ -154,7 +159,7 @@ class FolderDav {
         for (const name of fs.readdirSync(dir).filter(name => /^sync-unknown-.*\.json$/.test(name))) {
           const file = path.join(dir, name)
           const state = JSON.parse(fs.readFileSync(file, 'utf8'))
-          for (const entry of Object.values(state)) entry.firstSeen -= 11 * 60 * 1000
+          for (const entry of Object.values<any>(state)) entry.firstSeen -= 11 * 60 * 1000
           fs.writeFileSync(file, JSON.stringify(state))
         }
         break
@@ -388,7 +393,7 @@ class FolderDav {
         break
       case 'corruptRemote': {
         const manifest = JSON.parse(fs.readFileSync(path.join(remoteDir, 'Flota', 'manifest.json'), 'utf8'))
-        const [id, entry] = Object.entries(manifest.files).find(([, entry]) => entry.meta?.title === op.title)
+        const [id, entry] = Object.entries<any>(manifest.files).find(([, entry]) => entry.meta?.title === op.title)
         fs.writeFileSync(path.join(remoteDir, 'Flota', 'notes', id + entry.ext), op.content)
         break
       }

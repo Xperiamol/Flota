@@ -42,7 +42,7 @@ import { subscribeNotify } from '../../src/utils/notify'
 import { createSvgAsset } from '../../src/utils/diagrams/svgAsset'
 
 const root = createRoot(document.getElementById('root'))
-const ref = createRef()
+const ref = createRef<any>()
 const theme = createTheme()
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const waitFor = async (fn, label) => { for (let i = 0; i < 200; i++) { if (fn()) return; await sleep(50) } throw new Error(`Timeout: ${label}`) }
@@ -85,11 +85,11 @@ window.runEditorTests = async () => {
       openExternal: async url => { browsed.push(url); return { success: true } }
     }, externalFiles: {
       read: async () => ({ success: true, data: { format: 'markdown', name: '资料目录.md', fileUrl: base, raw: content, content, writable: true } })
-    } }
+    } } as any
     try {
       root.render(wrap(<ExternalFileWindow filePath="/Users/test/Canvas课程/IE5203/资料目录.md" />))
       await waitFor(() => document.querySelector('.markdown-preview-content a[href]'), 'external links')
-      const anchors = [...document.querySelectorAll('.markdown-preview-content a[href]')]
+      const anchors = [...document.querySelectorAll<HTMLElement>('.markdown-preview-content a[href]')]
       equal(anchors.map(a => a.getAttribute('href')), [
         new URL('01%20%E8%AE%B2%E4%B9%89/00%20-%20%E5%B0%81%E9%9D%A2.pdf', base).href,
         new URL('../参考资料/a%20(b)%23.pdf', base).href,
@@ -126,7 +126,7 @@ window.runEditorTests = async () => {
         saved.push(text); revision++
         return { success: true, data: { size: text.length, modifiedAt: revision + 1, revision: `r${revision}` } }
       },
-    } }
+    } } as any
     const edit = async text => {
       const field = document.querySelector('textarea')
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, text)
@@ -178,7 +178,7 @@ window.runEditorTests = async () => {
         saved.push(snapshot)
         return { success: true, data: { size: 100, modifiedAt: saved.length + 1 } }
       },
-    } }
+    } } as any
     const save = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', metaKey: true, ctrlKey: true, bubbles: true }))
     try {
       root.render(wrap(<ExternalFileWindow filePath="/tmp/scene.excalidraw" />))
@@ -206,7 +206,7 @@ window.runEditorTests = async () => {
   await test('保存屏障：连续输入有最长等待，失败可重试，保存中新增输入仍会落盘', async () => {
     let hook, value = 0, saved = [], fail = false, release
     const Probe = () => {
-      hook = useDebouncedSave(async () => {
+      hook = (useDebouncedSave as any)(async () => {
         const snapshot = value
         if (fail) return false
         if (release === 'pause') await new Promise(resolve => { release = resolve })
@@ -238,7 +238,7 @@ window.runEditorTests = async () => {
   if (window.acceptanceStorage) await test('Electron验收：图片真实落盘与 SQLite 保存、重开后可解码', async () => {
     const storage = window.acceptanceStorage
     const oldAPI = window.electronAPI
-    window.electronAPI = { ...oldAPI, images: { getPath: async path => ({ success: true, data: path }) } }
+    window.electronAPI = { ...oldAPI, images: { getPath: async path => ({ success: true, data: path }) } } as any
     try {
       const canvas = document.createElement('canvas')
       canvas.width = 32; canvas.height = 24
@@ -253,7 +253,7 @@ window.runEditorTests = async () => {
         const saved = await storage.readNote(created.data.id)
         assert(saved.success, saved.error)
         await mountNote(saved.data.content)
-        await waitFor(() => [...document.querySelectorAll('.tiptap img')].some(img => img.complete && img.naturalWidth === 32), 'real app image decoded')
+        await waitFor(() => [...document.querySelectorAll<HTMLImageElement>('.tiptap img')].some(img => img.complete && img.naturalWidth === 32), 'real app image decoded')
         equal(await storage.readImage(relative), original)
         const updated = await storage.updateNote(created.data.id, ref.current.getMarkdown())
         assert(updated.success, updated.error)
@@ -335,7 +335,7 @@ window.runEditorTests = async () => {
     try {
       show(action)
       await waitFor(() => [...document.querySelectorAll('#action-acceptance button')].some(b => b.textContent === '停止'), 'stop button')
-      const stop = [...document.querySelectorAll('#action-acceptance button')].find(b => b.textContent === '停止')
+      const stop = [...document.querySelectorAll<HTMLButtonElement>('#action-acceptance button')].find(b => b.textContent === '停止')
       stop.click()
       await waitFor(() => stop.disabled && stop.textContent === '正在停止', 'cancellation state')
       equal(getGenerationTaskPhase(action.actionId), 'cancelling')
@@ -435,7 +435,7 @@ window.runEditorTests = async () => {
     const { applyWhiteboardGenerationToNote, buildWhiteboardContent } = await import('../../src/utils/whiteboardAI')
     const elements = [{ id: 'title', type: 'text', text: '旧标题', originalText: '旧标题', x: 10, y: 10, width: 200, height: 20, fontSize: 16 }, { id: 'photo', type: 'image', fileId: 'photo-file', x: 400, y: 10, width: 200, height: 200 }]
     // AI 直接给出按 id 的局部修改（patch），不再经过第二个模型
-    window.electronAPI = { ai: { getConfig: async () => ({ success: true, data: { canvasSvgEnabled: true } }) } }
+    window.electronAPI = { ai: { getConfig: async () => ({ success: true, data: { canvasSvgEnabled: true } }) } } as any
     try {
       await applyWhiteboardGenerationToNote({ note: { id: 7, note_type: 'whiteboard', content: buildWhiteboardContent({ elements, fileMap: { 'photo-file': { fileName: 'photo.png' } } }) }, action: 'edit', spec: { patch: { updates: [{ id: 'title', changes: { text: '新标题' } }] } }, updateNote: async (id, data) => { saved = JSON.parse(data.content); return { success: true } } })
       equal(saved.fileMap['photo-file'].fileName, 'photo.png')
@@ -483,7 +483,7 @@ window.runEditorTests = async () => {
         session: { send: async () => { sends += 1; return { success: true } } },
       },
       widgets: { openInMain: async (target) => { opened.push(target) } },
-    }
+    } as any
     useStore.setState({ currentView: 'ai', notes: [], selectedNoteId: null, aiActiveConvId: null, aiConversations: [] })
     try {
       for (const [name, surface] of [
@@ -554,7 +554,7 @@ window.runEditorTests = async () => {
       ...previousAPI,
       notes: { versions: async () => ({ success: true, data: { versions: [] } }) },
       settings: { set: async (...args) => { writes.push(args); return { success: true } } },
-    }
+    } as any
     try {
       root.render(wrap(<NoteHistoryDialog noteId="empty-history" onClose={() => {}} />))
       const findEnable = () => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === '开启自动快照')
@@ -576,8 +576,8 @@ window.runEditorTests = async () => {
       { role: 'assistant', content: '已准备好', actions: [{ actionId: 'feedback', name: 'create_whiteboard', status: 'done', resultMessage: '画布已生成测试结果' }] },
       { role: 'assistant', content: '画布已生成测试结果', actionResultFor: 'feedback' },
     ]
-    window.electronAPI = { ...oldAPI, ai: { getConfig: async () => ({ success: true, data: {} }), onChatChunk: () => () => {} } }
-    useStore.setState({ currentView: 'ai', selectedNoteId: null, aiActiveConvId: 'feedback-chat', aiConversations: [{ id: 'feedback-chat', messages }] })
+    window.electronAPI = { ...oldAPI, ai: { getConfig: async () => ({ success: true, data: {} }), onChatChunk: () => () => {} } } as any
+    useStore.setState({ currentView: 'ai', selectedNoteId: null, aiActiveConvId: 'feedback-chat', aiConversations: [{ id: 'feedback-chat', messages }] } as any)
     try {
       root.render(wrap(<AICommandCenter open notesOverride={[]} selectedNoteIdOverride={null} onClose={() => {}} />))
       await waitFor(() => document.body.textContent.includes('画布已生成测试结果'), 'result card')
@@ -589,18 +589,18 @@ window.runEditorTests = async () => {
     const oldAPI = window.electronAPI
     const oldState = useStore.getState()
     let calls = 0
-    window.electronAPI = { ...oldAPI, ai: { getConfig: async () => ({ success: true, data: {} }), onChatChunk: () => () => {}, chatStream: async () => { calls++; return { success: true } } } }
+    window.electronAPI = { ...oldAPI, ai: { getConfig: async () => ({ success: true, data: {} }), onChatChunk: () => () => {}, chatStream: async () => { calls++; return { success: true } } } } as any
     const note = { id: 'canvas-guide', note_type: 'whiteboard', title: '测试画布', content: '' }
-    useStore.setState({ currentView: 'notes', notes: [note], selectedNoteId: note.id, aiActiveConvId: 'canvas-guide-chat', aiNoteConversationMap: { [note.id]: 'canvas-guide-chat' }, aiConversations: [{ id: 'canvas-guide-chat', noteId: note.id, messages: [] }] })
+    useStore.setState({ currentView: 'notes', notes: [note], selectedNoteId: note.id, aiActiveConvId: 'canvas-guide-chat', aiNoteConversationMap: { [note.id]: 'canvas-guide-chat' }, aiConversations: [{ id: 'canvas-guide-chat', noteId: note.id, messages: [] }] } as any)
     try {
       root.render(wrap(<AICommandCenter open notesOverride={[note]} selectedNoteIdOverride={note.id} onClose={() => {}} />))
       await waitFor(() => document.body.textContent.includes('想把什么画出来？'), 'canvas AI examples')
       for (const label of ['流程图', '思维导图', '架构图', '文字成图', '局部改图', '读图总结']) assert(document.body.textContent.includes(label), `missing ${label}`)
-      const chip = [...document.querySelectorAll('.MuiChip-root')].find(node => node.textContent === '流程图')
+      const chip = [...document.querySelectorAll<HTMLElement>('.MuiChip-root')].find(node => node.textContent === '流程图')
       chip.click()
       await waitFor(() => document.querySelector('textarea')?.value.includes('项目审批流程图'), 'example draft')
       equal(calls, 0)
-      const read = [...document.querySelectorAll('.MuiChip-root')].find(node => node.textContent === '读图总结')
+      const read = [...document.querySelectorAll<HTMLElement>('.MuiChip-root')].find(node => node.textContent === '读图总结')
       read.click()
       await waitFor(() => document.querySelector('textarea')?.value.includes('不修改画布'), 'read-only example draft')
       equal(calls, 0)
@@ -621,7 +621,7 @@ window.runEditorTests = async () => {
         onConversation: () => () => {}, onStream: () => () => {},
         activeStreams: async () => ({ success: true, data: [] }),
       },
-    } }
+    } } as any
     useStore.setState({ notes: [], selectedNoteId: null, aiActiveConvId: 'attachments-test', aiConversations: [{ id: 'attachments-test', messages: [], title: '附件测试' }] })
     try {
       root.render(wrap(<AICommandCenter open notesOverride={[]} selectedNoteIdOverride={null} onClose={() => {}} />))
@@ -637,7 +637,7 @@ window.runEditorTests = async () => {
       panel.dispatchEvent(drop)
       assert(drop.defaultPrevented, '文件拖入没有被接管')
       await waitFor(() => panel.textContent.includes('dates.txt') && panel.textContent.includes('sample.png'), 'attachment previews')
-      panel.querySelector('[aria-label="发送"]').click()
+      panel.querySelector<HTMLElement>('[aria-label="发送"]').click()
       await waitFor(() => sent, 'multimodal send')
       const content = sent.content
       assert(Array.isArray(content), '图片没有以多模态消息发送')
@@ -670,7 +670,7 @@ window.runEditorTests = async () => {
     const oldAPI = window.electronAPI
     const blobUrl = URL.createObjectURL(new Blob(['test-image'], { type: 'image/jpeg' }))
     let stored
-    window.electronAPI = { ...oldAPI, images: { saveFromBuffer: async (buffer, name) => { stored = { buffer, name }; return { success: true, data: 'images/stored.jpg' } } } }
+    window.electronAPI = { ...oldAPI, images: { saveFromBuffer: async (buffer, name) => { stored = { buffer, name }; return { success: true, data: 'images/stored.jpg' } } } } as any
     try {
       const html = await replaceDataImagesInHtml(`<p>前文</p><img src="${blobUrl}"><p>后文</p>`)
       assert(html.includes('images/stored.jpg') && !html.includes('blob:'), html)
@@ -906,7 +906,7 @@ $$
     ]
     // 同一颜色可能存成 #ef4444 或 rgb(239, 68, 68)
     const hexColor = c => { const m = String(c).match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/); return m ? '#' + m.slice(1, 4).map(n => (+n).toString(16).padStart(2, '0')).join('') : String(c).toLowerCase() }
-    for (const [source, steps] of cases) {
+    for (const [source, steps] of cases as [string, [string, (chain: any) => any][]][]) {
       await mountNote(source)
       for (const [needle, apply] of steps) { select(needle); apply(editor.chain()).run() }
       const marksOf = () => { const out = []; editor.state.doc.descendants(node => { if (node.isText) out.push(`${node.text}:${node.marks.map(mark => mark.type.name + (mark.attrs.color ? `(${hexColor(mark.attrs.color)})` : '')).sort().join('+')}`) }); return out.join('|') }
@@ -943,7 +943,7 @@ $$
     const saved = []
     const original = useStore.getState().updateNote
     const note = { id: 'sync-open', title: '同步中的笔记', content: '电脑上的旧内容', note_type: 'markdown', tags: [], updated_at: '2026-10-01 10:00:00' }
-    useStore.setState({ notes: [note], selectedNoteId: 'sync-open', currentView: 'notes', editorMode: 'wysiwyg', updateNote: async (id, updates) => { saved.push({ id, ...updates }); useStore.setState(state => ({ notes: state.notes.map(item => item.id === id ? { ...item, ...updates } : item) })); return { success: true, data: { ...note, ...updates } } } })
+    useStore.setState({ notes: [note], selectedNoteId: 'sync-open', currentView: 'notes', editorMode: 'wysiwyg', updateNote: async (id, updates) => { saved.push({ id, ...updates }); useStore.setState(state => ({ notes: state.notes.map(item => item.id === id ? { ...item, ...updates } : item) })); return { success: true, data: { ...note, ...updates } } } } as any)
     try {
       root.render(wrap(<div style={{ height: 600 }}><NoteEditor /></div>))
       await waitFor(() => document.querySelector('.wysiwyg-editor-content')?.textContent.includes('电脑上的旧内容'), 'note editor mounted')
@@ -951,7 +951,7 @@ $$
       useStore.setState(state => ({ notes: state.notes.map(item => ({ ...item, content: '手机上改过的新内容', updated_at: '2026-10-01 10:05:00' })) }))
       await waitFor(() => document.querySelector('.wysiwyg-editor-content')?.textContent.includes('手机上改过的新内容'), 'synced content shown')
       // 用户接着打字，保存的是"新内容 + 输入"，不是旧内容
-      const tiptap = document.querySelector('.wysiwyg-editor-content').editor
+      const tiptap = document.querySelector<HTMLElement & { editor: any }>('.wysiwyg-editor-content').editor
       tiptap.commands.insertContentAt(1, '补充：')
       await sleep(2100) // 等待 1.5 秒防抖及异步保存
       assert(saved.length > 0, 'nothing saved')
@@ -992,7 +992,7 @@ $$
       loadImages: async map => ({ success: true, data: map }),
       saveImages: async map => ({ success: true, data: map }),
       savePreview: async () => ({ success: true }),
-    } }
+    } } as any
     useStore.setState({ notes: [note], selectedNoteId: note.id, currentView: 'notes', editorMode: 'wysiwyg',
       updateNote: async (id, updates) => {
         if (updates.note_type === 'markdown') {
@@ -1002,9 +1002,9 @@ $$
         useStore.setState(state => ({ notes: state.notes.map(n => n.id === id ? { ...n, ...updates } : n) }))
         return { success: true, data: { ...note, ...updates } }
       }
-    })
+    } as any)
     const convert = async () => {
-      ;[...document.querySelectorAll('[aria-label="笔记类型"] button')].find(b => (b.getAttribute('aria-label') || b.textContent).includes('Markdown')).click()
+      ;[...document.querySelectorAll<HTMLElement>('[aria-label="笔记类型"] button')].find(b => (b.getAttribute('aria-label') || b.textContent).includes('Markdown')).click()
       await waitFor(() => [...document.querySelectorAll('button')].some(b => b.textContent === '确认转换'), 'conversion dialog')
       ;[...document.querySelectorAll('button')].find(b => b.textContent === '确认转换').click()
     }
@@ -1035,11 +1035,11 @@ $$
       saveImages: async (files) => ({ success: true, data: files || {} }),
       loadImages: async (fileMap) => ({ success: true, data: fileMap || {} }),
       savePreview: async () => ({ success: true }),
-    } }
+    } } as any
     const scene = (ids) => JSON.stringify({ type: 'excalidraw', version: 2, elements: convertToExcalidrawElements(ids.map((id, index) => ({ id, type: 'rectangle', x: 40 + index * 160, y: 40, width: 120, height: 80 }))), appState: { viewBackgroundColor: '#ffffff' }, fileMap: {} })
     const original = useStore.getState().updateNote
     const boardSaves = []
-    useStore.setState({ notes: [{ id: 'board-sync', title: '同步画布', note_type: 'whiteboard', content: scene(['a']) }], updateNote: async (id, data) => { boardSaves.push(data); return { success: true } } })
+    useStore.setState({ notes: [{ id: 'board-sync', title: '同步画布', note_type: 'whiteboard', content: scene(['a']) }], updateNote: async (id, data) => { boardSaves.push(data); return { success: true } } } as any)
     let getContent = null
     try {
       root.render(wrap(<div style={{ width: 900, height: 600 }}><WhiteboardEditor noteId="board-sync" onGetContent={getter => { getContent = getter }} /></div>))
@@ -1072,7 +1072,7 @@ $$
     const oldAPI = window.electronAPI
     const originalState = useStore.getState()
     const element = (id, index) => ({ id, type: 'rectangle', x: 40 + index * 160, y: 40, width: 120, height: 80 })
-    const content = JSON.stringify({ type: 'excalidraw', version: 2, elements: convertToExcalidrawElements(['a', 'b'].map(element)), appState: { viewBackgroundColor: '#ffffff' }, fileMap: {} })
+    const content = JSON.stringify({ type: 'excalidraw', version: 2, elements: convertToExcalidrawElements(['a', 'b'].map(element) as any), appState: { viewBackgroundColor: '#ffffff' }, fileMap: {} })
     const listed = { id: 'board-lazy', title: '只有摘要', note_type: 'whiteboard', tags: '', updated_at: '1', content: null, canvas: { live: 2, images: 0, shapes: 2, textCount: 0, texts: [] } }
     let database = content, revision = 1, releaseList, requests = []
     window.electronAPI = { ...oldAPI,
@@ -1087,10 +1087,10 @@ $$
           return { success: true, data: { epoch: 'e', order: [[listed.id, 1]], notes: [{ ...listed, content: args[0].fullContentIds.includes(listed.id) ? database : null }] } }
         }
         return { success: true, data: null }
-      } }
+      } } as any
     let getContent = null
     try {
-      useStore.setState({ notes: [{ ...listed, tags: [] }] })
+      useStore.setState({ notes: [{ ...listed, tags: [] }] } as any)
       // 刷新请求在打开画布之前发出，结果在打开之后才回来
       const refresh = useStore.getState().loadNotes()
       root.render(wrap(<div style={{ width: 900, height: 600 }}><WhiteboardEditor noteId="board-lazy" onGetContent={getter => { getContent = getter }} /></div>))
@@ -1251,7 +1251,7 @@ $$
   })
   const clipboardEvent = (type, data = {}) => {
     const transfer = new DataTransfer()
-    Object.entries(data).forEach(([format, value]) => transfer.setData(format, value))
+    Object.entries<string>(data).forEach(([format, value]) => transfer.setData(format, value))
     editor.view.dom.dispatchEvent(new ClipboardEvent(type, { clipboardData: transfer, bubbles: true, cancelable: true }))
     return transfer
   }
@@ -1298,7 +1298,7 @@ $$
       const coords = editor.view.coordsAtPos(editor.state.selection.from)
       editor.view.dom.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: coords.left + 1, clientY: coords.top + 1 }))
       await waitFor(() => document.querySelector('[data-editor-context-menu]'), 'context menu')
-      const button = [...document.querySelectorAll('[data-editor-context-menu] button')].find(node => node.textContent.startsWith(label))
+      const button = [...document.querySelectorAll<HTMLButtonElement>('[data-editor-context-menu] button')].find(node => node.textContent.startsWith(label))
       assert(button && !button.disabled, `${label} unavailable`)
       button.click()
     }
@@ -1469,7 +1469,7 @@ $$
   })
   await test('代码语言菜单使用玻璃表面且筛选选择正常', async () => {
     await mountNote('\`\`\`text\ncode\n\`\`\`')
-    document.querySelector('.wysiwyg-code-block [contenteditable="false"]').click()
+    document.querySelector<HTMLElement>('.wysiwyg-code-block [contenteditable="false"]').click()
     await waitFor(() => document.querySelector('[data-code-language-menu]'), 'language menu')
     const menu = document.querySelector('[data-code-language-menu]')
     const style = getComputedStyle(menu)
@@ -1523,13 +1523,13 @@ $$
   })
   await test('公式弹窗可以编辑、取消及保存', async () => {
     await mountNote('$x^2$')
-    document.querySelector('.math-node [role="button"]').click()
+    document.querySelector<HTMLElement>('.math-node [role="button"]').click()
     await waitFor(() => document.querySelector('[role="dialog"] textarea'), 'math dialog')
     const field = document.querySelector('[role="dialog"] textarea')
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, '\\sqrt{x}')
     field.dispatchEvent(new Event('input', { bubbles: true }))
     await sleep(50)
-    ;[...document.querySelectorAll('[role="dialog"] button')].find(button => button.textContent === '保存').click()
+    ;[...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find(button => button.textContent === '保存').click()
     await sleep(100)
     equal(mathSources(), ['\\sqrt{x}'])
   })
@@ -1542,7 +1542,7 @@ $$
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, 'example.com/a(b)')
     field.dispatchEvent(new Event('input', { bubbles: true }))
     await sleep(50)
-    ;[...document.querySelectorAll('[role="dialog"] button')].find(button => button.textContent === '确定').click()
+    ;[...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find(button => button.textContent === '确定').click()
     await sleep(100)
     equal(editor.state.doc.textContent, '链接文字')
     equal(links(), ['https://example.com/a(b)'])
@@ -1571,10 +1571,10 @@ $$
         loadImages: async map => ({ success: true, data: map }),
         saveImages: async map => ({ success: true, data: map }),
         savePreview: async () => ({ success: true }),
-      } }
+      } } as any
       for (const style of ['neat', 'sketchy']) {
         const note = { id: `legacy-${style}`, title: '原画布只读副本', note_type: 'whiteboard', content: JSON.stringify(original) }
-        useStore.setState({ notes: [note], theme: 'light', whiteboardStyle: style, updateNote: async () => ({ success: true }) })
+        useStore.setState({ notes: [note], theme: 'light', whiteboardStyle: style, updateNote: async () => ({ success: true }) } as any)
         let getter
         root.render(wrap(<div style={{ width: 1200, height: 760 }}><WhiteboardEditor key={style} noteId={note.id} onGetContent={value => { getter = value }} /></div>))
         await waitFor(() => document.querySelector('.excalidraw canvas') && getter, 'legacy editor')
@@ -1624,18 +1624,18 @@ window.mountWhiteboard = async () => {
   }
   const baseElements = convertToExcalidrawElements([{ id: 'left-shape', type: 'rectangle', x: 40, y: 140, width: 180, height: 100, backgroundColor: '#a5d8ff', fillStyle: 'solid' }])
   const svg = createSvgAsset('<svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="80" rx="12" fill="#91a7ff"/><text x="60" y="46" text-anchor="middle" font-size="18">SVG</text></svg>', { offsetX: 350, offsetY: 140 })
-  const mermaid = createSvgAsset('<svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="80" rx="12" fill="#b2f2bb"/><text x="60" y="46" text-anchor="middle" font-size="15">Mermaid</text></svg>', { offsetX: 610, offsetY: 140 })
+  const mermaid: any = createSvgAsset('<svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="80" rx="12" fill="#b2f2bb"/><text x="60" y="46" text-anchor="middle" font-size="15">Mermaid</text></svg>', { offsetX: 610, offsetY: 140 })
   mermaid.elements[0] = { ...mermaid.elements[0], customData: { kind: 'mermaid-image', mermaidSource: 'sequenceDiagram\n  Alice->>Bob: Hello' } }
   const elements = [...baseElements, ...svg.elements, ...mermaid.elements]
   const fileMap = { ...svg.files, ...mermaid.files }
   const content = JSON.stringify({ type: 'excalidraw', version: 2, elements, appState: { scrollX: 0, scrollY: 0, zoom: { value: 1 }, selectedElementIds: {} }, fileMap })
   // 浏览器里没有 Electron 预加载的 API：画布图片原样当作已保存（只测交互，不测落盘）
   window.electronAPI = { ...(window.electronAPI || {}), whiteboard: {
-    saveImages: async (files) => ({ success: true, data: Object.fromEntries(Object.entries(files || {}).map(([id, file]) => [id, { ...file }])) }),
+    saveImages: async (files) => ({ success: true, data: Object.fromEntries(Object.entries<any>(files || {}).map(([id, file]) => [id, { ...file }])) }),
     loadImages: async (fileMap) => ({ success: true, data: fileMap || {} }),
     savePreview: async () => ({ success: true }),
-  } }
-  useStore.setState({ notes: [{ id: 'board-test', title: '白板交互检查', note_type: 'whiteboard', content }], theme: 'light', whiteboardStyle: 'neat', updateNote: async () => ({ success: true }) })
+  } } as any
+  useStore.setState({ notes: [{ id: 'board-test', title: '白板交互检查', note_type: 'whiteboard', content }], theme: 'light', whiteboardStyle: 'neat', updateNote: async () => ({ success: true }) } as any)
   localStorage.removeItem('flota.whiteboard.propertiesCollapsed')
   root.render(wrap(<div id="board-host" style={{ width: '100vw', height: '100vh' }}><WhiteboardEditor noteId="board-test" onGetContent={getter => { window.getBoardContent = getter }} /></div>))
   try { await waitFor(() => document.querySelector('.excalidraw canvas'), 'whiteboard canvas') } catch (error) { throw new Error(`${error.message}; page: ${document.getElementById('root').innerText.slice(0, 300)}`) }
@@ -1655,12 +1655,12 @@ window.checkWhiteboardToolbar = async () => {
     const toolbar = document.querySelector('.flota-whiteboard-toolbar')
     assert(toolbar?.closest('.shapes-section'), 'custom toolbar is outside native toolbar slot')
     assert(!document.querySelector('.flota-create-trigger'), 'duplicate create button returned')
-    const selection = toolbar.querySelector('button[aria-label="选择"]')
+    const selection = toolbar.querySelector<HTMLElement>('button[aria-label="选择"]')
     assert(selection?.getAttribute('aria-pressed') === 'true', 'selection tool state is not visible')
-    const rectangleTool = toolbar.querySelector('button[aria-label="矩形"]')
+    const rectangleTool = toolbar.querySelector<HTMLElement>('button[aria-label="矩形"]')
     rectangleTool.click(); await waitFor(() => rectangleTool.getAttribute('aria-pressed') === 'true', 'rectangle active feedback')
     selection.click(); await waitFor(() => selection.getAttribute('aria-pressed') === 'true', 'selection active feedback')
-    const more = toolbar.querySelector('button[aria-label="更多工具与成图"]')
+    const more = toolbar.querySelector<HTMLElement>('button[aria-label="更多工具与成图"]')
     assert(more, 'missing unified more menu')
     assert(window.toolbarShortcutCheck?.rectangle, 'R shortcut did not switch to rectangle')
     assert(window.toolbarShortcutCheck?.selection, 'V shortcut did not switch back to selection')
@@ -1701,16 +1701,16 @@ window.checkWhiteboard = async () => {
     assert(rect.left >= canvas.left + 220 || rect.top >= canvas.top + 250, `panel overlaps selection: ${JSON.stringify(rect.toJSON())}`)
     assert(rect.bottom <= canvas.bottom - 45, 'panel overlaps bottom controls')
     assert(!document.querySelector('[aria-label="白板辅助工具"]'), 'standalone toolbar returned')
-    const toggle = document.querySelector('button[aria-label="收起属性面板"]')
+    const toggle = document.querySelector<HTMLElement>('button[aria-label="收起属性面板"]')
     assert(toggle, 'missing toggle')
     toggle.click(); await sleep(80)
     equal(getComputedStyle(panel).display, 'none')
     equal(localStorage.getItem('flota.whiteboard.propertiesCollapsed'), 'true')
-    const reopen = document.querySelector('button[aria-label="展开属性面板"]')
+    const reopen = document.querySelector<HTMLElement>('button[aria-label="展开属性面板"]')
     assert(reopen && reopen.closest('.zoom-actions'), 'restore button is not in zoom controls')
     reopen.click(); await sleep(80)
     assert(getComputedStyle(panel).display !== 'none', 'panel did not reopen')
-    const fit = document.querySelector('button[aria-label="适应内容"]')
+    const fit = document.querySelector<HTMLElement>('button[aria-label="适应内容"]')
     assert(fit?.closest('.zoom-actions'), 'fit button is not in zoom controls')
     fit.click(); await sleep(80)
     const toolbar = document.querySelector('.flota-whiteboard-toolbar')
@@ -1727,7 +1727,7 @@ window.checkEditableContextMenu = async (kind) => {
   const title = kind === 'mermaid' ? '编辑 Mermaid DSL' : '编辑 SVG 源码'
   await test(`${kind === 'mermaid' ? 'Mermaid' : 'SVG'} 图片可从元素右键菜单编辑`, async () => {
     await waitFor(() => document.querySelector(`button[aria-label="${label}"]`), `${kind} context action`)
-    const action = document.querySelector(`button[aria-label="${label}"]`)
+    const action = document.querySelector<HTMLElement>(`button[aria-label="${label}"]`)
     assert(action.closest('.context-menu'), 'edit action is outside native context menu')
     assert(action.parentElement === action.closest('.context-menu').firstElementChild, 'edit action is not first in context menu')
     const menuBounds = action.closest('.popover').getBoundingClientRect()
@@ -1748,10 +1748,10 @@ window.checkEditableContextMenu = async (kind) => {
 }
 window.testReady = true
 window.openMobileProperties = async () => {
-  const restore = document.querySelector('.App-bottom-bar [aria-label="展开属性面板"]')
+  const restore = document.querySelector<HTMLElement>('.App-bottom-bar [aria-label="展开属性面板"]')
   restore?.click()
   if (!document.querySelector('.App-mobile-menu')) {
-    const edit = [...document.querySelectorAll('.App-bottom-bar [aria-label]')].find(el => /属性|properties|编辑|Edit/i.test(el.getAttribute('aria-label')))
+    const edit = [...document.querySelectorAll<HTMLElement>('.App-bottom-bar [aria-label]')].find(el => /属性|properties|编辑|Edit/i.test(el.getAttribute('aria-label')))
     assert(edit, 'mobile property toggle missing')
     edit.click()
   }
@@ -1763,9 +1763,9 @@ window.checkEmbeddedWhiteboard = async () => {
   document.getElementById('board-host').style.height = '580px'
   await sleep(200)
   await test('嵌入式窄白板的颜色弹窗保持在画布范围内', async () => {
-    document.querySelector('button[aria-label="矩形"]').click()
+    document.querySelector<HTMLElement>('button[aria-label="矩形"]').click()
     await waitFor(() => document.querySelector('.App-menu__left .properties-trigger'), 'rectangle color controls')
-    const trigger = document.querySelector('.App-menu__left .properties-trigger')
+    const trigger = document.querySelector<HTMLElement>('.App-menu__left .properties-trigger')
     trigger.click()
     await waitFor(() => document.querySelector('[data-radix-popper-content-wrapper] .color-picker-content'), 'color popover')
     await sleep(200)
@@ -1791,7 +1791,7 @@ window.checkEmbeddedWhiteboard = async () => {
         const panel = document.querySelector('.App-mobile-menu').getBoundingClientRect()
         assert(panel.width <= 230 && panel.top >= rect.bottom && panel.bottom <= canvas.bottom, `mobile property panel invalid: ${JSON.stringify(panel.toJSON())}`)
       }
-      const button = toolbar.querySelector('button[aria-label="矩形"]')
+      const button = toolbar.querySelector<HTMLElement>('button[aria-label="矩形"]')
       assert(getComputedStyle(button).transitionDuration !== '0s', 'button motion lost')
       const target = button.getBoundingClientRect()
       assert(button.contains(document.elementFromPoint(target.left + target.width / 2, target.top + target.height / 2)), `toolbar is obscured at ${width}px`)

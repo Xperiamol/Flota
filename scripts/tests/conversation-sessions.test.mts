@@ -15,7 +15,7 @@ const aiService = { getConfig: async () => ({ success: true, data: config }), _c
 
 // 内存版 ConversationDAO（只实现会话服务用到的方法）
 const memoryDao = (seed = {}) => {
-  const rows = new Map(Object.entries(seed))
+  const rows = new Map<string, any>(Object.entries(seed))
   return {
     rows,
     getById: (id, { withTranscript = false } = {}) => {
@@ -33,7 +33,7 @@ const memoryDao = (seed = {}) => {
   }
 }
 
-const setup = (seed) => {
+const setup = (seed?) => {
   const chat = Object.assign(Object.create(AIChatService.prototype), {
     aiService, logger: { info() {}, warn() {}, error() {} }, _pendingActions: new PendingActionStore({}), _getLongDocPipeline: () => null,
     processTurnMemories: async () => [],

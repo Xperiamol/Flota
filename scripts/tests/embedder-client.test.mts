@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import test from 'node:test';
-import { createEmbedder } from '../../electron/services/embedding/embedderClient.js';
+import embedderClient from '../../electron/services/embedding/embedderClient.js';
+
+const { createEmbedder } = embedderClient;
 
 const options = { modelId: 'test/model', root: '/models', allowRemote: false };
 const pipelineOptions = { pooling: 'mean', normalize: true };
@@ -24,9 +26,9 @@ class FakeChild extends EventEmitter {
   }
 }
 
-function setup(t, idleMs, loadIdleMs) {
+function setup(t, idleMs?, loadIdleMs?) {
   const children = [];
-  const embed = createEmbedder(options, {
+  const embed: any = createEmbedder(options, {
     fork(_path, args, forkOptions) {
       assert.deepEqual(args, []);
       assert.equal(forkOptions.serviceName, 'flota-embedder');

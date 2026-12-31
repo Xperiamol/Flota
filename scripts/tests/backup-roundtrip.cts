@@ -78,7 +78,7 @@ const assert = (value, message) => { if (!value) throw new Error(message) }
   assert(fs.readFileSync(path.join(userData, 'attachments', '报告 最终版.pdf'), 'utf8') === 'cn-bytes', '中文名附件没恢复')
   // 孤儿图片清理按修改时间判断，恢复后必须保留原时间
   const restoredTime = fs.statSync(path.join(userData, 'images', '1_a.png')).mtime
-  assert(Math.abs(restoredTime - oldTime) <= 2000, `图片修改时间没保留: ${restoredTime.toISOString()}`)
+  assert(Math.abs(Number(restoredTime) - Number(oldTime)) <= 2000, `图片修改时间没保留: ${restoredTime.toISOString()}`)
 
   // 重新打开数据库（相当于重启后）检查内容
   await dbManager.initialize()

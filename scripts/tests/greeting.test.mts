@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildGreeting, buildGreetingDetails, timeGreeting } from '../../src/utils/greeting.ts'
-import { buildGreetingMessages, createGreeting, parseGreeting } from '../../electron/services/aichat/greeting.js'
+import greetingService from '../../electron/services/aichat/greeting.js'
+
+const { buildGreetingMessages, createGreeting, parseGreeting } = greetingService
 
 const now = new Date(2026, 11, 21, 13)
 const at = (day, hour = 0, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString()
-const todo = (content, due_date, rest = {}) => ({ content, due_date, ...rest })
+const todo = (content, due_date?, rest = {}) => ({ content, due_date, ...rest })
 const note = (title, day, content = '') => ({ id: title, title, updated_at: at(day), content })
 const greet = options => buildGreeting({ now, ...options })
 
 test('time boundaries, names and Christmas', () => {
   for (const [hour, expected] of [[0, '夜深了'], [4, '夜深了'], [5, '早上好'], [8, '早上好'],
     [9, '上午好'], [11, '上午好'], [12, '中午好'], [13, '中午好'], [14, '下午好'],
-    [17, '下午好'], [18, '晚上好'], [22, '晚上好'], [23, '夜深了']]) {
+    [17, '下午好'], [18, '晚上好'], [22, '晚上好'], [23, '夜深了']] as const) {
     assert.equal(timeGreeting(new Date(2026, 11, 21, hour)), expected)
   }
   assert.equal(greet({}).title, '中午好')

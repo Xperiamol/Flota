@@ -47,7 +47,7 @@ test('内容比窗口高时限制卡片高度', () => {
 
 test('两侧放不下时改放下方或上方，都放不下就居中', () => {
   const at = (top, viewportHeight) => computeTourLayout({ viewportWidth: 360, viewportHeight, rect: { left: 160, top, width: 40, height: 40 }, cardHeight: 260 })
-  for (const [layout, placement] of [[at(20, 600), 'below'], [at(540, 600), 'above']]) {
+  for (const [layout, placement] of [[at(20, 600), 'below'], [at(540, 600), 'above']] as const) {
     assert.equal(layout.placement, placement)
     assert.equal(overlapsHole(layout), false)
     assertInside(layout, 360, 600)

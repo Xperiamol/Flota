@@ -17,7 +17,7 @@ import { refreshTodoReferences } from '../../src/hooks/useTodoReferences'
 
 let rows = [{ id: 41, sync_id: 'task-stable-1', content: '准备产品演示', description: '[产品方案](app://note/note-stable-1)', is_completed: 0, repeat_type: 'none' }]
 let createdCount = 0
-const listeners = new Set()
+const listeners = new Set<any>()
 window.electronAPI = {
   invoke: async (channel, ...args) => {
     if (channel === 'todo:getAll') return { success: true, data: structuredClone(rows) }
@@ -35,12 +35,12 @@ window.electronAPI = {
     saveFromBuffer: async () => { await new Promise(r=>setTimeout(r,250)); return { success: true, data: 'images/demo.png' } },
     getBase64: async () => ({ success: true, data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==' }),
   },
-}
+} as any
 // The browser has no app:// protocol; serve only the test fixture through the same image NodeView.
 const resolveImage = getImageResolver().resolve.bind(getImageResolver())
 getImageResolver().resolve = src => src === 'images/demo.png' ? Promise.resolve('/png/christmas-tree.png') : resolveImage(src)
 useStore.setState({ notes: [{ id: 17, sync_id: 'note-stable-1', title: '产品方案', content: '项目资料', note_type: 'markdown' }] })
-const ref = createRef(), formRef = createRef()
+const ref = createRef<any>(), formRef = createRef<any>()
 const root = createRoot(document.getElementById('root'))
 let editor
 const wrap = children => <ThemeProvider theme={createAppTheme(window.demoMode || 'light')}><CssBaseline /><ErrorProvider>{children}</ErrorProvider></ThemeProvider>
@@ -73,21 +73,21 @@ window.runTodoTests = async () => {
     assert(editor.state.doc.toJSON().content.some(n=>n.type==='todoEmbed'),'reload lost reference')
   })
   await test('checkbox updates the original task', async()=>{
-    document.querySelector('[data-node-view-wrapper] input[type=checkbox]').click()
+    document.querySelector<HTMLElement>('[data-node-view-wrapper] input[type=checkbox]').click()
     await wait(()=>rows[0].is_completed===1)
-    await wait(()=>document.querySelector('[data-node-view-wrapper] input[type=checkbox]').checked)
+    await wait(()=>document.querySelector<HTMLInputElement>('[data-node-view-wrapper] input[type=checkbox]').checked)
   })
   await test('background refresh does not discard a task detail draft', async()=>{
     const card=document.querySelector('[data-node-view-wrapper]')
     const titleButton=[...card.querySelectorAll('button')].find(b=>b.textContent.includes('准备产品演示'))
     titleButton.click()
     await wait(()=>document.querySelector('[role=dialog] .ProseMirror'))
-    const detailEditor=document.querySelector('[role=dialog] .ProseMirror').editor
+    const detailEditor=document.querySelector<HTMLElement & { editor: any }>('[role=dialog] .ProseMirror').editor
     detailEditor.commands.insertContent('未保存的修改')
     listeners.forEach(fn=>fn())
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     assert(document.querySelector('[role=dialog] .ProseMirror').textContent.includes('未保存的修改'),'background refresh discarded draft')
-    const cancel=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='取消')
+    const cancel=[...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find(b=>b.textContent==='取消')
     cancel.click();await wait(()=>!document.querySelector('[role=dialog]'))
   })
   await test('deleted task preserves reference and presents missing state', async()=>{
@@ -98,7 +98,7 @@ window.runTodoTests = async () => {
     editor.chain().focus().setTextSelection({from:2,to:6}).run()
     editor.commands.requestTodoReference()
     await wait(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='新建并插入'))
-    document.querySelectorAll('[role=dialog] button').forEach(b=>{if(b.textContent==='新建并插入')b.click()})
+    document.querySelectorAll<HTMLElement>('[role=dialog] button').forEach(b=>{if(b.textContent==='新建并插入')b.click()})
     await wait(()=>rows.some(r=>r.sync_id==='task-created'))
     assert(rows[0].description.includes('app://note/note-stable-1'),'source note not linked')
     await wait(()=>!document.querySelector('[role=dialog]'))
@@ -106,7 +106,7 @@ window.runTodoTests = async () => {
   })
   await test('task form flushes final keystrokes before debounce', async()=>{
     window.mountTodoDemo('form');await wait(()=>formRef.current && document.querySelector('.ProseMirror'))
-    const dom=document.querySelector('.ProseMirror'), ed=dom.editor
+    const dom=document.querySelector<HTMLElement & { editor: any }>('.ProseMirror'), ed=dom.editor
     // TipTap attaches editor on DOM; use actual ProseMirror transaction, then immediately snapshot form.
     assert(ed,'editor not mounted')
     ed.commands.insertContent('最后输入')
@@ -114,7 +114,7 @@ window.runTodoTests = async () => {
     assert(snapshot.description.includes('最后输入'),'last text dropped')
   })
   await test('saving waits for an in-flight image import', async()=>{
-    const input=document.querySelector('input[type=file]')
+    const input=document.querySelector<HTMLInputElement>('input[type=file]')
     const transfer=new DataTransfer();transfer.items.add(new File(['fixture'],'demo.png',{type:'image/png'}));input.files=transfer.files
     input.dispatchEvent(new Event('change',{bubbles:true}))
     const started=performance.now()
@@ -134,10 +134,10 @@ window.runTodoTests = async () => {
     const linkButton=[...document.querySelectorAll('button')].find(b=>b.textContent==='关联笔记')
     linkButton.click()
     await wait(()=>document.querySelector('[role=dialog]'))
-    const noteButton=[...document.querySelectorAll('[role=dialog] [role=button]')].find(b=>b.textContent.includes('产品方案'))
+    const noteButton=[...document.querySelectorAll<HTMLElement>('[role=dialog] [role=button]')].find(b=>b.textContent.includes('产品方案'))
     noteButton.click()
     await new Promise(r=>setTimeout(r,30))
-    const confirm=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='关联')
+    const confirm=[...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find(b=>b.textContent==='关联')
     confirm.click()
     await wait(()=>!document.querySelector('[role=dialog]'))
     const snapshot=await formRef.current.getValue()
@@ -147,9 +147,9 @@ window.runTodoTests = async () => {
     window.mountTodoDemo('note');await wait(()=>editor && !editor.isDestroyed)
     editor.commands.requestTodoReference()
     await wait(()=>document.querySelector('[role=dialog]'))
-    const listButton=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='待办清单')
+    const listButton=[...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find(b=>b.textContent==='待办清单')
     listButton.click();await new Promise(r=>setTimeout(r,30))
-    const confirm=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='插入清单')
+    const confirm=[...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find(b=>b.textContent==='插入清单')
     confirm.click();await wait(()=>!document.querySelector('[role=dialog]'))
     assert(editor.state.doc.toJSON().content.some(n=>n.type==='todoListEmbed'),'list embed missing')
     assert(ref.current.getMarkdown().includes('app://todo-list/note%2Fnote-stable-1'),'list scope not stored')
@@ -157,7 +157,7 @@ window.runTodoTests = async () => {
     const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set
     setter.call(field,'在笔记中新增任务');field.dispatchEvent(new Event('input',{bubbles:true}))
     await new Promise(r=>setTimeout(r,30))
-    document.querySelector('[aria-label="新增清单待办"]').click()
+    document.querySelector<HTMLElement>('[aria-label="新增清单待办"]').click()
     await wait(()=>rows.some(t=>t.content==='在笔记中新增任务'))
     assert(rows.find(t=>t.content==='在笔记中新增任务').description.includes('app://note/note-stable-1'),'list add lost source')
     const markdown=ref.current.getMarkdown();editor.commands.setContent(markdown)
@@ -166,13 +166,13 @@ window.runTodoTests = async () => {
   await test('list progress and completed visibility follow original task state', async()=>{
     const bar=document.querySelector('[role=progressbar]')
     const list=bar.closest('[data-node-view-wrapper]')
-    const checkbox=[...list.querySelectorAll('input[type=checkbox]')].find(input=>!input.checked&&!input.disabled&&!input.closest('label'))
+    const checkbox=[...list.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].find(input=>!input.checked&&!input.disabled&&!input.closest('label'))
     // MUI wraps every checkbox in a span; only the final visibility control has an outer label.
-    const rowCheckbox=list.querySelector('input[aria-label="完成待办"]')
+    const rowCheckbox=list.querySelector<HTMLElement>('input[aria-label="完成待办"]')
     assert(rowCheckbox,'no actionable list task')
     rowCheckbox.click()
     await wait(()=>Number(bar.getAttribute('aria-valuenow'))>0)
-    const visibleToggle=list.querySelector('label input[type=checkbox]')
+    const visibleToggle=list.querySelector<HTMLElement>('label input[type=checkbox]')
     visibleToggle.click()
     await wait(()=>list.querySelector('input[aria-label="恢复待办"]'))
   })
@@ -197,7 +197,7 @@ window.runTodoTests = async () => {
     await openNoteLink('app://todo-list/all')
     await wait(()=>document.querySelector('[role=dialog] input[placeholder="添加一条待办…"]'))
     assert(document.querySelector('[aria-label="关闭待办清单"]'),'list close control missing')
-    document.querySelector('[aria-label="关闭待办清单"]').click()
+    document.querySelector<HTMLElement>('[aria-label="关闭待办清单"]').click()
     await wait(()=>!document.querySelector('[role=dialog]'))
   })
   window.todoTestResults=results

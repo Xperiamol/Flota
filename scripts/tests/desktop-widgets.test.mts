@@ -9,6 +9,16 @@ const DesktopWidgets = require('../../electron/services/widgets/DesktopWidgets.j
 const memoryDAO = () => { const store = new Map(); return { get: (k) => (store.has(k) ? { value: store.get(k) } : null), set: (k, v) => store.set(k, v) } }
 
 class FakeWindow extends EventEmitter {
+  declare bounds: any
+  declare destroyed: boolean
+  declare focused: number
+  declare onTop: boolean
+  declare restored: number
+  declare inactiveShows: number
+  declare ignoreMouse: boolean
+  declare forward: boolean
+  declare sent: any[]
+
   constructor(bounds) { super(); this.bounds = { x: 0, y: 0, width: 340, height: 300, ...bounds }; this.destroyed = false; this.focused = 0; this.onTop = false; this.restored = 0; this.inactiveShows = 0 }
   setAlwaysOnTop(value) { this.onTop = value }
   setBounds(bounds) { this.bounds = { ...this.bounds, ...bounds } }
@@ -26,7 +36,7 @@ class FakeWindow extends EventEmitter {
   get webContents() { return { send: (channel, data) => { (this.sent ||= []).push([channel, data]) } } }
 }
 
-const setup = ({ instances = { i1: ['compact', 'medium', 'full'], i2: ['medium', 'full'] }, deleted = [], platform = 'win32' } = {}) => {
+const setup = ({ instances = { i1: ['compact', 'medium', 'full'], i2: ['medium', 'full'] }, deleted = [], platform = 'win32' }: { instances?: Record<string, string[]>, deleted?: string[], platform?: string } = {}) => {
   const native = []
   const opened = []
   const windowManager = {

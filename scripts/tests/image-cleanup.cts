@@ -31,7 +31,7 @@ async function main() {
   put('images/just-pasted.png', new Date())
 
   const cleanup = new ImageCleanupService(db)
-  const found = async (days) => (await cleanup.findUnusedImages(days)).map(image => image.relativePath).sort()
+  const found = async (days?) => (await cleanup.findUnusedImages(days)).map(image => image.relativePath).sort()
   const report = value => db.prepare("INSERT OR REPLACE INTO settings(key, value) VALUES('vault_in_use', ?)").run(value)
 
   assert.deepEqual(await found(), [], '界面还没报告有没有密码箱时不清理')

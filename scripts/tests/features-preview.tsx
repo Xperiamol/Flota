@@ -22,10 +22,12 @@ import SecondarySidebar from '../../src/components/layout/SecondarySidebar'
 import { useStore } from '../../src/store/useStore'
 import { ErrorProvider } from '../../src/components/common/ErrorProvider'
 
+const patternCSS: any = generatePatternCSS
+
 function ShortcutPreview() {
   const [value, setValue] = useState('Ctrl+N')
   return <Box sx={{ display: 'grid', gap: 2.5 }}>
-    {[['全局', ['新建笔记', '快速输入', '新建待办']], ['面板与导航', ['切换问 AI 窗口', '命令面板']]].map(([title, names]) => <Box key={title} sx={{ border: 1, borderColor: 'divider', borderRadius: '16px', overflow: 'hidden' }}>
+    {([['全局', ['新建笔记', '快速输入', '新建待办']], ['面板与导航', ['切换问 AI 窗口', '命令面板']]] as [string, string[]][]).map(([title, names]) => <Box key={title} sx={{ border: 1, borderColor: 'divider', borderRadius: '16px', overflow: 'hidden' }}>
       <Box sx={{ px: 2, py: 1.25, bgcolor: 'action.hover', display: 'flex', justifyContent: 'space-between' }}><Typography fontSize={13} fontWeight={700}>{title}</Typography><Typography variant="caption" color="text.disabled">{names.length}</Typography></Box>
       {names.map((name, i) => <Box key={name} sx={{ px: 2, py: 1.1, borderTop: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}><Typography fontSize={13}>{name}</Typography><ShortcutInput label={name} value={i === 0 ? value : i === 1 ? 'Ctrl+Shift+N' : ''} defaultValue="Ctrl+N" onChange={setValue} /></Box>)}
     </Box>)}
@@ -43,7 +45,7 @@ function CapabilityPreview() {
 }
 
 function AISettingsPreview() {
-  const [action, setAction] = useState({ actionId: 'settings-preview', name: 'update_settings', summary: '主题 → 深色；显示阅读时长 → 关闭', args: { changes: [{ key: 'theme', value: 'dark' }, { key: 'editorShowReadingTime', value: false }] } })
+  const [action, setAction] = useState<any>({ actionId: 'settings-preview', name: 'update_settings', summary: '主题 → 深色；显示阅读时长 → 关闭', args: { changes: [{ key: 'theme', value: 'dark' }, { key: 'editorShowReadingTime', value: false }] } })
   const readingTime = usePrefsStore(state => state.editorShowReadingTime)
   return <Box sx={{ maxWidth: 440, mx: 'auto', py: 2 }}>
     <Typography sx={{ fontSize: 13, mb: 2 }}>帮我改成深色主题，隐藏阅读时长。</Typography>
@@ -104,11 +106,11 @@ window.electronAPI = {
     runCloud: async () => ({ success: false, error: '部分网盘备份未完成，家里的 NAS 已备份成功。' }),
     saveCloud: async draft => { targets.push({ ...draft, id: 'new' }); return { success: true, data: { targets: [...targets] } } },
     removeCloud: async () => ({ success: true }), downloadCloud: async () => ({ success: true }) },
-}
+} as any
 window.showFeature = async (view = 'cloud', mode = 'light') => {
   serial++
   useStore.setState({ christmasMode: view === 'christmas' })
-  if (view === 'timeline') useStore.setState({ currentView: 'timeline', notes: Array.from({ length: 24 }, (_, i) => ({ id: i, tags: ['字节学习', '时间轴', '需求', '欢迎', '教程', '2.3', 'nus 准备', 'Agent', '网络错误'].slice(i % 9, i % 9 + 3) })) })
+  if (view === 'timeline') useStore.setState({ currentView: 'timeline', notes: Array.from({ length: 24 }, (_, i) => ({ id: i, tags: ['字节学习', '时间轴', '需求', '欢迎', '教程', '2.3', 'nus 准备', 'Agent', '网络错误'].slice(i % 9, i % 9 + 3) })) } as any)
   root.render(<ThemeProvider theme={createAppTheme(mode)}><CssBaseline /><ErrorProvider>
     <Box sx={{ minHeight: '100vh', p: { xs: 2, sm: 4 }, background: mode === 'dark' ? 'radial-gradient(at 20% 10%, #202933, #161618 70%)' : 'radial-gradient(at 20% 10%, #e9eef4, #f4f4f2 70%)' }}>
       <Box sx={{ maxWidth: 1000, mx: 'auto' }}><Typography variant="caption" color="text.secondary">FLOTA / 设置</Typography><Typography variant="h5" fontWeight={650} sx={{ mt: 1, mb: 3 }}>{{ 'ai-capabilities': 'AI 可以做什么', onboarding: '初次见面', patterns: '材质纹理', cloud: '同步与备份', offline: '语音转文字', history: '笔记 · 历史版本', christmas: '圣诞模式', timeline: '时间轴筛选', choices: '选项样式', shortcuts: '快捷键' }[view]}</Typography>
@@ -122,7 +124,7 @@ window.showFeature = async (view = 'cloud', mode = 'light') => {
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{group.title}</Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>{group.values.map((label, i) => <Chip key={label} label={label} size="small" variant={i === 1 ? 'filled' : 'outlined'} color={i === 1 ? 'primary' : 'default'} onClick={() => {}} />)}</Box>
             </Box>)}
-            <Box><Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>筛选</Typography><Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>{['今天', '7 天内', '30 天内'].map((label, i) => <FilterChip key={label} label={label} isSelected={i === 1} />)}</Box></Box>
+            <Box><Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>筛选</Typography><Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>{['今天', '7 天内', '30 天内'].map((label, i) => <FilterChip key={label} label={label} value={undefined} isSelected={i === 1} />)}</Box></Box>
           </Box> : view === 'timeline' ? <Box sx={{ height: 'calc(100vh - 190px)', minHeight: 320 }}><SecondarySidebar open /></Box> : view === 'cloud' ? <CloudBackupSettings key={serial} /> : view === 'offline' ? <STTSettings key={serial} showSnackbar={() => {}} /> : <Typography color="text.secondary">每次编辑都留下可以回来的路。</Typography>}
         </Paper>
       </Box>
@@ -172,7 +174,7 @@ window.runEditorTests = async () => {
   })
   await test('快捷键录制、取消、清除和恢复默认', async () => {
     await window.showFeature('shortcuts')
-    const field = () => document.querySelector('button[aria-label^="新建笔记："]')
+    const field = () => document.querySelector<HTMLElement>('button[aria-label^="新建笔记："]')
     await waitFor(field)
     field().click()
     await waitFor(() => field().getAttribute('aria-pressed') === 'true')
@@ -183,10 +185,10 @@ window.runEditorTests = async () => {
     await waitFor(() => field().getAttribute('aria-pressed') === 'true')
     field().dispatchEvent(new KeyboardEvent('keydown', { key: 'L', ctrlKey: true, bubbles: true, cancelable: true }))
     await waitFor(() => field().textContent.includes('L'))
-    document.querySelector('button[aria-label="清除新建笔记"]').click()
+    document.querySelector<HTMLElement>('button[aria-label="清除新建笔记"]').click()
     await waitFor(() => field().textContent.includes('设置快捷键'))
     assert(!document.body.textContent.includes('快捷键不能为空'), 'empty shortcut shows invalid error')
-    document.querySelector('button[aria-label="恢复新建笔记默认值"]').click()
+    document.querySelector<HTMLElement>('button[aria-label="恢复新建笔记默认值"]').click()
     await waitFor(() => field().textContent.includes('N'))
   })
   await test('圣诞装饰只挂在输入框上，不带按钮', async () => {
@@ -198,7 +200,7 @@ window.runEditorTests = async () => {
   })
   await test('材质纹理 CSS 有效，实际背景与预览同步使用主题色和强度', async () => {
     await window.showFeature('patterns')
-    assert(generatePatternCSS('grid', '#398273', 1) === generatePatternCSS('steel', '#398273', 1), 'legacy texture mapping failed')
+    assert(patternCSS('grid', '#398273', 1) === patternCSS('steel', '#398273', 1), 'legacy texture mapping failed')
     assert(getPatternBackgroundStyle('leather', '#398273', 1, 'light').backgroundColor !== getPatternBackgroundStyle('leather', '#398273', 1, 'dark').backgroundColor, 'dark material palette missing')
     for (const id of Object.keys(TEXTURE_STYLES)) {
       const style = getPatternBackgroundStyle(id, '#398273', 1)
@@ -206,9 +208,9 @@ window.runEditorTests = async () => {
       const image = getComputedStyle(document.querySelector(`[data-pattern="${id}"]`)).backgroundImage
       assert(image !== 'none', `${id} preview missing`)
       assert(image.includes('57, 130, 115'), `${id} preview ignores theme color`)
-      const css = generatePatternCSS(id, '#398273', 2)
+      const css = patternCSS(id, '#398273', 2)
       assert(css.includes('rgba(57, 130, 115,'), `${id} actual background ignores theme color`)
-      assert(css !== generatePatternCSS(id, '#398273', 1), `${id} strength has no effect`)
+      assert(css !== patternCSS(id, '#398273', 1), `${id} strength has no effect`)
     }
   })
   await test('首次引导等待就绪、定位入口、完成记忆、重看和 Esc 跳过', async () => {
@@ -259,14 +261,14 @@ window.runEditorTests = async () => {
   await test('AI 轮播自动切换、预填正常，无额外能力按钮', async () => {
     window.captureCapabilityPause = false
     await window.showFeature('ai-capabilities')
-    const current = () => document.querySelector('[data-ai-capability-ticker] button')
+    const current = () => document.querySelector<HTMLElement>('[data-ai-capability-ticker] button')
     await waitFor(() => current()?.getAttribute('aria-label').includes('写长文'))
     current().focus()
     current().dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
     await sleep(3300)
     await waitFor(() => current().getAttribute('aria-label').includes('长期记忆'))
     current().click()
-    await waitFor(() => document.querySelector('[aria-label="能力示例草稿"]').value.includes('先检查是否已开启'))
+    await waitFor(() => document.querySelector<HTMLInputElement>('[aria-label="能力示例草稿"]').value.includes('先检查是否已开启'))
     await waitFor(() => current().getAttribute('aria-label').includes('画画布'))
     await waitFor(() => current().getAttribute('aria-label').includes('规划待办'))
     assert(!document.querySelector('[aria-label="切换 AI 能力示例"]'), 'manual switch still visible')
@@ -279,8 +281,8 @@ window.runEditorTests = async () => {
     const previousAI = window.electronAPI.ai
     const previousSettings = window.electronAPI.settings
     const writes = []
-    window.electronAPI.settings = { setMultiple: async changes => { writes.push(changes); return { success: true } } }
-    window.electronAPI.ai = { executePendingAction: async () => ({ success: true, result: { settingsChanges: [{ key: 'theme', value: 'dark' }, { key: 'editorShowReadingTime', value: false }], message: '已应用：深色主题，隐藏阅读时长' } }) }
+    window.electronAPI.settings = { setMultiple: async changes => { writes.push(changes); return { success: true } } } as any
+    window.electronAPI.ai = { executePendingAction: async () => ({ success: true, result: { settingsChanges: [{ key: 'theme', value: 'dark' }, { key: 'editorShowReadingTime', value: false }], message: '已应用：深色主题，隐藏阅读时长' } }) } as any
     try {
       useStore.getState().setTheme('light')
       usePrefsStore.getState().setPref('editorShowReadingTime', true)
@@ -302,7 +304,7 @@ window.runEditorTests = async () => {
 
   await test('设置搜索支持关键词、键盘跳转、清空和无结果反馈', async () => {
     await window.showFeature('settings-search')
-    const input = document.querySelector('[aria-label="搜索设置"]')
+    const input = document.querySelector<HTMLInputElement>('[aria-label="搜索设置"]')
     const fill = value => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
       input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -319,7 +321,7 @@ window.runEditorTests = async () => {
     input.focus()
     fill('不存在的设置xyz123')
     await waitFor(() => document.querySelector('[role="listbox"]')?.textContent.includes('没有找到'))
-    document.querySelector('[aria-label="清空设置搜索"]').click()
+    document.querySelector<HTMLElement>('[aria-label="清空设置搜索"]').click()
     await waitFor(() => input.value === '')
     assert(!document.querySelector('[role="listbox"]'), 'clear did not hide results')
   })
@@ -332,10 +334,10 @@ window.runEditorTests = async () => {
       Object.getOwnPropertyDescriptor(prototype, 'value').set.call(node, value)
       node.dispatchEvent(new Event('input', { bubbles: true }))
     }
-    const dialogButton = text => [...document.querySelectorAll('[aria-label="快捷方式编辑面板"] button')].find(node => node.textContent.trim() === text)
+    const dialogButton = text => [...document.querySelectorAll<HTMLButtonElement>('[aria-label="快捷方式编辑面板"] button')].find(node => node.textContent.trim() === text)
     try {
       await window.showFeature('ai-capabilities')
-      document.querySelector('[aria-label="新增 Prompt 快捷方式"]').click()
+      document.querySelector<HTMLElement>('[aria-label="新增 Prompt 快捷方式"]').click()
       await waitFor(() => document.querySelector('[aria-label="快捷方式编辑面板"] input'))
       assert(!document.querySelector('[role="dialog"]'), 'prompt editor escaped into a dialog')
       assert(document.querySelector('[data-quick-prompts]').contains(document.querySelector('[aria-label="快捷方式编辑面板"]')), 'editor is outside shortcut panel')
@@ -347,17 +349,17 @@ window.runEditorTests = async () => {
       assert(JSON.parse(localStorage.getItem('Flota-prefs')).state.aiQuickPromptSets.general.some(item => item.label === '我的周报'), 'prompt not persisted')
       dialogButton('完成').click()
       await waitFor(() => !document.querySelector('[aria-label="快捷方式编辑面板"]'))
-      ;[...document.querySelectorAll('[data-quick-prompts] .MuiChip-root')].find(node => node.textContent === '我的周报').click()
-      await waitFor(() => document.querySelector('[aria-label="能力示例草稿"]').value.includes('读取本周笔记'))
-      document.querySelector('[aria-label="管理 Prompt 快捷方式"]').click()
+      ;[...document.querySelectorAll<HTMLElement>('[data-quick-prompts] .MuiChip-root')].find(node => node.textContent === '我的周报').click()
+      await waitFor(() => document.querySelector<HTMLInputElement>('[aria-label="能力示例草稿"]').value.includes('读取本周笔记'))
+      document.querySelector<HTMLElement>('[aria-label="管理 Prompt 快捷方式"]').click()
       await waitFor(() => document.querySelector('[aria-label="编辑快捷方式：我的周报"]'))
-      document.querySelector('[aria-label="编辑快捷方式：我的周报"]').click()
+      document.querySelector<HTMLElement>('[aria-label="编辑快捷方式：我的周报"]').click()
       await waitFor(() => document.querySelector('[aria-label="快捷方式编辑面板"] input'))
       fill(document.querySelector('[aria-label="快捷方式编辑面板"] input'), '周报模板')
       await sleep(40)
       dialogButton('保存').click()
       await waitFor(() => document.querySelector('[aria-label="删除快捷方式：周报模板"]'))
-      document.querySelector('[aria-label="删除快捷方式：周报模板"]').click()
+      document.querySelector<HTMLElement>('[aria-label="删除快捷方式：周报模板"]').click()
       await waitFor(() => !document.querySelector('[aria-label="删除快捷方式：周报模板"]'))
       dialogButton('恢复默认').click()
       await waitFor(() => !Object.hasOwn(usePrefsStore.getState().aiQuickPromptSets, 'general'))

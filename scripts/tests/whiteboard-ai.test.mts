@@ -51,8 +51,8 @@ source = source.replace("import logger from './logger'", 'const logger = { warn(
 const board = await import(`data:text/javascript;base64,${Buffer.from(withTr(source)).toString('base64')}`)
 const note = { id: 1, title: 'NTU', note_type: 'whiteboard', content: board.buildWhiteboardContent({ elements: [{ id: 'old', type: 'text', text: '2026-10-23' }], fileMap: { old: { fileName: 'old.svg' } } }) }
 const setup = () => {
-  globalThis.window = { electronAPI: { whiteboard: { saveImages: async () => ({ success: true, data: { fresh: { fileName: 'fresh.svg' } } }) } }, dispatchEvent() {} }
-  globalThis.CustomEvent = class { constructor(type, options) { this.type = type; this.detail = options.detail } }
+  globalThis.window = { electronAPI: { whiteboard: { saveImages: async () => ({ success: true, data: { fresh: { fileName: 'fresh.svg' } } }) } }, dispatchEvent() {} } as any
+  globalThis.CustomEvent = class { declare type: any; declare detail: any; constructor(type, options) { this.type = type; this.detail = options.detail } } as any
   globalThis.__whiteboardGenerate = async () => ({ elements: [{ id: 'fresh', type: 'image', fileId: 'fresh' }], files: { fresh: { dataURL: 'svg' } }, warnings: ['局部 SVG 未生成'] })
 }
 test('空生成不覆盖原画布、不写数据库', async () => {
@@ -131,7 +131,7 @@ const makeEditor = () => {
     commitWhiteboardScene: async ({ validate }) => { validate(); state.writes++ }, setTimeout: callback => callback(), tr,
   }
   const handler = Function(...Object.keys(dependencies), `${handlerSource}; return handleExternalGenerate`)(...Object.values(dependencies))
-  const event = () => ({ detail: { noteId: 1, action: 'replace', spec: { canvas: {} }, resolve: value => { state.result = value }, reject: error => { state.error = error } } })
+  const event = () => ({ detail: { noteId: 1, action: 'replace', spec: { canvas: {} }, resolve: value => { state.result = value }, reject: error => { state.error = error } } as any })
   return { dependencies, handler, event, state, generating, edit: () => { elements = [{ id: 'old', version: 2 }] } }
 }
 for (const scenario of ['编辑', '切换', '关闭']) {
@@ -199,7 +199,7 @@ test('后台修改完成不强制改变当前选中笔记', async () => {
 
 test('所有画布保存入口拒绝成功标记下的残缺图片索引', async () => {
   const previous = globalThis.window
-  globalThis.window = { electronAPI: { whiteboard: { saveImages: async () => ({ success: true, data: { first: { fileName: 'a.png' } } }) } } }
+  globalThis.window = { electronAPI: { whiteboard: { saveImages: async () => ({ success: true, data: { first: { fileName: 'a.png' } } }) } } } as any
   try {
     await assert.rejects(board.saveWhiteboardFiles({ first: {}, missing: {} }), /不完整/)
     assert.deepEqual(await board.saveWhiteboardFiles({}), {})

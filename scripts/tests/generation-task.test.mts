@@ -12,7 +12,7 @@ test('停止只取消对应生成请求，即使供应商不回应也立即退�
   globalThis.window = { electronAPI: { ai: {
     chat: (_messages, options) => { const pending = deferred(); requests.push({ ...pending, id: options.requestId }); return pending.promise },
     cancelChat: id => { cancelled.push(id); return Promise.resolve() },
-  } } }
+  } } } as any
   const a = createGenerationTask('a'), b = createGenerationTask('b')
   const first = a.chat([], {}), second = b.chat([], {})
   assert.equal(cancelGenerationTask('a'), true)
@@ -106,7 +106,7 @@ test('编辑器临时 DOM 使用 app 协议，不再相对安装目录解析图�
 const ipcSource = await readFile(new URL('../../electron/ipc/aiHandlers.js', import.meta.url), 'utf8')
 test('非流式 IPC 取消按窗口与请求 ID 定位，结束后清理记录', async () => {
   const handlers = new Map(), requests = []
-  const context = { module: { exports: {} }, AbortController, require: name => {
+  const context = { module: { exports: {} as any }, AbortController, require: name => {
     if (name === './helpers') return {
       registerIpcHandlers: entries => entries.forEach(entry => handlers.set(entry.channel, entry.handler)),
       createTryCatchHandler: () => () => {},

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 
 const { WindowReleaser } = createRequire(import.meta.url)('../../electron/services/windowReleaser.js')
 
-const fakeWindow = ({ answer = { view: 'notes', noteId: 3 } } = {}) => {
+const fakeWindow = ({ answer = { view: 'notes', noteId: 3 } }: { answer?: any } = {}) => {
   const handlers = {}
   const win = {
     visible: false,

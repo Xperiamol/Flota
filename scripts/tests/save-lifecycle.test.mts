@@ -21,7 +21,7 @@ test('保存屏障等待所有窗口，拒绝超时、throw 和 success:false', 
 test('离线队列失败保留、成功仅清本轮，重启后仍保留同步期间新增请求', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flota-offline-'))
   try {
-    const context = { module: { exports: {} }, console, setInterval,
+    const context = { module: { exports: {} as any }, console, setInterval,
       require(name) {
         if (name === 'electron') return { app: { getPath: () => dir } }
         if (name === './NetworkService') return { getInstance: () => ({ isOnline: true }) }

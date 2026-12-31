@@ -14,7 +14,7 @@ test('turns decorations on once during the season and off afterwards', () => {
 
 test('respects the choice made by the user', async () => {
   const store = new Map()
-  const storage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) }
+  const storage: any = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) }
   let enabled = false
   const apply = value => { enabled = value }
   await applyHoliday({ enabled, apply, storage, date: day(12, 20) })

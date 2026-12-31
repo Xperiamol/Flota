@@ -26,7 +26,7 @@ async function mocked(replies, run) {
 }
 
 test('all business tools belong to exactly one discoverable skill', () => {
-  const assigned = Object.values(SKILLS).flatMap(skill => skill.tools)
+  const assigned = Object.values<any>(SKILLS).flatMap(skill => skill.tools)
   assert.equal(new Set(assigned).size, assigned.length)
   assert.deepEqual([...assigned].sort(), TOOLS.map(tool => tool.function.name).sort())
   const session = createSkillSession({ webSearchEnabled: true })

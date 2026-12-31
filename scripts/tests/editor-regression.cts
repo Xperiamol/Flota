@@ -30,7 +30,7 @@ let server, browser, socket, profile
   profile = await fs.mkdtemp(path.join(os.tmpdir(), 'flota-editor-test-'))
   const browserEnv = { ...process.env }
   delete browserEnv.ELECTRON_RUN_AS_NODE
-  const browserArgs = electronEngine ? [path.join(__dirname, 'editor-electron-host.cts'), `--acceptance-profile=${profile}`, `--user-data-dir=${profile}`] : ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1280,850', 'about:blank']
+  const browserArgs = electronEngine ? [path.join(__dirname, 'editor-electron-host.cjs'), `--acceptance-profile=${profile}`, `--user-data-dir=${profile}`] : ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1280,850', 'about:blank']
   browser = spawn(executable, browserArgs, { windowsHide: true, stdio: 'ignore', env: browserEnv })
   browser.on('error', error => { console.error(error); process.exitCode = 1 })
   const debugPort = await waitFor(() => fs.readFile(path.join(profile, 'DevToolsActivePort'), 'utf8').then(value => value.split('\n')[0], () => null), 'Chrome startup', 20000)
@@ -51,7 +51,7 @@ let server, browser, socket, profile
     }
     if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text)
   })
-  const call = (method, params = {}) => new Promise((resolve, reject) => {
+  const call = (method, params: any = {}) => new Promise<any>((resolve, reject) => {
     const id = ++sequence
     if (process.env.EDITOR_TRACE) console.log('CDP', method, params.expression?.slice(0, 90) || '')
     const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Browser command timed out: ${method}`)) }, method === 'Runtime.evaluate' ? 180000 : method === 'Page.captureScreenshot' ? 60000 : 20000)
