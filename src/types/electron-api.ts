@@ -3,6 +3,8 @@ type Invoke = (...args: any[]) => Promise<any>
 type Subscribe = (callback: (payload: any) => void) => () => void
 
 export interface ElectronAPI {
+  /** 自部署的网页完整版 */
+  isWeb?: boolean
   notes: {
     getRevision: Invoke
     stageDraft: Invoke

@@ -35,6 +35,7 @@ import FlotaAIIcon from '../common/FlotaAIIcon';
 import { WidgetGlyph, resolveWidgetIcon } from '../widgets/widgetIcons';
 import { liquidGlassSx, usePaneOpacity } from '../../styles/paneStyles';
 import { createInstanceInteractive } from '../../utils/widgets/widgetActions';
+import { isWeb } from '../../utils/isWeb';
 import { usePluginIcons } from '../../plugins/pluginIcons';
 import { buildPluginTooltip, findDuplicatePluginIconIds, getPluginInitial } from '../../utils/sidebarPluginIcons.ts';
 
@@ -268,12 +269,12 @@ const Sidebar = () => {
         tooltip: buildPluginTooltip(label, widget.name),
       };
     }),
-    {
+    ...(isWeb ? [] : [{
       id: 'plugins',
       icon: <Store />,
       label: t('common.plugins'),
       tooltip: t('sidebar.pluginsTooltip')
-    },
+    }]),
     {
       id: 'ai',
       icon: <FlotaAIIcon sx={{ fontSize: 22 }} />,
@@ -648,9 +649,9 @@ const Sidebar = () => {
             opacity: 0.5,
           }}
         />
-        <NavItem tooltip={tr('密码箱')} active={currentView === 'vault'} onClick={() => handleMenuClick('vault')}>
+        {!isWeb && <NavItem tooltip={tr('密码箱')} active={currentView === 'vault'} onClick={() => handleMenuClick('vault')}>
           <LockIcon sx={{ fontSize: '20px' }} />
-        </NavItem>
+        </NavItem>}
         <NavItem
           tooltip={t('sidebar.settingsTooltip')}
           tourId="settings"

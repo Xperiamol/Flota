@@ -10,6 +10,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from '../../utils/i18n';
 import SyncStatusIndicator from '../sync/SyncStatusIndicator';
 import TitleBarAIButton from './TitleBarAIButton';
+import { isWeb } from '../../utils/isWeb';
 import OpenNoteButton from '../notes/OpenNoteButton';
 import PanelIconButton from '../common/PanelIconButton';
 import { FlotaSidebarIcon as SidebarIcon } from '../common/FlotaIcons';
@@ -37,7 +38,7 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
   const { titleBarStyle } = useStore(useShallow((state) => ({
     titleBarStyle: state.titleBarStyle,
   })));
-  const isMac = titleBarStyle === 'mac';
+  const isMac = !isWeb && titleBarStyle === 'mac';
   const [isAlwaysOnTop, setIsAlwaysOnTop] = useState(false);
 
   useEffect(() => {
@@ -102,7 +103,7 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
     }
   };
 
-  const windowControls = isMac ? null : (
+  const windowControls = isMac || isWeb ? null : (
     <Box
       sx={{
         position: 'absolute',
@@ -205,12 +206,12 @@ const TitleBar = ({ isStandalone = false, windowType = null, onMinibarClick, isM
           <SidebarIcon />
         </PanelIconButton>
       )}
-        <AlwaysOnTopButton
+        {!isWeb && <AlwaysOnTopButton
           active={isAlwaysOnTop}
           onClick={handleToggleAlwaysOnTop}
           label={t(`toolbar.windowButtons.${isAlwaysOnTop ? 'unpin' : 'pin'}`)}
-        />
-        {!isStandalone && <OpenNoteButton />}
+        />}
+        {!isStandalone && !isWeb && <OpenNoteButton />}
         {isStandalone && (
           <Tooltip title={t('toolbar.minibarMode')} placement="bottom">
             <Box
@@ -370,7 +371,7 @@ function MainTitleBar({ isMac, windowControls, windowTools, left, center, right,
 
   return (
     <Box ref={rowRef} data-main-titlebar sx={(theme) => ({
-      '--flota-window-controls-inset': isMac ? '0px' : '140px',
+      '--flota-window-controls-inset': isMac || isWeb ? '0px' : '140px',
       height: 46,
       flexShrink: 0,
       display: 'flex',

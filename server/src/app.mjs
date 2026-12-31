@@ -55,7 +55,7 @@ async function readJson(req, limit = JSON_LIMIT) {
   throw new HttpError(400, 'Bad JSON')
 }
 
-export async function createApp(config, { webDir, log = console } = {}) {
+export async function createApp(config, { webDir, desktop, desktopDir, log = console } = {}) {
   await fs.mkdir(config.dataDir, { recursive: true })
   const files = new Files(config.dataDir)
   await files.open()
@@ -120,13 +120,13 @@ export async function createApp(config, { webDir, log = console } = {}) {
   }
 
   /** 网页本身：打包时就固定下来的几个文件，压缩后留在内存里 */
-  async function servePage(req, res, pathname) {
-    if (!webDir) throw new HttpError(404, 'Web app is not built')
-    let file = resolveInside(webDir, pathname)
+  async function servePage(req, res, pathname, dir = webDir, pageHeaders = PAGE_HEADERS) {
+    if (!dir) throw new HttpError(404, 'Web app is not built')
+    let file = resolveInside(dir, pathname)
     let info = await stat(file)
     if (!info || info.isDirectory()) {
       if (path.extname(pathname)) throw new HttpError(404, 'Not found')
-      file = path.join(webDir, 'index.html')
+      file = path.join(dir, 'index.html')
       info = await stat(file)
       if (!info) throw new HttpError(404, 'Web app is not built')
     }
@@ -139,7 +139,7 @@ export async function createApp(config, { webDir, log = console } = {}) {
     }
     const hashed = pathname.startsWith('/assets/')
     const headers = {
-      ...PAGE_HEADERS,
+      ...pageHeaders,
       'Content-Type': TYPES[extension] || 'application/octet-stream',
       'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
       Vary: 'Accept-Encoding',
@@ -190,13 +190,43 @@ export async function createApp(config, { webDir, log = console } = {}) {
       try { return send(req, res, { path: await notebook.saveImage(temp, req.headers['content-type']) }) }
       finally { await fs.rm(temp, { force: true }) }
     }
+    if (desktop && route === 'POST /api/app/invoke') {
+      const { channel, args } = await readJson(req, IMAGE_LIMIT * 2)
+      if (typeof channel !== 'string' || !Array.isArray(args)) throw new HttpError(400, 'Bad request')
+      return send(req, res, { value: await desktop.invoke(channel, args) })
+    }
+    if (desktop && route === 'GET /api/app/events') return streamEvents(req, res)
     const item = /^\/api\/(notes|todos)\/([^/]+)$/.exec(url.pathname)
     if (item?.[1] === 'notes' && req.method === 'GET') return send(req, res, await notebook.note(item[2]))
     if (item && req.method === 'PUT') {
       const patch = await readJson(req)
-      return send(req, res, await (item[1] === 'notes' ? notebook.saveNote(item[2], patch) : notebook.saveTodo(item[2], patch)))
+      const saved = await (item[1] === 'notes' ? notebook.saveNote(item[2], patch) : notebook.saveTodo(item[2], patch))
+      desktop?.changed()
+      return send(req, res, saved)
     }
     throw new HttpError(404, 'Not found')
+  }
+
+  /** 后台的变化推给打开着的网页 */
+  function streamEvents(req, res) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' })
+    res.write(':ok\n\n')
+    const stop = desktop.subscribe(message => res.write(`data: ${message}\n\n`))
+    const beat = setInterval(() => res.write(':\n\n'), 25000)
+    res.on('close', () => { clearInterval(beat); stop() })
+  }
+
+  /** 完整版里的图片和录音 */
+  async function serveAsset(req, res, address) {
+    // 解码之后再看：%2f 和 .. 拼起来能跳到数据库所在的目录
+    if (!/^(?:images|audio|wallpaper|attachments)\//.test(address) || address.split(/[\\/]/).includes('..')) throw new HttpError(404, 'Not found')
+    const response = await desktop.asset(address, req.headers.range ? { range: req.headers.range } : {})
+    const type = response.headers.get('content-type') || 'application/octet-stream'
+    res.writeHead(response.status, {
+      ...Object.fromEntries(response.headers), 'Cache-Control': 'private, max-age=604800', 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox", ...(INLINE.test(type) ? {} : { 'Content-Disposition': 'attachment' }),
+    })
+    res.end(Buffer.from(await response.arrayBuffer()))
   }
 
   async function handleDav(req, res, url) {
@@ -210,6 +240,7 @@ export async function createApp(config, { webDir, log = console } = {}) {
     }
     auth.limiter.succeed(address)
     await dav.handle(req, res, url.pathname.slice('/dav'.length), `${address} ${req.headers['user-agent'] || ''}`)
+    if (req.method !== 'GET' && req.method !== 'PROPFIND') desktop?.changed()
   }
 
   async function route(req, res) {
@@ -223,6 +254,14 @@ export async function createApp(config, { webDir, log = console } = {}) {
     if (noteFile) {
       if (!auth.remaining(auth.readCookie(req.headers.cookie))) throw new HttpError(401, 'Unauthorized')
       return serveNoteFile(req, res, noteFile[1])
+    }
+    if (desktop && (url.pathname.startsWith('/full/') || url.pathname.startsWith('/app/'))) {
+      if (!auth.remaining(auth.readCookie(req.headers.cookie))) {
+        if (url.pathname === '/full/') return void res.writeHead(302, { Location: '/' }).end()
+        throw new HttpError(401, 'Unauthorized')
+      }
+      if (url.pathname.startsWith('/app/')) return serveAsset(req, res, decodeURIComponent(url.pathname.slice('/app/'.length)))
+      return servePage(req, res, url.pathname.slice('/full'.length), desktopDir)
     }
     return servePage(req, res, url.pathname)
   }
