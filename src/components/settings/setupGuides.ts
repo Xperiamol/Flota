@@ -17,7 +17,7 @@ export const aiGuide = (provider: string): SetupGuideContent | null => {
   switch (provider) {
     case 'deepseek': return {
       steps: [
-        { title: tr('注册并充值'), hint: tr('用多少扣多少，可以先充最低金额试用。提示实名时先完成实名认证。'), link: { label: tr('打开 DeepSeek 开放平台'), url: 'https://platform.deepseek.com' } },
+        { title: tr('登录 DeepSeek 开放平台并充值'), hint: tr('和平时聊天的网页不是同一个。用多少扣多少，可以先充最低金额试用，提示实名时先完成实名认证。'), link: { label: tr('打开 DeepSeek 开放平台'), url: 'https://platform.deepseek.com' } },
         { title: tr('创建 API Key 并复制'), hint: tr('名称随便填。完整密钥只显示一次，没来得及复制就再建一个。'), link: { label: tr('打开密钥页'), url: 'https://platform.deepseek.com/api_keys' } },
         { title: tr('粘贴到下方，点「测试连接」') },
       ],
@@ -49,12 +49,12 @@ export const aiGuide = (provider: string): SetupGuideContent | null => {
     }
     case 'custom': return {
       steps: [
-        { title: tr('准备接口地址、密钥和模型名'), hint: tr('在服务商的使用说明里找，三项分别填到下方。') },
-        { title: tr('选择接口格式'), hint: tr('不确定就选 OpenAI 格式，地址通常以 /v1 结尾。') },
+        { title: tr('准备接口地址、密钥和模型名'), hint: tr('说明文档里一般写作 Base URL、API Key 和 Model。') },
+        { title: tr('选择接口格式'), hint: tr('不确定就选 OpenAI 格式。地址一般填到 /v1 为止，后面的 /chat/completions 不用带。') },
         { title: tr('填好三项，点「测试连接」'), hint: tr('模型名要和服务商写的完全一致。') },
       ],
       issues: [
-        { when: tr('用本机的 Ollama'), fix: tr('地址填 http://127.0.0.1:11434/v1，密钥随便填几个字符') },
+        { when: tr('想用本机的 Ollama'), fix: tr('先让 Ollama 运行着，地址填 http://127.0.0.1:11434/v1，密钥随便填，模型名填已下载的模型') },
         { when: tr('提示 404 或模型不存在'), fix: tr('检查地址有没有漏掉 /v1，以及模型名的大小写') },
       ],
     }
@@ -87,7 +87,7 @@ export const nutstoreGuide = (): SetupGuideContent => ({
   steps: [
     { title: tr('登录坚果云网页版'), link: { label: tr('打开坚果云'), url: 'https://www.jianguoyun.com/' } },
     { title: tr('点右上角账户名，进入「账户信息 → 安全选项」') },
-    { title: tr('在「第三方应用管理」里添加应用密码'), hint: tr('名称填 Flota，点「生成密码」后复制。') },
+    { title: tr('在「第三方应用管理」里添加应用密码'), hint: tr('名称填 Flota，点「生成密码」，复制后点「完成」。') },
     { title: tr('账号填坚果云的登录邮箱，密码填刚才的应用密码') },
   ],
   issues: [
@@ -108,7 +108,7 @@ export const volcSpeechGuide = (): SetupGuideContent => ({
 
 export const calDavGuide = (): SetupGuideContent => ({
   steps: [
-    { title: tr('选一个支持待办的日历服务'), hint: tr('比如 Nextcloud、群晖 Calendar、Radicale。iCloud 和 Google 日历不接收其他应用写入的待办。') },
+    { title: tr('选一个支持待办的日历服务'), hint: tr('比如 Nextcloud、群晖 Calendar、Radicale。iCloud 和 Google 日历不支持用这种方式同步待办。') },
     { title: tr('在它的设置或帮助里找到 CalDAV 地址'), hint: tr('Nextcloud 是「https://你的域名/remote.php/dav」，其他服务看各自的帮助。') },
     { title: tr('填写用户名和密码，点「测试连接」'), hint: tr('开了两步验证的账号，要先在服务里生成应用专用密码。') },
     { title: tr('在列出的日历里选一个') },
@@ -120,7 +120,7 @@ export const mcpGuide = (): SetupGuideContent => ({
   steps: [
     { title: tr('点下方的「复制配置」') },
     { title: tr('打开 AI 客户端的 MCP 配置文件'), hint: tr('Claude Desktop 在「设置 → 开发者 → 编辑配置」。') },
-    { title: tr('粘贴并保存'), hint: tr('文件里已经有其他服务时，把 flota 这一段加到 mcpServers 的大括号里，和前一段之间用英文逗号隔开。') },
+    { title: tr('粘贴并保存'), hint: tr('文件是空的或只有 {} 时，全部替换掉。已经有其他服务时，把 flota 这一段加到 mcpServers 的大括号里，和前一段之间用英文逗号隔开。') },
     { title: tr('完全退出客户端，再重新打开') },
   ],
   issues: [{ when: tr('看不到 Flota 的工具'), fix: tr('多半是客户端还在后台运行，从菜单栏或托盘退出后再开') }],
