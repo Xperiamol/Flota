@@ -150,12 +150,14 @@ jobs:
           esac
           FLOTA_MCP_APP="$PWD/$APP" node --experimental-strip-types --test scripts/tests/mcp-server.test.mts
 
-      # 装上一个正式版到自选目录，再用应用内更新的参数升级：目录不变、版本更新、自动重新打开
+      # 反复全新安装新版；再装一个旧的正式版到自选目录，用应用内更新的参数升级：目录不变、版本更新、自动重新打开
       - name: Verify in-app update (Windows)
         if: matrix.os == 'windows-latest'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 全新安装的次数，手动试构建时多试几次
+          INSTALL_ROUNDS: ${{ github.event_name == 'workflow_dispatch' && 20 || 3 }}
         run: ./scripts/verify-windows-update.ps1
 
       # 上传构建产物（手动触发时保存为 Artifacts，90天过期）
